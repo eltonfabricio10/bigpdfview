@@ -18,7 +18,10 @@ use poppler::{Document, Page};
 use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 
-const RENDER_SCALE_LIMIT: f64 = 4.0;
+/// Zoom máximo (4×) vezes a resolução de um monitor de escala 2:
+/// a página é renderizada na resolução do monitor para a textura
+/// não borrar. O teto de memória por página vale por cima.
+const RENDER_SCALE_LIMIT: f64 = 8.0;
 const PAGE_MEMORY_LIMIT_BYTES: usize = 128 * 1024 * 1024;
 const MAX_PDF_FILE_BYTES: u64 = 512 * 1024 * 1024;
 pub(crate) const MAX_DOCUMENT_SEARCH_RESULTS: usize = 1_000;
@@ -29,7 +32,13 @@ pub struct RenderRequest {
     pub owner: u64,
     pub path: PathBuf,
     pub page_index: i32,
+    /// Escala de renderização (zoom × resolução do monitor).
     pub scale: f64,
+    /// Zoom lógico pedido e resolução do monitor: voltam na
+    /// resposta para a textura ser guardada sob a chave certa
+    /// mesmo quando o teto de memória reduz a escala renderizada.
+    pub zoom: f64,
+    pub device_scale: f64,
     pub rotation: i32,
     pub generation: u64,
     pub prefetch: bool,
@@ -51,7 +60,11 @@ impl RenderRequest {
 pub struct RenderedPage {
     pub generation: u64,
     pub path: PathBuf,
+    /// Escala realmente renderizada (pode ser menor que
+    /// zoom × monitor pelo teto de memória).
     pub scale: f64,
+    pub zoom: f64,
+    pub device_scale: f64,
     pub rotation: i32,
     pub prefetch: bool,
     pub page_index: i32,
@@ -331,18 +344,6 @@ pub(crate) fn search_slice(
     (page_index, false)
 }
 
-/// A escala que o motor realmente usa para o tamanho de página e a
-/// escala pedida (o orçamento de memória pode reduzir). A chave do
-/// cache precisa usar este mesmo valor (B57).
-pub(crate) fn effective_render_scale(
-    requested_scale: f64,
-    rotated_width_points: f64,
-    rotated_height_points: f64,
-) -> f64 {
-    choose_render_scale(rotated_width_points, rotated_height_points, requested_scale)
-        .unwrap_or_else(|_| requested_scale.clamp(0.1, RENDER_SCALE_LIMIT))
-}
-
 pub(crate) fn sanitize_request_scale(scale: f64) -> f64 {
     if scale.is_finite() {
         scale.clamp(0.1, RENDER_SCALE_LIMIT)
@@ -573,6 +574,8 @@ pub(crate) fn render_page(
         generation: request.generation,
         path: request.path.clone(),
         scale,
+        zoom: request.zoom,
+        device_scale: request.device_scale,
         rotation: request.rotation,
         prefetch: request.prefetch,
         page_index: request.page_index,

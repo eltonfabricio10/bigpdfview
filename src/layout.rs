@@ -61,6 +61,7 @@ pub(crate) fn continuous_page_tops(
     tops
 }
 
+#[cfg(test)]
 pub(crate) fn continuous_page_top_for_sizes(
     page_index: i32,
     sizes: &[(f64, f64)],
@@ -75,6 +76,7 @@ pub(crate) fn continuous_page_top_for_sizes(
         .unwrap_or(CONTINUOUS_TOP_MARGIN)
 }
 
+#[cfg(test)]
 pub(crate) fn continuous_page_at_offset_for_sizes(
     scroll_offset: f64,
     viewport_height: f64,
@@ -104,6 +106,7 @@ pub(crate) fn continuous_page_at_offset_for_sizes(
 /// continuous mode. The scroll handler requests exactly these pages as
 /// visible companions, so a page on screen is never left white waiting
 /// for the ±2 prefetch (at low zoom three or more pages can show).
+#[cfg(test)]
 pub(crate) fn continuous_visible_range(
     scroll_offset: f64,
     viewport_height: f64,
@@ -153,6 +156,7 @@ pub(crate) fn snap_pixel(value: f64) -> f64 {
     value.round()
 }
 
+#[cfg(test)]
 pub(crate) fn continuous_content_height_for_sizes(
     sizes: &[(f64, f64)],
     fallback_height_points: f64,

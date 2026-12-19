@@ -169,7 +169,7 @@ fn password_path_needs_wrong_and_right_password() {
         .open_and_validate(&path, Some("senha123"))
         .expect("right password opens");
     assert!(page_count > 0);
-    service.request(1, path.clone(), 0, 0.5, 0);
+    service.request(1, path.clone(), 0, 0.5, 1.0, 0);
     let page = wait_page(&service, 1);
     assert_eq!(page.page_count, page_count);
     service.shutdown();
@@ -206,7 +206,7 @@ fn outline_resolves_named_destinations_to_the_right_pages() {
 fn loads_and_renders_a_pdf_page() {
     let fixture = PdfFixture::two_page();
     let service = service_with_owner(1);
-    let generation = service.request(1, fixture.0.clone(), 0, 0.5, 0);
+    let generation = service.request(1, fixture.0.clone(), 0, 0.5, 1.0, 0);
     let page = wait_page(&service, 1);
     assert_eq!(page.generation, generation);
     assert_eq!(page.page_index, 0);
@@ -221,7 +221,7 @@ fn loads_and_renders_a_pdf_page() {
 fn clamps_saved_page_to_replaced_document_length() {
     let fixture = PdfFixture::two_page();
     let service = service_with_owner(1);
-    let generation = service.request(1, fixture.0.clone(), 99, 1.0, 0);
+    let generation = service.request(1, fixture.0.clone(), 99, 1.0, 1.0, 0);
     let page = wait_page(&service, 1);
     assert_eq!(page.generation, generation);
     assert_eq!(page.page_index, 1);
@@ -232,13 +232,14 @@ fn clamps_saved_page_to_replaced_document_length() {
 fn prefetches_an_adjacent_page() {
     let fixture = PdfFixture::two_page();
     let service = service_with_owner(1);
-    let generation = service.request(1, fixture.0.clone(), 0, 0.5, 0);
+    let generation = service.request(1, fixture.0.clone(), 0, 0.5, 1.0, 0);
     let _ = wait_page(&service, 1);
     service.prefetch(
         &super::PrefetchRequest {
             owner: 1,
             path: fixture.0.clone(),
-            scale: 0.5,
+            zoom: 0.5,
+            device_scale: 1.0,
             generation,
             rotation: 0,
             visible_companion: false,
@@ -256,9 +257,9 @@ fn prefetches_an_adjacent_page() {
 fn coalesces_rapid_navigation_to_the_latest_page_request() {
     let fixture = PdfFixture::two_page();
     let service = service_with_owner(1);
-    service.request(1, fixture.0.clone(), 0, 0.5, 0);
-    service.request(1, fixture.0.clone(), 1, 0.5, 0);
-    let latest = service.request(1, fixture.0.clone(), 0, 0.5, 0);
+    service.request(1, fixture.0.clone(), 0, 0.5, 1.0, 0);
+    service.request(1, fixture.0.clone(), 1, 0.5, 1.0, 0);
+    let latest = service.request(1, fixture.0.clone(), 0, 0.5, 1.0, 0);
     loop {
         let page = wait_page(&service, 1);
         if page.generation == latest {
@@ -273,7 +274,7 @@ fn coalesces_rapid_navigation_to_the_latest_page_request() {
 fn auto_scales_a_page_that_exceeds_the_render_memory_limit() {
     let fixture = PdfFixture::large_page();
     let service = service_with_owner(1);
-    service.request(1, fixture.0.clone(), 0, 4.0, 0);
+    service.request(1, fixture.0.clone(), 0, 4.0, 1.0, 0);
     let page = wait_page(&service, 1);
     assert!(page.scale < 4.0);
     assert!(page.width > 0 && page.height > 0);
@@ -287,13 +288,13 @@ fn responses_are_routed_only_to_the_owning_tab() {
     let service = PopplerService::new().expect("service");
     service.register_owner(1, None);
     service.register_owner(2, None);
-    service.request(1, fixture.0.clone(), 0, 0.5, 0);
-    service.request(2, fixture.0.clone(), 1, 0.5, 0);
+    service.request(1, fixture.0.clone(), 0, 0.5, 1.0, 0);
+    service.request(2, fixture.0.clone(), 1, 0.5, 1.0, 0);
     assert_eq!(wait_page(&service, 1).page_index, 0);
     assert_eq!(wait_page(&service, 2).page_index, 1);
     // Fechar uma aba não mata a outra nem o serviço.
     service.unregister_owner(1);
-    service.request(2, fixture.0.clone(), 0, 0.5, 0);
+    service.request(2, fixture.0.clone(), 0, 0.5, 1.0, 0);
     assert_eq!(wait_page(&service, 2).page_index, 0);
     assert!(service.worker_alive());
     service.shutdown();
@@ -303,13 +304,13 @@ fn responses_are_routed_only_to_the_owning_tab() {
 fn reload_document_reopens_a_changed_file() {
     let fixture = PdfFixture::two_page();
     let service = service_with_owner(1);
-    service.request(1, fixture.0.clone(), 0, 0.5, 0);
+    service.request(1, fixture.0.clone(), 0, 0.5, 1.0, 0);
     assert_eq!(wait_page(&service, 1).page_count, 2);
     // Regenera o arquivo com 1 página e avisa o serviço.
     let replacement = PdfFixture::create(612.0, 792.0, &["Only page"]);
     fs::copy(&replacement.0, &fixture.0).expect("replace fixture");
     service.reload_document(&fixture.0);
-    service.request(1, fixture.0.clone(), 0, 0.5, 0);
+    service.request(1, fixture.0.clone(), 0, 0.5, 1.0, 0);
     assert_eq!(wait_page(&service, 1).page_count, 1);
     service.shutdown();
 }
@@ -318,7 +319,7 @@ fn reload_document_reopens_a_changed_file() {
 fn invalid_pdf_is_a_render_error_not_a_crash() {
     let fixture = PdfFixture::invalid();
     let service = service_with_owner(1);
-    let generation = service.request(1, fixture.0.clone(), 0, 1.0, 0);
+    let generation = service.request(1, fixture.0.clone(), 0, 1.0, 1.0, 0);
     match wait_event(&service, 1) {
         ServiceEvent::Render(RenderResult::Error(error)) => {
             assert_eq!(error.generation, generation);
@@ -373,7 +374,7 @@ fn visible_page_jumps_ahead_of_a_long_search() {
         poppler::FindFlags::empty(),
         0,
     );
-    service.request(1, path, 100, 1.0, 0);
+    service.request(1, path, 100, 1.0, 1.0, 0);
     loop {
         match wait_event(&service, 1) {
             ServiceEvent::Render(RenderResult::Page(page)) => {
@@ -407,7 +408,7 @@ fn cancelling_search_and_closing_owner_do_not_affect_others() {
     service.cancel_search(1);
     service.unregister_owner(1);
     let fixture = PdfFixture::two_page();
-    service.request(2, fixture.0.clone(), 1, 0.5, 0);
+    service.request(2, fixture.0.clone(), 1, 0.5, 1.0, 0);
     assert_eq!(wait_page(&service, 2).page_index, 1);
     assert!(service.try_recv(1).is_err(), "dono fechado não recebe");
     service.shutdown();
@@ -458,7 +459,7 @@ fn metadata_and_navigation_do_not_reparse_the_document() {
         let service = service_with_owner(5);
         let opens_before = service.opens_for_path(&path);
         service.open_and_validate(&path, None).expect("open");
-        service.request(5, path.clone(), 0, 0.5, 0);
+        service.request(5, path.clone(), 0, 0.5, 1.0, 0);
         let _ = wait_page(&service, 5);
         service.page_sizes(5, path.clone());
         loop {
@@ -505,7 +506,7 @@ fn document_cache_is_bounded_and_reopens_evicted() {
         service.opens_for_path(&a.0) >= 2,
         "documento despejado do cache reabriu"
     );
-    service.request(1, a.0.clone(), 0, 0.5, 0);
+    service.request(1, a.0.clone(), 0, 0.5, 1.0, 0);
     assert_eq!(wait_page(&service, 1).page_count, 2);
     service.shutdown();
 }
@@ -520,7 +521,7 @@ fn panic_in_a_job_does_not_kill_the_service() {
         .is_err());
     assert!(service.worker_alive(), "serviço sobrevive ao pânico");
     let fixture = PdfFixture::two_page();
-    service.request(1, fixture.0.clone(), 0, 0.5, 0);
+    service.request(1, fixture.0.clone(), 0, 0.5, 1.0, 0);
     assert_eq!(wait_page(&service, 1).page_index, 0);
     service.shutdown();
 }
@@ -600,7 +601,7 @@ fn bench_fase3_documento_grande() {
     let t = Instant::now();
     service.open_and_validate(&path, None).expect("open");
     let validate_ms = t.elapsed().as_secs_f64() * 1000.0;
-    service.request(1, path.clone(), 0, 1.0, 0);
+    service.request(1, path.clone(), 0, 1.0, 1.0, 0);
     let page = wait_page(&service, 1);
     println!(
         "BENCH abertura validacao={validate_ms:.1}ms total_ate_pagina1={:.1}ms paginas={} {}",
@@ -653,7 +654,7 @@ fn bench_fase3_documento_grande() {
     let mut lat = Vec::new();
     for i in 0..5 {
         let t = Instant::now();
-        service.request(1, path.clone(), 100 + i * 50, 1.0, 0);
+        service.request(1, path.clone(), 100 + i * 50, 1.0, 1.0, 0);
         let _ = wait_page(&service, 1);
         lat.push(t.elapsed().as_secs_f64() * 1000.0);
     }
@@ -678,7 +679,7 @@ fn bench_fase3_documento_grande() {
         if batch == 0 {
             thread::sleep(Duration::from_millis(30));
             let t_turn = Instant::now();
-            service.request(1, path.clone(), 200, 1.0, 0);
+            service.request(1, path.clone(), 200, 1.0, 1.0, 0);
             let _ = wait_page(&service, 1);
             turn_ms = t_turn.elapsed().as_secs_f64() * 1000.0;
         }
@@ -712,7 +713,7 @@ fn shutdown_of_one_handle_cancels_only_its_own_work() {
     );
     first.shutdown();
     assert!(first.try_recv(1).is_err());
-    second.request(1, path, 3, 0.5, 0);
+    second.request(1, path, 3, 0.5, 1.0, 0);
     assert_eq!(wait_page(&second, 1).page_index, 3);
     second.shutdown();
 }
@@ -725,7 +726,8 @@ fn prefetch_and_thumbnail_queues_are_bounded_per_owner() {
         &super::PrefetchRequest {
             owner: 4,
             path: path.clone(),
-            scale: 1.0,
+            zoom: 1.0,
+            device_scale: 1.0,
             generation: 1,
             rotation: 0,
             visible_companion: false,

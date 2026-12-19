@@ -2,23 +2,50 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use gtk4::cairo::{Format, ImageSurface};
 use gtk4::prelude::*;
 
 use crate::app::{CachedPageMetadata, ViewerController};
 use crate::engine::{RenderResult, RenderedPage};
-use crate::layout::{
-    continuous_content_height, continuous_content_height_for_sizes, continuous_visible_range,
-};
+use crate::layout::continuous_content_height;
+use crate::page_texture::CachedPage;
 use crate::viewer_state::apply_render_request;
 use crate::viewer_state::LayoutMode;
+
+/// Tamanho lógico (pixels de tela) da página atual no zoom de
+/// exibição: da tabela de tamanhos, dos pontos conhecidos ou da
+/// textura atual escalada (prévia de zoom). `None` sem documento.
+fn current_logical_size(controller: &ViewerController) -> Option<(i32, i32)> {
+    let display_scale = controller.display_scale();
+    let state = controller.state.borrow();
+    if let Some((width, height)) = state.page_sizes.get(state.page_index.max(0) as usize) {
+        let (width, height) = crate::layout::rotated_size(*width, *height, state.rotation);
+        return Some((
+            (width * display_scale).round().max(1.0) as i32,
+            (height * display_scale).round().max(1.0) as i32,
+        ));
+    }
+    if state.page_width_points > 0.0 && state.page_height_points > 0.0 {
+        return Some((
+            (state.page_width_points * display_scale).round().max(1.0) as i32,
+            (state.page_height_points * display_scale).round().max(1.0) as i32,
+        ));
+    }
+    drop(state);
+    controller.page_image.borrow().as_ref().map(|image| {
+        let ratio = display_scale / image.zoom().max(0.1);
+        (
+            (f64::from(image.logical_width()) * ratio).round().max(1.0) as i32,
+            (f64::from(image.logical_height()) * ratio).round().max(1.0) as i32,
+        )
+    })
+}
 
 pub(crate) fn update_canvas_size(controller: &ViewerController) {
     let (layout_mode, page_count) = {
         let state = controller.state.borrow();
         (state.layout_mode, state.page_count)
     };
-    let Some(surface) = controller.surface.borrow().as_ref().cloned() else {
+    let Some((logical_width, logical_height)) = current_logical_size(controller) else {
         return;
     };
 
@@ -36,38 +63,25 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
     };
 
     let (content_width, content_height) = if layout_mode == LayoutMode::Continuous {
-        let (scale, rotation, sizes, fallback_height) = {
-            let state = controller.state.borrow();
-            (
-                state.scale,
-                state.rotation,
-                state.page_sizes.clone(),
-                state.page_height_points,
-            )
-        };
-        let height = if sizes.is_empty() {
-            continuous_content_height(surface.height(), page_count)
+        // Geometria em cache (alturas por página, M1): a altura do
+        // canvas não é recalculada a cada quadro/rolagem.
+        let height = if page_count > 0 {
+            controller
+                .continuous_geometry(controller.display_scale())
+                .content_height()
         } else {
-            // Per-page heights: a short page must not push the next one
-            // down, and the last page must stay reachable (M1).
-            continuous_content_height_for_sizes(
-                &sizes,
-                fallback_height,
-                page_count,
-                scale,
-                rotation,
-            )
+            continuous_content_height(logical_height, page_count)
         };
-        (surface.width().saturating_add(96), height)
+        (logical_width.saturating_add(96), height)
     } else if layout_mode == LayoutMode::TwoPage && displayed_pages > 1 {
         (
-            surface.width().saturating_mul(2).saturating_add(64),
-            surface.height().saturating_add(32),
+            logical_width.saturating_mul(2).saturating_add(64),
+            logical_height.saturating_add(32),
         )
     } else {
         (
-            surface.width().saturating_add(32),
-            surface.height().saturating_add(32),
+            logical_width.saturating_add(32),
+            logical_height.saturating_add(32),
         )
     };
     if controller.area.content_width() != content_width {
@@ -88,39 +102,6 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
     }
 }
 
-/// The cache-key scale for a page: the scale the engine will actually use
-/// after its memory-budget reduction (B57). The page size comes from the
-/// background sizes table, or from the current page's known dimensions when
-/// the table is not ready yet. Without the page size the requested scale is
-/// used and the first render corrects the key on insert.
-pub(crate) fn effective_scale_for_page(
-    controller: &ViewerController,
-    page_index: i32,
-    scale: f64,
-    rotation: i32,
-) -> f64 {
-    let state = controller.state.borrow();
-    let dims = state
-        .page_sizes
-        .get(page_index.max(0) as usize)
-        .copied()
-        .map(|(width, height)| crate::layout::rotated_size(width, height, rotation))
-        .or_else(|| {
-            if page_index == state.page_index
-                && state.page_width_points > 0.0
-                && state.page_height_points > 0.0
-            {
-                Some((state.page_width_points, state.page_height_points))
-            } else {
-                None
-            }
-        });
-    match dims {
-        Some((width, height)) => crate::engine::effective_render_scale(scale, width, height),
-        None => scale,
-    }
-}
-
 /// Requests a page that is on screen next to the current one
 /// (two-page or the continuous visible range) through the
 /// poppler's priority companion queue. Cached pages are skipped
@@ -132,8 +113,14 @@ pub(crate) fn request_companion_render(
     scale: f64,
     rotation: i32,
 ) {
-    let effective = effective_scale_for_page(controller, page_index, scale, rotation);
-    let key = crate::viewer_state::RenderKey::new(path.clone(), page_index, effective, rotation);
+    let device_scale = controller.device_scale();
+    let key = crate::viewer_state::RenderKey::with_device(
+        path.clone(),
+        page_index,
+        scale,
+        rotation,
+        device_scale,
+    );
     if controller.cache.borrow().contains(&key) {
         return;
     }
@@ -142,7 +129,8 @@ pub(crate) fn request_companion_render(
         &crate::poppler_service::PrefetchRequest {
             owner: controller.id,
             path,
-            scale: effective,
+            zoom: scale,
+            device_scale,
             generation,
             rotation,
             visible_companion: true,
@@ -156,7 +144,7 @@ pub(crate) fn request_companion_render(
 /// (not just the centred one) as a visible companion, so no page on
 /// screen stays white at low zoom. No-op in other modes.
 pub(crate) fn request_visible_continuous_pages(controller: &ViewerController) {
-    let (path, page_index, page_count, scale, rotation, fallback_height, sizes) = {
+    let (path, page_index, page_count, scale, rotation) = {
         let state = controller.state.borrow();
         if state.layout_mode != LayoutMode::Continuous {
             return;
@@ -167,8 +155,6 @@ pub(crate) fn request_visible_continuous_pages(controller: &ViewerController) {
             state.page_count,
             state.scale,
             state.rotation,
-            state.page_height_points,
-            state.page_sizes.clone(),
         )
     };
     let Some(path) = path else {
@@ -178,15 +164,9 @@ pub(crate) fn request_visible_continuous_pages(controller: &ViewerController) {
         return;
     }
     let adjustment = controller.scrolled.vadjustment();
-    let Some((first, last)) = continuous_visible_range(
-        adjustment.value(),
-        adjustment.page_size(),
-        &sizes,
-        fallback_height,
-        page_count,
-        scale,
-        rotation,
-    ) else {
+    let geometry = controller.continuous_geometry(scale);
+    let Some((first, last)) = geometry.visible_range(adjustment.value(), adjustment.page_size())
+    else {
         return;
     };
     for visible in first..=last {
@@ -293,11 +273,19 @@ pub(crate) fn request_render(
         }
     }
 
-    // B57: look the page up under the scale the engine will actually use.
-    // A render stored under a budget-reduced scale would otherwise never
-    // be found again and would be re-rendered on every visit.
-    let scale = effective_scale_for_page(controller, page_index, scale, rotation);
-    let key = crate::viewer_state::RenderKey::new(path.clone(), page_index, scale, rotation);
+    // Chave da textura: zoom + resolução do monitor. Render que o
+    // teto de memória reduziu continua guardado sob o zoom pedido
+    // (B57), então a próxima visita encontra em vez de re-renderizar.
+    // O zoom assentado substitui a prévia do gesto da roda.
+    controller.preview_scale.set(None);
+    let device_scale = controller.device_scale();
+    let key = crate::viewer_state::RenderKey::with_device(
+        path.clone(),
+        page_index,
+        scale,
+        rotation,
+        device_scale,
+    );
     controller
         .zoom_button
         .set_label(&format!("{:.0}%", key.scale() * 100.0));
@@ -313,13 +301,12 @@ pub(crate) fn request_render(
             state.request_started = None;
             state.request_timeout_notified = false;
         }
-        *controller.surface.borrow_mut() = Some(cached);
+        *controller.page_image.borrow_mut() = Some(cached);
         if let Some(meta) = controller.page_metadata.borrow().get(&key).cloned() {
             let mut state = controller.state.borrow_mut();
             state.page_count = meta.page_count;
             state.page_width_points = meta.page_width_points;
             state.page_height_points = meta.page_height_points;
-            // Scale may have been reduced by the engine to fit the memory budget.
             state.scale = key.scale();
             drop(state);
             controller
@@ -372,10 +359,19 @@ pub(crate) fn request_render(
         return;
     }
 
-    let generation =
-        controller
-            .poppler
-            .request(controller.id, path.clone(), page_index, scale, rotation);
+    let generation = controller.poppler.request(
+        controller.id,
+        path.clone(),
+        page_index,
+        scale,
+        device_scale,
+        rotation,
+    );
+    // Prévia imediata: a textura atual (ou a melhor do cache) já
+    // aparece escalada no zoom novo enquanto o render não chega —
+    // sem piscar, sem pular, e a rolagem continua suave nela.
+    update_canvas_size(controller);
+    controller.area.queue_draw();
     {
         let mut state = controller.state.borrow_mut();
         state.generation = generation;
@@ -434,7 +430,7 @@ fn schedule_render_timeout_notice(controller: &ViewerController, generation: u64
     });
 }
 
-pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
+pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage) {
     // Owner routing already delivered this page to the tab that asked.
     // Within the tab: a result for a document that was closed/replaced
     // is dropped, but a result whose generation merely moved on (the
@@ -453,20 +449,15 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
     if !is_current_document {
         return;
     }
-    let key = crate::viewer_state::RenderKey::new(
+    let key = crate::viewer_state::RenderKey::with_device(
         page.path.clone(),
         page.page_index,
-        page.scale,
+        page.zoom,
         page.rotation,
+        page.device_scale,
     );
-    let page_surface = match ImageSurface::create_for_data(
-        page.pixels,
-        Format::ARgb32,
-        page.width,
-        page.height,
-        page.stride,
-    ) {
-        Ok(surface) => surface,
+    let page_image = match CachedPage::from_rendered(&mut page) {
+        Ok(image) => image,
         Err(error) => {
             controller.set_render_spinner(false);
             controller.show_error_dialog(
@@ -476,11 +467,11 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
             return;
         }
     };
-    let bytes = (page.stride as usize).saturating_mul(page.height as usize);
+    let bytes = page_image.bytes();
     controller
         .cache
         .borrow_mut()
-        .insert(key.clone(), page_surface.clone(), bytes);
+        .insert(key.clone(), page_image.clone(), bytes);
     controller.page_metadata.borrow_mut().insert(
         key,
         CachedPageMetadata {
@@ -493,10 +484,10 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
     // Present only when this is the page on screen at the current
     // scale/rotation. Anything else just landed in the cache; redraw
     // if it is a visible companion/continuous neighbour.
-    // An explicit render may come back at a budget-reduced scale;
-    // a prefetch at an older, smaller zoom must not shrink the view.
-    let scale_matches = (current_scale * 1000.0).round() == (page.scale * 1000.0).round()
-        || (!page.prefetch && page.scale < current_scale);
+    // O zoom pedido volta na resposta: render reduzido pelo teto
+    // de memória ainda é a página deste zoom; pré-busca de zoom
+    // velho não encolhe a vista (fica só no cache).
+    let scale_matches = (current_scale * 1000.0).round() == (page.zoom * 1000.0).round();
     if !is_current_page || current_rotation != page.rotation || !scale_matches {
         // O usuário já saiu da página da ocorrência pendente: o
         // retângulo não pode ser aplicado depois, em outra página.
@@ -528,7 +519,7 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
         .take()
         .map(|started| started.elapsed());
     controller.state.borrow_mut().request_timeout_notified = false;
-    *controller.surface.borrow_mut() = Some(page_surface);
+    *controller.page_image.borrow_mut() = Some(page_image);
 
     let pending_scroll = {
         let mut state = controller.state.borrow_mut();
@@ -536,8 +527,7 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
         state.page_index = page.page_index;
         state.page_width_points = page.page_width_points;
         state.page_height_points = page.page_height_points;
-        // Present the effective zoom when the engine reduces a raster to its memory budget.
-        state.scale = page.scale;
+        state.scale = page.zoom;
         state.rotation = page.rotation;
         // Só consome o pendente se ele for desta página.
         match state.pending_search_rect {
@@ -671,9 +661,15 @@ pub(crate) fn schedule_prefetch(
     generation: u64,
     rotation: i32,
 ) {
+    let device_scale = controller.device_scale();
     let has_candidates = !prefetch_candidates(page_index, page_count, |candidate| {
-        let effective = effective_scale_for_page(controller, candidate, scale, rotation);
-        let key = crate::viewer_state::RenderKey::new(path.clone(), candidate, effective, rotation);
+        let key = crate::viewer_state::RenderKey::with_device(
+            path.clone(),
+            candidate,
+            scale,
+            rotation,
+            device_scale,
+        );
         controller.cache.borrow().contains(&key)
     })
     .is_empty();
@@ -706,34 +702,30 @@ pub(crate) fn schedule_prefetch(
                 && (state.scale * 1000.0).round() == (scale * 1000.0).round()
         };
         if still_current {
+            let device_scale = controller.device_scale();
             let pages = prefetch_candidates(page_index, page_count, |candidate| {
-                let effective = effective_scale_for_page(&controller, candidate, scale, rotation);
-                let key = crate::viewer_state::RenderKey::new(
+                let key = crate::viewer_state::RenderKey::with_device(
                     path.clone(),
                     candidate,
-                    effective,
+                    scale,
                     rotation,
+                    device_scale,
                 );
                 controller.cache.borrow().contains(&key)
             });
             if !pages.is_empty() {
-                // Effective scale per page can differ under the memory
-                // budget; queue each at its own effective scale.
-                for candidate in pages {
-                    let effective =
-                        effective_scale_for_page(&controller, candidate, scale, rotation);
-                    controller.poppler.prefetch(
-                        &crate::poppler_service::PrefetchRequest {
-                            owner: controller.id,
-                            path: path.clone(),
-                            scale: effective,
-                            generation,
-                            rotation,
-                            visible_companion: false,
-                        },
-                        &[candidate],
-                    );
-                }
+                controller.poppler.prefetch(
+                    &crate::poppler_service::PrefetchRequest {
+                        owner: controller.id,
+                        path: path.clone(),
+                        zoom: scale,
+                        device_scale,
+                        generation,
+                        rotation,
+                        visible_companion: false,
+                    },
+                    &pages,
+                );
                 controller.ensure_drain_scheduled();
             }
         }
@@ -757,24 +749,8 @@ fn return_focus_to_canvas(controller: &ViewerController) {
 /// continuous mode, or back to the top for the other modes.
 fn position_scroll_for_layout(controller: &ViewerController, mode: LayoutMode, page_index: i32) {
     let value = if mode == LayoutMode::Continuous {
-        let (scale, rotation, page_count, fallback_height, sizes) = {
-            let state = controller.state.borrow();
-            (
-                state.scale,
-                state.rotation,
-                state.page_count,
-                state.page_height_points,
-                state.page_sizes.clone(),
-            )
-        };
-        crate::layout::continuous_page_top_for_sizes(
-            page_index,
-            &sizes,
-            fallback_height,
-            page_count,
-            scale,
-            rotation,
-        )
+        let scale = controller.state.borrow().scale;
+        controller.continuous_geometry(scale).page_top(page_index)
     } else {
         0.0
     };
@@ -973,30 +949,19 @@ fn handle_page_sizes(controller: &ViewerController, path: PathBuf, sizes: Vec<(f
     if page_count != 0 && page_count as usize != sizes.len() {
         return;
     }
-    controller.state.borrow_mut().page_sizes = sizes;
+    {
+        let mut state = controller.state.borrow_mut();
+        state.page_sizes = sizes;
+        state.page_sizes_generation += 1;
+    }
     update_canvas_size(controller);
     controller.area.queue_draw();
     if controller.state.borrow().layout_mode == LayoutMode::Continuous {
         let adjustment = controller.scrolled.vadjustment();
-        let (page_count, scale, rotation, fallback, sizes) = {
-            let state = controller.state.borrow();
-            (
-                state.page_count,
-                state.scale,
-                state.rotation,
-                state.page_height_points,
-                state.page_sizes.clone(),
-            )
-        };
-        let target = crate::layout::continuous_page_at_offset_for_sizes(
-            adjustment.value(),
-            adjustment.page_size(),
-            &sizes,
-            fallback,
-            page_count,
-            scale,
-            rotation,
-        );
+        let scale = controller.state.borrow().scale;
+        let target = controller
+            .continuous_geometry(scale)
+            .page_at_offset(adjustment.value(), adjustment.page_size());
         sync_current_page_from_scroll(controller, target);
     }
 }

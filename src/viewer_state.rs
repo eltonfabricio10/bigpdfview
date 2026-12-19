@@ -77,12 +77,17 @@ impl LayoutMode {
     }
 }
 
+/// Chave de uma página no cache de texturas: documento, página,
+/// zoom (escala lógica), rotação e resolução do monitor em que foi
+/// renderizada. A mesma página em outro monitor (escala diferente)
+/// é outra textura — reusar a de resolução menor borraria.
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct RenderKey {
     pub path: PathBuf,
     pub page_index: i32,
     pub scale_milli: u32,
     pub rotation: i32,
+    pub device_scale_milli: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -93,16 +98,31 @@ pub struct SearchOccurrence {
 
 impl RenderKey {
     pub fn new(path: PathBuf, page_index: i32, scale: f64, rotation: i32) -> Self {
+        Self::with_device(path, page_index, scale, rotation, 1.0)
+    }
+
+    pub fn with_device(
+        path: PathBuf,
+        page_index: i32,
+        scale: f64,
+        rotation: i32,
+        device_scale: f64,
+    ) -> Self {
         Self {
             path,
             page_index,
             scale_milli: (scale * 1000.0).round() as u32,
             rotation: normalize_rotation(rotation),
+            device_scale_milli: (device_scale.max(0.1) * 1000.0).round() as u32,
         }
     }
 
     pub fn scale(&self) -> f64 {
         f64::from(self.scale_milli) / 1000.0
+    }
+
+    pub fn device_scale(&self) -> f64 {
+        f64::from(self.device_scale_milli) / 1000.0
     }
 }
 
@@ -140,6 +160,9 @@ pub struct ViewerState {
     /// them for per-page geometry instead of assuming a uniform height.
     /// Empty until the background load finishes.
     pub page_sizes: Vec<(f64, f64)>,
+    /// Sobe a cada troca da tabela de tamanhos: é parte da chave da
+    /// geometria do contínuo em cache (`page_geometry`).
+    pub page_sizes_generation: u64,
     /// (mtime nanoseconds, file size) of the open file when the cache was
     /// last validated. A mismatch means the file changed on disk and every
     /// cached render must be discarded.

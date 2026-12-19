@@ -1,0 +1,315 @@
+//! Pintura da página por textura: monta o `snapshot` do widget
+//! com `append_texture` (placa de vídeo compõe; rolar não repinta
+//! a página), sombra/borda/destaque de busca como retângulos por
+//! cima da textura, sem overdraw de fundo branco sob página opaca.
+//!
+//! Página companheira (duas páginas) e modo contínuo usam o mesmo
+//! caminho. Sem a textura exata do zoom atual, a melhor já
+//! renderizada da mesma página entra escalada como prévia — é o
+//! que mantém o zoom sem piscar nem pular enquanto o render novo
+//! não chega pelo serviço.
+
+use std::path::Path;
+
+use gtk4::gdk;
+use gtk4::graphene;
+use gtk4::prelude::*;
+use gtk4::Snapshot;
+
+use crate::app::ViewerController;
+use crate::layout::{cairo_search_highlight_rects, rotated_size, snap_pixel};
+use crate::page_texture::{preview_key, render_scale_for, CachedPage};
+use crate::viewer_state::{LayoutMode, RenderKey};
+
+fn rect(x: f64, y: f64, width: f64, height: f64) -> graphene::Rect {
+    graphene::Rect::new(x as f32, y as f32, width as f32, height as f32)
+}
+
+fn fill(snapshot: &Snapshot, color: gdk::RGBA, x: f64, y: f64, width: f64, height: f64) {
+    if width > 0.0 && height > 0.0 {
+        snapshot.append_color(&color, &rect(x, y, width, height));
+    }
+}
+
+/// Borda fina da página: quatro retângulos, sem Cairo.
+fn border(snapshot: &Snapshot, x: f64, y: f64, width: f64, height: f64) {
+    let color = gdk::RGBA::new(0.0, 0.0, 0.0, 0.20);
+    fill(snapshot, color, x, y, width, 1.0);
+    fill(snapshot, color, x, y + height - 1.0, width, 1.0);
+    fill(snapshot, color, x, y, 1.0, height);
+    fill(snapshot, color, x + width - 1.0, y, 1.0, height);
+}
+
+fn highlights(
+    snapshot: &Snapshot,
+    controller: &ViewerController,
+    page_index: i32,
+    x: f64,
+    y: f64,
+    display_scale: f64,
+) {
+    let (rects, page_height_points) = {
+        let state = controller.state.borrow();
+        if state.search_highlights.is_empty() {
+            return;
+        }
+        let highlight_page = state
+            .search_results
+            .get(state.search_global_index)
+            .map(|entry| entry.page_index);
+        if highlight_page != Some(page_index) {
+            return;
+        }
+        let height = state
+            .page_sizes
+            .get(page_index.max(0) as usize)
+            .map(|(_, height)| *height)
+            .unwrap_or(state.page_height_points);
+        (state.search_highlights.clone(), height)
+    };
+    let color = gdk::RGBA::new(1.0, 0.9, 0.1, 0.45);
+    for (left, top, right, bottom) in
+        cairo_search_highlight_rects(page_height_points, display_scale, &rects)
+    {
+        fill(
+            snapshot,
+            color,
+            x + left,
+            y + top,
+            right - left,
+            bottom - top,
+        );
+    }
+}
+
+/// Textura exata do zoom de exibição, ou a melhor prévia da mesma
+/// página já no cache (escalada na tela). Peek: pintar não renova
+/// recência nem conta como uso a cada quadro.
+fn page_image(
+    controller: &ViewerController,
+    path: &Path,
+    page_index: i32,
+    display_scale: f64,
+    rotation: i32,
+) -> Option<CachedPage> {
+    let device_scale = controller.device_scale();
+    let key = RenderKey::with_device(
+        path.to_path_buf(),
+        page_index,
+        display_scale,
+        rotation,
+        device_scale,
+    );
+    let cache = controller.cache.borrow();
+    if let Some(image) = cache.peek(&key) {
+        return Some(image.clone());
+    }
+    let target = render_scale_for(display_scale, device_scale);
+    let preview = preview_key(cache.keys(), path, page_index, rotation, target)?;
+    cache.peek(&preview).cloned()
+}
+
+/// Desenha uma página no retângulo de destino: textura (exata ou
+/// prévia escalada), placeholder branco só sem textura nenhuma.
+fn draw_page(
+    snapshot: &Snapshot,
+    controller: &ViewerController,
+    path: &Path,
+    page_index: i32,
+    dest: (f64, f64, f64, f64),
+    shadow: bool,
+) -> bool {
+    let display_scale = controller.display_scale();
+    let rotation = controller.state.borrow().rotation;
+    let (x, y, width, height) = dest;
+    if shadow {
+        fill(
+            snapshot,
+            gdk::RGBA::new(0.0, 0.0, 0.0, 0.12),
+            x + 4.0,
+            y + 6.0,
+            width,
+            height,
+        );
+    }
+    let image = page_image(controller, path, page_index, display_scale, rotation);
+    match &image {
+        Some(image) => image.append_to(snapshot, &rect(x, y, width, height)),
+        None => fill(
+            snapshot,
+            gdk::RGBA::new(1.0, 1.0, 1.0, 1.0),
+            x,
+            y,
+            width,
+            height,
+        ),
+    }
+    border(snapshot, x, y, width, height);
+    highlights(snapshot, controller, page_index, x, y, display_scale);
+    image.is_some()
+}
+
+fn placeholder_text(snapshot: &Snapshot, width: i32, height: i32, text: &str) {
+    let bounds = rect(0.0, 0.0, f64::from(width), f64::from(height));
+    let context = snapshot.append_cairo(&bounds);
+    context.set_source_rgb(0.78, 0.79, 0.80);
+    context.select_font_face(
+        "Sans",
+        gtk4::cairo::FontSlant::Normal,
+        gtk4::cairo::FontWeight::Normal,
+    );
+    context.set_font_size(16.0);
+    context.move_to(24.0, 40.0);
+    let _ = context.show_text(text);
+}
+
+/// Tamanho lógico de destino de uma página neste zoom: da tabela
+/// de tamanhos, ou da textura atual escalada, ou estimativa.
+fn logical_size(
+    controller: &ViewerController,
+    page_index: i32,
+    display_scale: f64,
+    rotation: i32,
+) -> (f64, f64) {
+    let state = controller.state.borrow();
+    if let Some((width, height)) = state.page_sizes.get(page_index.max(0) as usize) {
+        let (width, height) = rotated_size(*width, *height, rotation);
+        return (
+            snap_pixel((width * display_scale).max(1.0)),
+            snap_pixel((height * display_scale).max(1.0)),
+        );
+    }
+    if state.page_width_points > 0.0 && state.page_height_points > 0.0 {
+        return (
+            snap_pixel((state.page_width_points * display_scale).max(1.0)),
+            snap_pixel((state.page_height_points * display_scale).max(1.0)),
+        );
+    }
+    drop(state);
+    match controller.page_image.borrow().as_ref() {
+        Some(image) => {
+            let ratio = display_scale / image.zoom().max(0.1);
+            (
+                snap_pixel((f64::from(image.logical_width()) * ratio).max(1.0)),
+                snap_pixel((f64::from(image.logical_height()) * ratio).max(1.0)),
+            )
+        }
+        None => (612.0, 792.0),
+    }
+}
+
+fn paint_continuous(
+    snapshot: &Snapshot,
+    controller: &ViewerController,
+    width: i32,
+    height: i32,
+    path: &Path,
+    display_scale: f64,
+) {
+    let page_count = controller.state.borrow().page_count.max(0);
+    if page_count <= 0 {
+        placeholder_text(snapshot, width, height, "Carregando documento…");
+        return;
+    }
+    // Geometria em cache: nenhum recálculo por quadro.
+    let geometry = controller.continuous_geometry(display_scale);
+    let adjustment = controller.scrolled.vadjustment();
+    let Some((first, last)) = geometry.visible_range(adjustment.value(), adjustment.page_size())
+    else {
+        return;
+    };
+    let start = (first - 1).clamp(0, page_count - 1);
+    let end = (last + 1).clamp(0, page_count - 1);
+    for page_index in start..=end {
+        let dest = geometry.page_rect(page_index, width);
+        draw_page(snapshot, controller, path, page_index, dest, true);
+    }
+}
+
+fn paint_single_or_two(
+    snapshot: &Snapshot,
+    controller: &ViewerController,
+    width: i32,
+    height: i32,
+    path: &Path,
+    display_scale: f64,
+) {
+    let (layout_mode, pages) = {
+        let state = controller.state.borrow();
+        let pages = match state.layout_mode {
+            LayoutMode::TwoPage => state.two_page_layout_pages(),
+            _ => vec![state.page_index],
+        };
+        (state.layout_mode, pages)
+    };
+    if pages.is_empty() {
+        placeholder_text(snapshot, width, height, "Carregando documento…");
+        return;
+    }
+    let rotation = controller.state.borrow().rotation;
+    let sizes: Vec<(f64, f64)> = pages
+        .iter()
+        .map(|page| logical_size(controller, *page, display_scale, rotation))
+        .collect();
+    let gutter = if layout_mode == LayoutMode::TwoPage && pages.len() > 1 {
+        24.0
+    } else {
+        0.0
+    };
+    let total_width: f64 =
+        sizes.iter().map(|(width, _)| *width).sum::<f64>() + gutter * (pages.len() - 1) as f64;
+    let mut x = snap_pixel((f64::from(width) - total_width) / 2.0);
+    let mut any_image = false;
+    for (page_index, (page_width, page_height)) in pages.iter().zip(sizes) {
+        let y = snap_pixel((f64::from(height) - page_height) / 2.0);
+        any_image |= draw_page(
+            snapshot,
+            controller,
+            path,
+            *page_index,
+            (x, y, page_width, page_height),
+            false,
+        );
+        x += page_width + gutter;
+    }
+    if !any_image {
+        placeholder_text(snapshot, width, height, "Carregando documento…");
+    }
+}
+
+/// Pintura completa do widget da página.
+pub(crate) fn paint(controller: &ViewerController, snapshot: &Snapshot, width: i32, height: i32) {
+    let (path, layout_mode) = {
+        let state = controller.state.borrow();
+        (state.path.clone(), state.layout_mode)
+    };
+    let background = if path.is_some() {
+        gdk::RGBA::new(0.50, 0.50, 0.50, 1.0)
+    } else {
+        gdk::RGBA::new(0.16, 0.17, 0.18, 1.0)
+    };
+    fill(
+        snapshot,
+        background,
+        0.0,
+        0.0,
+        f64::from(width),
+        f64::from(height),
+    );
+    let Some(path) = path else {
+        placeholder_text(
+            snapshot,
+            width,
+            height,
+            "Abra um PDF para começar a leitura",
+        );
+        return;
+    };
+    let display_scale = controller.display_scale();
+    match layout_mode {
+        LayoutMode::Continuous => {
+            paint_continuous(snapshot, controller, width, height, &path, display_scale)
+        }
+        _ => paint_single_or_two(snapshot, controller, width, height, &path, display_scale),
+    }
+}

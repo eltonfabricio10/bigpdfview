@@ -6,6 +6,9 @@ use crate::keyboard::KeyAction;
 use crate::navigation::{
     change_zoom, fit_page, fit_width, handle_key_action, navigate_to, rotate_page,
 };
+use crate::page_geometry::{ContinuousGeometry, GeometryKey};
+use crate::page_texture::CachedPage;
+use crate::page_view::PageView;
 use crate::poppler_service::{PopplerService, ServiceEvent};
 use crate::print_flow::PrintExpectation;
 use crate::printing::{needs_raster, ManualPassKind, PrintOptions, PrintService};
@@ -24,7 +27,6 @@ use crate::window::DocumentControllerParams;
 use adw::prelude::*;
 use gtk::gio;
 use gtk4 as gtk;
-use gtk4::cairo::ImageSurface;
 use libadwaita as adw;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -49,6 +51,8 @@ pub(crate) const CACHE_LIMIT_BYTES: usize = 128 * 1024 * 1024;
 type StateChangeHook = Rc<dyn Fn() + 'static>;
 type ShortcutSettingsHook = Rc<dyn Fn(&HashMap<String, String>) + 'static>;
 type PendingView = (Instant, PathBuf, i32, f64, i32, String, String);
+/// Geometria do contínuo guardada com a chave do layout dela.
+type GeometryCacheEntry = (GeometryKey, Rc<ContinuousGeometry>);
 
 /// Monotonic controller ids, stable for the controller's lifetime (B30).
 /// The sidebar and the menus used to key "seen" controllers by the
@@ -118,10 +122,14 @@ pub(crate) struct ViewerController {
     pub(crate) poppler: Arc<PopplerService>,
     pub(crate) printer: Rc<PrintService>,
     pub(crate) state: Rc<RefCell<ViewerState>>,
-    pub(crate) cache: Rc<RefCell<LruCache<RenderKey, ImageSurface>>>,
+    /// Texturas das páginas já renderizadas (orçamento global de
+    /// memória em `cache.rs`; fechar a aba libera tudo).
+    pub(crate) cache: Rc<RefCell<LruCache<RenderKey, CachedPage>>>,
     pub(crate) page_metadata: Rc<RefCell<HashMap<RenderKey, CachedPageMetadata>>>,
-    pub(crate) surface: Rc<RefCell<Option<ImageSurface>>>,
-    pub(crate) area: gtk::DrawingArea,
+    /// Textura da página atual, mesmo fora do cache (prévia de zoom
+    /// e página ainda carregando a escala nova).
+    pub(crate) page_image: Rc<RefCell<Option<CachedPage>>>,
+    pub(crate) area: PageView,
     pub(crate) scrolled: gtk::ScrolledWindow,
     pub(crate) previous_button: gtk::Button,
     pub(crate) page_spin: gtk::SpinButton,
@@ -209,6 +217,15 @@ pub(crate) struct ViewerController {
     /// Coalesced wheel zoom: target scale accumulated during the
     /// gesture, rendered once when the wheel pauses.
     pub(crate) zoom_pending_target: Rc<RefCell<Option<f64>>>,
+    /// Zoom da prévia durante o gesto da roda: a textura atual é
+    /// escalada na tela neste zoom enquanto o render novo não é
+    /// pedido (gesto assentado) nem chega.
+    pub(crate) preview_scale: Rc<Cell<Option<f64>>>,
+    /// Resolução do monitor (`scale_factor` do widget), atualizada
+    /// ao realizar e ao mudar de monitor.
+    pub(crate) device_scale: Rc<Cell<f64>>,
+    /// Geometria do contínuo em cache, por chave de layout.
+    pub(crate) geometry: Rc<RefCell<Option<GeometryCacheEntry>>>,
     pub(crate) zoom_generation: Arc<AtomicU64>,
     /// Trabalhos de impressão enviados e ainda sem resultado, na
     /// ordem do envio: é assim que o resultado da frente do manual
@@ -231,6 +248,11 @@ impl ViewerController {
         self.prefetch_scheduled.set(false);
         // Fechar a aba cancela os pedidos dela no serviço sem afetar
         // as outras abas.
+        // Fechar a aba libera as texturas dela (devolve o
+        // orçamento global para as outras abas).
+        self.cache.borrow_mut().clear();
+        *self.page_image.borrow_mut() = None;
+        *self.geometry.borrow_mut() = None;
         self.poppler.unregister_owner(self.id);
         self.printer.unregister_owner(self.id);
         crate::ui_dispatch::unregister(self.dispatch_token.replace(0));
@@ -297,6 +319,13 @@ impl ViewerController {
         *self.zoom_pending_target.borrow_mut() = Some(target);
         self.zoom_button
             .set_label(&format!("{:.0}%", target * 100.0));
+        // Prévia na hora: a textura atual escala na tela neste
+        // zoom (canvas e pintura seguem o zoom de exibição); o
+        // render novo só é pedido quando a roda assenta, e troca
+        // sem piscar porque o retângulo de destino é o mesmo.
+        self.preview_scale.set(Some(target));
+        crate::rendering::update_canvas_size(self);
+        self.area.queue_draw();
         let generation = self
             .zoom_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -308,7 +337,11 @@ impl ViewerController {
                 return gtk::glib::ControlFlow::Break;
             }
             if let Some(controller) = weak.upgrade() {
-                if let Some(target) = controller.zoom_pending_target.borrow_mut().take() {
+                // Sem segurar o empréstimo durante o set_zoom: ele
+                // mexe no canvas/rolagem na hora e pode cancelar o
+                // zoom pendente de volta (pânico de RefCell).
+                let target = controller.zoom_pending_target.borrow_mut().take();
+                if let Some(target) = target {
                     controller.set_zoom(target);
                 }
             }
@@ -320,6 +353,65 @@ impl ViewerController {
         self.zoom_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         *self.zoom_pending_target.borrow_mut() = None;
+        if self.preview_scale.replace(None).is_some() {
+            crate::rendering::update_canvas_size(self);
+            self.area.queue_draw();
+        }
+    }
+
+    /// Resolução do monitor para renderizar a textura, quantizada
+    /// (1,0 no monitor comum; ver `page_texture`).
+    pub(crate) fn device_scale(&self) -> f64 {
+        crate::page_texture::quantize_device_scale(self.device_scale.get())
+    }
+
+    /// Zoom que a tela mostra agora: o da prévia durante o gesto
+    /// da roda, senão o zoom assentado do estado.
+    pub(crate) fn display_scale(&self) -> f64 {
+        self.preview_scale
+            .get()
+            .unwrap_or_else(|| self.state.borrow().scale)
+    }
+
+    /// Geometria do contínuo neste zoom, do cache quando o layout
+    /// não mudou (rolagem e pintura não recalculam por quadro).
+    pub(crate) fn continuous_geometry(&self, scale: f64) -> Rc<ContinuousGeometry> {
+        let key = {
+            let state = self.state.borrow();
+            GeometryKey::new(
+                state.page_sizes_generation,
+                state.page_count,
+                scale,
+                state.rotation,
+                state.page_width_points,
+                state.page_height_points,
+            )
+        };
+        if let Some((cached_key, geometry)) = self.geometry.borrow().as_ref() {
+            if *cached_key == key {
+                return Rc::clone(geometry);
+            }
+        }
+        let (sizes, fallback_width, fallback_height, page_count, rotation) = {
+            let state = self.state.borrow();
+            (
+                state.page_sizes.clone(),
+                state.page_width_points,
+                state.page_height_points,
+                state.page_count,
+                state.rotation,
+            )
+        };
+        let geometry = Rc::new(ContinuousGeometry::build(
+            &sizes,
+            fallback_width,
+            fallback_height,
+            page_count,
+            scale,
+            rotation,
+        ));
+        *self.geometry.borrow_mut() = Some((key, Rc::clone(&geometry)));
+        geometry
     }
 
     /// The first page of a freshly opened document was presented (or
@@ -459,6 +551,7 @@ impl ViewerController {
         state.page_width_points = 0.0;
         state.page_height_points = 0.0;
         state.page_sizes.clear();
+        state.page_sizes_generation += 1;
         state.cache_fingerprint = None;
         state.search_query.clear();
         state.search_results.clear();
@@ -478,7 +571,8 @@ impl ViewerController {
         // surface so a reopened file cannot show stale pages (B16).
         self.cache.borrow_mut().clear();
         self.page_metadata.borrow_mut().clear();
-        *self.surface.borrow_mut() = None;
+        *self.page_image.borrow_mut() = None;
+        *self.geometry.borrow_mut() = None;
         self.set_render_spinner(false);
         self.toolbar_host.set_sensitive(false);
         self.sticky_status_page.set(None);
@@ -733,7 +827,11 @@ impl ViewerController {
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.prefetch_scheduled.set(false);
         // A fresh document means fresh geometry and a fresh cache identity.
-        self.state.borrow_mut().page_sizes.clear();
+        {
+            let mut state = self.state.borrow_mut();
+            state.page_sizes.clear();
+            state.page_sizes_generation += 1;
+        }
         self.state.borrow_mut().cache_fingerprint = None;
         self.state.borrow_mut().request_timeout_notified = false;
         // Serviço compartilhado, respostas roteadas a esta aba.
@@ -1119,21 +1217,12 @@ impl ViewerController {
         // deslocamento dentro da página. Sem o topo, a rolagem ia
         // para perto do início do documento (página 1 em branco no
         // canvas, indicador e miniatura na página da ocorrência).
-        let page_top = {
-            let state = self.state.borrow();
-            if state.layout_mode == crate::viewer_state::LayoutMode::Continuous {
-                crate::layout::continuous_page_top_for_sizes(
-                    page_index,
-                    &state.page_sizes,
-                    page_height_points,
-                    state.page_count,
-                    scale,
-                    state.rotation,
-                )
+        let page_top =
+            if self.state.borrow().layout_mode == crate::viewer_state::LayoutMode::Continuous {
+                self.continuous_geometry(scale).page_top(page_index)
             } else {
                 0.0
-            }
-        };
+            };
         let target = search_scroll_target(rect, page_height_points, scale, page_top);
         let adjustment = self.scrolled.vadjustment();
         let lower = adjustment.lower();

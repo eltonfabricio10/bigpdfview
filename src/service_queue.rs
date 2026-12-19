@@ -57,7 +57,10 @@ pub enum ServiceEvent {
 pub struct PrefetchRequest {
     pub owner: u64,
     pub path: PathBuf,
-    pub scale: f64,
+    /// Zoom lógico e resolução do monitor (a escala renderizada é
+    /// o produto, como no pedido da página principal).
+    pub zoom: f64,
+    pub device_scale: f64,
     pub generation: u64,
     pub rotation: i32,
     /// Na tela agora (companheira) ou vizinha ±2 (pré-busca).

@@ -5,7 +5,6 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gtk4 as gtk;
-use gtk4::cairo::ImageSurface;
 use gtk4::prelude::*;
 use libadwaita as adw;
 
@@ -16,10 +15,7 @@ use crate::document_actions::{
 };
 use crate::document_tabs::DocumentTabManager;
 use crate::keyboard::KeyAction;
-use crate::layout::{
-    cairo_search_highlight_rects, continuous_page_at_offset_for_sizes, continuous_page_tops,
-    rotated_size, snap_pixel, CONTINUOUS_SIDE_MARGIN,
-};
+use crate::page_view::PageView;
 use crate::printing::PrintService;
 use crate::session::{
     last_directory_for_home_path, last_window_geometry_for_home_path,
@@ -1116,7 +1112,10 @@ pub(crate) fn create_document_controller(
     toolbar.append(&layout_toggle);
     toolbar.append(&rotate_left);
     toolbar.append(&rotate_right);
-    let drawing_area = gtk::DrawingArea::new();
+    // Widget da página por textura (snapshot/append_texture):
+    // rolar e dar zoom compõem a textura pronta na placa de
+    // vídeo, sem repintar a página com Cairo a cada quadro.
+    let drawing_area = PageView::new();
     drawing_area.set_content_width(640);
     drawing_area.set_content_height(820);
     drawing_area.set_hexpand(true);
@@ -1125,8 +1124,6 @@ pub(crate) fn create_document_controller(
     // key controller attached to this area, so it must be able to take
     // keyboard focus — otherwise no shortcut ever fires.
     drawing_area.set_focusable(true);
-    let current_surface = Rc::new(RefCell::new(None::<ImageSurface>));
-    let draw_surface = Rc::clone(&current_surface);
     // O canvas é gigante (no contínuo, o documento inteiro) e
     // focável para os atalhos: com o "revelar widget focado" padrão
     // do viewport, trocar de aba fazia o GTK animar a rolagem até o
@@ -1171,7 +1168,7 @@ pub(crate) fn create_document_controller(
         })),
         cache: Rc::new(RefCell::new(LruCache::new(crate::app::CACHE_LIMIT_BYTES))),
         page_metadata: Rc::new(RefCell::new(HashMap::new())),
-        surface: current_surface,
+        page_image: Rc::new(RefCell::new(None)),
         area: drawing_area.clone(),
         scrolled,
         previous_button: previous_button.clone(),
@@ -1219,6 +1216,9 @@ pub(crate) fn create_document_controller(
         prefetch_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
         prefetch_scheduled: Rc::new(Cell::new(false)),
         zoom_pending_target: Rc::new(RefCell::new(None)),
+        preview_scale: Rc::new(Cell::new(None)),
+        device_scale: Rc::new(Cell::new(1.0)),
+        geometry: Rc::new(RefCell::new(None)),
         zoom_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
         print_expectations: Rc::new(RefCell::new(std::collections::VecDeque::new())),
     });
@@ -1275,309 +1275,44 @@ pub(crate) fn create_document_controller(
     }
 
     let draw_controller = Rc::downgrade(&controller);
-    drawing_area.set_draw_func(move |_, context, width, height| {
-        let Some(draw_controller) = draw_controller.upgrade() else {
+    drawing_area.set_paint_fn(Rc::new(move |snapshot, width, height| {
+        if let Some(controller) = draw_controller.upgrade() {
+            crate::page_paint::paint(&controller, snapshot, width, height);
+        }
+    }));
+
+    // Resolução do monitor: a textura é renderizada nela
+    // (zoom × scale_factor) para não borrar; mudar de monitor
+    // pede a página de novo na resolução nova, com a textura
+    // atual de prévia enquanto o render não chega.
+    let scale_controller = Rc::downgrade(&controller);
+    drawing_area.connect_scale_factor_notify(move |area| {
+        let Some(controller) = scale_controller.upgrade() else {
             return;
         };
-        let has_document = draw_controller.state.borrow().path.is_some();
-        if has_document {
-            context.set_source_rgb(0.50, 0.50, 0.50);
-        } else {
-            context.set_source_rgb(0.16, 0.17, 0.18);
-        }
-        let _ = context.paint();
-
-        let state = draw_controller.state.borrow();
-        let layout_mode = state.layout_mode;
-
-        if layout_mode == LayoutMode::Continuous {
-            let Some(path) = state.path.clone() else {
-                drop(state);
-                context.set_source_rgb(0.78, 0.79, 0.80);
-                context.select_font_face(
-                    "Sans",
-                    gtk4::cairo::FontSlant::Normal,
-                    gtk4::cairo::FontWeight::Normal,
-                );
-                context.set_font_size(16.0);
-                context.move_to(24.0, 40.0);
-                let _ = context.show_text("Abra um PDF para começar a leitura");
-                return;
-            };
-            let page_count = state.page_count.max(0);
-            let scale = state.scale;
-            let rotation = state.rotation;
-            let current_page = state.page_index;
-            let highlights = state.search_highlights.clone();
-            // Os destaques pertencem à página da ocorrência
-            // selecionada, não necessariamente à página derivada da
-            // rolagem: no contínuo as duas podem diferir (ocorrência
-            // perto do fim da página, centro do viewport já na
-            // seguinte) e o destaque tem que continuar visível.
-            let highlight_page = state
-                .search_results
-                .get(state.search_global_index)
-                .map(|entry| entry.page_index);
-            let page_height_points = state.page_height_points.max(1.0);
-            let page_sizes = state.page_sizes.clone();
-            let fallback_surface = draw_surface.borrow().as_ref().cloned();
-            let estimated_width = if state.page_width_points > 0.0 {
-                (state.page_width_points * scale).max(1.0)
-            } else {
-                fallback_surface
-                    .as_ref()
-                    .map(|surface| f64::from(surface.width()))
-                    .unwrap_or(612.0)
-            };
-            let estimated_height = if state.page_height_points > 0.0 {
-                (state.page_height_points * scale).max(1.0)
-            } else {
-                fallback_surface
-                    .as_ref()
-                    .map(|surface| f64::from(surface.height()))
-                    .unwrap_or(792.0)
-            };
-            let adjustment = draw_controller.scrolled.vadjustment();
-            let view_top = adjustment.value();
-            let view_bottom = view_top + adjustment.page_size();
-            drop(state);
-
-            if page_count > 0 {
-                let side_margin = CONTINUOUS_SIDE_MARGIN;
-                // Per-page geometry (M1): each page's top and size come from
-                // the sizes table when available; uniform estimates are the
-                // fallback while the table loads, so a short page no longer
-                // pushes the next one down and the last page stays reachable.
-                let tops = continuous_page_tops(
-                    &page_sizes,
-                    page_height_points,
-                    page_count,
-                    scale,
-                    rotation,
-                );
-                let page_dimensions = |page_index: i32| -> (f64, f64) {
-                    if let Some((width_points, height_points)) =
-                        page_sizes.get(page_index.max(0) as usize)
-                    {
-                        let (rotated_width, rotated_height) =
-                            rotated_size(*width_points, *height_points, rotation);
-                        (
-                            (rotated_width * scale).max(1.0),
-                            (rotated_height * scale).max(1.0),
-                        )
-                    } else {
-                        (estimated_width, estimated_height)
-                    }
-                };
-                let first_page = tops
-                    .iter()
-                    .enumerate()
-                    .find(|(index, top)| **top + page_dimensions(*index as i32).1 >= view_top)
-                    .map(|(index, _)| index as i32)
-                    .unwrap_or(0);
-                let last_page = tops
-                    .iter()
-                    .enumerate()
-                    .rev()
-                    .find(|(_, top)| **top <= view_bottom)
-                    .map(|(index, _)| index as i32)
-                    .unwrap_or(page_count - 1);
-                let start_page = (first_page - 1).clamp(0, page_count - 1);
-                let end_page = (last_page + 1).clamp(0, page_count - 1);
-
-                for page_index in start_page..=end_page {
-                    // Whole-pixel origins: fractional origins make
-                    // Cairo resample (and blur) the whole page raster
-                    // on every paint.
-                    let y = snap_pixel(tops[page_index as usize]);
-                    let (page_width, page_height) = page_dimensions(page_index);
-                    let page_width = snap_pixel(page_width);
-                    let page_height = snap_pixel(page_height);
-                    let x = snap_pixel(((f64::from(width) - page_width) / 2.0).max(side_margin));
-                    context.set_source_rgba(0.0, 0.0, 0.0, 0.12);
-                    context.rectangle(x + 4.0, y + 6.0, page_width, page_height);
-                    let _ = context.fill();
-
-                    let key_scale = crate::rendering::effective_scale_for_page(
-                        &draw_controller,
-                        page_index,
-                        scale,
-                        rotation,
-                    );
-                    let key = crate::viewer_state::RenderKey::new(
-                        path.clone(),
-                        page_index,
-                        key_scale,
-                        rotation,
-                    );
-                    // Peek: drawing must not renew cache recency or
-                    // count as a cache hit every frame.
-                    let page_surface =
-                        draw_controller
-                            .cache
-                            .borrow()
-                            .peek(&key)
-                            .cloned()
-                            .or_else(|| {
-                                if page_index == current_page {
-                                    fallback_surface.clone()
-                                } else {
-                                    None
-                                }
-                            });
-                    if let Some(surface) = page_surface {
-                        let surface_width = f64::from(surface.width());
-                        let surface_height = f64::from(surface.height());
-                        let draw_x = snap_pixel(x + ((page_width - surface_width) / 2.0).max(0.0));
-                        let draw_y =
-                            snap_pixel(y + ((page_height - surface_height) / 2.0).max(0.0));
-                        context.save().ok();
-                        context.rectangle(x, y, page_width, page_height);
-                        context.clip();
-                        if context.set_source_surface(&surface, draw_x, draw_y).is_ok() {
-                            let _ = context.paint();
-                        }
-                        context.restore().ok();
-                    } else {
-                        // White page placeholder only when there is no
-                        // opaque raster to paint over it (overdraw).
-                        context.set_source_rgb(1.0, 1.0, 1.0);
-                        context.rectangle(x, y, page_width, page_height);
-                        let _ = context.fill();
-                    }
-                    context.set_source_rgba(0.0, 0.0, 0.0, 0.20);
-                    context.set_line_width(1.0);
-                    context.rectangle(x + 0.5, y + 0.5, page_width - 1.0, page_height - 1.0);
-                    let _ = context.stroke();
-
-                    if !highlights.is_empty() && Some(page_index) == highlight_page {
-                        context.set_source_rgba(1.0, 0.9, 0.1, 0.45);
-                        // Altura da página do destaque (documentos com
-                        // páginas de tamanhos diferentes).
-                        let highlight_height = page_sizes
-                            .get(page_index.max(0) as usize)
-                            .map(|(_, height)| *height)
-                            .unwrap_or(page_height_points);
-                        let highlight_rects =
-                            cairo_search_highlight_rects(highlight_height, scale, &highlights);
-                        for (left, top, right, bottom) in highlight_rects {
-                            context.rectangle(x + left, y + top, right - left, bottom - top);
-                            let _ = context.fill();
-                        }
-                    }
-                }
-            }
-
+        let factor = f64::from(area.scale_factor().max(1));
+        if (controller.device_scale.get() - factor).abs() < f64::EPSILON {
             return;
         }
-
-        let mut page_surfaces = Vec::new();
-        if let Some(path) = state.path.clone() {
-            let pages: Vec<i32> = match layout_mode {
-                LayoutMode::TwoPage => state.two_page_layout_pages(),
-                _ => vec![state.page_index],
-            };
-            for page_index in pages {
-                // B52: O(1) lookup by key em vez de clonar todo o cache
-                // e escaneá-lo em cada quadro. A chave usa a escala efetiva
-                // que o mecanismo realmente renderizou (B57).
-                let key_scale = crate::rendering::effective_scale_for_page(
-                    &draw_controller,
-                    page_index,
-                    state.scale,
-                    state.rotation,
-                );
-                let key = crate::viewer_state::RenderKey::new(
-                    path.clone(),
-                    page_index,
-                    key_scale,
-                    state.rotation,
-                );
-                if let Some(surface) = draw_controller.cache.borrow().peek(&key).cloned() {
-                    page_surfaces.push((page_index, surface));
-                }
-            }
-        }
-        drop(state);
-
-        if page_surfaces.is_empty() {
-            if let Some(surface) = draw_surface.borrow().as_ref() {
-                page_surfaces.push((0, surface.clone()));
-            }
-        }
-
-        if !page_surfaces.is_empty() {
-            let total_pages = page_surfaces.len();
-
-            for (index, (page_index, surface)) in page_surfaces.into_iter().enumerate() {
-                let width_for_surface = f64::from(surface.width());
-                let height_for_surface = f64::from(surface.height());
-                let x = if layout_mode == LayoutMode::TwoPage && total_pages > 1 {
-                    let gutter = 24.0;
-                    let total_width = width_for_surface * 2.0 + gutter;
-                    let left_margin = (f64::from(width) - total_width) / 2.0;
-                    if index == 0 {
-                        left_margin
-                    } else {
-                        left_margin + width_for_surface + gutter
-                    }
-                } else {
-                    (f64::from(width) - width_for_surface) / 2.0
-                };
-                let y = (f64::from(height) - height_for_surface) / 2.0;
-                // Whole-pixel origin (no fractional resampling) and
-                // no white fill under the opaque page raster.
-                let x = snap_pixel(x);
-                let y = snap_pixel(y);
-                context.save().ok();
-                context.rectangle(x, y, width_for_surface, height_for_surface);
-                context.clip();
-                if context.set_source_surface(&surface, x, y).is_ok() {
-                    let _ = context.paint();
-                }
-                context.restore().ok();
-                context.set_source_rgba(0.0, 0.0, 0.0, 0.20);
-                context.set_line_width(1.0);
-                context.rectangle(
-                    x + 0.5,
-                    y + 0.5,
-                    width_for_surface - 1.0,
-                    height_for_surface - 1.0,
-                );
-                let _ = context.stroke();
-
-                let state = draw_controller.state.borrow();
-                if !state.search_highlights.is_empty() && page_index == state.page_index {
-                    context.set_source_rgba(1.0, 0.9, 0.1, 0.45);
-                    let page_height = state.page_height_points.max(1.0);
-                    let highlights = cairo_search_highlight_rects(
-                        page_height,
-                        state.scale,
-                        &state.search_highlights,
-                    );
-                    for (left, top, right, bottom) in highlights {
-                        context.rectangle(x + left, y + top, right - left, bottom - top);
-                        let _ = context.fill();
-                    }
-                }
-            }
+        controller.device_scale.set(factor);
+        let (path, page_index, scale, rotation) = {
+            let state = controller.state.borrow();
+            (
+                state.path.clone(),
+                state.page_index,
+                state.scale,
+                state.rotation,
+            )
+        };
+        if let Some(path) = path {
+            controller.request_render(path, page_index, scale, rotation);
         } else {
-            let has_document = draw_controller.state.borrow().path.is_some();
-            context.set_source_rgb(0.78, 0.79, 0.80);
-            context.select_font_face(
-                "Sans",
-                gtk4::cairo::FontSlant::Normal,
-                gtk4::cairo::FontWeight::Normal,
-            );
-            context.set_font_size(16.0);
-            context.move_to(24.0, 40.0);
-            if has_document {
-                let _ = context.show_text("Carregando documento…");
-            } else {
-                let _ = context.show_text("Abra um PDF para começar a leitura");
-            }
+            controller.area.queue_draw();
         }
     });
+    controller
+        .device_scale
+        .set(f64::from(drawing_area.scale_factor().max(1)));
 
     let key_controller = gtk::EventControllerKey::new();
     let input_controller = key_controller.clone();
@@ -1618,31 +1353,21 @@ pub(crate) fn create_document_controller(
                 return;
             }
             let target_page = {
-                let state = controller.state.borrow();
-                if state.layout_mode != LayoutMode::Continuous
-                    || state.page_count <= 0
-                    || (state.page_height_points <= 0.0 && state.page_sizes.is_empty())
-                {
-                    return;
-                }
-                let fallback_height_points = controller
-                    .surface
-                    .borrow()
-                    .as_ref()
-                    .map(|surface| f64::from(surface.height()) / state.scale.max(0.1))
-                    .unwrap_or(state.page_height_points);
-                // Per-page offsets (M1): with heterogeneous pages the
-                // uniform stride picks the wrong page and can never
-                // reach the last one. Borrowed, not cloned per event.
-                continuous_page_at_offset_for_sizes(
-                    adjustment.value(),
-                    adjustment.page_size(),
-                    &state.page_sizes,
-                    fallback_height_points,
-                    state.page_count,
-                    state.scale,
-                    state.rotation,
-                )
+                let scale = {
+                    let state = controller.state.borrow();
+                    if state.layout_mode != LayoutMode::Continuous
+                        || state.page_count <= 0
+                        || (state.page_height_points <= 0.0 && state.page_sizes.is_empty())
+                    {
+                        return;
+                    }
+                    state.scale
+                };
+                // Geometria em cache: derivar a página da rolagem
+                // não recalcula os topos de todas as páginas.
+                controller
+                    .continuous_geometry(scale)
+                    .page_at_offset(adjustment.value(), adjustment.page_size())
             };
             // Derive the current page from the scroll position. This
             // must never reposition the scroll (the old code called

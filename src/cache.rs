@@ -138,6 +138,12 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
         self.entries.contains_key(key)
     }
 
+    /// Chaves presentes, sem tocar recência: a prévia de zoom
+    /// procura a melhor página já renderizada entre elas.
+    pub fn keys(&self) -> impl Iterator<Item = &K> {
+        self.entries.keys()
+    }
+
     pub fn insert(&mut self, key: K, value: V, bytes: usize) {
         if bytes > self.byte_limit {
             self.rejected = self.rejected.saturating_add(1);

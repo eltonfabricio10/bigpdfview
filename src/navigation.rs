@@ -3,10 +3,7 @@ use gtk4::prelude::*;
 
 use crate::app::ViewerController;
 use crate::keyboard::KeyAction;
-use crate::layout::{
-    continuous_page_top_for_sizes, CONTINUOUS_BOTTOM_MARGIN, CONTINUOUS_SIDE_MARGIN,
-    CONTINUOUS_TOP_MARGIN,
-};
+use crate::layout::{CONTINUOUS_BOTTOM_MARGIN, CONTINUOUS_SIDE_MARGIN, CONTINUOUS_TOP_MARGIN};
 use crate::viewer_state::{apply_render_request, sanitize_scale, LayoutMode, ZoomMode};
 
 fn zoom_step_from_settings() -> f64 {
@@ -78,26 +75,13 @@ fn continuous_scroll_target(
     page_index: i32,
     scale: f64,
 ) -> Option<f64> {
-    let (rotation, page_count, fallback_height, sizes) = {
+    {
         let state = controller.state.borrow();
         if state.page_height_points <= 0.0 && state.page_sizes.is_empty() {
             return None;
         }
-        (
-            state.rotation,
-            state.page_count,
-            state.page_height_points,
-            state.page_sizes.clone(),
-        )
-    };
-    Some(continuous_page_top_for_sizes(
-        page_index,
-        &sizes,
-        fallback_height,
-        page_count,
-        scale,
-        rotation,
-    ))
+    }
+    Some(controller.continuous_geometry(scale).page_top(page_index))
 }
 
 pub(crate) fn navigate_to(controller: &ViewerController, page_index: i32) {
