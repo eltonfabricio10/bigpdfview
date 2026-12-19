@@ -112,6 +112,53 @@ pub fn page_needs_ocr(text_chars: usize, image_coverage: f64) -> bool {
     (image_coverage >= 0.40 && text_chars < 160) || (image_coverage >= 0.75 && text_chars < 400)
 }
 
+/// O arquivo inteiro é praticamente sem texto copiável?
+/// Amostra de páginas (caracteres não-espaço por página, com teto):
+/// página com texto de verdade tem centenas; cabeçalho digital de
+/// escaneado tem dezenas. Só oferece OCR quando quase nenhuma
+/// página amostrada tem texto — documento digital ou misto com
+/// texto copiável não ganha banner página a página.
+pub fn document_is_scanned(sample_chars: &[usize]) -> bool {
+    if sample_chars.is_empty() {
+        return false;
+    }
+    let copyable = sample_chars.iter().filter(|chars| **chars >= 160).count();
+    // Menos de 1 em cada 5 páginas com texto: escaneado (capa e
+    // sumário digitais não salvam o corpo escaneado).
+    copyable * 5 < sample_chars.len()
+}
+
+/// Amostra o texto do documento inteiro (até 12 páginas espalhadas)
+/// para decidir a oferta de OCR pelo arquivo, não pela página.
+pub(crate) fn document_text_survey(document: &Document) -> bool {
+    let page_count = document.n_pages();
+    if page_count <= 0 {
+        return false;
+    }
+    let samples = page_count.min(12);
+    let mut chars = Vec::with_capacity(samples as usize);
+    for index in 0..samples {
+        // Espalha pela obra inteira, incluindo primeira e última.
+        let page_index = if samples == 1 {
+            0
+        } else {
+            index * (page_count - 1) / (samples - 1)
+        };
+        let count = document
+            .page(page_index)
+            .and_then(|page| page.text())
+            .map(|text| {
+                text.chars()
+                    .filter(|c| !c.is_whitespace())
+                    .take(401)
+                    .count()
+            })
+            .unwrap_or(0);
+        chars.push(count);
+    }
+    document_is_scanned(&chars)
+}
+
 /// Fração da página coberta por imagens: soma das áreas das
 /// imagens (escaneado em tiras soma as tiras), presa a 1. Áreas
 /// são (x1, y1, x2, y2) em pontos, em qualquer convenção de
@@ -382,7 +429,24 @@ pub(crate) fn render_page_image(
 
 #[cfg(test)]
 mod tests {
-    use super::{external_uri_allowed, image_coverage, page_needs_ocr, text_is_meaningful};
+    use super::{
+        document_is_scanned, external_uri_allowed, image_coverage, page_needs_ocr,
+        text_is_meaningful,
+    };
+
+    #[test]
+    fn ocr_offer_follows_the_whole_document_not_the_page() {
+        // Escaneado: nada ou só cabeçalho digital.
+        assert!(document_is_scanned(&[0, 0, 0, 0]));
+        assert!(document_is_scanned(&[13, 13, 13, 13, 13]));
+        // Digital: texto de verdade nas páginas.
+        assert!(!document_is_scanned(&[900, 1200, 800, 1500]));
+        // Misto com texto copiável: sem banner página a página.
+        assert!(!document_is_scanned(&[900, 900, 0, 0, 900]));
+        // Capa/sumário digitais, corpo escaneado: oferece.
+        assert!(document_is_scanned(&[900, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+        assert!(!document_is_scanned(&[]));
+    }
 
     #[test]
     fn external_uri_only_allows_web_and_mail() {

@@ -74,6 +74,24 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
                 crate::page_interaction::select_all(&controller);
             }
         }
+        KeyAction::CloseTab => {
+            if let Some(manager) = controller.tab_manager.upgrade() {
+                manager.borrow().close_tab_of_controller(controller);
+            }
+        }
+        KeyAction::NextTab => {
+            if let Some(manager) = controller.tab_manager.upgrade() {
+                manager.borrow().switch_tab(1);
+            }
+        }
+        KeyAction::PreviousTab => {
+            if let Some(manager) = controller.tab_manager.upgrade() {
+                manager.borrow().switch_tab(-1);
+            }
+        }
+        KeyAction::NextMatch => controller.search_next_match(),
+        KeyAction::PreviousMatch => controller.search_previous_match(),
+        KeyAction::ZoomActual => set_zoom(controller, 1.0),
     }
 }
 

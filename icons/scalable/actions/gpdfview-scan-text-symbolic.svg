@@ -2,17 +2,17 @@
 <!-- Icon drawn for gpdfview in the Tabler outline style (MIT-style
      geometry), strokes flattened to fills for GTK symbolic
      recoloring. No official Tabler SVG was available offline. -->
-<svg height="16px" width="16px" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-    <g fill="#2e3436">
-        <path fill-rule="evenodd" d="M3,3 h6 v2 h-6 Z"/>
-        <path fill-rule="evenodd" d="M3,3 h2 v6 h-2 Z"/>
-        <path fill-rule="evenodd" d="M15,3 h6 v2 h-6 Z"/>
-        <path fill-rule="evenodd" d="M19,3 h2 v6 h-2 Z"/>
-        <path fill-rule="evenodd" d="M3,19 h6 v2 h-6 Z"/>
-        <path fill-rule="evenodd" d="M3,15 h2 v6 h-2 Z"/>
-        <path fill-rule="evenodd" d="M15,19 h6 v2 h-6 Z"/>
-        <path fill-rule="evenodd" d="M19,15 h2 v6 h-2 Z"/>
-        <path fill-rule="evenodd" d="M7,9 h10 v2 h-10 Z"/>
-        <path fill-rule="evenodd" d="M7,13 h7 v2 h-7 Z"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
+  <defs/>
+  <path fill="#2e3436" d="M3,3 L9,3 L9,5 L3,5 Z"/>
+  <path fill="#2e3436" d="M3,3 L5,3 L5,9 L3,9 Z"/>
+  <path fill="#2e3436" d="M15,3 L21,3 L21,5 L15,5 Z"/>
+  <path fill="#2e3436" d="M19,3 L21,3 L21,9 L19,9 Z"/>
+  <path fill="#2e3436" d="M3,19 L9,19 L9,21 L3,21 Z"/>
+  <path fill="#2e3436" d="M3,15 L5,15 L5,21 L3,21 Z"/>
+  <path fill="#2e3436" d="M15,19 L21,19 L21,21 L15,21 Z"/>
+  <path fill="#2e3436" d="M19,15 L21,15 L21,21 L19,21 Z"/>
+  <path fill="#2e3436" d="M7,9 L17,9 L17,11 L7,11 Z"/>
+  <path fill="#2e3436" d="M7,13 L14,13 L14,15 L7,15 Z"/>
 </svg>
+

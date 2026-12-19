@@ -82,6 +82,43 @@ fn point_on_page(
     Some(canvas_to_page_point(canvas, dest, page_size, rotation))
 }
 
+/// Página e ponto do arrasto, mesmo fora da página inicial:
+/// dentro de uma página visível é ela; no vão entre páginas ou
+/// além das visíveis, a página mais perto com o ponto preso à
+/// borda — é o que deixa a seleção cruzar páginas no contínuo.
+fn drag_target(controller: &ViewerController, canvas: (f64, f64)) -> Option<(i32, (f64, f64))> {
+    if let Some(hit) = page_at_canvas(controller, canvas) {
+        return Some(hit);
+    }
+    let mut best: Option<(f64, i32, (f64, f64))> = None;
+    for page_index in visible_pages(controller) {
+        let Some(dest) = crate::page_paint::page_dest_rect(
+            controller,
+            page_index,
+            controller.area.width(),
+            controller.area.height(),
+        ) else {
+            continue;
+        };
+        let dx = (dest.0 - canvas.0)
+            .max(canvas.0 - (dest.0 + dest.2))
+            .max(0.0);
+        let dy = (dest.1 - canvas.1)
+            .max(canvas.1 - (dest.1 + dest.3))
+            .max(0.0);
+        let distance = dx * dx + dy * dy;
+        if best
+            .as_ref()
+            .is_none_or(|(best_distance, _, _)| distance < *best_distance)
+        {
+            if let Some(point) = point_on_page(controller, page_index, canvas) {
+                best = Some((distance, page_index, point));
+            }
+        }
+    }
+    best.map(|(_, page_index, point)| (page_index, point))
+}
+
 /// Instala arrasto de seleção, clique em link e cursor/destaque
 /// de link no widget da página desta aba.
 pub(crate) fn install(controller: &Rc<ViewerController>) {
@@ -123,13 +160,13 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
         };
         let start = update_start.get();
         let canvas = (start.0 + offset_x, start.1 + offset_y);
-        if let Some(point) = point_on_page(&controller, page_index, canvas) {
+        let _ = page_index;
+        if let Some((end_page, point)) = drag_target(&controller, canvas) {
             if let Some(selection) = &mut controller.daily.borrow_mut().selection {
-                if selection.page_index == page_index {
-                    selection.end = point;
-                    selection.rects.clear();
-                    selection.text = None;
-                }
+                selection.end_page_index = end_page;
+                selection.end = point;
+                selection.page_rects.clear();
+                selection.text = None;
             }
             controller.area.queue_draw();
         }
@@ -154,9 +191,17 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
                     activate_link(&controller, target);
                 }
             }
-            (Some(_), Some(_)) => {
+            (Some(_), Some(selection)) => {
                 fetch_selected_text(&controller, false);
-                controller.show_status("Texto selecionado. Pressione Ctrl+C para copiar.");
+                if selection.spans_pages() {
+                    controller.show_status(&format!(
+                        "Texto selecionado das páginas {} a {}. Pressione Ctrl+C para copiar.",
+                        selection.page_index.min(selection.end_page_index) + 1,
+                        selection.page_index.max(selection.end_page_index) + 1,
+                    ));
+                } else {
+                    controller.show_status("Texto selecionado. Pressione Ctrl+C para copiar.");
+                }
             }
             _ => {
                 let _ = canvas;
@@ -261,7 +306,8 @@ fn confirm_external_link(controller: &Rc<ViewerController>, uri: String) {
         .build();
     dialog.add_response("cancel", "Cancelar");
     dialog.add_response("open", "Abrir endereço");
-    dialog.set_default_response(Some("open"));
+    // Enter distraído não abre o navegador: padrão é Cancelar.
+    dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
     let weak = Rc::downgrade(controller);
     dialog.connect_response(None, move |_, response| {
@@ -403,8 +449,9 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
         daily.selection = Some(TextSelection {
             page_index,
             start: (0.0, 0.0),
+            end_page_index: page_index,
             end: (width, height),
-            rects: Vec::new(),
+            page_rects: Vec::new(),
             text: None,
             whole_page: true,
         });
@@ -551,23 +598,31 @@ fn ocr_selection_part(
     controller: &ViewerController,
     path: &Path,
     selection: &TextSelection,
+    page_index: i32,
+    start: (f64, f64),
+    end: (f64, f64),
 ) -> Option<(String, Vec<crate::page_ops::PageRect>)> {
     let daily = controller.daily.borrow();
-    let ocr = daily.ocr_for(path, selection.page_index)?;
+    let ocr = daily.ocr_for(path, page_index)?;
     if ocr.is_empty() {
         return None;
     }
     let own_text_suffices = daily
-        .info_for(path, selection.page_index)
+        .info_for(path, page_index)
         .is_some_and(|info| info.has_text && !info.needs_ocr);
     if own_text_suffices {
         return None;
     }
-    if selection.whole_page {
+    if selection.whole_page && page_index == selection.page_index {
         let rects = ocr.words.iter().map(|word| word.rect).collect();
         return Some((ocr.text.clone(), rects));
     }
-    let rect = selection.rect();
+    let rect = (
+        start.0.min(end.0),
+        start.1.min(end.1),
+        (end.0 - start.0).abs(),
+        (end.1 - start.1).abs(),
+    );
     Some((ocr.text_in_rect(rect), ocr.word_rects_in_rect(rect)))
 }
 
@@ -583,10 +638,11 @@ fn put_on_clipboard(controller: &ViewerController, text: &str) {
     controller.show_toast("Texto copiado.");
 }
 
-/// Busca o texto da seleção pelo serviço; guarda texto/destaques
-/// e, se pedido, copia ao chegar. Havendo OCR da página, o texto
-/// próprio e o reconhecido são mesclados (página mista copia
-/// cabeçalho + corpo, sem duplicar o cabeçalho).
+/// Busca o texto da seleção pelo serviço, página a página em
+/// ordem do documento (seleção que cruza páginas copia o trecho
+/// inteiro); guarda texto/destaques e, se pedido, copia ao chegar.
+/// Havendo OCR numa página, o texto próprio e o reconhecido são
+/// mesclados nela (página mista copia cabeçalho + corpo).
 fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
     let (path, selection) = {
         let daily = controller.daily.borrow();
@@ -601,21 +657,60 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
         }
         return;
     }
-    let ocr_part = ocr_selection_part(controller, &path, &selection);
+    let segments =
+        selection.segments(|page| crate::page_paint::unrotated_page_size(controller, page));
+    let state = Rc::new(RefCell::new(FetchState {
+        path,
+        selection,
+        segments,
+        next: 0,
+        texts: Vec::new(),
+        page_rects: Vec::new(),
+        then_copy,
+    }));
+    fetch_next_segment(controller, state);
+}
+
+struct FetchState {
+    path: PathBuf,
+    selection: TextSelection,
+    segments: Vec<crate::selection::SelectionSegment>,
+    next: usize,
+    texts: Vec<String>,
+    page_rects: Vec<(i32, crate::page_ops::PageRect)>,
+    then_copy: bool,
+}
+
+fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<FetchState>>) {
+    let (path, selection, segment, then_copy) = {
+        let state = state_rc.borrow();
+        if state.next >= state.segments.len() {
+            drop(state);
+            finish_fetch(controller, &state_rc);
+            return;
+        }
+        (
+            state.path.clone(),
+            state.selection.clone(),
+            state.segments[state.next],
+            state.then_copy,
+        )
+    };
+    let (page_index, start, end) = segment;
+    let ocr_part = ocr_selection_part(controller, &path, &selection, page_index, start, end);
     let receiver_slot: crate::ui_dispatch::ReplyReceiver<SelectedText> =
         Rc::new(RefCell::new(None));
     let slot = receiver_slot.clone();
     let weak = Rc::downgrade(controller);
-    let request_path = path.clone();
-    let request_selection = selection.clone();
     let ocr_part = RefCell::new(ocr_part);
+    let state = state_rc.clone();
     let token = crate::ui_dispatch::register(Rc::new(move || {
         let result = slot.borrow().as_ref().map(|rx| rx.try_recv());
-        // Mescla o que o serviço devolveu com o OCR guardado e
-        // entrega; devolve se tratou a resposta.
-        let finish = |controller: &Rc<ViewerController>,
-                      own_text: &str,
-                      own_rects: Vec<crate::page_ops::PageRect>| {
+        // Mescla o segmento e segue para a próxima página; erro
+        // sem OCR para com aviso — nunca copia parcial em silêncio.
+        let advance = |controller: &Rc<ViewerController>,
+                       own_text: &str,
+                       own_rects: Vec<crate::page_ops::PageRect>| {
             let (text, rects) = match ocr_part.borrow_mut().take() {
                 Some((ocr_text, ocr_rects)) => {
                     let mut rects = own_rects;
@@ -624,33 +719,28 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
                 }
                 None => (own_text.to_string(), own_rects),
             };
-            if text.trim().is_empty() {
-                if then_copy {
-                    controller.show_toast(
-                        "Nenhum texto nesse trecho. Arraste sobre as palavras que quer copiar.",
-                    );
-                } else {
-                    controller.show_status(
-                        "Nenhum texto nesse trecho. Se a página é escaneada, use o reconhecimento de texto (OCR).",
-                    );
+            {
+                let mut state = state.borrow_mut();
+                if !text.trim().is_empty() {
+                    state.texts.push(text);
                 }
-                return;
+                state
+                    .page_rects
+                    .extend(rects.into_iter().map(|rect| (page_index, rect)));
+                state.next += 1;
             }
-            store_selection_text(controller, &request_path, &request_selection, text, rects);
-            if then_copy {
-                copy_selection(controller);
-            }
+            fetch_next_segment(controller, state.clone());
         };
         match result {
             Some(Ok(Ok(SelectedText::Text { text, rects }))) => {
                 if let Some(controller) = weak.upgrade() {
-                    finish(&controller, &text, rects);
+                    advance(&controller, &text, rects);
                 }
                 false
             }
             Some(Ok(Ok(SelectedText::Empty))) => {
                 if let Some(controller) = weak.upgrade() {
-                    finish(&controller, "", Vec::new());
+                    advance(&controller, "", Vec::new());
                 }
                 false
             }
@@ -662,10 +752,8 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
             }
             Some(Ok(Err(error))) => {
                 if let Some(controller) = weak.upgrade() {
-                    // Com OCR guardado, copiar o reconhecido ainda
-                    // serve; sem ele, o erro aparece, nunca calado.
                     if ocr_part.borrow().is_some() {
-                        finish(&controller, "", Vec::new());
+                        advance(&controller, "", Vec::new());
                     } else {
                         controller.show_toast(&format!("Não foi possível copiar o texto: {error}"));
                     }
@@ -675,7 +763,7 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                 if let Some(controller) = weak.upgrade() {
                     if ocr_part.borrow().is_some() {
-                        finish(&controller, "", Vec::new());
+                        advance(&controller, "", Vec::new());
                     } else if then_copy {
                         controller.show_toast(
                             "Não foi possível copiar o texto agora. Tente de novo em seguida.",
@@ -690,12 +778,41 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
     let rx = controller.poppler.selected_text(
         controller.id,
         path,
-        selection.page_index,
-        selection.start,
-        selection.end,
+        page_index,
+        start,
+        end,
         crate::ui_dispatch::wake_fn(token),
     );
     *receiver_slot.borrow_mut() = Some(rx);
+}
+
+fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState>>) {
+    let (path, selection, text, page_rects, then_copy) = {
+        let state = state.borrow();
+        (
+            state.path.clone(),
+            state.selection.clone(),
+            state.texts.join("\n"),
+            state.page_rects.clone(),
+            state.then_copy,
+        )
+    };
+    if text.trim().is_empty() {
+        if then_copy {
+            controller.show_toast(
+                "Nenhum texto nesse trecho. Arraste sobre as palavras que quer copiar.",
+            );
+        } else {
+            controller.show_status(
+                "Nenhum texto nesse trecho. Se a página é escaneada, use o reconhecimento de texto (OCR).",
+            );
+        }
+        return;
+    }
+    store_selection_text(controller, &path, &selection, text, page_rects);
+    if then_copy {
+        copy_selection(controller);
+    }
 }
 
 /// Guarda texto/destaques só se a seleção ainda for a mesma
@@ -705,7 +822,7 @@ fn store_selection_text(
     path: &PathBuf,
     requested: &TextSelection,
     text: String,
-    rects: Vec<crate::page_ops::PageRect>,
+    page_rects: Vec<(i32, crate::page_ops::PageRect)>,
 ) {
     let mut daily = controller.daily.borrow_mut();
     if daily.selection_path.as_ref() != Some(path) {
@@ -713,12 +830,13 @@ fn store_selection_text(
     }
     if let Some(selection) = &mut daily.selection {
         if selection.page_index == requested.page_index
+            && selection.end_page_index == requested.end_page_index
             && selection.start == requested.start
             && selection.end == requested.end
         {
             selection.text = Some(text);
-            if !rects.is_empty() {
-                selection.rects = rects;
+            if !page_rects.is_empty() {
+                selection.page_rects = page_rects;
             }
             drop(daily);
             controller.area.queue_draw();

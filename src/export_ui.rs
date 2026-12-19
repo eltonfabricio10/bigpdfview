@@ -81,6 +81,10 @@ fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
     row.append(&label("até"));
     row.append(&to_spin);
     root.append(&row);
+    let range_error = label("");
+    range_error.add_css_class("error");
+    range_error.set_visible(false);
+    root.append(&range_error);
     // Aviso de desproteção, preenchido em segundo plano pela
     // inspeção: extrair gera arquivo novo, sem a senha do original
     // — a pessoa tem de saber antes, não depois.
@@ -150,9 +154,25 @@ fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
     cancel.connect_clicked(move |_| dialog_cancel.close());
     let weak = Rc::downgrade(controller);
     let dialog_extract = dialog.clone();
+    let range_error_click = range_error.clone();
+    let from_spin_click = from_spin.clone();
+    let to_spin_click = to_spin.clone();
     extract.connect_clicked(move |_| {
-        let from = from_spin.value_as_int().max(1);
-        let to = to_spin.value_as_int().max(from);
+        let from_raw = from_spin_click.value_as_int().max(1);
+        let to_raw = to_spin_click.value_as_int().max(1);
+        let (from, to, swapped) = normalize_page_range(from_raw, to_raw);
+        if swapped {
+            // Intervalo invertido nunca vira uma página só em
+            // silêncio: troca os valores, avisa e espera conferir.
+            from_spin_click.set_value(f64::from(from));
+            to_spin_click.set_value(f64::from(to));
+            range_error_click.set_text(&format!(
+                "A página final era menor que a inicial. Troquei para da {from} até {to}; confira e clique de novo."
+            ));
+            range_error_click.set_visible(true);
+            return;
+        }
+        range_error_click.set_visible(false);
         let encrypted = document_encrypted.get();
         dialog_extract.close();
         if let Some(controller) = weak.upgrade() {
@@ -165,7 +185,19 @@ fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
             );
         }
     });
+    for spin in [&from_spin, &to_spin] {
+        crate::dialogs::activate_on_enter(spin, &extract);
+    }
     dialog.present();
+}
+
+/// Intervalo de páginas válido: devolve (início, fim, trocou?).
+fn normalize_page_range(from: i32, to: i32) -> (i32, i32, bool) {
+    if to < from {
+        (to, from, true)
+    } else {
+        (from, to, false)
+    }
 }
 
 fn choose_extract_destination(
@@ -390,6 +422,7 @@ fn show_page_image_dialog_allowed(controller: &Rc<ViewerController>) {
 
     let dialog_cancel = dialog.clone();
     cancel.connect_clicked(move |_| dialog_cancel.close());
+    dialog.set_default_widget(Some(&save));
     let weak = Rc::downgrade(controller);
     let dialog_save = dialog.clone();
     save.connect_clicked(move |_| {
@@ -641,7 +674,14 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::write_atomic;
+    use super::{normalize_page_range, write_atomic};
+
+    #[test]
+    fn inverted_extract_range_is_swapped_and_flagged() {
+        assert_eq!(normalize_page_range(5, 3), (3, 5, true));
+        assert_eq!(normalize_page_range(3, 5), (3, 5, false));
+        assert_eq!(normalize_page_range(4, 4), (4, 4, false));
+    }
 
     #[test]
     fn atomic_write_creates_and_replaces_without_leftovers() {

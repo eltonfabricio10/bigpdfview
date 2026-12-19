@@ -1005,6 +1005,7 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
         controller.search_previous_button.set_sensitive(false);
         controller.search_next_button.set_sensitive(false);
         controller.area.queue_draw();
+        controller.set_search_count_label("");
         controller.show_status("Digite uma palavra ou frase para buscar no PDF.");
         controller.notify_state_changed();
         return;
@@ -1031,6 +1032,7 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
     }
     controller.search_previous_button.set_sensitive(false);
     controller.search_next_button.set_sensitive(false);
+    controller.set_search_count_label("buscando…");
     controller.show_routine_status("Buscando no documento…");
     controller.area.queue_draw();
 
@@ -1112,6 +1114,7 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             controller.search_previous_button.set_sensitive(total > 0);
             controller.search_next_button.set_sensitive(total > 0);
             if total == 0 {
+                controller.set_search_count_label("0 de 0");
                 controller.show_status(&format!(
                     "Nenhuma ocorrência encontrada para \"{}\" neste documento.",
                     response.query,
@@ -1122,8 +1125,15 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             }
             controller.focus_global_search_result(0);
             if was_truncated {
+                let page = controller
+                    .state
+                    .borrow()
+                    .search_results
+                    .first()
+                    .map(|entry| entry.page_index + 1)
+                    .unwrap_or(1);
                 controller.show_status(&format!(
-                    "Ocorrência 1 de {total} (exibindo só os primeiros resultados). Refine a busca para reduzir ocorrências."
+                    "Ocorrência 1 de {total} (página {page}; exibindo só os primeiros resultados). Refine a busca para reduzir ocorrências."
                 ));
             }
         }
@@ -1137,6 +1147,7 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             controller.search_previous_button.set_sensitive(false);
             controller.search_next_button.set_sensitive(false);
             controller.area.queue_draw();
+            controller.set_search_count_label("");
             controller.show_status(&format!("A busca falhou: {error}"));
             controller.show_toast(&format!("A busca falhou: {error}"));
             controller.notify_state_changed();

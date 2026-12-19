@@ -32,10 +32,15 @@ pub struct DailyState {
     pub ocr: HashMap<(PathBuf, i32), OcrPage>,
     /// Ordem de chegada do OCR, para despejar o mais antigo.
     ocr_order: Vec<(PathBuf, i32)>,
-    /// Páginas em que a pessoa dispensou a oferta de OCR.
-    pub ocr_dismissed: HashSet<(PathBuf, i32)>,
-    /// Ordem das dispensas, para despejar a mais antiga.
-    ocr_dismissed_order: Vec<(PathBuf, i32)>,
+    /// Documentos em que a pessoa dispensou a oferta de OCR (ou
+    /// já aceitou): a oferta é uma por documento na sessão, não
+    /// uma por página.
+    pub ocr_dismissed: HashSet<PathBuf>,
+    /// Resultado da amostragem do arquivo inteiro: `true` quando
+    /// praticamente nada é copiável (escaneado de verdade).
+    pub ocr_survey: HashMap<PathBuf, bool>,
+    /// Amostragens em andamento, para não repetir o pedido.
+    pub ocr_survey_requested: HashSet<PathBuf>,
     /// Cancelamento do OCR em andamento, se houver.
     pub ocr_cancel: Option<Arc<AtomicBool>>,
     /// Página do OCR em andamento (o banner nomeia ela, não a
@@ -126,18 +131,10 @@ impl DailyState {
         }
     }
 
-    /// Dispensa a oferta de OCR numa página, com teto: rolar um
-    /// documento de 20 mil páginas dispensando não vira conjunto
-    /// sem limite.
-    pub fn dismiss_ocr(&mut self, path: PathBuf, page_index: i32) {
-        let key = (path, page_index);
-        if self.ocr_dismissed.insert(key.clone()) {
-            self.ocr_dismissed_order.push(key);
-            while self.ocr_dismissed_order.len() > 512 {
-                let oldest = self.ocr_dismissed_order.remove(0);
-                self.ocr_dismissed.remove(&oldest);
-            }
-        }
+    /// Dispensa a oferta de OCR neste documento (sessão da aba):
+    /// não volta a cada página; o menu continua oferecendo.
+    pub fn dismiss_ocr(&mut self, path: PathBuf) {
+        self.ocr_dismissed.insert(path);
     }
 
     /// Marca pedido de informação em andamento, com teto: se o

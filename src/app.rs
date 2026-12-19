@@ -143,10 +143,16 @@ pub(crate) struct ViewerController {
     pub(crate) search_highlight_all: gtk::CheckButton,
     pub(crate) search_previous_button: gtk::Button,
     pub(crate) search_next_button: gtk::Button,
+    /// Contagem "n de N" na própria barra de busca.
+    pub(crate) search_count_label: gtk::Label,
     pub(crate) status: gtk::Label,
     /// Spinner discreto enquanto a página pedida não chega: espera
     /// sem sinal parece clique ignorado.
     pub(crate) status_spinner: gtk::Spinner,
+    /// Donos do spinner: render e impressão esperam separados —
+    /// terminar um não apaga o sinal do outro.
+    pub(crate) spinner_render_wait: Rc<Cell<bool>>,
+    pub(crate) spinner_print_wait: Rc<Cell<bool>>,
     /// Toasts da janela (compartilhado): feedback visível mesmo
     /// sem documento, onde a barra de status não aparece.
     pub(crate) toast_overlay: adw::ToastOverlay,
@@ -618,6 +624,10 @@ impl ViewerController {
         self.daily.borrow_mut().clear_document();
         self.ocr_banner.set_visible(false);
         self.set_render_spinner(false);
+        self.set_print_spinner(false);
+        self.print_button.set_icon_name("gpdfview-printer-symbolic");
+        self.print_button
+            .set_tooltip_text(Some("Enviar o PDF atual para a impressora"));
         self.toolbar_host.set_sensitive(false);
         self.sticky_status_page.set(None);
         self.search_previous_button.set_sensitive(false);
@@ -672,6 +682,26 @@ impl ViewerController {
     pub(crate) fn hide_search(&self) {
         self.search_bar.set_visible(false);
         self.search_host.set_visible(false);
+        // Fechar limpa destaques/resultados e devolve o foco à
+        // página: destaque órfão sem barra confundia a leitura.
+        {
+            let mut state = self.state.borrow_mut();
+            state.search_results.clear();
+            state.search_highlights.clear();
+            state.search_global_index = 0;
+            state.pending_search_rect = None;
+        }
+        self.search_generation
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.search_previous_button.set_sensitive(false);
+        self.search_next_button.set_sensitive(false);
+        self.search_count_label.set_text("");
+        self.area.queue_draw();
+        self.area.grab_focus();
+    }
+
+    pub(crate) fn set_search_count_label(&self, text: &str) {
+        self.search_count_label.set_text(text);
     }
 
     pub(crate) fn refresh_search_highlights(&self) {
@@ -763,12 +793,44 @@ impl ViewerController {
     }
 
     pub(crate) fn set_render_spinner(&self, waiting: bool) {
-        if waiting {
+        self.spinner_render_wait.set(waiting);
+        self.sync_spinner();
+    }
+
+    pub(crate) fn set_print_spinner(&self, waiting: bool) {
+        self.spinner_print_wait.set(waiting);
+        self.sync_spinner();
+    }
+
+    fn sync_spinner(&self) {
+        if self.spinner_render_wait.get() || self.spinner_print_wait.get() {
             self.status_spinner.set_visible(true);
             self.status_spinner.start();
         } else {
             self.status_spinner.stop();
             self.status_spinner.set_visible(false);
+        }
+    }
+
+    /// Ícone/tooltip do botão de imprimir para a aba ativa: só a
+    /// dona do trabalho vê "cancelar"; outra aba imprime o dela.
+    pub(crate) fn sync_print_button(&self) {
+        if self.printer.has_active_job_for(self.id) {
+            self.print_button
+                .set_icon_name("gpdfview-player-stop-symbolic");
+            self.print_button
+                .set_tooltip_text(Some("Cancelar a impressão em andamento"));
+            self.print_button.set_sensitive(true);
+        } else {
+            self.print_button.set_icon_name("gpdfview-printer-symbolic");
+            let tooltip = if self.printer.has_active_job() {
+                "Imprimir este documento (outra aba está imprimindo; entra na fila)"
+            } else {
+                "Enviar o PDF atual para a impressora"
+            };
+            self.print_button.set_tooltip_text(Some(tooltip));
+            self.print_button
+                .set_sensitive(self.state.borrow().path.is_some());
         }
     }
 
@@ -790,6 +852,15 @@ impl ViewerController {
     pub(crate) fn open_document(&self, path: PathBuf) {
         if let Some(controller) = self.weak_self.borrow().upgrade() {
             crate::open_flow::begin_open(&controller, path, false);
+        }
+    }
+
+    /// Retomada do último documento: a aba nasceu para ele, então
+    /// erro/cancelamento fecha a aba e mostra o estado vazio —
+    /// nunca a aba fantasma com título de documento que não abriu.
+    pub(crate) fn open_document_resume(&self, path: PathBuf) {
+        if let Some(controller) = self.weak_self.borrow().upgrade() {
+            crate::open_flow::begin_open(&controller, path, true);
         }
     }
 
@@ -885,7 +956,7 @@ impl ViewerController {
             let state = self.state.borrow();
             (state.page_index, state.scale, state.rotation)
         };
-        self.set_page_spin_value(f64::from(page_index + 1));
+        self.set_page_spin_value(f64::from(page_index.saturating_add(1)));
         self.request_render(path, page_index, scale, rotation);
         self.notify_state_changed();
         // Keyboard shortcuts live on the drawing area: give it focus so
@@ -1054,12 +1125,8 @@ impl ViewerController {
         // interface, então registrar depois do envio é seguro:
         // nenhum resultado pode ser tratado antes desta linha.
         self.print_expectations.borrow_mut().push_back(expectation);
-        self.print_button
-            .set_icon_name("gpdfview-player-stop-symbolic");
-        self.print_button
-            .set_tooltip_text(Some("Cancelar a impressão em andamento"));
-        self.print_button.set_sensitive(true);
-        self.set_render_spinner(true);
+        self.sync_print_button();
+        self.set_print_spinner(true);
         self.show_status(&status);
         // O resultado acorda a interface por evento quando chegar.
         self.ensure_drain_scheduled();
@@ -1081,15 +1148,11 @@ impl ViewerController {
     /// ativo. Com outro trabalho ainda na fila, o botão continua
     /// sendo o de cancelar — o ícone não mente sobre o estado.
     pub(crate) fn finish_print_job(&self) {
-        if self.printer.has_active_job() {
+        if self.printer.has_active_job_for(self.id) {
             return;
         }
-        self.set_render_spinner(false);
-        self.print_button.set_icon_name("gpdfview-printer-symbolic");
-        self.print_button
-            .set_tooltip_text(Some("Enviar o PDF atual para a impressora"));
-        self.print_button
-            .set_sensitive(self.state.borrow().path.is_some());
+        self.set_print_spinner(false);
+        self.sync_print_button();
     }
 
     pub(crate) fn show_error(&self, error: RenderError) {
@@ -1238,6 +1301,7 @@ impl ViewerController {
         }
 
         let state = self.state.borrow();
+        self.set_search_count_label(&format!("{} de {}", state.search_global_index + 1, total));
         self.show_status(&format!(
             "Ocorrência {} de {} no documento (página {}).",
             state.search_global_index + 1,
@@ -1284,7 +1348,14 @@ impl ViewerController {
     pub(crate) fn search_next_match(&self) {
         let total = self.state.borrow().search_results.len();
         if total == 0 {
-            self.show_status("Nenhuma ocorrência encontrada neste documento.");
+            // F3 sem busca feita: abre a barra (ou busca o texto
+            // já digitado) em vez de só dizer que não há ocorrência.
+            if self.search_entry.text().trim().is_empty() {
+                self.show_search();
+            } else {
+                self.show_search();
+                self.search_current_page();
+            }
             return;
         }
         let next_index = {
@@ -1297,7 +1368,12 @@ impl ViewerController {
     pub(crate) fn search_previous_match(&self) {
         let total = self.state.borrow().search_results.len();
         if total == 0 {
-            self.show_status("Nenhuma ocorrência encontrada neste documento.");
+            if self.search_entry.text().trim().is_empty() {
+                self.show_search();
+            } else {
+                self.show_search();
+                self.search_current_page();
+            }
             return;
         }
         let previous_index = {

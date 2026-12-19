@@ -202,6 +202,10 @@ pub struct AppSettings {
     /// "system" (follow the desktop), "light" or "dark" (B40). The old
     /// code forced dark with no way to change it.
     pub theme: String,
+    /// Apresentação do menu: "hamburger" (botão ☰, padrão) ou
+    /// "menubar" (barra clássica Arquivo/Editar/Exibir/Ajuda).
+    /// As ações são as mesmas nos dois modos.
+    pub menu_style: String,
     pub shortcuts: HashMap<String, String>,
     /// Últimas opções de impressão por impressora (nome → opções).
     pub print_options_by_printer: HashMap<String, RememberedPrintOptions>,
@@ -238,6 +242,15 @@ pub fn normalize_layout(value: &str) -> String {
 
 /// Tamanho das miniaturas: só os três valores conhecidos; qualquer
 /// outra coisa volta para o médio.
+/// Estilo de menu: só os dois conhecidos; qualquer outra coisa
+/// volta para o hambúrguer, que é o padrão de hoje.
+pub fn normalize_menu_style(value: &str) -> String {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "menubar" | "menu-bar" | "barra" => "menubar".to_string(),
+        _ => "hamburger".to_string(),
+    }
+}
+
 pub fn normalize_thumbnail_size(value: &str) -> String {
     match value.trim().to_ascii_lowercase().as_str() {
         "small" => "small".to_string(),
@@ -253,6 +266,7 @@ impl Default for AppSettings {
             thumbnail_size: "medium".to_string(),
             zoom_step: 0.1,
             theme: "system".to_string(),
+            menu_style: "hamburger".to_string(),
             shortcuts: default_shortcuts(),
             print_options_by_printer: HashMap::new(),
             last_printer: None,
@@ -292,6 +306,7 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
         ),
         format!("zoom_step={}", normalize_zoom_step(settings.zoom_step)),
         format!("theme={}", normalize_theme(&settings.theme)),
+        format!("menu_style={}", normalize_menu_style(&settings.menu_style)),
     ];
     let mut shortcuts = settings.shortcuts.clone();
     for (action, value) in shortcuts.iter_mut() {
@@ -347,6 +362,7 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
             "default_layout" => settings.default_layout = normalize_layout(value),
             "thumbnail_size" => settings.thumbnail_size = normalize_thumbnail_size(value),
             "theme" => settings.theme = normalize_theme(value),
+            "menu_style" => settings.menu_style = normalize_menu_style(value),
             "zoom_step" => {
                 if let Ok(parsed) = value.parse::<f64>() {
                     settings.zoom_step = normalize_zoom_step(parsed);
@@ -485,8 +501,18 @@ pub fn remember_last_document_for_home(home: &Path, path: &Path) {
 }
 
 pub fn remember_last_document(path: &Path) {
+    // Retomada desligada não grava: religar meses depois não pode
+    // ressuscitar um documento velho que a pessoa não pediu.
+    if !should_resume_last_document() {
+        return;
+    }
     let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
     remember_last_document_for_home(Path::new(&home), path);
+}
+
+/// Apaga o último documento lembrado (ao desligar a retomada).
+pub fn clear_last_document_for_home(home: &Path) {
+    let _ = fs::remove_file(last_document_file_for_home(home));
 }
 
 pub fn last_opened_document_for_home(home: &Path) -> Option<PathBuf> {
@@ -504,14 +530,24 @@ pub fn last_opened_document() -> Option<PathBuf> {
     last_opened_document_for_home(Path::new(&home))
 }
 
-pub fn remember_resume_last_document_for_home(home: &Path, should_resume: bool) {
+pub fn remember_resume_last_document_for_home(
+    home: &Path,
+    should_resume: bool,
+) -> Result<(), String> {
     let value = if should_resume { "1" } else { "0" };
-    persist_session_file(&resume_last_document_file_for_home(home), value.as_bytes());
+    try_persist_session_file(&resume_last_document_file_for_home(home), value.as_bytes())?;
+    if !should_resume {
+        clear_last_document_for_home(home);
+    }
+    Ok(())
 }
 
-pub fn remember_resume_last_document(should_resume: bool) {
-    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    remember_resume_last_document_for_home(Path::new(&home), should_resume);
+pub fn remember_resume_last_document(should_resume: bool) -> Result<(), String> {
+    let home = env::var("HOME")
+        .ok()
+        .filter(|home| !home.trim().is_empty())
+        .ok_or_else(|| "pasta pessoal não encontrada".to_string())?;
+    remember_resume_last_document_for_home(Path::new(&home), should_resume)
 }
 
 pub fn should_resume_last_document_for_home(home: &Path) -> bool {
@@ -743,7 +779,10 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
         states.insert(
             path_key.to_string(),
             PersistedDocumentView {
-                page_index,
+                // Página salva absurda (arquivo de sessão editado/
+                // corrompido) não pode estourar o spin nem pedir
+                // render impossível: teto generoso na leitura.
+                page_index: page_index.clamp(0, 1_000_000),
                 scale,
                 rotation,
                 layout_mode: layout_mode.to_string(),
@@ -1059,12 +1098,85 @@ mod tests {
 
         assert!(should_resume_last_document_for_home(&home));
 
-        remember_resume_last_document_for_home(&home, false);
+        let _ = remember_resume_last_document_for_home(&home, false);
         assert!(!should_resume_last_document_for_home(&home));
 
-        remember_resume_last_document_for_home(&home, true);
+        let _ = remember_resume_last_document_for_home(&home, true);
         assert!(should_resume_last_document_for_home(&home));
 
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn turning_resume_off_forgets_the_last_document() {
+        let base = std::env::temp_dir().join(format!(
+            "gpdfview-resume-off-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("unix epoch available")
+                .as_nanos()
+        ));
+        let home = base.join("home");
+        let document = home.join("last.pdf");
+        let _ = fs::create_dir_all(document.parent().expect("document parent"));
+        fs::write(&document, b"pdf").expect("create last document");
+        remember_last_document_for_home(&home, &document);
+        assert_eq!(last_opened_document_for_home(&home), Some(document));
+
+        let _ = remember_resume_last_document_for_home(&home, false);
+        assert_eq!(last_opened_document_for_home(&home), None);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn menu_style_roundtrips_and_garbage_falls_back_to_hamburger() {
+        let (base, home) = settings_test_home("menu-style");
+        // Padrão: hambúrguer.
+        assert_eq!(AppSettings::default().menu_style, "hamburger");
+        let settings = AppSettings {
+            menu_style: "menubar".to_string(),
+            ..AppSettings::default()
+        };
+        try_save_app_settings_for_home(&home, &settings).expect("save settings");
+        assert_eq!(load_app_settings_for_home(&home).menu_style, "menubar");
+        // Valor lixo no arquivo não quebra nem inventa apresentação.
+        let file = settings_file_for_home(&home);
+        let text = fs::read_to_string(&file).expect("read settings");
+        fs::write(
+            &file,
+            text.replace("menu_style=menubar", "menu_style=banana"),
+        )
+        .expect("write garbage");
+        assert_eq!(load_app_settings_for_home(&home).menu_style, "hamburger");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn absurd_saved_page_index_is_clamped_on_read() {
+        let base = std::env::temp_dir().join(format!(
+            "gpdfview-absurd-page-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("unix epoch available")
+                .as_nanos()
+        ));
+        let home = base.join("home");
+        let document = home.join("doc.pdf");
+        let _ = fs::create_dir_all(document.parent().expect("document parent"));
+        fs::write(&document, b"pdf").expect("create document");
+        let storage = session_storage_dir_for(&home);
+        fs::write(
+            storage.join("document_state.txt"),
+            format!(
+                "{}\t2147483647\t1.0\t0\tsingle\tmanual\n",
+                document.display()
+            ),
+        )
+        .expect("write absurd state");
+        let view = load_document_view_for_home(&home, &document).expect("view");
+        assert_eq!(view.page_index, 1_000_000);
         let _ = fs::remove_dir_all(&base);
     }
 

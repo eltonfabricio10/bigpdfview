@@ -194,6 +194,7 @@ impl DocumentTabManager {
     }
 
     pub fn add_tab_with_path(&self, page: &gtk4::Box, title: &str, path: Option<PathBuf>) {
+        let tooltip_path = path.clone();
         self.tabs.borrow_mut().insert(
             page_key(page),
             TabMetadata {
@@ -217,6 +218,11 @@ impl DocumentTabManager {
         let title_label = gtk4::Label::new(Some(title));
         title_label.set_margin_start(2);
         title_label.set_margin_end(2);
+        title_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        title_label.set_width_chars(20);
+        if let Some(path) = &tooltip_path {
+            title_label.set_tooltip_text(Some(&path.to_string_lossy()));
+        }
         label_box.append(&title_label);
 
         let close_button = gtk4::Button::builder()
@@ -225,7 +231,8 @@ impl DocumentTabManager {
             .has_frame(false)
             .focus_on_click(false)
             .build();
-        close_button.set_size_request(16, 16);
+        crate::ui_helpers::set_button_icon_size(&close_button, 18);
+        close_button.set_size_request(20, 20);
         close_button.set_margin_start(2);
         close_button.set_margin_end(2);
 
@@ -282,22 +289,24 @@ impl DocumentTabManager {
         let matches =
             |open: &Path| open.canonicalize().unwrap_or_else(|_| open.to_path_buf()) == canonical;
         let controllers = self.controllers.borrow();
-        if !controllers.is_empty() {
-            return controllers.values().any(|controller| {
-                controller
-                    .state
+        // Estado, abertura em andamento E metadado da aba: a aba
+        // aguardando senha não tem path no estado nem abertura
+        // ativa, e sem o metadado o mesmo arquivo abria segunda
+        // aba com segundo diálogo de senha.
+        controllers.values().any(|controller| {
+            controller
+                .state
+                .borrow()
+                .path
+                .as_ref()
+                .is_some_and(|open| matches(open))
+                || controller
+                    .opening
                     .borrow()
-                    .path
                     .as_ref()
-                    .is_some_and(|open| matches(open))
-                    || controller
-                        .opening
-                        .borrow()
-                        .as_ref()
-                        .is_some_and(|opening| matches(&opening.path))
-            });
-        }
-        self.tabs
+                    .is_some_and(|opening| matches(&opening.path))
+        }) || self
+            .tabs
             .borrow()
             .values()
             .any(|metadata| metadata.path.as_ref().is_some_and(|open| matches(open)))
@@ -386,6 +395,50 @@ impl DocumentTabManager {
                         &self.hooks,
                     );
                 }
+            }
+        }
+        false
+    }
+
+    /// Troca para a aba vizinha (Ctrl+Tab / Ctrl+PageDown e
+    /// inversos), dando a volta nas pontas.
+    pub fn switch_tab(&self, delta: i32) {
+        let Some(notebook) = self.notebook.as_ref() else {
+            return;
+        };
+        let count = notebook.n_pages() as i32;
+        if count <= 1 {
+            return;
+        }
+        let current = notebook.current_page().unwrap_or(0) as i32;
+        let next = (current + delta).rem_euclid(count);
+        notebook.set_current_page(Some(next as u32));
+    }
+
+    /// Mostra a aba que já tem este arquivo (abrir de novo não
+    /// duplica nem só avisa: leva a pessoa até ele).
+    pub fn activate_path(&self, path: &Path) -> bool {
+        let Some(notebook) = self.notebook.as_ref() else {
+            return false;
+        };
+        let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let key = self.tabs.borrow().iter().find_map(|(key, metadata)| {
+            metadata
+                .path
+                .as_ref()
+                .filter(|open| open.canonicalize().unwrap_or_else(|_| (*open).clone()) == canonical)
+                .map(|_| *key)
+        });
+        let Some(key) = key else {
+            return false;
+        };
+        for index in 0..notebook.n_pages() {
+            if notebook
+                .nth_page(Some(index))
+                .is_some_and(|page| page.as_ptr() as usize == key)
+            {
+                notebook.set_current_page(Some(index));
+                return true;
             }
         }
         false

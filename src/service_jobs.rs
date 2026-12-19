@@ -179,6 +179,7 @@ impl Job {
             JobKind::PrintSheets(job) => Some(&job.source),
             JobKind::PrintPreview(job) => Some(&job.path),
             JobKind::PageInfo(job) => Some(&job.path),
+            JobKind::TextSurvey { path, .. } => Some(path),
             JobKind::SelectedText(job) => Some(&job.path),
             JobKind::PageImage(job) => Some(&job.path),
             JobKind::ForgetDocument { path } => Some(path),
@@ -212,6 +213,12 @@ pub(crate) enum JobKind {
     PrintPreview(PrintPreviewJob),
     /// Texto/perm/links da página visível (uso diário).
     PageInfo(PageInfoJob),
+    /// Amostragem de texto do arquivo inteiro (oferta de OCR).
+    TextSurvey {
+        path: PathBuf,
+        reply: mpsc::Sender<Result<bool, String>>,
+        wake: WakeFn,
+    },
     /// Texto de uma seleção (copiar), com permissão conferida.
     SelectedText(SelectedTextJob),
     /// Página em pixels numa escala exata (PNG/OCR).
@@ -389,6 +396,10 @@ pub(crate) fn cancel_job(job: Job) {
                 wake();
             }
         }
+        JobKind::TextSurvey { reply, wake, .. } => {
+            let _ = reply.send(Err("Amostragem de texto cancelada.".to_string()));
+            wake();
+        }
         JobKind::PageInfo(job) => {
             for (reply, wake) in job.replies {
                 let _ = reply.send(Err("Leitura da página cancelada.".to_string()));
@@ -559,6 +570,16 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
                 if let Some(wake) = wake {
                     wake();
                 }
+            }))
+        }
+        JobKind::TextSurvey { reply, wake, .. } => {
+            let reply = reply.clone();
+            let wake = wake.clone();
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(
+                    "O documento não pôde ser lido (falha interna ao ler o PDF).".to_string(),
+                ));
+                wake();
             }))
         }
         JobKind::PageInfo(job) => {

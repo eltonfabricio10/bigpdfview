@@ -636,6 +636,33 @@ impl PopplerService {
         receiver
     }
 
+    /// Amostragem de texto do arquivo inteiro: `true` quando
+    /// praticamente nada é copiável (escaneado de verdade). É o
+    /// que decide a oferta de OCR — pelo documento, não pela
+    /// página, para não virar aviso a cada página.
+    pub fn document_text_survey(
+        &self,
+        owner: u64,
+        path: PathBuf,
+        wake: WakeFn,
+    ) -> mpsc::Receiver<Result<bool, String>> {
+        let (sender, receiver) = mpsc::channel();
+        let key = self.owner_key(owner);
+        let job = Job::new(
+            Priority::Companion,
+            Some(key),
+            JobKind::TextSurvey {
+                path,
+                reply: sender,
+                wake,
+            },
+        );
+        self.submit_limited(owner, job, 1, |kind| {
+            matches!(kind, JobKind::TextSurvey { .. })
+        });
+        receiver
+    }
+
     /// Texto de uma seleção para copiar (prioridade máxima: a
     /// pessoa está esperando o Ctrl+C responder). Com dono e teto:
     /// Ctrl+C repetido não enfileira extrações sem limite, e fechar

@@ -19,10 +19,14 @@ struct OcrOutcome {
     page: crate::ocr::OcrPage,
 }
 
-/// Mostra/esconde o banner conforme a página atual: oferta na
-/// página só-imagem ainda não reconhecida nem dispensada,
-/// progresso/cancelar durante o OCR, nada nos outros casos.
-pub(crate) fn refresh_banner(controller: &ViewerController) {
+/// Mostra/esconde o banner. A oferta de OCR é pelo arquivo
+/// inteiro, não pela página: só aparece quando a amostragem do
+/// documento diz que praticamente nada é copiável (escaneado de
+/// verdade). Documento digital ou misto com texto copiável não
+/// ganha aviso página a página. A oferta é uma por documento na
+/// sessão: dispensar (ou aceitar) não faz voltar na página
+/// seguinte; o menu continua oferecendo quando a pessoa quiser.
+pub(crate) fn refresh_banner(controller: &Rc<ViewerController>) {
     let (path, page_index) = {
         let state = controller.state.borrow();
         (state.path.clone(), state.page_index)
@@ -45,25 +49,24 @@ pub(crate) fn refresh_banner(controller: &ViewerController) {
         controller.ocr_banner.set_visible(true);
         return;
     }
-    // Informação guardada por página: no contínuo ela chegou
-    // quando a página ainda era vizinha, e a oferta aparece
-    // quando ela vira a atual. Página mista (cabeçalho digital +
-    // corpo escaneado) também recebe a oferta.
     let info = daily.info_for(&path, page_index);
-    let offer = info.is_some_and(|info| info.needs_ocr)
-        && daily.ocr_for(&path, page_index).is_none()
-        && !daily.ocr_dismissed.contains(&(path.clone(), page_index));
-    let mixed = info.is_some_and(|info| info.has_text);
+    let page_needs_ocr = info.is_some_and(|info| info.needs_ocr);
+    let dismissed = daily.ocr_dismissed.contains(&path);
+    let survey = daily.ocr_survey.get(&path).copied();
+    let survey_requested = daily.ocr_survey_requested.contains(&path);
+    let already_recognized = daily.ocr_for(&path, page_index).is_some();
     drop(daily);
+    if page_needs_ocr && !dismissed && survey.is_none() && !survey_requested {
+        // Antes de oferecer, confere o arquivo inteiro: página
+        // escaneada dentro de documento com texto não é motivo
+        // para banner. Sem resposta ainda, nada aparece.
+        request_text_survey(controller, path.clone());
+    }
+    let offer = page_needs_ocr && !dismissed && survey == Some(true) && !already_recognized;
     if offer {
-        controller.ocr_banner_label.set_text(if mixed {
-            "Esta página tem pouco texto copiável e uma imagem grande — pode ser \
-             escaneada com cabeçalho digital, e copiar traria só o cabeçalho. \
-             Reconhecer o texto com OCR resolve isso, sem alterar o arquivo."
-        } else {
-            "Esta página parece escaneada (não tem texto para copiar ou buscar). \
-             Reconhecer o texto com OCR resolve isso, sem alterar o arquivo."
-        });
+        controller.ocr_banner_label.set_text(
+            "Este documento parece escaneado: praticamente nada dele tem texto para copiar ou buscar. O OCR reconhece o texto sem alterar o arquivo.",
+        );
         controller
             .ocr_banner_button
             .set_label("Reconhecer texto (OCR)");
@@ -72,6 +75,55 @@ pub(crate) fn refresh_banner(controller: &ViewerController) {
     } else {
         controller.ocr_banner.set_visible(false);
     }
+}
+
+/// Pede a amostragem de texto do arquivo inteiro ao serviço e,
+/// quando ela voltar, reavalia o banner. Erro na amostragem não
+/// vira banner nem silêncio eterno: marca como "tem texto" para
+/// não insistir (o OCR manual pelo menu continua disponível).
+fn request_text_survey(controller: &Rc<ViewerController>, path: PathBuf) {
+    controller
+        .daily
+        .borrow_mut()
+        .ocr_survey_requested
+        .insert(path.clone());
+    let receiver_slot: crate::ui_dispatch::ReplyReceiver<bool> = Rc::new(RefCell::new(None));
+    let slot = receiver_slot.clone();
+    let weak = Rc::downgrade(controller);
+    let request_path = path.clone();
+    let token = crate::ui_dispatch::register(Rc::new(move || {
+        let result = slot.borrow().as_ref().map(|rx| rx.try_recv());
+        match result {
+            Some(Ok(result)) => {
+                if let Some(controller) = weak.upgrade() {
+                    {
+                        let mut daily = controller.daily.borrow_mut();
+                        daily.ocr_survey_requested.remove(&request_path);
+                        daily
+                            .ocr_survey
+                            .insert(request_path.clone(), result.unwrap_or(false));
+                    }
+                    refresh_banner(&controller);
+                }
+                false
+            }
+            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                if let Some(controller) = weak.upgrade() {
+                    let mut daily = controller.daily.borrow_mut();
+                    daily.ocr_survey_requested.remove(&request_path);
+                    daily.ocr_survey.insert(request_path.clone(), false);
+                }
+                false
+            }
+            _ => true,
+        }
+    }));
+    let rx = controller.poppler.document_text_survey(
+        controller.id,
+        path,
+        crate::ui_dispatch::wake_fn(token),
+    );
+    *receiver_slot.borrow_mut() = Some(rx);
 }
 
 /// Botão principal do banner: reconhece, ou cancela se já está
@@ -85,15 +137,12 @@ pub(crate) fn banner_button_clicked(controller: &Rc<ViewerController>) {
     start_ocr(controller);
 }
 
-/// "Agora não": dispensa a oferta nesta página (o menu continua
-/// oferecendo o OCR quando a pessoa quiser).
+/// "Agora não": dispensa a oferta neste documento, na sessão
+/// inteira (o menu continua oferecendo o OCR quando quiser).
 pub(crate) fn banner_dismiss_clicked(controller: &ViewerController) {
-    let (path, page_index) = {
-        let state = controller.state.borrow();
-        (state.path.clone(), state.page_index)
-    };
+    let path = controller.state.borrow().path.clone();
     if let Some(path) = path {
-        controller.daily.borrow_mut().dismiss_ocr(path, page_index);
+        controller.daily.borrow_mut().dismiss_ocr(path);
     }
     controller.ocr_banner.set_visible(false);
     controller.show_status("Tudo bem. O OCR continua no menu, quando quiser.");
@@ -148,6 +197,8 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut daily = controller.daily.borrow_mut();
+        // Aceitou uma vez: a oferta não volta a cada página.
+        daily.dismiss_ocr(path.clone());
         daily.ocr_cancel = Some(cancel.clone());
         daily.ocr_page = Some(page_index);
     }

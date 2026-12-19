@@ -2,8 +2,33 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 use libadwaita::prelude::{AdwDialogExt, AlertDialogExt};
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use crate::app::ViewerController;
 use crate::session::AppSettings;
+
+pub(crate) type MenuStyleApplier = Rc<dyn Fn(&str)>;
+
+thread_local! {
+    /// Quem troca hambúrguer × barra de menu na janela principal,
+    /// registrado ao construir a janela. Salvar as Configurações
+    /// chama na hora, sem reiniciar o programa.
+    static MENU_STYLE_APPLIER: RefCell<Option<MenuStyleApplier>> =
+        const { RefCell::new(None) };
+}
+
+pub(crate) fn register_menu_style_applier(applier: MenuStyleApplier) {
+    MENU_STYLE_APPLIER.with(|slot| *slot.borrow_mut() = Some(applier));
+}
+
+fn apply_menu_style(style: &str) {
+    MENU_STYLE_APPLIER.with(|slot| {
+        if let Some(applier) = slot.borrow().as_ref() {
+            applier(style);
+        }
+    });
+}
 
 /// Fecha uma janela de diálogo com Esc, como o antigo `gtk::Dialog`
 /// fazia. Sem isso, Esc numa `gtk::Window` comum não faz nada.
@@ -19,6 +44,22 @@ pub(crate) fn close_on_escape(dialog: &gtk::Window) {
         }
     });
     dialog.add_controller(key_controller);
+}
+
+/// Enter num campo confirma o diálogo (clica o botão principal),
+/// como já acontecia na busca e na senha.
+pub(crate) fn activate_on_enter(widget: &impl IsA<gtk::Widget>, button: &gtk::Button) {
+    let key_controller = gtk::EventControllerKey::new();
+    let button = button.clone();
+    key_controller.connect_key_pressed(move |_, keyval, _, _| {
+        if keyval == gtk::gdk::Key::Return || keyval == gtk::gdk::Key::KP_Enter {
+            button.emit_clicked();
+            gtk::glib::Propagation::Stop
+        } else {
+            gtk::glib::Propagation::Proceed
+        }
+    });
+    widget.add_controller(key_controller);
 }
 
 /// Erro que bloqueia o usuário (não abriu, não imprimiu) em diálogo
@@ -61,7 +102,17 @@ pub(crate) fn normalized_shortcut(value: &str) -> Option<String> {
         .filter(|fragment| !fragment.is_empty())
         .map(|fragment| fragment.to_ascii_lowercase().replace(['_', '-', ' '], ""))
         .collect::<Vec<_>>();
-    let key = fragments.last()?;
+    let key_owned = match fragments.last()?.as_str() {
+        // "Enter" é o nome que a pessoa digita; o keysym é Return.
+        "enter" => "return".to_string(),
+        other => other.to_string(),
+    };
+    let key = &key_owned;
+    // Esc fecha busca/diálogos e Tab navega entre controles:
+    // como atalho de ação brigariam com o sistema da janela.
+    if matches!(key.as_str(), "escape" | "tab") {
+        return None;
+    }
     let valid_key = key.len() == 1 && key.as_bytes()[0].is_ascii_alphanumeric()
         || matches!(
             key.as_str(),
@@ -78,10 +129,7 @@ pub(crate) fn normalized_shortcut(value: &str) -> Option<String> {
                 | "right"
                 | "up"
                 | "down"
-                | "tab"
-                | "escape"
                 | "return"
-                | "enter"
                 | "backspace"
                 | "delete"
                 | "insert"
@@ -110,6 +158,11 @@ pub(crate) fn normalized_shortcut(value: &str) -> Option<String> {
         }
         modifiers.push(canonical);
     }
+    // O Shift do "+" já faz parte da tecla: "Shift+Plus" e "Plus"
+    // são a mesma combinação (antes a primeira nunca disparava).
+    if key == "plus" {
+        modifiers.retain(|modifier| *modifier != "shift");
+    }
     modifiers.sort_unstable();
     modifiers.push(key);
     Some(modifiers.join("+"))
@@ -123,7 +176,18 @@ pub(crate) fn build_document_properties_dialog(
     dialog.set_title(Some("Propriedades do documento"));
     dialog.set_transient_for(Some(parent));
     dialog.set_modal(true);
-    dialog.set_default_size(420, 220);
+    // Altura para exibir todas as linhas de uma vez na maioria dos
+    // documentos (420×220 mostrava só Título/Autor e escondia o
+    // resto atrás de rolagem curta); teto pela janela mãe, e o que
+    // passar disso rola na área de linhas.
+    let parent_height = parent.as_ref().height();
+    let dialog_height = if parent_height > 0 {
+        (parent_height - 80).clamp(320, 640)
+    } else {
+        560
+    };
+    dialog.set_default_size(560, dialog_height);
+    close_on_escape(&dialog);
 
     let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
     content.set_margin_top(12);
@@ -138,11 +202,17 @@ pub(crate) fn build_document_properties_dialog(
     for (index, (name, value)) in properties.iter().enumerate() {
         let name_label = gtk::Label::new(Some(name));
         name_label.set_xalign(0.0);
+        name_label.set_yalign(0.0);
+        name_label.set_wrap(true);
         name_label.add_css_class("dim-label");
         let value_label = gtk::Label::new(Some(value));
         value_label.set_xalign(0.0);
+        value_label.set_yalign(0.0);
         value_label.set_selectable(true);
         value_label.set_wrap(true);
+        // Valor sem espaços (caminho, URL, hash) quebra no meio em
+        // vez de estourar a largura e ficar cortado.
+        value_label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         value_label.set_hexpand(true);
         rows.attach(&name_label, 0, index as i32, 1, 1);
         rows.attach(&value_label, 1, index as i32, 1, 1);
@@ -163,6 +233,7 @@ pub(crate) fn build_document_properties_dialog(
         dialog_for_close.close();
     });
     content.append(&close_button);
+    dialog.set_default_widget(Some(&close_button));
     dialog.set_child(Some(&content));
     dialog
 }
@@ -195,6 +266,7 @@ pub(crate) fn build_settings_dialog(
         })
         .unwrap_or((960, 760));
     dialog.set_default_size(560.min(max_width), 580.min(max_height));
+    close_on_escape(&dialog);
 
     let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
     content.set_margin_top(12);
@@ -252,6 +324,27 @@ pub(crate) fn build_settings_dialog(
     theme_row.append(&theme_label);
     theme_row.append(&theme_combo);
     view_options.append(&theme_row);
+
+    let menu_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let menu_label = gtk::Label::new(Some("Menu do programa:"));
+    menu_label.set_width_chars(18);
+    menu_label.set_xalign(0.0);
+    let menu_ids = ["hamburger", "menubar"];
+    let menu_labels = [
+        "Botão de menu (hambúrguer)",
+        "Barra de menu clássica (Arquivo, Editar…)",
+    ];
+    let menu_model = gtk::StringList::new(&menu_labels);
+    let menu_combo = gtk::DropDown::new(Some(menu_model.clone()), None::<gtk::Expression>);
+    menu_combo.set_selected(
+        menu_ids
+            .iter()
+            .position(|style| *style == crate::session::normalize_menu_style(&settings.menu_style))
+            .unwrap_or(0) as u32,
+    );
+    menu_row.append(&menu_label);
+    menu_row.append(&menu_combo);
+    view_options.append(&menu_row);
 
     let thumbnail_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let thumbnail_label = gtk::Label::new(Some("Tamanho das miniaturas:"));
@@ -373,6 +466,8 @@ pub(crate) fn build_settings_dialog(
     let layout_ids_for_save = layout_ids;
     let theme_combo_for_save = theme_combo.clone();
     let theme_ids_for_save = theme_ids;
+    let menu_combo_for_save = menu_combo.clone();
+    let menu_ids_for_save = menu_ids;
     let zoom_entry_for_save = zoom_entry.clone();
     let thumbnail_combo_for_save = thumbnail_combo.clone();
     let thumbnail_ids_for_save = thumbnail_ids;
@@ -386,12 +481,23 @@ pub(crate) fn build_settings_dialog(
         for entry in &shortcut_entries_for_save {
             let value = entry.text().to_string().trim().to_string();
             let Some(normalized) = normalized_shortcut(&value) else {
-                shortcut_error_for_save
-                    .set_text("Use uma tecla válida, como Ctrl+O, PageDown ou Home.");
+                shortcut_error_for_save.set_text(
+                    "Use uma tecla válida, como Ctrl+O, PageDown ou Home. \
+                     Esc e Tab são reservados (fechar e navegar entre controles).",
+                );
                 shortcut_error_for_save.set_visible(true);
                 entry.grab_focus();
                 return;
             };
+            if normalized == "ctrl+c" || normalized == "ctrl+a" {
+                shortcut_error_for_save.set_text(
+                    "Ctrl+C e Ctrl+A são fixos (copiar e selecionar tudo) \
+                     e não podem ser usados por outra ação.",
+                );
+                shortcut_error_for_save.set_visible(true);
+                entry.grab_focus();
+                return;
+            }
             if !normalized_shortcuts.insert(normalized) {
                 shortcut_error_for_save
                     .set_text("Cada ação precisa ter uma combinação de teclas diferente.");
@@ -437,14 +543,26 @@ pub(crate) fn build_settings_dialog(
             .copied()
             .unwrap_or("system")
             .to_string();
+        let selected_menu_index = menu_combo_for_save.selected() as usize;
+        next_settings.menu_style = menu_ids_for_save
+            .get(selected_menu_index)
+            .copied()
+            .unwrap_or("hamburger")
+            .to_string();
         // B55: the old code clamped silently. Show the adjustment and
         // put the clamped value back in the field so the user sees it.
         let clamped_zoom_step = crate::session::normalize_zoom_step(zoom_step);
         if clamped_zoom_step != zoom_step {
-            zoom_error_for_save
-                .set_text("O incremento foi ajustado para o intervalo permitido (0,05–1,00).");
+            // Avisar e fechar no mesmo clique escondia o ajuste:
+            // mostra o valor corrigido e espera o segundo Salvar.
+            zoom_error_for_save.set_text(
+                "O incremento foi ajustado para o intervalo permitido (0,05–1,00). \
+                 Confira o valor e clique em Salvar de novo.",
+            );
             zoom_error_for_save.set_visible(true);
             zoom_entry_for_save.set_text(&clamped_zoom_step.to_string());
+            zoom_entry_for_save.grab_focus();
+            return;
         }
         next_settings.zoom_step = clamped_zoom_step;
         for ((action, _), value) in shortcut_actions.iter().zip(shortcut_values) {
@@ -459,8 +577,19 @@ pub(crate) fn build_settings_dialog(
             settings_error_for_save.set_visible(true);
             return;
         }
+        if let Err(error) =
+            crate::session::remember_resume_last_document(resume_switch_for_save.is_active())
+        {
+            settings_error_for_save.set_text(&format!(
+                "As configurações foram salvas, mas a opção de reabrir o último \
+                 documento não: {error}"
+            ));
+            settings_error_for_save.set_visible(true);
+            return;
+        }
         settings_error_for_save.set_visible(false);
-        crate::session::remember_resume_last_document(resume_switch_for_save.is_active());
+        // Troca hambúrguer × barra de menu na hora, sem reiniciar.
+        apply_menu_style(&next_settings.menu_style);
         if let Some(controller) = controller_for_save.clone() {
             // Aplica em todas as abas, não só na ativa.
             controller.apply_app_settings(&next_settings);

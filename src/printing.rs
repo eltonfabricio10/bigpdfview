@@ -1326,6 +1326,7 @@ pub const MAX_QUEUED_PRINT_JOBS: usize = 8;
 /// identificador no CUPS assim que o `lp` o entrega (para cancelar
 /// de verdade mesmo depois que o `lp` já retornou).
 struct CurrentJob {
+    owner: u64,
     cancel: Arc<AtomicBool>,
     cups_job: Arc<Mutex<Option<String>>>,
 }
@@ -1428,6 +1429,7 @@ impl PrintService {
                                     .lock()
                                     .unwrap_or_else(|poisoned| poisoned.into_inner());
                                 *slot = Some(CurrentJob {
+                                    owner: job.owner,
                                     cancel: job.cancel.clone(),
                                     cups_job: Arc::clone(&cups_job),
                                 });
@@ -1512,6 +1514,24 @@ impl PrintService {
     /// Verdadeiro quando há impressão em andamento ou na fila.
     pub fn has_active_job(&self) -> bool {
         self.queued.load(Ordering::Relaxed) > 0 || self.current_job_active()
+    }
+
+    /// Trabalho ativo DESTA aba (rodando ou na fila): o botão de
+    /// imprimir compartilhado só vira "cancelar" para a aba dona;
+    /// nas outras ele imprime o documento delas (entra na fila).
+    pub fn has_active_job_for(&self, owner: u64) -> bool {
+        let queued = self
+            .queued_by_owner
+            .lock()
+            .map(|counts| counts.get(&owner).copied().unwrap_or(0))
+            .unwrap_or(0);
+        if queued > 0 {
+            return true;
+        }
+        self.current_cancel
+            .lock()
+            .map(|slot| slot.as_ref().is_some_and(|job| job.owner == owner))
+            .unwrap_or(false)
     }
 
     pub fn backend(&self) -> &PrintBackend {
@@ -3813,6 +3833,9 @@ mod tests {
         while !service.has_running_job() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(10));
         }
+        // O trabalho é da aba 1: outra aba não vê "cancelar".
+        assert!(service.has_active_job_for(1));
+        assert!(!service.has_active_job_for(2));
         assert!(service.cancel_current(), "no active job to cancel");
         let error = wait_for_outcome(&service, Duration::from_secs(15))
             .expect_err("cancelled print must fail");

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Icon based on Tabler Icons (outline), MIT License. https://github.com/tabler/tabler-icons
      Strokes flattened to fills for GTK symbolic recoloring. -->
-<svg height="16px" width="16px" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-    <g fill="#2e3436">
-        <path fill-rule="evenodd" d="M6.0,2.0 L18.0,2.0 L18.0,9.0 L6.0,9.0 Z M8.0,4.0 L16.0,4.0 L16.0,7.0 L8.0,7.0 Z"/>
-        <path fill-rule="evenodd" d="M3.0,8.0 L21.0,8.0 L21.0,17.0 L3.0,17.0 Z M5.0,10.0 L19.0,10.0 L19.0,15.0 L5.0,15.0 Z"/>
-        <path fill-rule="evenodd" d="M6.0,13.0 L18.0,13.0 L18.0,22.0 L6.0,22.0 Z M8.0,15.0 L16.0,15.0 L16.0,20.0 L8.0,20.0 Z"/>
-        <path fill-rule="evenodd" d="M18.00,12.00 L17.92,12.38 L17.71,12.71 L17.38,12.92 L17.00,13.00 L16.62,12.92 L16.29,12.71 L16.08,12.38 L16.00,12.00 L16.08,11.62 L16.29,11.29 L16.62,11.08 L17.00,11.00 L17.38,11.08 L17.71,11.29 L17.92,11.62 Z"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
+  <defs/>
+  <path fill="#2e3436" d="M6,2 L18,2 L18,9 L6,9 Z M8,4 L8,7 L16,7 L16,4 Z"/>
+  <path fill="#2e3436" d="M3,8 L21,8 L21,17 L3,17 Z M5,10 L5,15 L19,15 L19,10 Z"/>
+  <path fill="#2e3436" d="M6,13 L18,13 L18,22 L6,22 Z M8,15 L8,20 L16,20 L16,15 Z"/>
+  <path fill="#2e3436" d="M18,12 L17.92,12.38 L17.71,12.71 L17.38,12.92 L17,13 L16.62,12.92 L16.29,12.71 L16.08,12.38 L16,12 L16.08,11.62 L16.29,11.29 L16.62,11.08 L17,11 L17.38,11.08 L17.71,11.29 L17.92,11.62 Z"/>
 </svg>
+

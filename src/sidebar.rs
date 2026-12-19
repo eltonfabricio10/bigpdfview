@@ -161,10 +161,29 @@ fn draw_thumbnail(
     context.restore().ok();
 }
 
+/// Espera antes de tentar a miniatura de novo, ou `None` quando
+/// já tentou o bastante. Rolar rápido um documento grande enche a
+/// fila (teto de 32) e os pedidos mais antigos são cancelados;
+/// tentar uma vez só, na hora, caía no mesmo teto e o item ficava
+/// "indisponível" mesmo visível. Com espera crescente, a nova
+/// tentativa chega depois que a enxurrada da rolagem passou.
+fn thumbnail_retry_delay(attempts: u8) -> Option<Duration> {
+    match attempts {
+        0 => Some(Duration::from_millis(250)),
+        1 => Some(Duration::from_millis(600)),
+        2 => Some(Duration::from_millis(1_200)),
+        3 => Some(Duration::from_millis(2_500)),
+        4 => Some(Duration::from_millis(5_000)),
+        _ => None,
+    }
+}
+
 /// Pede o render de uma miniatura visível ao serviço Poppler (atrás
-/// da página principal na fila). Se o pedido for cancelado na fila
-/// (geração trocou no meio) e o item continuar visível, pede de novo
-/// uma vez em vez de mostrar "indisponível" por um cancelamento.
+/// da página principal na fila). Cancelamento/erro com o item ainda
+/// visível tenta de novo sozinho (com espera crescente), mostrando
+/// "carregando" em vez de "indisponível" permanente; só depois de
+/// esgotar as tentativas o erro aparece, com o motivo no tooltip —
+/// e rolar para longe e voltar (novo bind) tenta outra vez.
 struct ThumbnailRenderRequest {
     page_index: i32,
     token: u64,
@@ -241,6 +260,8 @@ fn request_thumbnail_render_retry(
                     }
                     // Só pinta se o item ainda mostra esta página.
                     if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
+                        label.set_text(&format!("{}", page_index + 1));
+                        label.set_tooltip_text(None);
                         *surface_state.borrow_mut() = Some(surface);
                         if let Some(preview) = preview_weak.upgrade() {
                             preview.queue_draw();
@@ -253,8 +274,8 @@ fn request_thumbnail_render_retry(
             }
             Some(Ok(Err(error))) => {
                 let still_bound = thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token);
-                if still_bound && attempts < 1 && error.contains("cancelada") {
-                    request_thumbnail_render_retry(
+                if still_bound {
+                    retry_or_give_up(
                         thumbnail,
                         ThumbnailRenderRequest {
                             page_index,
@@ -266,15 +287,34 @@ fn request_thumbnail_render_retry(
                             preview: retry_preview.clone(),
                             label: retry_label.clone(),
                         },
-                        attempts + 1,
+                        attempts,
+                        &error,
                     );
-                } else if still_bound {
-                    label.set_text("Miniatura indisponível");
-                    label.set_tooltip_text(Some(&error));
                 }
                 false
             }
-            Some(Err(mpsc::TryRecvError::Disconnected)) => false,
+            Some(Err(mpsc::TryRecvError::Disconnected)) => {
+                // Canal caiu sem resposta: mesmo tratamento, nada
+                // de miniatura morta em silêncio.
+                if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
+                    retry_or_give_up(
+                        thumbnail,
+                        ThumbnailRenderRequest {
+                            page_index,
+                            token,
+                            path: retry_path.clone(),
+                            rotation,
+                            sizing,
+                            surface_state: retry_surface_state.clone(),
+                            preview: retry_preview.clone(),
+                            label: retry_label.clone(),
+                        },
+                        attempts,
+                        "A miniatura não respondeu.",
+                    );
+                }
+                false
+            }
             _ => true,
         }
     }));
@@ -288,6 +328,36 @@ fn request_thumbnail_render_retry(
         crate::ui_dispatch::wake_fn(dispatch),
     );
     *receiver.borrow_mut() = Some(rx);
+}
+
+/// Tenta de novo (com espera) enquanto o item continua visível;
+/// esgotadas as tentativas, mostra o erro com o motivo. O rótulo
+/// durante a espera é "carregando", nunca "indisponível" preso.
+fn retry_or_give_up(
+    thumbnail: &ThumbnailContext,
+    request: ThumbnailRenderRequest,
+    attempts: u8,
+    error: &str,
+) {
+    let Some(delay) = thumbnail_retry_delay(attempts) else {
+        request.label.set_text("Miniatura indisponível");
+        request.label.set_tooltip_text(Some(error));
+        return;
+    };
+    request
+        .label
+        .set_text(&format!("{} · carregando…", request.page_index + 1));
+    request.label.set_tooltip_text(None);
+    let thumbnail = thumbnail.clone();
+    let page_index = request.page_index;
+    let token = request.token;
+    gtk4::glib::timeout_add_local_once(delay, move || {
+        // Só tenta se o item ainda mostra esta página (não foi
+        // reciclado nem saiu da vista no meio da espera).
+        if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
+            request_thumbnail_render_retry(&thumbnail, request, attempts + 1);
+        }
+    });
 }
 
 /// Monta a lista virtualizada de miniaturas (todas as páginas).
@@ -836,10 +906,14 @@ fn populate_properties_result(list: &gtk4::ListBox, result: Result<Vec<(String, 
                 content.set_margin_bottom(6);
                 let name_label = gtk4::Label::new(Some(&name));
                 name_label.set_xalign(0.0);
+                name_label.set_wrap(true);
                 name_label.add_css_class("dim-label");
                 let value_label = gtk4::Label::new(Some(&value));
                 value_label.set_xalign(0.0);
                 value_label.set_wrap(true);
+                // Valor sem espaços (caminho comprido) quebra no
+                // meio: nenhuma linha cortada na largura mínima.
+                value_label.set_wrap_mode(gtk4::pango::WrapMode::WordChar);
                 value_label.set_selectable(true);
                 content.append(&name_label);
                 content.append(&value_label);
@@ -954,16 +1028,25 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     panel_title.set_hexpand(true);
     panel_header.append(&panel_title);
     let smaller_thumbnails_button = gtk4::Button::from_icon_name("gpdfview-photo-minus-symbolic");
+    crate::ui_helpers::set_button_icon_size(
+        &smaller_thumbnails_button,
+        crate::ui_helpers::ICON_PIXEL_SIZE,
+    );
     smaller_thumbnails_button.set_has_frame(false);
     smaller_thumbnails_button.set_size_request(28, 28);
     smaller_thumbnails_button.set_tooltip_text(Some("Miniaturas menores"));
     panel_header.append(&smaller_thumbnails_button);
     let larger_thumbnails_button = gtk4::Button::from_icon_name("gpdfview-photo-plus-symbolic");
+    crate::ui_helpers::set_button_icon_size(
+        &larger_thumbnails_button,
+        crate::ui_helpers::ICON_PIXEL_SIZE,
+    );
     larger_thumbnails_button.set_has_frame(false);
     larger_thumbnails_button.set_size_request(28, 28);
     larger_thumbnails_button.set_tooltip_text(Some("Miniaturas maiores"));
     panel_header.append(&larger_thumbnails_button);
     let close_button = gtk4::Button::from_icon_name("gpdfview-x-symbolic");
+    crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
     close_button.set_has_frame(false);
     close_button.set_size_request(28, 28);
     close_button.set_tooltip_text(Some("Ocultar painel"));
@@ -996,6 +1079,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     auxiliary_title.set_hexpand(true);
     auxiliary_header.append(&auxiliary_title);
     let auxiliary_close = gtk4::Button::from_icon_name("gpdfview-x-symbolic");
+    crate::ui_helpers::set_button_icon_size(&auxiliary_close, crate::ui_helpers::ICON_PIXEL_SIZE);
     auxiliary_close.set_has_frame(false);
     auxiliary_close.set_tooltip_text(Some("Ocultar painel auxiliar"));
     auxiliary_header.append(&auxiliary_close);
@@ -1206,7 +1290,9 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
 
 #[cfg(test)]
 mod tests {
-    use super::{stepped_thumbnail_size, thumbnail_page_visible, thumbnail_sizing};
+    use super::{
+        stepped_thumbnail_size, thumbnail_page_visible, thumbnail_retry_delay, thumbnail_sizing,
+    };
 
     #[test]
     fn thumbnail_sizes_step_and_measure_consistently() {
@@ -1221,6 +1307,15 @@ mod tests {
         assert!(small.frame_width < medium.frame_width);
         assert!(medium.frame_width < large.frame_width);
         assert_eq!(thumbnail_sizing("banana").frame_width, medium.frame_width);
+    }
+
+    #[test]
+    fn thumbnail_retry_waits_increasingly_then_gives_up() {
+        let delays: Vec<u64> = (0..6)
+            .filter_map(|attempts| thumbnail_retry_delay(attempts).map(|d| d.as_millis() as u64))
+            .collect();
+        assert_eq!(delays, vec![250, 600, 1_200, 2_500, 5_000]);
+        assert!(thumbnail_retry_delay(5).is_none());
     }
 
     #[test]

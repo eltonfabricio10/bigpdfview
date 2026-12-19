@@ -80,9 +80,10 @@ pub(crate) fn open_paths_with_feedback(
     let mut errors = Vec::new();
     for path in paths {
         if context.tab_manager.borrow().has_open_path(&path) {
-            context
-                .toast_overlay
-                .add_toast(adw::Toast::new("O documento já está aberto."));
+            context.tab_manager.borrow().activate_path(&path);
+            context.toast_overlay.add_toast(adw::Toast::new(
+                "O documento já está aberto; mostrei a aba dele.",
+            ));
             continue;
         }
         match open_document_in_new_tab(context, path.clone()) {
@@ -156,6 +157,10 @@ pub(crate) fn show_open_dialog(
     dialog.set_filters(Some(&filters));
     dialog.set_default_filter(Some(&filter));
 
+    // A última pasta é relida a cada abertura do seletor: a
+    // capturada no início da sessão fazia o Ctrl+O voltar sempre
+    // para a pasta antiga depois de abrir de outra.
+    let last_directory = crate::session::last_directory_for_home_path().or(last_directory);
     if let Some(directory) = last_directory {
         let folder = gtk4::gio::File::for_path(&directory);
         dialog.set_initial_folder(Some(&folder));

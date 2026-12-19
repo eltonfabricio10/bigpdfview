@@ -91,7 +91,22 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     dialog.set_transient_for(Some(&controller.window));
     dialog.set_modal(true);
     dialog.set_title(Some("Imprimir"));
-    dialog.set_default_size(980, 780);
+    // Compacto e cabendo na janela mãe (980×780 estourava tela
+    // baixa): o conteúdo rola por dentro e Imprimir/Cancelar
+    // ficam sempre visíveis embaixo.
+    let parent_width = controller.window.width();
+    let parent_height = controller.window.height();
+    let dialog_width = if parent_width > 0 {
+        (parent_width - 40).clamp(560, 840)
+    } else {
+        840
+    };
+    let dialog_height = if parent_height > 0 {
+        (parent_height - 40).clamp(440, 640)
+    } else {
+        640
+    };
+    dialog.set_default_size(dialog_width, dialog_height);
     close_on_escape(&dialog);
 
     // Controles à esquerda, prévia à direita; em janela estreita o
@@ -110,7 +125,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     content.append(&grid);
 
     let preview_panel = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    preview_panel.set_size_request(300, -1);
+    preview_panel.set_size_request(240, -1);
     preview_panel.set_valign(gtk::Align::Start);
     let preview_title = gtk::Label::new(Some("Pré-visualização da folha"));
     preview_title.add_css_class("heading");
@@ -119,7 +134,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     let preview_picture = gtk::Picture::new();
     preview_picture.set_can_shrink(true);
     preview_picture.set_content_fit(gtk::ContentFit::Contain);
-    preview_picture.set_size_request(230, 300);
+    preview_picture.set_size_request(180, 235);
     preview_picture.set_hexpand(false);
     preview_picture.set_vexpand(false);
     preview_picture.set_halign(gtk::Align::Center);
@@ -134,8 +149,8 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     // vira min > natural e warning repetido. O clamp fixa a
     // largura de medida da prévia no tamanho dela.
     let preview_clamp = adw::Clamp::new();
-    preview_clamp.set_maximum_size(342);
-    preview_clamp.set_tightening_threshold(342);
+    preview_clamp.set_maximum_size(262);
+    preview_clamp.set_tightening_threshold(262);
     preview_clamp.set_child(Some(&preview_frame));
     preview_panel.append(&preview_clamp);
     let preview_nav = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -459,7 +474,8 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     {
         let path = document_path.clone();
         let wake = dialog_wake.clone();
-        let _ = thread::Builder::new()
+        let fallback_tx = page_sizes_tx.clone();
+        let spawned = thread::Builder::new()
             .name("gpdfview-print-page-sizes".into())
             .spawn(move || {
                 let sizes = inspect_pdf_page_sizes(&path).unwrap_or_default();
@@ -469,6 +485,12 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                 let _ = page_sizes_tx.send((sizes, encrypted));
                 wake();
             });
+        if spawned.is_err() {
+            // Sem a inspeção, assume protegido: compõe local e o
+            // aviso de desproteção aparece — nunca finge que sabe.
+            let _ = fallback_tx.send((PageSizes::default(), true));
+            dialog_wake();
+        }
     }
 
     // Lê a escolha atual dos controles. É a única fonte para o

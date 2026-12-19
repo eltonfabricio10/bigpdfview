@@ -192,11 +192,9 @@ fn selection_and_link(
     let daily = controller.daily.borrow();
     if daily.selection_path.as_deref() == Some(path) {
         if let Some(selection) = &daily.selection {
-            if selection.page_index == page_index {
-                let color = gdk::RGBA::new(0.20, 0.45, 0.95, 0.35);
-                for rect in selection.highlight_rects() {
-                    paint_rect(rect, color);
-                }
+            let color = gdk::RGBA::new(0.20, 0.45, 0.95, 0.35);
+            for rect in selection.highlight_rects_for(page_index, (page_width, page_height)) {
+                paint_rect(rect, color);
             }
         }
     }

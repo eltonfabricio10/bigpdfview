@@ -14,12 +14,20 @@ use crate::page_ops::PageRect;
 /// pontos da página sem rotação (origem em cima). `rects` são os
 /// destaques por linha que o serviço devolveu; enquanto não
 /// chegam (arrastando), o destaque é o retângulo entre os pontos.
+/// Trecho da seleção numa página: (página, ponto inicial, ponto final).
+pub type SelectionSegment = (i32, (f64, f64), (f64, f64));
+
 #[derive(Clone, Debug)]
 pub struct TextSelection {
     pub page_index: i32,
     pub start: (f64, f64),
+    /// Página onde o arrasto terminou: pode ser outra página
+    /// (contínuo/duas páginas) — a seleção cruza páginas e copia
+    /// o trecho inteiro, sem corte silencioso na borda.
+    pub end_page_index: i32,
     pub end: (f64, f64),
-    pub rects: Vec<PageRect>,
+    /// Destaques por linha, com a página de cada um.
+    pub page_rects: Vec<(i32, PageRect)>,
     /// Texto já extraído desta seleção (para o Ctrl+C imediato).
     pub text: Option<String>,
     /// Selecionar tudo (Ctrl+A): marca própria, para arrasto que
@@ -32,42 +40,77 @@ impl TextSelection {
         Self {
             page_index,
             start,
+            end_page_index: page_index,
             end: start,
-            rects: Vec::new(),
+            page_rects: Vec::new(),
             text: None,
             whole_page: false,
         }
     }
 
-    /// Retângulo arrastado (pontos, origem em cima).
-    pub fn rect(&self) -> PageRect {
-        (
-            self.start.0.min(self.end.0),
-            self.start.1.min(self.end.1),
-            (self.end.0 - self.start.0).abs(),
-            (self.end.1 - self.start.1).abs(),
-        )
-    }
-
     /// Arrastar quase nada é clique, não seleção.
     pub fn is_click(&self) -> bool {
-        (self.end.0 - self.start.0).abs() < 3.0 && (self.end.1 - self.start.1).abs() < 3.0
+        self.page_index == self.end_page_index
+            && (self.end.0 - self.start.0).abs() < 3.0
+            && (self.end.1 - self.start.1).abs() < 3.0
     }
 
-    /// Retângulos de destaque em pontos: os do serviço, ou o
-    /// retângulo entre os pontos enquanto arrasta.
-    pub fn highlight_rects(&self) -> Vec<PageRect> {
-        if !self.rects.is_empty() {
-            return self.rects.clone();
+    pub fn spans_pages(&self) -> bool {
+        self.page_index != self.end_page_index
+    }
+
+    /// Trechos por página, em ordem do documento, para buscar o
+    /// texto: primeira página do ponto inicial até o fim, páginas
+    /// do meio inteiras, última do começo até o ponto final.
+    /// Arrastar para cima (página final menor) inverte os papéis,
+    /// mas a ordem de leitura continua a do documento.
+    pub fn segments(&self, page_size: impl Fn(i32) -> Option<(f64, f64)>) -> Vec<SelectionSegment> {
+        if !self.spans_pages() {
+            return vec![(self.page_index, self.start, self.end)];
         }
-        let x = self.start.0.min(self.end.0);
-        let y = self.start.1.min(self.end.1);
-        vec![(
-            x,
-            y,
-            (self.end.0 - self.start.0).abs(),
-            (self.end.1 - self.start.1).abs(),
-        )]
+        let (first_page, first_point, last_page, last_point) =
+            if self.end_page_index > self.page_index {
+                (self.page_index, self.start, self.end_page_index, self.end)
+            } else {
+                (self.end_page_index, self.end, self.page_index, self.start)
+            };
+        let mut segments = Vec::new();
+        for page in first_page..=last_page {
+            let (width, height) = page_size(page).unwrap_or((612.0, 792.0));
+            let segment = if page == first_page {
+                (page, first_point, (width, height))
+            } else if page == last_page {
+                (page, (0.0, 0.0), last_point)
+            } else {
+                (page, (0.0, 0.0), (width, height))
+            };
+            segments.push(segment);
+        }
+        segments
+    }
+
+    /// Retângulos de destaque desta página: os do serviço, ou o
+    /// trecho arrastado nela enquanto o texto não chega.
+    pub fn highlight_rects_for(&self, page_index: i32, page_size: (f64, f64)) -> Vec<PageRect> {
+        if !self.page_rects.is_empty() {
+            return self
+                .page_rects
+                .iter()
+                .filter(|(page, _)| *page == page_index)
+                .map(|(_, rect)| *rect)
+                .collect();
+        }
+        for (page, start, end) in self.segments(|_| Some(page_size)) {
+            if page == page_index {
+                return vec![(
+                    start.0.min(end.0),
+                    start.1.min(end.1),
+                    (end.0 - start.0).abs(),
+                    (end.1 - start.1).abs(),
+                )];
+            }
+        }
+        Vec::new()
     }
 }
 
@@ -225,7 +268,32 @@ mod tests {
         assert!(selection.is_click());
         selection.end = (300.0, 72.0);
         assert!(!selection.is_click());
-        assert_eq!(selection.highlight_rects(), vec![(72.0, 72.0, 228.0, 0.0)]);
+        assert_eq!(
+            selection.highlight_rects_for(0, (612.0, 792.0)),
+            vec![(72.0, 72.0, 228.0, 0.0)]
+        );
+    }
+
+    #[test]
+    fn selection_crossing_pages_segments_in_document_order() {
+        let mut selection = TextSelection::new(0, (72.0, 700.0));
+        selection.end_page_index = 2;
+        selection.end = (300.0, 100.0);
+        let segments = selection.segments(|_| Some((612.0, 792.0)));
+        assert_eq!(
+            segments,
+            vec![
+                (0, (72.0, 700.0), (612.0, 792.0)),
+                (1, (0.0, 0.0), (612.0, 792.0)),
+                (2, (0.0, 0.0), (300.0, 100.0)),
+            ]
+        );
+        assert!(!selection.is_click());
+        // Arrastar para cima: mesmos trechos, ordem do documento.
+        let mut upward = TextSelection::new(2, (300.0, 100.0));
+        upward.end_page_index = 0;
+        upward.end = (72.0, 700.0);
+        assert_eq!(upward.segments(|_| Some((612.0, 792.0))), segments);
     }
 
     #[test]

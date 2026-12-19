@@ -256,6 +256,15 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             }
             None
         }
+        JobKind::TextSurvey { path, reply, wake } => {
+            let result = store
+                .get_or_open(shared, &path)
+                .map_err(|error| error.to_string())
+                .map(|entry| crate::page_ops::document_text_survey(&entry.document));
+            let _ = reply.send(result);
+            wake();
+            None
+        }
         JobKind::SelectedText(job) => {
             let result = store
                 .get_or_open(shared, &job.path)

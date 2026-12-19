@@ -19,6 +19,12 @@ pub(crate) enum KeyAction {
     Print,
     CopySelection,
     SelectAll,
+    CloseTab,
+    NextTab,
+    PreviousTab,
+    NextMatch,
+    PreviousMatch,
+    ZoomActual,
 }
 
 fn normalize_shortcut_fragment(value: &str) -> String {
@@ -32,6 +38,17 @@ fn normalize_shortcut_fragment(value: &str) -> String {
 /// Some keysyms are only produced with Shift held — "plus" is Shift+"=" on
 /// most layouts. That Shift is part of the key itself, not a shortcut
 /// modifier, so it must not disqualify the shortcut.
+/// Nomes que a pessoa digita nas Configurações × keysym que o GTK
+/// entrega: "Enter" chega como "Return". Sem canonizar, o atalho
+/// gravado nunca disparava.
+fn canonical_key_name(key: &str) -> String {
+    match key {
+        "enter" => "return".to_string(),
+        "esc" => "escape".to_string(),
+        other => other.to_string(),
+    }
+}
+
 fn shift_is_inherent_to_key(key: &str) -> bool {
     matches!(key, "plus")
 }
@@ -47,11 +64,11 @@ fn shortcut_matches(value: &str, key: &str, modifiers: u32) -> bool {
     }
 
     let expected_key = if let Some(last) = fragments.last() {
-        normalize_shortcut_fragment(last)
+        canonical_key_name(&normalize_shortcut_fragment(last))
     } else {
         String::new()
     };
-    let key_name = normalize_shortcut_fragment(key);
+    let key_name = canonical_key_name(&normalize_shortcut_fragment(key));
     if expected_key != key_name {
         return false;
     }
@@ -81,7 +98,10 @@ fn shortcut_matches(value: &str, key: &str, modifiers: u32) -> bool {
 
     let mut actual_modifiers = modifiers & modifier_mask;
     if shift_is_inherent_to_key(&key_name) {
+        // "Shift+Plus" gravado também casa: o Shift já faz parte
+        // da tecla, dos dois lados da comparação.
         actual_modifiers &= !gtk::gdk::ModifierType::SHIFT_MASK.bits();
+        expected_modifiers &= !gtk::gdk::ModifierType::SHIFT_MASK.bits();
     }
     expected_modifiers == actual_modifiers
 }
@@ -119,6 +139,35 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     }
     if has_only_ctrl && lowered == "a" {
         return Some(KeyAction::SelectAll);
+    }
+    if has_only_ctrl && lowered == "w" {
+        return Some(KeyAction::CloseTab);
+    }
+    let ctrl_shift = ctrl | gtk::gdk::ModifierType::SHIFT_MASK.bits();
+    if (has_only_ctrl && (lowered == "tab" || lowered == "pagedown"))
+        || (modifiers & modifier_mask == ctrl && lowered == "pagedown")
+    {
+        return Some(KeyAction::NextTab);
+    }
+    if (modifiers & modifier_mask == ctrl_shift && lowered == "tab")
+        || (has_only_ctrl && lowered == "pageup")
+    {
+        return Some(KeyAction::PreviousTab);
+    }
+    if has_only_ctrl && (lowered == "plus" || lowered == "equal" || lowered == "kpadd") {
+        return Some(KeyAction::ZoomIn);
+    }
+    if has_only_ctrl && (lowered == "minus" || lowered == "kpsubtract") {
+        return Some(KeyAction::ZoomOut);
+    }
+    if has_only_ctrl && lowered == "0" {
+        return Some(KeyAction::ZoomActual);
+    }
+    if lowered == "f3" && has_no_modifiers {
+        return Some(KeyAction::NextMatch);
+    }
+    if lowered == "f3" && modifiers & modifier_mask == gtk::gdk::ModifierType::SHIFT_MASK.bits() {
+        return Some(KeyAction::PreviousMatch);
     }
 
     if has_plain_modifiers {
@@ -163,6 +212,12 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         // fora das configurações de atalhos.
         KeyAction::CopySelection => "copy_selection",
         KeyAction::SelectAll => "select_all",
+        KeyAction::CloseTab => "close_tab",
+        KeyAction::NextTab => "next_tab",
+        KeyAction::PreviousTab => "previous_tab",
+        KeyAction::NextMatch => "next_match",
+        KeyAction::PreviousMatch => "previous_match",
+        KeyAction::ZoomActual => "zoom_actual",
     }
 }
 
@@ -187,6 +242,15 @@ pub(crate) fn resolve_key_action_with_settings(
         ("last_page", KeyAction::LastPage),
     ];
 
+    // Ctrl+C/Ctrl+A são fixos do sistema: uma configuração antiga
+    // que remapeou outra ação para eles não pode roubar copiar/
+    // selecionar (a validação das Configurações recusa gravar).
+    if let Some(action @ (KeyAction::CopySelection | KeyAction::SelectAll)) =
+        resolve_key_action(key, modifiers)
+    {
+        return Some(action);
+    }
+
     for (action_name, action) in custom_map {
         if settings
             .shortcuts
@@ -204,9 +268,13 @@ pub(crate) fn resolve_key_action_with_settings(
         defaults.get(action_name),
         settings.shortcuts.get(action_name),
     ) {
-        if shortcut_matches(default, key, modifiers)
-            && !shortcut_matches(configured, key, modifiers)
-        {
+        // Remapeou a ação: TODOS os aliases padrão dela morrem
+        // (Espaço/→/j, =/KP_Add…), não só a tecla padrão exata —
+        // senão o remapeamento era fingimento.
+        let remapped = !shortcut_matches(configured, key, modifiers)
+            && crate::dialogs::normalized_shortcut(configured)
+                != crate::dialogs::normalized_shortcut(default);
+        if remapped {
             return None;
         }
     }
@@ -215,7 +283,9 @@ pub(crate) fn resolve_key_action_with_settings(
 
 #[cfg(test)]
 mod tests {
-    use super::{resolve_key_action, shortcut_matches, KeyAction};
+    use super::{
+        resolve_key_action, resolve_key_action_with_settings, shortcut_matches, KeyAction,
+    };
     use gtk4 as gtk;
 
     const SHIFT: u32 = gtk::gdk::ModifierType::SHIFT_MASK.bits();
@@ -254,6 +324,81 @@ mod tests {
         assert_eq!(resolve_key_action("a", CTRL), Some(KeyAction::SelectAll));
         assert_eq!(resolve_key_action("c", 0), None);
         assert_eq!(resolve_key_action("a", CTRL | SHIFT), None);
+    }
+
+    #[test]
+    fn tab_match_and_zoom_shortcuts_exist() {
+        assert_eq!(resolve_key_action("w", CTRL), Some(KeyAction::CloseTab));
+        assert_eq!(resolve_key_action("Tab", CTRL), Some(KeyAction::NextTab));
+        assert_eq!(
+            resolve_key_action("Tab", CTRL | SHIFT),
+            Some(KeyAction::PreviousTab)
+        );
+        assert_eq!(
+            resolve_key_action("PageDown", CTRL),
+            Some(KeyAction::NextTab)
+        );
+        assert_eq!(
+            resolve_key_action("PageUp", CTRL),
+            Some(KeyAction::PreviousTab)
+        );
+        assert_eq!(resolve_key_action("F3", 0), Some(KeyAction::NextMatch));
+        assert_eq!(
+            resolve_key_action("F3", SHIFT),
+            Some(KeyAction::PreviousMatch)
+        );
+        assert_eq!(resolve_key_action("0", CTRL), Some(KeyAction::ZoomActual));
+        assert_eq!(resolve_key_action("plus", CTRL), Some(KeyAction::ZoomIn));
+        assert_eq!(resolve_key_action("minus", CTRL), Some(KeyAction::ZoomOut));
+    }
+
+    #[test]
+    fn typed_enter_and_shift_plus_are_not_dead_shortcuts() {
+        // "Enter" digitado casa com o keysym Return; "Shift+Plus"
+        // casa com o plus que já nasce com Shift.
+        assert!(shortcut_matches("Enter", "Return", 0));
+        assert!(shortcut_matches("Shift+Plus", "plus", SHIFT));
+        assert_eq!(
+            crate::dialogs::normalized_shortcut("Enter").as_deref(),
+            Some("return")
+        );
+        assert_eq!(
+            crate::dialogs::normalized_shortcut("Shift+Plus").as_deref(),
+            Some("plus")
+        );
+        // Esc/Tab são reservados: a validação recusa gravar.
+        assert_eq!(crate::dialogs::normalized_shortcut("Escape"), None);
+        assert_eq!(crate::dialogs::normalized_shortcut("Ctrl+Tab"), None);
+    }
+
+    #[test]
+    fn remapping_kills_all_default_aliases_and_ctrl_c_stays_fixed() {
+        let mut settings = crate::session::AppSettings::default();
+        settings
+            .shortcuts
+            .insert("next_page".to_string(), "N".to_string());
+        settings
+            .shortcuts
+            .insert("print".to_string(), "Ctrl+C".to_string());
+        // Aliases velhos morrem junto com a tecla padrão.
+        assert_eq!(
+            resolve_key_action_with_settings("space", 0, &settings),
+            None
+        );
+        assert_eq!(
+            resolve_key_action_with_settings("Right", 0, &settings),
+            None
+        );
+        assert_eq!(resolve_key_action_with_settings("j", 0, &settings), None);
+        assert_eq!(
+            resolve_key_action_with_settings("n", 0, &settings),
+            Some(KeyAction::NextPage)
+        );
+        // Configuração antiga com Imprimir=Ctrl+C não rouba copiar.
+        assert_eq!(
+            resolve_key_action_with_settings("c", CTRL, &settings),
+            Some(KeyAction::CopySelection)
+        );
     }
 
     #[test]
