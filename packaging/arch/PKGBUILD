@@ -4,7 +4,7 @@
 # existe (antes do primeiro lançamento ele fica SKIP de propósito:
 # não inventamos checksum de tarball que ainda não existe).
 pkgname=bigpdfview
-pkgver=0.1.0
+pkgver=1.0.0
 pkgrel=1
 pkgdesc="Leitor de PDF rápido para Linux, focado em imprimir com as configurações desejadas (GTK4/libadwaita/Poppler)"
 arch=('x86_64' 'aarch64')
