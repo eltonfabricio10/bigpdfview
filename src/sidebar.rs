@@ -1,12 +1,10 @@
-use gtk4::glib::ControlFlow;
 use gtk4::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
-use std::thread;
+use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use crate::app::ViewerController;
@@ -17,7 +15,6 @@ use crate::viewer_state::RenderKey;
 const THUMBNAIL_CACHE_BYTES: usize = 24 * 1024 * 1024;
 const THUMBNAIL_FRAME_WIDTH: i32 = 112;
 const THUMBNAIL_FRAME_HEIGHT: i32 = 156;
-const MAX_THUMBNAIL_WORKERS: usize = 3;
 
 /// (path, file fingerprint) the thumbnail cache was built from.
 type ThumbnailFingerprint = (PathBuf, (u128, u64));
@@ -35,7 +32,9 @@ type ThumbnailShown = (Option<PathBuf>, i32, i32, ThumbnailSizing);
 struct ThumbnailContext {
     cache: Rc<RefCell<LruCache<RenderKey, gtk4::cairo::ImageSurface>>>,
     generation: Arc<AtomicU64>,
-    workers: Arc<ThumbnailWorkerPool>,
+    /// Serviço Poppler único e o dono desta barra na fila dele.
+    poppler: Arc<crate::poppler_service::PopplerService>,
+    owner: u64,
     model: gtk4::StringList,
     selection: gtk4::SingleSelection,
     list_view: gtk4::ListView,
@@ -54,57 +53,6 @@ struct ThumbnailContext {
     /// (path, fingerprint) the thumbnail cache was built from: a file
     /// regenerated on disk must not keep showing old thumbnails.
     last_fingerprint: Rc<RefCell<Option<ThumbnailFingerprint>>>,
-}
-
-/// At most MAX_THUMBNAIL_WORKERS thumbnail renders run at once.
-struct ThumbnailWorkerPool {
-    active: Mutex<usize>,
-}
-
-impl ThumbnailWorkerPool {
-    fn new() -> Self {
-        Self {
-            active: Mutex::new(0),
-        }
-    }
-
-    /// Slot livre agora, sem esperar: quem não consegue tenta de novo
-    /// daqui a pouco, se o item continuar visível. Assim rolar rápido
-    /// pela barra não enfileira centenas de threads.
-    fn try_acquire(self: &Arc<Self>) -> Option<ThumbnailWorkerPermit> {
-        let mut active = self.active.lock().ok()?;
-        if *active >= MAX_THUMBNAIL_WORKERS {
-            return None;
-        }
-        *active += 1;
-        Some(ThumbnailWorkerPermit {
-            pool: Arc::clone(self),
-        })
-    }
-
-    fn release(&self) {
-        if let Ok(mut active) = self.active.lock() {
-            *active = active.saturating_sub(1);
-        }
-    }
-}
-
-// The permit returns its slot to the pool when the worker thread ends.
-struct ThumbnailWorkerPermit {
-    pool: Arc<ThumbnailWorkerPool>,
-}
-
-impl Drop for ThumbnailWorkerPermit {
-    fn drop(&mut self) {
-        self.pool.release();
-    }
-}
-
-struct ThumbnailPixels {
-    width: i32,
-    height: i32,
-    stride: i32,
-    pixels: Vec<u8>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -209,11 +157,10 @@ fn draw_thumbnail(
     context.restore().ok();
 }
 
-/// Pede o render de uma miniatura visível. Sem slot livre, tenta de
-/// novo em 60 ms enquanto o item continuar visível (token válido) —
-/// rolar rápido não acumula threads nem renders de páginas que já
-/// saíram da vista. A prioridade da página principal se mantém: o
-/// render usa o lock de baixa prioridade do Poppler.
+/// Pede o render de uma miniatura visível ao serviço Poppler (atrás
+/// da página principal na fila). Se o pedido for cancelado na fila
+/// (geração trocou no meio) e o item continuar visível, pede de novo
+/// uma vez em vez de mostrar "indisponível" por um cancelamento.
 struct ThumbnailRenderRequest {
     page_index: i32,
     token: u64,
@@ -226,6 +173,14 @@ struct ThumbnailRenderRequest {
 }
 
 fn request_thumbnail_render(thumbnail: &ThumbnailContext, request: ThumbnailRenderRequest) {
+    request_thumbnail_render_retry(thumbnail, request, 0);
+}
+
+fn request_thumbnail_render_retry(
+    thumbnail: &ThumbnailContext,
+    request: ThumbnailRenderRequest,
+    attempts: u8,
+) {
     let ThumbnailRenderRequest {
         page_index,
         token,
@@ -237,73 +192,29 @@ fn request_thumbnail_render(thumbnail: &ThumbnailContext, request: ThumbnailRend
         label,
     } = request;
     let generation_id = thumbnail.generation.load(Ordering::Relaxed);
-    let Some(permit) = thumbnail.workers.try_acquire() else {
-        let thumbnail = thumbnail.clone();
-        gtk4::glib::timeout_add_local_once(Duration::from_millis(60), move || {
-            if thumbnail.bound_tokens.borrow().get(&page_index) != Some(&token)
-                || thumbnail.generation.load(Ordering::Relaxed) != generation_id
-            {
-                return;
-            }
-            request_thumbnail_render(
-                &thumbnail,
-                ThumbnailRenderRequest {
-                    page_index,
-                    token,
-                    path,
-                    rotation,
-                    sizing,
-                    surface_state,
-                    preview,
-                    label,
-                },
-            );
-        });
-        return;
-    };
     let scale = f64::from(sizing.max_edge) / 1000.0;
     let key = RenderKey::new(path.clone(), page_index, scale, rotation);
-    let generation = thumbnail.generation.clone();
-    let (sender, receiver) = mpsc::channel();
-    let spawned = thread::Builder::new()
-        .name("gpdfview-thumbnail".into())
-        .spawn(move || {
-            let _permit = permit;
-            let result = crate::engine::render_page_thumbnail_cancellable(
-                &path,
-                page_index,
-                rotation,
-                sizing.max_edge,
-                || generation.load(Ordering::Relaxed) != generation_id,
-            )
-            .and_then(|mut surface| {
-                surface.flush();
-                let width = surface.width();
-                let height = surface.height();
-                let stride = surface.stride();
-                let pixels = surface.data().map_err(|error| error.to_string())?.to_vec();
-                Ok(ThumbnailPixels {
-                    width,
-                    height,
-                    stride,
-                    pixels,
-                })
-            });
-            let _ = sender.send(result);
-        })
-        .is_ok();
-    if !spawned {
-        label.set_text("Miniatura indisponível");
-        return;
-    }
+    // Miniatura pelo serviço Poppler: atrás da página principal na
+    // fila, uma página por pedido (a fila é a fatia), geração velha
+    // descartada. A resposta acorda a interface por evento.
+    let receiver: crate::ui_dispatch::ReplyReceiver<crate::engine::ThumbnailImage> =
+        Rc::new(RefCell::new(None));
+    let receiver_slot = receiver.clone();
     let thumbnail = thumbnail.clone();
     let preview_weak = preview.downgrade();
-    gtk4::glib::timeout_add_local(Duration::from_millis(20), move || {
+    let retry_path = path.clone();
+    let retry_surface_state = surface_state.clone();
+    let retry_preview = preview.clone();
+    let retry_label = label.clone();
+    let thumbnail_for_handler = thumbnail.clone();
+    let dispatch = crate::ui_dispatch::register(Rc::new(move || {
+        let thumbnail = &thumbnail_for_handler;
         if thumbnail.generation.load(Ordering::Relaxed) != generation_id {
-            return ControlFlow::Break;
+            return false;
         }
-        match receiver.try_recv() {
-            Ok(Ok(pixels)) => {
+        let result = receiver_slot.borrow().as_ref().map(|rx| rx.try_recv());
+        match result {
+            Some(Ok(Ok(pixels))) => {
                 let bytes = pixels.pixels.len();
                 if let Ok(surface) = gtk4::cairo::ImageSurface::create_for_data(
                     pixels.pixels,
@@ -326,24 +237,51 @@ fn request_thumbnail_render(thumbnail: &ThumbnailContext, request: ThumbnailRend
                 } else if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
                     label.set_text("Miniatura indisponível");
                 }
-                ControlFlow::Break
+                false
             }
-            Ok(Err(error)) => {
-                if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
+            Some(Ok(Err(error))) => {
+                let still_bound = thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token);
+                if still_bound && attempts < 5 && error.contains("cancelada") {
+                    request_thumbnail_render_retry(
+                        thumbnail,
+                        ThumbnailRenderRequest {
+                            page_index,
+                            token,
+                            path: retry_path.clone(),
+                            rotation,
+                            sizing,
+                            surface_state: retry_surface_state.clone(),
+                            preview: retry_preview.clone(),
+                            label: retry_label.clone(),
+                        },
+                        attempts + 1,
+                    );
+                } else if still_bound {
                     label.set_text("Miniatura indisponível");
                     label.set_tooltip_text(Some(&error));
                 }
-                ControlFlow::Break
+                false
             }
-            Err(mpsc::TryRecvError::Disconnected) => ControlFlow::Break,
-            Err(mpsc::TryRecvError::Empty) => ControlFlow::Continue,
+            Some(Err(mpsc::TryRecvError::Disconnected)) => false,
+            _ => true,
         }
-    });
+    }));
+    let rx = thumbnail.poppler.thumbnail(
+        thumbnail.owner,
+        generation_id,
+        path,
+        page_index,
+        rotation,
+        sizing.max_edge,
+        crate::ui_dispatch::wake_fn(dispatch),
+    );
+    *receiver.borrow_mut() = Some(rx);
 }
 
 /// Monta a lista virtualizada de miniaturas (todas as páginas).
 fn build_thumbnail_list(
     tab_manager: &Rc<RefCell<DocumentTabManager>>,
+    poppler: Arc<crate::poppler_service::PopplerService>,
 ) -> (gtk4::ScrolledWindow, gtk4::Label, ThumbnailContext) {
     let model = gtk4::StringList::new(&[]);
     let selection = gtk4::SingleSelection::new(Some(model.clone()));
@@ -371,7 +309,8 @@ fn build_thumbnail_list(
     let thumbnail = ThumbnailContext {
         cache: Rc::new(RefCell::new(LruCache::new(THUMBNAIL_CACHE_BYTES))),
         generation: Arc::new(AtomicU64::new(0)),
-        workers: Arc::new(ThumbnailWorkerPool::new()),
+        poppler,
+        owner: crate::app::next_controller_id(),
         model,
         selection,
         list_view: list_view.clone(),
@@ -689,44 +628,29 @@ fn populate_outline_list(
     };
 
     append_outline_message(list, "Carregando a estrutura do documento…");
-    let (sender, receiver) = mpsc::channel();
-    let path_for_worker = path.clone();
-    let generation_for_worker = generation.clone();
-    if let Err(error) = thread::Builder::new()
-        .name("gpdfview-outline".into())
-        .spawn(move || {
-            let result = crate::engine::document_outline_cancellable(&path_for_worker, || {
-                generation_for_worker.load(Ordering::Relaxed) != request_id
-            });
-            let _ = sender.send(result);
-        })
-    {
-        while let Some(child) = list.first_child() {
-            list.remove(&child);
-        }
-        append_outline_message(
-            list,
-            &format!("Não foi possível iniciar a leitura do sumário: {error}"),
-        );
-        return;
-    }
-
+    // Sumário pelo serviço (cacheado no documento aberto); resposta
+    // por evento, geração velha descartada na fila.
+    let receiver: crate::ui_dispatch::ReplyReceiver<Vec<crate::engine::OutlineEntry>> =
+        Rc::new(RefCell::new(None));
+    let receiver_slot = receiver.clone();
     let weak_list = list.downgrade();
-    gtk4::glib::timeout_add_local(Duration::from_millis(20), move || {
+    let controller_for_dispatch = controller.clone();
+    let dispatch = crate::ui_dispatch::register(Rc::new(move || {
         if generation.load(Ordering::Relaxed) != request_id {
-            return ControlFlow::Break;
+            return false;
         }
-        match receiver.try_recv() {
-            Ok(result) => {
+        let result = receiver_slot.borrow().as_ref().map(|rx| rx.try_recv());
+        match result {
+            Some(Ok(result)) => {
                 if let Some(list) = weak_list.upgrade() {
                     while let Some(child) = list.first_child() {
                         list.remove(&child);
                     }
-                    populate_outline_result(&list, &controller, result);
+                    populate_outline_result(&list, &controller_for_dispatch, result);
                 }
-                ControlFlow::Break
+                false
             }
-            Err(mpsc::TryRecvError::Disconnected) => {
+            Some(Err(mpsc::TryRecvError::Disconnected)) => {
                 if let Some(list) = weak_list.upgrade() {
                     while let Some(child) = list.first_child() {
                         list.remove(&child);
@@ -736,11 +660,18 @@ fn populate_outline_list(
                         "A leitura do sumário foi interrompida antes de terminar.",
                     );
                 }
-                ControlFlow::Break
+                false
             }
-            Err(mpsc::TryRecvError::Empty) => ControlFlow::Continue,
+            _ => true,
         }
-    });
+    }));
+    let rx = controller.poppler.outline(
+        controller.id,
+        request_id,
+        path,
+        crate::ui_dispatch::wake_fn(dispatch),
+    );
+    *receiver.borrow_mut() = Some(rx);
 }
 
 fn append_outline_message(list: &gtk4::ListBox, message: &str) {
@@ -876,47 +807,43 @@ fn populate_properties_list(
     };
     append_sidebar_message(list, "Carregando propriedades…");
 
+    // Propriedades pelo serviço (cacheadas no documento aberto);
+    // resposta por evento, geração velha descartada na fila.
+    let receiver: crate::ui_dispatch::ReplyReceiver<Vec<(String, String)>> =
+        Rc::new(RefCell::new(None));
+    let receiver_slot = receiver.clone();
     let weak_list = list.downgrade();
-    let generation_for_worker = generation.clone();
-    let (sender, receiver) = mpsc::channel();
-    if thread::Builder::new()
-        .name("gpdfview-properties".into())
-        .spawn(move || {
-            if generation_for_worker.load(Ordering::Acquire) != generation_id {
-                return;
-            }
-            let result = crate::engine::document_properties(&path);
-            let _ = sender.send(result);
-        })
-        .is_err()
-    {
-        populate_properties_result(list, Err("Não foi possível iniciar a leitura.".to_string()));
-        return;
-    }
-
-    gtk4::glib::timeout_add_local(Duration::from_millis(20), move || {
+    let dispatch = crate::ui_dispatch::register(Rc::new(move || {
         if generation.load(Ordering::Acquire) != generation_id || weak_list.upgrade().is_none() {
-            return ControlFlow::Break;
+            return false;
         }
-        match receiver.try_recv() {
-            Ok(result) => {
+        let result = receiver_slot.borrow().as_ref().map(|rx| rx.try_recv());
+        match result {
+            Some(Ok(result)) => {
                 if let Some(list) = weak_list.upgrade() {
                     populate_properties_result(&list, result);
                 }
-                ControlFlow::Break
+                false
             }
-            Err(mpsc::TryRecvError::Disconnected) => {
+            Some(Err(mpsc::TryRecvError::Disconnected)) => {
                 if let Some(list) = weak_list.upgrade() {
                     populate_properties_result(
                         &list,
                         Err("A leitura foi interrompida antes de terminar.".to_string()),
                     );
                 }
-                ControlFlow::Break
+                false
             }
-            Err(mpsc::TryRecvError::Empty) => ControlFlow::Continue,
+            _ => true,
         }
-    });
+    }));
+    let rx = controller.poppler.properties(
+        controller.id,
+        generation_id,
+        path,
+        crate::ui_dispatch::wake_fn(dispatch),
+    );
+    *receiver.borrow_mut() = Some(rx);
 }
 
 fn append_sidebar_message(list: &gtk4::ListBox, message: &str) {
@@ -936,6 +863,7 @@ fn append_sidebar_message(list: &gtk4::ListBox, message: &str) {
 pub struct SidebarBuildContext {
     pub tab_manager: Rc<RefCell<DocumentTabManager>>,
     pub controller: Rc<ViewerController>,
+    pub poppler: Arc<crate::poppler_service::PopplerService>,
 }
 
 pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
@@ -981,7 +909,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     });
 
     let (sidebar_scrolled, thumbnail_placeholder, thumbnail_context) =
-        build_thumbnail_list(&tab_manager);
+        build_thumbnail_list(&tab_manager, context.poppler.clone());
     sidebar_root.append(&thumbnail_placeholder);
     sidebar_root.append(&sidebar_scrolled);
 
@@ -1210,10 +1138,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        stepped_thumbnail_size, thumbnail_page_visible, thumbnail_sizing, ThumbnailWorkerPool,
-    };
-    use std::sync::Arc;
+    use super::{stepped_thumbnail_size, thumbnail_page_visible, thumbnail_sizing};
 
     #[test]
     fn thumbnail_sizes_step_and_measure_consistently() {
@@ -1238,28 +1163,5 @@ mod tests {
         assert!(!thumbnail_page_visible(2000.0, 600.0, 200, 9));
         assert!(!thumbnail_page_visible(2000.0, 600.0, 200, 13));
         assert!(!thumbnail_page_visible(0.0, 600.0, 200, -1));
-    }
-
-    #[test]
-    fn thumbnail_worker_permits_are_returned_on_drop() {
-        let pool = Arc::new(ThumbnailWorkerPool::new());
-        {
-            let _permit = pool.try_acquire().expect("first slot");
-            let _second = pool.try_acquire().expect("second slot");
-            let _third = pool.try_acquire().expect("third slot");
-            assert_eq!(*pool.active.lock().unwrap(), 3);
-        }
-        assert_eq!(*pool.active.lock().unwrap(), 0);
-    }
-
-    #[test]
-    fn thumbnail_worker_try_acquire_gives_up_when_full() {
-        // Barra rolando rápido: sem slot, não enfileira thread — o
-        // item tenta de novo só se continuar visível.
-        let pool = Arc::new(ThumbnailWorkerPool::new());
-        let _first = pool.try_acquire().expect("slot");
-        let _second = pool.try_acquire().expect("slot");
-        let _third = pool.try_acquire().expect("slot");
-        assert!(pool.try_acquire().is_none());
     }
 }

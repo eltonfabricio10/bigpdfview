@@ -33,7 +33,6 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
 
 /// Tamanhos (largura, altura em pt) das páginas do documento.
 type PageSizes = Vec<(f64, f64)>;
@@ -406,6 +405,16 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     grid.attach(&rotation_combo, 1, row, 1, 1);
 
     // Estado compartilhado entre os controles do diálogo.
+    // Acorde por evento do diálogo: descoberta, duplex, tamanhos e
+    // prévia acordam a interface quando respondem — sem timer de
+    // espera. O número do tratador é preenchido ao registrá-lo.
+    let dialog_token = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let dialog_wake: crate::ui_dispatch::WakeFn = {
+        let dialog_token = dialog_token.clone();
+        std::sync::Arc::new(move || {
+            crate::ui_dispatch::wake(dialog_token.load(std::sync::atomic::Ordering::Relaxed))
+        })
+    };
     let preview_dirty = Rc::new(Cell::new(true));
     let preview_generation = Rc::new(Cell::new(0u64));
     let (preview_tx, preview_rx) = mpsc::channel::<(u64, Result<PreviewImage, String>)>();
@@ -438,10 +447,12 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     let page_sizes_rx = Rc::new(RefCell::new(page_sizes_rx));
     {
         let path = document_path.clone();
+        let wake = dialog_wake.clone();
         let _ = thread::Builder::new()
             .name("gpdfview-print-page-sizes".into())
             .spawn(move || {
                 let _ = page_sizes_tx.send(inspect_pdf_page_sizes(&path).unwrap_or_default());
+                wake();
             });
     }
 
@@ -577,6 +588,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         let total_sheets = total_sheets.clone();
         let preview_blocked = preview_blocked.clone();
         let page_sizes = page_sizes.clone();
+        let dialog_wake = dialog_wake.clone();
         Rc::new(move || {
             let choice = collect_choice();
             let validated = validate_choice(&choice, page_count, automatic_support());
@@ -634,6 +646,9 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                     next_sheet_button.set_sensitive(false);
                 }
             }
+            // Resumo atualizado: se a prévia está suja, o tratador do
+            // diálogo gera a nova (acorde por evento, sem timer).
+            dialog_wake();
             submit_button.set_label(if choice.is_file() {
                 "Salvar PDF"
             } else if validated
@@ -815,6 +830,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         let preview_dirty = preview_dirty.clone();
         let refresh_summary = refresh_summary.clone();
         let backend = backend.clone();
+        let dialog_wake = dialog_wake.clone();
         Rc::new(move |printer: Option<String>, is_file: bool| {
             let Some(printer) = printer else {
                 *duplex_supported.borrow_mut() = None;
@@ -840,11 +856,13 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
             let backend = backend.clone();
             let tx = duplex_tx.clone();
             let printer_for_thread = printer.clone();
+            let wake = dialog_wake.clone();
             let spawned = thread::Builder::new()
                 .name("gpdfview-printer-duplex".into())
                 .spawn(move || {
                     let supported = printer_duplex_options(&backend, &printer_for_thread);
                     let _ = tx.send((printer_for_thread, supported));
+                    wake();
                 });
             if spawned.is_err() {
                 duplex_pending.borrow_mut().remove(&printer);
@@ -1165,6 +1183,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
 
     let start_discovery = {
         let backend = backend.clone();
+        let dialog_wake = dialog_wake.clone();
         let discovery_rx = discovery_rx.clone();
         let discovery_spinner = discovery_spinner.clone();
         let discovery_label = discovery_label.clone();
@@ -1175,8 +1194,11 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
             discovery_label.set_text("Procurando impressoras…");
             discovery_label.set_visible(true);
             retry_discovery_button.set_visible(false);
-            *discovery_rx.borrow_mut() =
-                Some(discover_printers_async(backend.clone(), force_refresh));
+            *discovery_rx.borrow_mut() = Some(discover_printers_async(
+                backend.clone(),
+                force_refresh,
+                Some(dialog_wake.clone()),
+            ));
         })
     };
     {
@@ -1184,11 +1206,27 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         retry_discovery_button.connect_clicked(move |_| start_discovery(true));
     }
 
-    // Laço curto: entrega descoberta e frente e verso na thread da
-    // interface e empilha a prévia em janela estreita.
+    // Tratador único do diálogo, acordado por evento: entrega
+    // descoberta, frente e verso e tamanhos na thread da interface e
+    // gera a prévia quando ela está suja. Sem timer de espera; em
+    // janela estreita a prévia empilha (orientação pela largura).
+    {
+        let content = content.clone();
+        let dialog_for_width = dialog.clone();
+        dialog.connect_notify_local(Some("width"), move |dialog, _| {
+            let orientation = if dialog.width() > 0 && dialog.width() < 780 {
+                gtk::Orientation::Vertical
+            } else {
+                gtk::Orientation::Horizontal
+            };
+            if content.orientation() != orientation {
+                content.set_orientation(orientation);
+            }
+        });
+        let _ = dialog_for_width;
+    }
     {
         let dialog_weak = dialog.downgrade();
-        let content = content.clone();
         let discovery_rx = discovery_rx.clone();
         let apply_discovery = apply_discovery.clone();
         let duplex_rx = duplex_rx.clone();
@@ -1201,17 +1239,19 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         let refresh_summary = refresh_summary.clone();
         let page_sizes = page_sizes.clone();
         let page_sizes_rx = page_sizes_rx.clone();
-        gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
-            let Some(dialog) = dialog_weak.upgrade() else {
-                return gtk::glib::ControlFlow::Break;
-            };
-            let orientation = if dialog.width() > 0 && dialog.width() < 780 {
-                gtk::Orientation::Vertical
-            } else {
-                gtk::Orientation::Horizontal
-            };
-            if content.orientation() != orientation {
-                content.set_orientation(orientation);
+        let picture_weak = preview_picture.downgrade();
+        let error_weak = preview_error_label.downgrade();
+        let preview_rx = preview_rx.clone();
+        let preview_tx = preview_tx.clone();
+        let preview_generation = preview_generation.clone();
+        let preview_blocked = preview_blocked.clone();
+        let sheet_index = sheet_index.clone();
+        let collect_choice = collect_choice.clone();
+        let path = document_path.clone();
+        let dialog_wake = dialog_wake.clone();
+        let token = crate::ui_dispatch::register(Rc::new(move || {
+            if dialog_weak.upgrade().is_none() {
+                return false;
             }
             let discovery_result = {
                 let mut pending = discovery_rx.borrow_mut();
@@ -1258,40 +1298,9 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                     }
                 }
             }
-            gtk::glib::ControlFlow::Continue
-        });
-    }
-
-    if cups_available {
-        match cached_printers() {
-            Some(printers) => apply_discovery(Ok(printers)),
-            None => start_discovery(false),
-        }
-    } else {
-        // Sem CUPS, o destino já é arquivo: nota do frente e verso
-        // e resumo coerentes desde a abertura.
-        rebuild_duplex_items(None, true);
-    }
-    refresh_summary();
-
-    // Pré-visualização da folha pedida, em segundo plano. Erro de
-    // prévia aparece e a imagem some: nunca fica prévia velha
-    // fingindo ser a atual.
-    {
-        let dialog_weak = dialog.downgrade();
-        let picture_weak = preview_picture.downgrade();
-        let error_weak = preview_error_label.downgrade();
-        let preview_rx = preview_rx.clone();
-        let preview_dirty = preview_dirty.clone();
-        let preview_generation = preview_generation.clone();
-        let preview_blocked = preview_blocked.clone();
-        let sheet_index = sheet_index.clone();
-        let collect_choice = collect_choice.clone();
-        let path = document_path.clone();
-        gtk::glib::timeout_add_local(Duration::from_millis(200), move || {
-            let Some(_dialog) = dialog_weak.upgrade() else {
-                return gtk::glib::ControlFlow::Break;
-            };
+            // Prévia da folha pedida, em segundo plano (pelo serviço
+            // Poppler). Erro de prévia aparece e a imagem some: nunca
+            // fica prévia velha fingindo ser a atual.
             if let Ok(rx) = preview_rx.try_borrow_mut() {
                 while let Ok((generation, result)) = rx.try_recv() {
                     if generation != preview_generation.get() {
@@ -1344,12 +1353,14 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                     let sheet = sheet_index.get();
                     let tx = preview_tx.clone();
                     let path_for_preview = path.clone();
+                    let wake = dialog_wake.clone();
                     let spawned = thread::Builder::new()
                         .name("gpdfview-print-preview".into())
                         .spawn(move || {
                             let result =
                                 render_print_preview_sheet(&path_for_preview, &options, sheet, 480);
                             let _ = tx.send((generation, result));
+                            wake();
                         });
                     if spawned.is_err() {
                         if let Some(error_label) = error_weak.upgrade() {
@@ -1362,9 +1373,22 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                     }
                 }
             }
-            gtk::glib::ControlFlow::Continue
-        });
+            true
+        }));
+        dialog_token.store(token, std::sync::atomic::Ordering::Relaxed);
     }
+
+    if cups_available {
+        match cached_printers() {
+            Some(printers) => apply_discovery(Ok(printers)),
+            None => start_discovery(false),
+        }
+    } else {
+        // Sem CUPS, o destino já é arquivo: nota do frente e verso
+        // e resumo coerentes desde a abertura.
+        rebuild_duplex_items(None, true);
+    }
+    refresh_summary();
 
     // Envio de verdade, depois de validado (e confirmado, nas
     // cópias do manual). Erro imediato mantém o diálogo aberto com

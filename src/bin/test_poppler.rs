@@ -4,15 +4,15 @@
 /// abrir nada e sem nenhum assert — passava sempre, mesmo com o Poppler
 /// quebrado. Este binário abre de verdade o fixture `tests/fixtures/small.pdf`,
 /// confere o número de páginas, renderiza a primeira página em Cairo e
-/// valida o modelo de concorrência do aplicativo (um `Document` por
-/// thread, todos atrás de um único lock global, como `poppler_lock`).
+/// valida o modelo de concorrência do aplicativo (uma thread dona
+/// dos documentos, como o serviço Poppler único da Fase 3).
 ///
 /// Falha com código de saída diferente de zero em qualquer problema, e é
 /// executado pela suíte de testes via `tests/test_poppler_smoke.rs`.
 use anyhow::{anyhow, ensure, Context, Result};
 use cairo::{Context as CairoContext, Format, ImageSurface};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc;
 
 fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -78,29 +78,41 @@ fn main() -> Result<()> {
     );
     println!("OK: página 0 renderizada em {width}x{height}, {non_white} pixels não brancos");
 
-    // 3. Concorrência: um Document por thread, atrás de um lock global.
-    // É o modelo que o aplicativo usa (um worker de render + `poppler_lock`):
-    // documentos distintos podem viver em threads distintas, mas todo
-    // acesso ao Poppler passa pelo mesmo lock.
-    let lock = Arc::new(Mutex::new(()));
+    // 3. Concorrência: pedidos de várias threads, um documento só na
+    // thread dona. É o modelo do aplicativo (serviço Poppler único):
+    // quem pede manda o pedido e espera a resposta; só a thread dona
+    // encosta no Poppler.
+    let (request_tx, request_rx) = mpsc::channel::<mpsc::Sender<Result<usize>>>();
+    let owner_uri = uri.clone();
+    let owner = std::thread::Builder::new()
+        .name("test_poppler-owner".into())
+        .spawn(move || -> Result<()> {
+            let document = poppler::Document::from_file(&owner_uri, None)
+                .map_err(|error| anyhow!("thread dona: {error}"))?;
+            ensure!(
+                document.n_pages() == 6,
+                "thread dona: contagem de páginas errada"
+            );
+            while let Ok(reply) = request_rx.recv() {
+                let _ = reply.send(render_first_page(&document).map(|(_, _, n)| n));
+            }
+            Ok(())
+        })
+        .context("não foi possível iniciar a thread dona")?;
     let mut handles = Vec::new();
     for thread_index in 0..4 {
-        let uri = uri.clone();
-        let lock = Arc::clone(&lock);
+        let request_tx = request_tx.clone();
         handles.push(
             std::thread::Builder::new()
                 .name(format!("test_poppler-{thread_index}"))
                 .spawn(move || -> Result<()> {
-                    let _guard = lock
-                        .lock()
-                        .map_err(|_| anyhow!("lock do Poppler envenenado"))?;
-                    let document = poppler::Document::from_file(&uri, None)
-                        .map_err(|error| anyhow!("thread {thread_index}: {error}"))?;
-                    ensure!(
-                        document.n_pages() == 6,
-                        "thread {thread_index}: contagem de páginas errada"
-                    );
-                    let (_, _, non_white) = render_first_page(&document)?;
+                    let (reply_tx, reply_rx) = mpsc::channel();
+                    request_tx
+                        .send(reply_tx)
+                        .map_err(|_| anyhow!("thread dona não respondeu"))?;
+                    let non_white = reply_rx
+                        .recv()
+                        .map_err(|_| anyhow!("thread dona não respondeu"))??;
                     ensure!(non_white > 100, "thread {thread_index}: página em branco");
                     Ok(())
                 })
@@ -112,7 +124,11 @@ fn main() -> Result<()> {
             .join()
             .map_err(|_| anyhow!("thread {thread_index} terminou com pânico"))??;
     }
-    println!("OK: 4 threads abriram e renderizaram small.pdf atrás do lock global");
+    drop(request_tx);
+    owner
+        .join()
+        .map_err(|_| anyhow!("thread dona terminou com pânico"))??;
+    println!("OK: 4 threads pediram render à thread dona do documento");
 
     println!("test_poppler: tudo certo.");
     Ok(())

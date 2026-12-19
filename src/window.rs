@@ -35,7 +35,7 @@ use crate::viewer_state::{LayoutMode, ViewerState, DEFAULT_ZOOM};
 pub(crate) struct DocumentControllerParams<'a> {
     pub app: adw::Application,
     pub window: &'a adw::ApplicationWindow,
-    pub renderer: Rc<crate::engine::PdfRenderer>,
+    pub poppler: std::sync::Arc<crate::poppler_service::PopplerService>,
     pub printer: Rc<PrintService>,
     pub tab_manager: Rc<RefCell<DocumentTabManager>>,
     pub initial_path: Option<PathBuf>,
@@ -223,7 +223,7 @@ const SIDEBAR_MIN_WIDTH: i32 = 236;
 const SIDEBAR_HIDE_THRESHOLD: i32 = 100;
 
 pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
-    let (renderer, printer) = match crate::app::new_worker_pair() {
+    let (poppler, printer) = match crate::app::new_worker_pair() {
         Ok(pair) => pair,
         Err(error) => {
             eprintln!("{error}");
@@ -296,7 +296,7 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     let initial = create_document_controller(DocumentControllerParams {
         app: app.clone(),
         window: &window,
-        renderer: renderer.clone(),
+        poppler: poppler.clone(),
         printer: printer.clone(),
         tab_manager: tab_manager.clone(),
         initial_path: None,
@@ -353,6 +353,7 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     let (sidebar, auxiliary_sidebar) = build_sidebar(&SidebarBuildContext {
         tab_manager: tab_manager.clone(),
         controller: initial.clone(),
+        poppler: poppler.clone(),
     });
     sidebar.set_visible(true);
     auxiliary_sidebar.set_visible(false);
@@ -434,7 +435,7 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     // arrastar-e-soltar abrem pelo mesmo caminho, com o mesmo
     // feedback de erro.
     let base_open_context = OpenDocumentContext {
-        renderer: renderer.clone(),
+        poppler: poppler.clone(),
         printer: printer.clone(),
         app: app.clone(),
         window: window.clone(),
@@ -958,12 +959,12 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         }
     });
     let close_tab_manager = tab_manager.clone();
-    let close_renderer = renderer.clone();
+    let close_poppler = poppler.clone();
     let close_printer = printer.clone();
     window.connect_close_request(move |win| {
-        // Application shutdown is the only place the shared render
-        // and print workers stop; closing a tab unregisters its owner.
-        close_renderer.shutdown();
+        // Fechar o programa é o único lugar que encerra o serviço
+        // Poppler e a impressão; fechar aba só desregistra o dono.
+        close_poppler.shutdown_service();
         close_printer.shutdown();
         // Lembrar a última aba: o documento da aba ativa é o que
         // reabre (se a configuração estiver ligada). A preferência
@@ -996,7 +997,7 @@ pub(crate) fn create_document_controller(
     let DocumentControllerParams {
         app,
         window,
-        renderer,
+        poppler,
         printer,
         tab_manager,
         initial_path,
@@ -1158,17 +1159,10 @@ pub(crate) fn create_document_controller(
     status_row.append(&status);
     root.append(&status_row);
 
-    let (search_sender, search_receiver) = std::sync::mpsc::channel();
-    // B34: progress was dropped whenever the UI was slower than the
-    // search thread (capacity 1). Sixteen slots keep the progress
-    // messages flowing on long documents.
-    let (search_progress_sender, search_progress_receiver) = std::sync::mpsc::sync_channel(16);
-    let (page_sizes_sender, page_sizes_receiver) = std::sync::mpsc::channel();
-
     let controller = Rc::new(ViewerController {
         app: app.clone(),
         tab_manager: Rc::downgrade(&tab_manager),
-        renderer: renderer.clone(),
+        poppler: poppler.clone(),
         printer: printer.clone(),
         state: Rc::new(RefCell::new(ViewerState {
             scale: DEFAULT_ZOOM,
@@ -1208,16 +1202,12 @@ pub(crate) fn create_document_controller(
         root: root.clone(),
         state_change_hooks: Rc::new(RefCell::new(Vec::new())),
         shortcut_settings_hooks: Rc::new(RefCell::new(Vec::new())),
-        search_sender,
-        search_receiver: Rc::new(RefCell::new(search_receiver)),
-        search_progress_sender,
-        search_progress_receiver: Rc::new(RefCell::new(search_progress_receiver)),
         search_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
-        page_sizes_sender,
-        page_sizes_receiver: Rc::new(RefCell::new(page_sizes_receiver)),
+        event_receiver: Rc::new(RefCell::new(None)),
+        dispatch_token: Rc::new(Cell::new(0)),
         id: crate::app::next_controller_id(),
         weak_self: RefCell::new(Weak::new()),
-        poll_active: Rc::new(Cell::new(false)),
+        pending_view_flush_scheduled: Rc::new(Cell::new(false)),
         search_in_flight: Rc::new(Cell::new(0)),
         page_sizes_in_flight: Rc::new(RefCell::new(None)),
         worker_restarted_at: Rc::new(RefCell::new(None)),
@@ -1232,11 +1222,22 @@ pub(crate) fn create_document_controller(
         zoom_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
         print_expectations: Rc::new(RefCell::new(std::collections::VecDeque::new())),
     });
-    controller.renderer.register_owner(controller.id);
-    controller.printer.register_owner(controller.id);
-    // B15: methods that only have `&self` re-arm the poll timer through
-    // this weak self-reference.
     *controller.weak_self.borrow_mut() = Rc::downgrade(&controller);
+    // Acorde por evento: serviço Poppler e impressão chamam este
+    // tratador na thread da interface quando uma resposta desta aba
+    // chega — sem poll. O tratador vive enquanto o controlador viver.
+    {
+        let weak = Rc::downgrade(&controller);
+        let token = crate::ui_dispatch::register(Rc::new(move || match weak.upgrade() {
+            Some(controller) => {
+                controller.drain_events();
+                true
+            }
+            None => false,
+        }));
+        controller.dispatch_token.set(token);
+    }
+    controller.register_as_owner();
 
     // Clicking the page must give the canvas keyboard focus: a focusable
     // DrawingArea only takes focus on click while nothing else has it, so
@@ -1697,7 +1698,7 @@ pub(crate) fn create_document_controller(
         if let Some(KeyAction::OpenFile) = action {
             show_open_dialog(
                 OpenDocumentContext {
-                    renderer: keyboard_controller.renderer.clone(),
+                    poppler: keyboard_controller.poppler.clone(),
                     printer: keyboard_controller.printer.clone(),
                     app: open_app.clone(),
                     window: open_window.clone(),
@@ -1860,10 +1861,8 @@ pub(crate) fn create_document_controller(
         }
     });
 
-    // B15: no eternal 16 ms timer anymore. The poll loop is started on
-    // demand by `ViewerController::ensure_poll_running` whenever
-    // background work begins (render, search, print, page sizes) and
-    // stops itself when the controller goes idle.
+    // Sem poll: as respostas dos serviços acordam a interface por
+    // evento (ui_dispatch) e cada aba drena a caixa dela.
     if let Some(path) = initial_path {
         controller.open_document(path);
     }

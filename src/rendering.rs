@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
-use std::thread;
 use std::time::{Duration, Instant};
 
 use gtk4::cairo::{Format, ImageSurface};
@@ -124,7 +123,7 @@ pub(crate) fn effective_scale_for_page(
 
 /// Requests a page that is on screen next to the current one
 /// (two-page or the continuous visible range) through the
-/// renderer's priority companion queue. Cached pages are skipped
+/// poppler's priority companion queue. Cached pages are skipped
 /// without touching cache recency.
 pub(crate) fn request_companion_render(
     controller: &ViewerController,
@@ -139,8 +138,8 @@ pub(crate) fn request_companion_render(
         return;
     }
     let generation = controller.state.borrow().generation;
-    controller.renderer.prefetch(
-        &crate::engine::PrefetchRequest {
+    controller.poppler.prefetch(
+        &crate::poppler_service::PrefetchRequest {
             owner: controller.id,
             path,
             scale: effective,
@@ -150,7 +149,7 @@ pub(crate) fn request_companion_render(
         },
         &[page_index],
     );
-    controller.ensure_poll_running();
+    controller.ensure_drain_scheduled();
 }
 
 /// In continuous mode, requests every page intersecting the viewport
@@ -247,8 +246,7 @@ pub(crate) fn request_render(
     scale: f64,
     rotation: i32,
 ) {
-    // B15: the poll loop must run while a render (or prefetch) is in flight.
-    controller.ensure_poll_running();
+    // A resposta acorda a interface por evento quando chegar.
     let (page_index, scale, rotation) = {
         let mut state = controller.state.borrow_mut();
         let request_path = path.clone();
@@ -289,7 +287,7 @@ pub(crate) fn request_render(
             if state.cache_fingerprint.is_some() {
                 controller.cache.borrow_mut().clear();
                 controller.page_metadata.borrow_mut().clear();
-                controller.renderer.reload_document(&path);
+                controller.poppler.reload_document(&path);
             }
             state.cache_fingerprint = Some(fingerprint);
         }
@@ -309,7 +307,7 @@ pub(crate) fn request_render(
         // Cached navigation: cancel only a pending explicit render.
         // Queued companion/prefetch work stays — it is still useful,
         // and invalidating it here used to throw away finished work.
-        controller.renderer.cancel_explicit(controller.id);
+        controller.poppler.cancel_explicit(controller.id);
         {
             let mut state = controller.state.borrow_mut();
             state.request_started = None;
@@ -348,7 +346,7 @@ pub(crate) fn request_render(
         }
         // B20: a cached navigation still persists the view, so reopening
         // the document resumes on this page. Debounced (B24): the write
-        // happens in the poll loop, 500 ms after the last navigation.
+        // acontece no flush agendado, 500 ms depois da última navegação.
         let (layout_mode, zoom_mode) = {
             let state = controller.state.borrow();
             (state.layout_mode, state.zoom_mode)
@@ -376,7 +374,7 @@ pub(crate) fn request_render(
 
     let generation =
         controller
-            .renderer
+            .poppler
             .request(controller.id, path.clone(), page_index, scale, rotation);
     {
         let mut state = controller.state.borrow_mut();
@@ -384,6 +382,7 @@ pub(crate) fn request_render(
         state.request_started = Some(Instant::now());
         state.request_timeout_notified = false;
     }
+    schedule_render_timeout_notice(controller, generation);
     controller.set_render_spinner(true);
     let total = controller.state.borrow().page_count;
     if total > 0 {
@@ -401,6 +400,38 @@ pub(crate) fn request_render(
     } else {
         controller.page_total.set_text("/ …");
     }
+}
+
+/// Aviso de página demorando (30 s), um timer único por pedido em vez
+/// de conferir a cada poll: spinner sem explicação parece travamento.
+/// A página tardia continua valendo quando chegar.
+fn schedule_render_timeout_notice(controller: &ViewerController, generation: u64) {
+    let weak = controller.weak_self.borrow().clone();
+    gtk4::glib::timeout_add_local(Duration::from_secs(30), move || {
+        if let Some(controller) = weak.upgrade() {
+            let timed_out = {
+                let mut state = controller.state.borrow_mut();
+                if state.generation == generation
+                    && state.request_started.is_some()
+                    && !state.request_timeout_notified
+                {
+                    state.request_timeout_notified = true;
+                    true
+                } else {
+                    false
+                }
+            };
+            if timed_out {
+                controller.show_toast(
+                    "A página está demorando mais que o esperado para carregar. Se ela não aparecer, feche e reabra o aplicativo.",
+                );
+                controller.show_status(
+                    "A página está demorando mais que o esperado para carregar (30 s).",
+                );
+            }
+        }
+        gtk4::glib::ControlFlow::Break
+    });
 }
 
 pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
@@ -521,7 +552,8 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
     // atual (abertura, resize, painel), pede a certa antes de
     // apresentar/status/prefetch — o usuário não vê a página
     // cortada nem espera atrás de trabalho na escala errada.
-    if crate::navigation::refit_if_needed(controller) {
+    let refit = crate::navigation::refit_if_needed(controller);
+    if refit {
         if let Some(pending) = pending_scroll {
             controller.state.borrow_mut().pending_search_rect = Some(pending);
         }
@@ -563,7 +595,7 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
     let generation = controller.state.borrow().generation;
     if let Some(path) = path {
         let state = controller.state.borrow();
-        // B24: debounced — the write happens in the poll loop, 500 ms
+        // B24: debounced — a escrita acontece no flush agendado, 500 ms
         // after the last navigation.
         controller.schedule_remember_document_view(
             path.clone(),
@@ -600,7 +632,6 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
         };
         controller.scroll_to_search_match(pending_page, rect, page_height_points, scale);
     }
-    // First page on screen: deferred sidebar work may start now.
     controller.release_first_page();
 }
 
@@ -654,7 +685,7 @@ pub(crate) fn schedule_prefetch(
         .fetch_add(1, Ordering::Relaxed)
         + 1;
     controller.prefetch_scheduled.set(true);
-    controller.ensure_poll_running();
+    controller.ensure_drain_scheduled();
     let weak = controller.weak_self.borrow().clone();
     let prefetch_generation = controller.prefetch_generation.clone();
     gtk4::glib::timeout_add_local(Duration::from_millis(250), move || {
@@ -691,8 +722,8 @@ pub(crate) fn schedule_prefetch(
                 for candidate in pages {
                     let effective =
                         effective_scale_for_page(&controller, candidate, scale, rotation);
-                    controller.renderer.prefetch(
-                        &crate::engine::PrefetchRequest {
+                    controller.poppler.prefetch(
+                        &crate::poppler_service::PrefetchRequest {
                             owner: controller.id,
                             path: path.clone(),
                             scale: effective,
@@ -703,7 +734,7 @@ pub(crate) fn schedule_prefetch(
                         &[candidate],
                     );
                 }
-                controller.ensure_poll_running();
+                controller.ensure_drain_scheduled();
             }
         }
         gtk4::glib::ControlFlow::Break
@@ -786,23 +817,26 @@ pub(crate) fn apply_layout_mode(controller: &ViewerController, mode: LayoutMode)
     return_focus_to_canvas(controller);
 }
 
-pub(crate) fn poll(controller: &ViewerController) {
-    // B3: a dead render worker used to fail silently — renders queued
-    // forever behind "Renderizando página…". Detect the death, warn
-    // the user, restart the worker and re-request the current page.
-    // Restarts are throttled (10 s) so a page that kills the worker on
-    // every render does not spin a restart loop.
-    if !controller.renderer.worker_alive() && controller.state.borrow().path.is_some() {
+/// Drena as respostas desta aba (serviço Poppler + impressão).
+/// Chamado quando um serviço acorda a interface por evento — não há
+/// mais poll de 16 ms. Cada acorde drena tudo que estiver na caixa.
+pub(crate) fn drain_events(controller: &ViewerController) {
+    // B3: a thread do serviço morta falhava em silêncio — páginas
+    // enfileiradas para sempre atrás de "Renderizando página…". A
+    // morte acorda todos os donos; aqui detecta, avisa, reinicia e
+    // pede a página atual de novo. Reinícios têm trava de 10 s para
+    // uma página que mata o serviço não virar laço.
+    if !controller.poppler.worker_alive() && controller.state.borrow().path.is_some() {
         let recently_restarted = controller
             .worker_restarted_at
             .borrow()
             .is_some_and(|at| at.elapsed() < Duration::from_secs(10));
         if !recently_restarted {
-            match controller.renderer.restart_worker() {
+            match controller.poppler.restart_worker() {
                 Ok(()) => {
                     *controller.worker_restarted_at.borrow_mut() = Some(Instant::now());
                     controller.show_toast(
-                        "O renderizador foi interrompido e reiniciado. Carregando a página novamente…",
+                        "O serviço de PDF foi interrompido e reiniciado. Carregando a página novamente…",
                     );
                     let (path, page_index, scale, rotation) = {
                         let state = controller.state.borrow();
@@ -821,7 +855,7 @@ pub(crate) fn poll(controller: &ViewerController) {
                     controller.show_error_dialog(
                         "Não foi possível exibir a página",
                         &format!(
-                            "O renderizador foi interrompido e não pôde ser reiniciado: {error}"
+                            "O serviço de PDF foi interrompido e não pôde ser reiniciado: {error}"
                         ),
                     );
                 }
@@ -829,41 +863,73 @@ pub(crate) fn poll(controller: &ViewerController) {
         }
     }
 
-    // Render timeout: a worker stuck on a pathological page left
-    // "Renderizando página…" on screen forever. After 30 s, say so
-    // visibly (once) instead of spinning — but keep `request_started`
-    // set: it is what keeps this poll alive, and clearing it used to
-    // strand the late page in the channel with nobody draining it.
-    let render_timed_out = {
-        let mut state = controller.state.borrow_mut();
-        match state.request_started {
-            Some(started)
-                if started.elapsed() > Duration::from_secs(30)
-                    && !state.request_timeout_notified =>
-            {
-                state.request_timeout_notified = true;
-                true
-            }
-            _ => false,
+    // Eventos do serviço para esta aba, na ordem em que foram pedidos.
+    let events: Vec<crate::poppler_service::ServiceEvent> = {
+        let borrowed = controller.event_receiver.borrow();
+        match borrowed.as_ref() {
+            Some(receiver) => receiver.try_iter().collect(),
+            None => Vec::new(),
         }
     };
-    if render_timed_out {
-        // Visível também em tela cheia (toast), sem matar a espera:
-        // a página tardia ainda aparece quando chegar.
-        controller.show_toast(
-            "A página está demorando mais que o esperado para carregar. Se ela não aparecer, feche e reabra o aplicativo.",
-        );
-        controller.show_status("A página está demorando mais que o esperado para carregar (30 s).");
+    if !events.is_empty() {
+        controller.poppler.note_drained(controller.id, events.len());
     }
-
-    // Drain render responses. `Disconnected` means the worker died
-    // between the check above and now — the next poll recovers it.
-    loop {
-        match controller.renderer.try_recv(controller.id) {
-            Ok(RenderResult::Page(page)) => controller.present_page(page),
-            Ok(RenderResult::Error(error)) => controller.show_error(error),
-            Err(std::sync::mpsc::TryRecvError::Empty) => break,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => break,
+    for event in events {
+        match event {
+            crate::poppler_service::ServiceEvent::Render(RenderResult::Page(page)) => {
+                controller.present_page(page);
+            }
+            crate::poppler_service::ServiceEvent::Render(RenderResult::Error(error)) => {
+                controller.show_error(error);
+            }
+            crate::poppler_service::ServiceEvent::SearchProgress {
+                generation,
+                path,
+                current_page,
+                total_pages,
+            } => {
+                let current_generation = controller.search_generation.load(Ordering::Relaxed);
+                let current_path = controller.state.borrow().path.clone();
+                if generation == current_generation && current_path.as_ref() == Some(&path) {
+                    controller.show_routine_status(&format!(
+                        "Buscando página {current_page} de {total_pages}…"
+                    ));
+                }
+            }
+            crate::poppler_service::ServiceEvent::SearchDone {
+                generation,
+                path,
+                query,
+                pivot_page,
+                result,
+            } => {
+                if generation == controller.search_in_flight.get() {
+                    controller.search_in_flight.set(0);
+                }
+                let current_generation = controller.search_generation.load(Ordering::Relaxed);
+                let current_path = controller.state.borrow().path.clone();
+                let current_query = controller.state.borrow().search_query.clone();
+                if is_search_response_current(
+                    current_generation,
+                    generation,
+                    current_path.as_ref(),
+                    &path,
+                    &current_query,
+                    &query,
+                ) {
+                    complete_document_search(
+                        controller,
+                        crate::app::SearchResponse {
+                            query,
+                            pivot_page,
+                            result,
+                        },
+                    );
+                }
+            }
+            crate::poppler_service::ServiceEvent::PageSizes { path, sizes } => {
+                handle_page_sizes(controller, path, sizes);
+            }
         }
     }
     loop {
@@ -879,107 +945,7 @@ pub(crate) fn poll(controller: &ViewerController) {
             }
         }
     }
-    let search_progress = controller
-        .search_progress_receiver
-        .borrow()
-        .try_iter()
-        .collect::<Vec<_>>();
-    for progress in search_progress {
-        let current_generation = controller.search_generation.load(Ordering::Relaxed);
-        let current_path = controller.state.borrow().path.clone();
-        if progress.generation == current_generation
-            && current_path.as_ref() == Some(&progress.path)
-        {
-            controller.show_routine_status(&format!(
-                "Buscando página {} de {}…",
-                progress.current_page, progress.total_pages
-            ));
-        }
-    }
-    let search_responses = controller
-        .search_receiver
-        .borrow()
-        .try_iter()
-        .collect::<Vec<_>>();
-    for response in search_responses {
-        // B15: any response ends the in-flight search of its own
-        // generation; a stale response must not clear a newer search.
-        if response.generation == controller.search_in_flight.get() {
-            controller.search_in_flight.set(0);
-        }
-        let current_generation = controller.search_generation.load(Ordering::Relaxed);
-        let current_path = controller.state.borrow().path.clone();
-        let current_query = controller.state.borrow().search_query.clone();
-        if !is_search_response_current(
-            current_generation,
-            response.generation,
-            current_path.as_ref(),
-            &response.path,
-            &current_query,
-            &response.query,
-        ) {
-            continue;
-        }
-        complete_document_search(controller, response);
-    }
-    // Background page sizes: ignore results of a document that was already
-    // closed or replaced, and results whose page count does not match the
-    // open document. A match re-lays out continuous mode with per-page
-    // heights (M1).
-    let page_sizes = controller
-        .page_sizes_receiver
-        .borrow()
-        .try_iter()
-        .collect::<Vec<_>>();
-    for response in page_sizes {
-        // B15: the response of the load in flight clears the flag.
-        if controller.page_sizes_in_flight.borrow().as_ref() == Some(&response.path) {
-            *controller.page_sizes_in_flight.borrow_mut() = None;
-        }
-        let (current_path, page_count) = {
-            let state = controller.state.borrow();
-            (state.path.clone(), state.page_count)
-        };
-        if current_path.as_ref() != Some(&response.path) {
-            continue;
-        }
-        if page_count != 0 && page_count as usize != response.sizes.len() {
-            continue;
-        }
-        controller.state.borrow_mut().page_sizes = response.sizes;
-        update_canvas_size(controller);
-        controller.area.queue_draw();
-        // Per-page heights may have moved page boundaries under the
-        // current scroll position: re-derive the current page and
-        // request the visible range, without moving the scroll.
-        if controller.state.borrow().layout_mode == LayoutMode::Continuous {
-            let adjustment = controller.scrolled.vadjustment();
-            let (page_count, scale, rotation, fallback, sizes) = {
-                let state = controller.state.borrow();
-                (
-                    state.page_count,
-                    state.scale,
-                    state.rotation,
-                    state.page_height_points,
-                    state.page_sizes.clone(),
-                )
-            };
-            let target = crate::layout::continuous_page_at_offset_for_sizes(
-                adjustment.value(),
-                adjustment.page_size(),
-                &sizes,
-                fallback,
-                page_count,
-                scale,
-                rotation,
-            );
-            sync_current_page_from_scroll(controller, target);
-        }
-    }
-
-    // B24: flush the debounced document view 500 ms after the last
-    // navigation (closing flushes immediately, in
-    // `clear_document_after_close`).
+    // B24: flush da vista pendente vencida (o timer único também faz).
     let flush_view = controller
         .pending_view
         .borrow()
@@ -987,6 +953,51 @@ pub(crate) fn poll(controller: &ViewerController) {
         .is_some_and(|(queued_at, ..)| queued_at.elapsed() > Duration::from_millis(500));
     if flush_view {
         controller.flush_pending_document_view();
+    }
+}
+
+/// Tabela de tamanhos que chegou do serviço: ignora documento já
+/// fechado/trocado e contagem que não bate com o documento aberto.
+/// Quando bate, o contínuo relayouta com alturas por página (M1).
+fn handle_page_sizes(controller: &ViewerController, path: PathBuf, sizes: Vec<(f64, f64)>) {
+    if controller.page_sizes_in_flight.borrow().as_ref() == Some(&path) {
+        *controller.page_sizes_in_flight.borrow_mut() = None;
+    }
+    let (current_path, page_count) = {
+        let state = controller.state.borrow();
+        (state.path.clone(), state.page_count)
+    };
+    if current_path.as_ref() != Some(&path) {
+        return;
+    }
+    if page_count != 0 && page_count as usize != sizes.len() {
+        return;
+    }
+    controller.state.borrow_mut().page_sizes = sizes;
+    update_canvas_size(controller);
+    controller.area.queue_draw();
+    if controller.state.borrow().layout_mode == LayoutMode::Continuous {
+        let adjustment = controller.scrolled.vadjustment();
+        let (page_count, scale, rotation, fallback, sizes) = {
+            let state = controller.state.borrow();
+            (
+                state.page_count,
+                state.scale,
+                state.rotation,
+                state.page_height_points,
+                state.page_sizes.clone(),
+            )
+        };
+        let target = crate::layout::continuous_page_at_offset_for_sizes(
+            adjustment.value(),
+            adjustment.page_size(),
+            &sizes,
+            fallback,
+            page_count,
+            scale,
+            rotation,
+        );
+        sync_current_page_from_scroll(controller, target);
     }
 }
 
@@ -1008,6 +1019,8 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
         state.pending_search_rect = None;
         drop(state);
         controller.search_generation.fetch_add(1, Ordering::Relaxed);
+        controller.search_in_flight.set(0);
+        controller.poppler.cancel_search(controller.id);
         controller.search_previous_button.set_sensitive(false);
         controller.search_next_button.set_sensitive(false);
         controller.area.queue_draw();
@@ -1040,47 +1053,12 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
     controller.show_routine_status("Buscando no documento…");
     controller.area.queue_draw();
 
-    let sender = controller.search_sender.clone();
-    let progress_sender = controller.search_progress_sender.clone();
-    let progress_path = path.clone();
-    let cancellation_generation = controller.search_generation.clone();
-    // B15: the poll loop must run while the search thread works, and
-    // the flag is generation-scoped so a stale response cannot clear a
-    // newer search.
+    // Busca fatiada no serviço Poppler, atrás da página principal:
+    // virar a página durante a busca não espera a busca terminar.
     controller.search_in_flight.set(generation);
-    controller.ensure_poll_running();
-    if let Err(error) = thread::Builder::new()
-        .name("gpdfview-search".into())
-        .spawn(move || {
-            let result = crate::engine::find_text_rectangles_in_document_cancellable(
-                &path,
-                &query,
-                options,
-                || cancellation_generation.load(Ordering::Relaxed) != generation,
-                |current_page, total_pages| {
-                    let _ = progress_sender.try_send(crate::app::SearchProgress {
-                        generation,
-                        path: progress_path.clone(),
-                        current_page,
-                        total_pages,
-                    });
-                },
-            );
-            let _ = sender.send(crate::app::SearchResponse {
-                generation,
-                path,
-                query,
-                pivot_page: page_index,
-                result,
-            });
-        })
-    {
-        controller.search_in_flight.set(0);
-        controller.show_error_dialog(
-            "Busca no documento",
-            &format!("Não foi possível iniciar a busca: {error}"),
-        );
-    }
+    controller
+        .poppler
+        .search(controller.id, generation, path, query, options, page_index);
 }
 
 fn complete_document_search(controller: &ViewerController, response: crate::app::SearchResponse) {

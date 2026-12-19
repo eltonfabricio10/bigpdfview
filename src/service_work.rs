@@ -1,0 +1,532 @@
+//! A execução dos pedidos do serviço Poppler, na thread dona.
+//!
+//! É o único lugar, junto com `engine`, que encosta no Poppler.
+//! Trabalho longo (busca, tamanhos, composição de folhas da
+//! impressão) é fatiado: `execute` faz uma fatia e devolve o pedido
+//! como continuação, que volta para a fila atrás de qualquer página
+//! que a pessoa pediu. Miniatura é uma página por pedido, então a
+//! fila já é a fatia.
+
+use crate::document_store::DocumentStore;
+use crate::engine::{DocumentSearchResult, RenderError, RenderRequest, RenderResult};
+pub(crate) use crate::service_jobs::{
+    cancel_job, Job, JobKind, OwnerKey, PageSizesJob, PrintSheetsJob, SearchJob, WorkKind,
+};
+use crate::service_queue::{Priority, ServiceEvent, Shared};
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+const SEARCH_SLICE_PAGES: i32 = 16;
+const SEARCH_SLICE_BUDGET: Duration = Duration::from_millis(4);
+const SIZES_SLICE_PAGES: i32 = 64;
+
+/// Executa um pedido (ou uma fatia dele) na thread do serviço.
+/// Devolve `Some(continuação)` quando o trabalho fatiado ainda não
+/// acabou: a continuação volta para a fila e cede lugar a prioridades
+/// maiores que chegarem no meio.
+pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> Option<Job> {
+    let Job {
+        priority,
+        owner,
+        seq,
+        enqueued_at,
+        kind,
+    } = job;
+    let continuation = |kind: JobKind| {
+        Some(Job {
+            priority,
+            owner,
+            seq,
+            enqueued_at,
+            kind,
+        })
+    };
+    match kind {
+        JobKind::Render(request) => {
+            execute_render(shared, store, owner, request);
+            None
+        }
+        JobKind::Search(job) => {
+            let owner = owner.expect("search has owner");
+            if !is_current(shared, owner, WorkKind::Search, job.generation) {
+                return None;
+            }
+            match execute_search_slice(shared, store, owner, job) {
+                Ok(Some(job)) => continuation(JobKind::Search(job)),
+                Ok(None) => None,
+                Err(()) => None,
+            }
+        }
+        JobKind::Thumbnail(job) => {
+            let owner = owner.expect("thumbnail has owner");
+            let result = if is_current(shared, owner, WorkKind::Thumbnail, job.generation) {
+                store
+                    .get_or_open(shared, &job.path)
+                    .map_err(|error| error.to_string())
+                    .and_then(|entry| {
+                        crate::engine::render_thumbnail(
+                            &entry.document,
+                            job.page_index,
+                            job.rotation,
+                            job.max_edge_px,
+                        )
+                    })
+            } else {
+                Err("Miniatura cancelada.".to_string())
+            };
+            let _ = job.reply.send(result);
+            (job.wake)();
+            None
+        }
+        JobKind::Outline(job) => {
+            let owner = owner.expect("outline has owner");
+            let result = if is_current(shared, owner, WorkKind::Outline, job.generation) {
+                store
+                    .get_or_open(shared, &job.path)
+                    .map_err(|error| error.to_string())
+                    .map(|entry| match &entry.outline {
+                        Some(cached) => {
+                            shared.note_metadata_hit();
+                            cached.clone()
+                        }
+                        None => {
+                            let entries = crate::engine::document_outline(&entry.document);
+                            entry.outline = Some(entries.clone());
+                            entries
+                        }
+                    })
+            } else {
+                Err("Leitura do sumário cancelada.".to_string())
+            };
+            let _ = job.reply.send(result);
+            (job.wake)();
+            None
+        }
+        JobKind::Properties(job) => {
+            let owner = owner.expect("properties has owner");
+            let result = if is_current(shared, owner, WorkKind::Properties, job.generation) {
+                let path = job.path.clone();
+                store
+                    .get_or_open(shared, &path)
+                    .map_err(|error| error.to_string())
+                    .map(|entry| match &entry.properties {
+                        Some(cached) => {
+                            shared.note_metadata_hit();
+                            cached.clone()
+                        }
+                        None => {
+                            let properties =
+                                crate::engine::document_properties(&entry.document, &path);
+                            entry.properties = Some(properties.clone());
+                            properties
+                        }
+                    })
+            } else {
+                Err("Leitura das propriedades cancelada.".to_string())
+            };
+            let _ = job.reply.send(result);
+            (job.wake)();
+            None
+        }
+        JobKind::PageSizes(job) => match execute_sizes_slice(shared, store, owner, job) {
+            Some(job) => continuation(JobKind::PageSizes(job)),
+            None => None,
+        },
+        JobKind::Open {
+            path,
+            password,
+            reply,
+        } => {
+            let result = store.open_and_validate(shared, &path, password.as_deref());
+            let _ = reply.send(result);
+            None
+        }
+        JobKind::Inspect { path, reply } => {
+            let result = store
+                .get_or_open(shared, &path)
+                .map(|entry| entry.page_count);
+            let _ = reply.send(result);
+            None
+        }
+        JobKind::PrintSheets(mut job) => {
+            if job.cancel.load(Ordering::Relaxed) {
+                if let Some(reply) = job.reply.take() {
+                    let _ = reply.send(Err("Impressão cancelada pelo usuário.".to_string()));
+                }
+                return None;
+            }
+            if Instant::now() >= job.deadline {
+                if let Some(reply) = job.reply.take() {
+                    let _ = reply.send(Err("Tempo limite da impressão excedido.".to_string()));
+                }
+                return None;
+            }
+            let source = job.source.clone();
+            let result = store
+                .get_or_open(shared, &source)
+                .map_err(|error| crate::printing::print_open_error(&error))
+                .and_then(|entry| crate::printing::print_sheets_slice(&entry.document, &mut job));
+            match result {
+                Ok(true) => continuation(JobKind::PrintSheets(job)),
+                Ok(false) => {
+                    if let Some(reply) = job.reply.take() {
+                        let info = crate::printing::RenderedInfo {
+                            sheets: job.sheets.len() as u32,
+                            uniform_landscape: if job.mixed {
+                                None
+                            } else {
+                                job.uniform_landscape
+                            },
+                        };
+                        let _ = reply.send(Ok(info));
+                    }
+                    None
+                }
+                Err(message) => {
+                    if let Some(reply) = job.reply.take() {
+                        let _ = reply.send(Err(message));
+                    }
+                    None
+                }
+            }
+        }
+        JobKind::PrintPreview {
+            path,
+            options,
+            sheet_index,
+            max_dimension_px,
+            reply,
+        } => {
+            let result = store
+                .get_or_open(shared, &path)
+                .map_err(|error| crate::printing::print_open_error(&error))
+                .and_then(|entry| {
+                    crate::printing::preview_sheet(
+                        &entry.document,
+                        entry.page_count,
+                        &options,
+                        sheet_index,
+                        max_dimension_px,
+                    )
+                });
+            let _ = reply.send(result);
+            None
+        }
+        #[cfg(test)]
+        JobKind::PanicForTest(reply) => {
+            // O pânico é capturado pelo laço do serviço, que responde
+            // erro a quem pediu página e continua vivo. Aqui só
+            // registramos que ele aconteceu antes de panicar.
+            let _ = reply.send(Err("pânico de teste".to_string()));
+            panic!("pânico de teste do serviço Poppler");
+        }
+    }
+}
+
+fn is_current(shared: &Shared, owner: OwnerKey, kind: WorkKind, generation: u64) -> bool {
+    shared
+        .lock_queue()
+        .is_current_generation(owner, kind, generation)
+}
+
+fn execute_render(
+    shared: &Shared,
+    store: &mut DocumentStore,
+    owner: Option<OwnerKey>,
+    request: RenderRequest,
+) {
+    let Some(owner) = owner else { return };
+    let result = store
+        .get_or_open(shared, &request.path)
+        .map_err(|error| error.to_string())
+        .and_then(|entry| crate::engine::render_page(&entry.document, &request));
+    let response = match result {
+        Ok(page) => RenderResult::Page(page),
+        Err(message) => RenderResult::Error(RenderError {
+            generation: request.generation,
+            message,
+        }),
+    };
+    let delivery = {
+        let mut queue = shared.lock_queue();
+        classify_delivery(&mut queue.jobs, owner, &request, response)
+    };
+    if let Some(response) = delivery {
+        shared.route_event(owner, ServiceEvent::Render(response));
+    }
+}
+
+/// Uma fatia da busca. `Ok(Some(job))` = continua depois, cedendo a
+/// fila; `Ok(None)` = terminou e o evento foi entregue.
+fn execute_search_slice(
+    shared: &Shared,
+    store: &mut DocumentStore,
+    owner: OwnerKey,
+    mut job: SearchJob,
+) -> Result<Option<SearchJob>, ()> {
+    let entry = match store.get_or_open(shared, &job.path) {
+        Ok(entry) => entry,
+        Err(error) => {
+            shared.route_event(
+                owner,
+                ServiceEvent::SearchDone {
+                    generation: job.generation,
+                    path: job.path.clone(),
+                    query: job.query.clone(),
+                    pivot_page: job.pivot_page,
+                    result: Err(error.to_string()),
+                },
+            );
+            return Ok(None);
+        }
+    };
+    let page_count = *job.page_count.get_or_insert(entry.page_count);
+    let query = job.query.trim().to_string();
+    if query.is_empty() || page_count <= 0 {
+        shared.route_event(
+            owner,
+            ServiceEvent::SearchDone {
+                generation: job.generation,
+                path: job.path.clone(),
+                query: job.query.clone(),
+                pivot_page: job.pivot_page,
+                result: Ok(DocumentSearchResult {
+                    matches: Vec::new(),
+                    truncated: false,
+                }),
+            },
+        );
+        return Ok(None);
+    }
+    let (next_page, truncated) = crate::engine::search_slice(
+        &entry.document,
+        &query,
+        job.options,
+        job.next_page,
+        page_count,
+        &mut job.matches,
+        SEARCH_SLICE_PAGES,
+        Instant::now() + SEARCH_SLICE_BUDGET,
+    );
+    job.next_page = next_page;
+    // Progresso a cada 25 páginas (e no fim): atualizar a barra a cada
+    // página só faz a interface relayoutar à toa.
+    if next_page - job.last_progress >= 25 || next_page >= page_count {
+        job.last_progress = next_page;
+        shared.route_event(
+            owner,
+            ServiceEvent::SearchProgress {
+                generation: job.generation,
+                path: job.path.clone(),
+                current_page: next_page,
+                total_pages: page_count,
+            },
+        );
+    }
+    if truncated || next_page >= page_count {
+        shared.route_event(
+            owner,
+            ServiceEvent::SearchDone {
+                generation: job.generation,
+                path: job.path.clone(),
+                query: job.query.clone(),
+                pivot_page: job.pivot_page,
+                result: Ok(DocumentSearchResult {
+                    matches: std::mem::take(&mut job.matches),
+                    truncated,
+                }),
+            },
+        );
+        Ok(None)
+    } else {
+        Ok(Some(job))
+    }
+}
+
+/// Uma fatia da tabela de tamanhos; no fim guarda no documento aberto
+/// (calculada uma vez) e entrega a quem pediu.
+fn execute_sizes_slice(
+    shared: &Shared,
+    store: &mut DocumentStore,
+    owner: Option<OwnerKey>,
+    mut job: PageSizesJob,
+) -> Option<PageSizesJob> {
+    let entry = match store.get_or_open(shared, &job.path) {
+        Ok(entry) => entry,
+        Err(error) => {
+            deliver_sizes(shared, owner, job, Err(error.to_string()));
+            return None;
+        }
+    };
+    if let Some(cached) = &entry.sizes {
+        shared.note_metadata_hit();
+        let sizes = cached.clone();
+        deliver_sizes(shared, owner, job, Ok(sizes));
+        return None;
+    }
+    let page_count = entry.page_count;
+    let slice = crate::engine::page_sizes_slice(&entry.document, job.next_page, SIZES_SLICE_PAGES);
+    let got = slice.len() as i32;
+    job.sizes.extend(slice);
+    job.next_page += got;
+    if got == 0 || job.next_page >= page_count {
+        let sizes = std::mem::take(&mut job.sizes);
+        entry.sizes = Some(sizes.clone());
+        deliver_sizes(shared, owner, job, Ok(sizes));
+        None
+    } else {
+        Some(job)
+    }
+}
+
+fn deliver_sizes(
+    shared: &Shared,
+    owner: Option<OwnerKey>,
+    job: PageSizesJob,
+    result: Result<Vec<(f64, f64)>, String>,
+) {
+    match job.reply {
+        Some(reply) => {
+            let _ = reply.send(result);
+        }
+        None => {
+            if let Some(owner) = owner {
+                // Erro vira tabela vazia: a interface limpa a espera e
+                // segue com a altura uniforme (comportamento antigo).
+                shared.route_event(
+                    owner,
+                    ServiceEvent::PageSizes {
+                        path: job.path.clone(),
+                        sizes: result.unwrap_or_default(),
+                    },
+                );
+            }
+        }
+    }
+}
+
+/// Decide o destino de um render pronto quando um pedido explícito
+/// mais novo do mesmo dono chegou enquanto ele renderizava:
+///
+/// - pendente pede exatamente esta página: o render pronto É a
+///   resposta (geração atualizada, pendente consumido), sem
+///   renderizar de novo;
+/// - pendente pede outra e este era explícito: obsoleto, descarta;
+/// - companheira/pré-busca sempre entrega (serve ao cache da aba).
+fn classify_delivery(
+    jobs: &mut std::collections::VecDeque<Job>,
+    owner: OwnerKey,
+    request: &RenderRequest,
+    response: RenderResult,
+) -> Option<RenderResult> {
+    let pending_position = jobs.iter().position(|job| {
+        job.owner == Some(owner)
+            && job.priority == Priority::Visible
+            && matches!(job.kind, JobKind::Render(_))
+    });
+    let Some(position) = pending_position else {
+        return Some(response);
+    };
+    let matches_pending = match (&jobs[position].kind, &response) {
+        (JobKind::Render(pending), RenderResult::Page(page)) => {
+            pending.path == page.path
+                && pending.page_index == page.page_index
+                && pending.rotation == page.rotation
+                && (pending.scale * 1000.0).round() == (page.scale * 1000.0).round()
+        }
+        _ => false,
+    };
+    if matches_pending {
+        let pending = jobs.remove(position).expect("position checked");
+        let generation = match pending.kind {
+            JobKind::Render(pending) => pending.generation,
+            _ => unreachable!(),
+        };
+        match response {
+            RenderResult::Page(mut page) => {
+                page.generation = generation;
+                page.prefetch = false;
+                Some(RenderResult::Page(page))
+            }
+            RenderResult::Error(_) => unreachable!(),
+        }
+    } else if request.prefetch {
+        Some(response)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{classify_delivery, Job, OwnerKey};
+    use crate::engine::{RenderRequest, RenderResult, RenderedPage};
+    use crate::service_queue::Priority;
+    use std::collections::VecDeque;
+    use std::path::PathBuf;
+
+    fn request(page_index: i32, generation: u64, prefetch: bool) -> RenderRequest {
+        RenderRequest {
+            owner: 1,
+            path: PathBuf::from("/tmp/doc.pdf"),
+            page_index,
+            scale: 1.0,
+            rotation: 0,
+            generation,
+            prefetch,
+        }
+    }
+
+    fn page(page_index: i32, generation: u64, prefetch: bool) -> RenderResult {
+        RenderResult::Page(RenderedPage {
+            generation,
+            path: PathBuf::from("/tmp/doc.pdf"),
+            scale: 1.0,
+            rotation: 0,
+            prefetch,
+            page_index,
+            page_count: 10,
+            page_width_points: 612.0,
+            page_height_points: 792.0,
+            width: 612,
+            height: 792,
+            stride: 612 * 4,
+            pixels: Vec::new(),
+        })
+    }
+
+    #[test]
+    fn finished_render_matching_pending_request_is_delivered_not_discarded() {
+        let owner = OwnerKey {
+            instance: 1,
+            owner: 1,
+        };
+        let mut jobs =
+            VecDeque::from([Job::render(owner, Priority::Visible, request(2, 9, false))]);
+        let delivery = classify_delivery(&mut jobs, owner, &request(2, 8, true), page(2, 8, true));
+        match delivery {
+            Some(RenderResult::Page(page)) => {
+                assert_eq!(page.generation, 9);
+                assert!(!page.prefetch);
+            }
+            other => panic!("expected delivered page, got {other:?}"),
+        }
+        assert!(jobs.is_empty(), "pendente consumido");
+    }
+
+    #[test]
+    fn obsolete_explicit_render_is_dropped_but_prefetch_is_kept() {
+        let owner = OwnerKey {
+            instance: 1,
+            owner: 1,
+        };
+        let mut jobs =
+            VecDeque::from([Job::render(owner, Priority::Visible, request(5, 9, false))]);
+        assert!(
+            classify_delivery(&mut jobs, owner, &request(2, 8, false), page(2, 8, false)).is_none()
+        );
+        assert!(
+            classify_delivery(&mut jobs, owner, &request(2, 8, true), page(2, 8, true)).is_some()
+        );
+    }
+}

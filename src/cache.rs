@@ -1,7 +1,54 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
+
+/// Teto somado de todos os caches de imagem (páginas de todas as
+/// abas e miniaturas). Cada cache também tem o teto próprio; este é o
+/// teto do conjunto, para abrir várias abas de documento grande não
+/// somar o teto de cada uma sem limite.
+pub const GLOBAL_CACHE_LIMIT_BYTES: usize = 192 * 1024 * 1024;
+
+/// Contabilidade compartilhada do teto global: quanto todos os caches
+/// juntos estão usando agora.
+pub struct MemoryBudget {
+    limit: usize,
+    used: Mutex<usize>,
+}
+
+impl MemoryBudget {
+    pub fn new(limit: usize) -> Arc<Self> {
+        Arc::new(Self {
+            limit,
+            used: Mutex::new(0),
+        })
+    }
+
+    /// O orçamento único do programa.
+    pub fn global() -> Arc<Self> {
+        static GLOBAL: OnceLock<Arc<MemoryBudget>> = OnceLock::new();
+        GLOBAL
+            .get_or_init(|| MemoryBudget::new(GLOBAL_CACHE_LIMIT_BYTES))
+            .clone()
+    }
+
+    fn used(&self) -> usize {
+        *self.used.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    fn adjust(&self, delta: isize) {
+        let mut used = self.used.lock().unwrap_or_else(|p| p.into_inner());
+        *used = used.saturating_add_signed(delta);
+    }
+
+    /// Quanto um cache que já usa `own_bytes` ainda pode crescer sem
+    /// estourar o teto somado (o que as outras abas usam conta contra).
+    fn allowance(&self, own_bytes: usize) -> usize {
+        let others = self.used().saturating_sub(own_bytes);
+        self.limit.saturating_sub(others)
+    }
+}
 
 /// Identity of a file on disk used to invalidate the render cache: the
 /// modification time (nanoseconds since the epoch) and the file size.
@@ -22,6 +69,7 @@ pub(crate) fn file_fingerprint(path: &Path) -> Option<(u128, u64)> {
 pub struct LruCache<K, V> {
     entries: HashMap<K, Entry<V>>,
     byte_limit: usize,
+    budget: Arc<MemoryBudget>,
     bytes_used: usize,
     clock: u64,
     hits: u64,
@@ -51,9 +99,14 @@ struct Entry<V> {
 
 impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
     pub fn new(byte_limit: usize) -> Self {
+        Self::with_budget(byte_limit, MemoryBudget::global())
+    }
+
+    pub fn with_budget(byte_limit: usize, budget: Arc<MemoryBudget>) -> Self {
         Self {
             entries: HashMap::new(),
             byte_limit,
+            budget,
             bytes_used: 0,
             clock: 0,
             hits: 0,
@@ -93,9 +146,20 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
 
         if let Some(old) = self.entries.remove(&key) {
             self.bytes_used -= old.bytes;
+            self.budget.adjust(-(old.bytes as isize));
         }
 
-        while bytes > self.byte_limit - self.bytes_used {
+        // Teto efetivo: o menor entre o teto deste cache e o que sobra
+        // do orçamento global depois do que os outros caches usam.
+        // Despeja o menos usado daqui até caber; se nem vazio couber
+        // (outras abas segurando o orçamento), recusa a entrada em vez
+        // de estourar o teto somado.
+        let effective_limit = self.byte_limit.min(self.budget.allowance(self.bytes_used));
+        if bytes > effective_limit {
+            self.rejected = self.rejected.saturating_add(1);
+            return;
+        }
+        while bytes > effective_limit - self.bytes_used {
             let Some(oldest_key) = self
                 .entries
                 .iter()
@@ -107,12 +171,14 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
 
             if let Some(oldest) = self.entries.remove(&oldest_key) {
                 self.bytes_used -= oldest.bytes;
+                self.budget.adjust(-(oldest.bytes as isize));
                 self.evictions = self.evictions.saturating_add(1);
             }
         }
 
         self.clock = self.clock.wrapping_add(1);
         self.bytes_used += bytes;
+        self.budget.adjust(bytes as isize);
         self.entries.insert(
             key,
             Entry {
@@ -132,6 +198,7 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
     /// is closed and when the file on disk changed under us.
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.budget.adjust(-(self.bytes_used as isize));
         self.bytes_used = 0;
         self.clock = 0;
         self.hits = 0;
@@ -153,9 +220,17 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
     }
 }
 
+impl<K, V> Drop for LruCache<K, V> {
+    fn drop(&mut self) {
+        // Devolve os bytes ao orçamento global: fechar uma aba libera
+        // espaço para as outras.
+        self.budget.adjust(-(self.bytes_used as isize));
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::LruCache;
+    use super::{LruCache, MemoryBudget};
 
     #[test]
     fn evicts_least_recently_used_entry_to_respect_byte_limit() {
@@ -251,6 +326,30 @@ mod tests {
         assert_eq!(cache.peek(&"second"), Some(&2));
         assert_eq!(cache.stats().hits, 0);
         assert_eq!(cache.stats().misses, 0);
+    }
+
+    #[test]
+    fn global_budget_caps_the_sum_of_all_caches() {
+        // Duas "abas" com teto próprio de 100, orçamento somado de 120:
+        // a segunda não consegue encher o teto dela porque a primeira
+        // já segura 80 do conjunto.
+        let budget = MemoryBudget::new(120);
+        let mut first = LruCache::with_budget(100, budget.clone());
+        let mut second = LruCache::with_budget(100, budget.clone());
+        first.insert("a", 1, 80);
+        second.insert("b", 2, 80);
+        assert_eq!(second.bytes_used(), 0, "não cabia no teto somado");
+        second.insert("c", 3, 40);
+        assert_eq!(second.bytes_used(), 40);
+        assert_eq!(budget.used(), 120);
+        // Fechar a primeira aba devolve o espaço.
+        drop(first);
+        assert_eq!(budget.used(), 40);
+        second.insert("d", 4, 60);
+        assert_eq!(second.bytes_used(), 100);
+        // Limpar também devolve.
+        second.clear();
+        assert_eq!(budget.used(), 0);
     }
 
     #[test]

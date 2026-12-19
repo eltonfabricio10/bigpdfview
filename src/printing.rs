@@ -17,8 +17,6 @@
 //! claro em português antes de enviar.
 
 use cairo::{Context, Format, ImageSurface, PdfSurface};
-use gtk4::gio;
-use gtk4::gio::prelude::*;
 use poppler::Document;
 use std::collections::HashMap;
 use std::io::{self, Read};
@@ -560,7 +558,10 @@ struct PrinterDiscoveryState {
     /// Última descoberta com sucesso e quando ela aconteceu.
     cached: Option<(Instant, Vec<PrinterInfo>)>,
     /// Quem está esperando a descoberta em andamento.
-    waiters: Vec<Sender<PrinterDiscoveryResult>>,
+    waiters: Vec<(
+        Sender<PrinterDiscoveryResult>,
+        Option<crate::ui_dispatch::WakeFn>,
+    )>,
     in_flight: bool,
 }
 
@@ -606,6 +607,7 @@ impl PrinterDiscoveryCache {
     pub fn request<F>(
         self: &Arc<Self>,
         force_refresh: bool,
+        wake: Option<crate::ui_dispatch::WakeFn>,
         fetch: F,
     ) -> Receiver<PrinterDiscoveryResult>
     where
@@ -618,11 +620,14 @@ impl PrinterDiscoveryCache {
                 if let Some((fetched_at, printers)) = &state.cached {
                     if fetched_at.elapsed() < PRINTER_CACHE_TTL {
                         let _ = sender.send(Ok(printers.clone()));
+                        if let Some(wake) = wake {
+                            wake();
+                        }
                         return receiver;
                     }
                 }
             }
-            state.waiters.push(sender);
+            state.waiters.push((sender, wake));
             if state.in_flight {
                 return receiver;
             }
@@ -641,8 +646,11 @@ impl PrinterDiscoveryCache {
                     }
                     std::mem::take(&mut state.waiters)
                 };
-                for waiter in waiters {
+                for (waiter, wake) in waiters {
                     let _ = waiter.send(result.clone());
+                    if let Some(wake) = wake {
+                        wake();
+                    }
                 }
             });
         if spawned.is_err() {
@@ -653,8 +661,11 @@ impl PrinterDiscoveryCache {
                 state.in_flight = false;
                 std::mem::take(&mut state.waiters)
             };
-            for waiter in waiters {
+            for (waiter, wake) in waiters {
                 let _ = waiter.send(Err(discovery_failure_message("")));
+                if let Some(wake) = wake {
+                    wake();
+                }
             }
         }
         receiver
@@ -684,8 +695,9 @@ pub fn cached_printers() -> Option<Vec<PrinterInfo>> {
 pub fn discover_printers_async(
     backend: PrintBackend,
     force_refresh: bool,
+    wake: Option<crate::ui_dispatch::WakeFn>,
 ) -> Receiver<PrinterDiscoveryResult> {
-    printer_discovery_cache().request(force_refresh, move || list_printers(&backend))
+    printer_discovery_cache().request(force_refresh, wake, move || list_printers(&backend))
 }
 
 /// Valores de frente e verso que a impressora anuncia (`lpoptions -l`).
@@ -890,12 +902,9 @@ pub struct PdfPrintInfo {
 /// que a impressão de PDFs com senha ainda não é suportada.
 pub fn inspect_pdf(path: &Path) -> Result<PdfPrintInfo, String> {
     crate::engine::validate_pdf_path(path)?;
-    let document = open_pdf_document(path)?;
-    let page_count = {
-        let _guard = crate::poppler_lock::lock_low_priority();
-        document.n_pages()
-    };
-    drop(document);
+    let page_count = crate::poppler_service::PopplerService::global()
+        .inspect_blocking(path)
+        .map_err(|error| print_open_error(&error))?;
     if page_count <= 0 {
         return Err("O PDF não contém páginas imprimíveis.".to_string());
     }
@@ -904,46 +913,50 @@ pub fn inspect_pdf(path: &Path) -> Result<PdfPrintInfo, String> {
 
 /// Tamanhos (largura, altura em pt) de todas as páginas, sem
 /// renderizar. Usado ao salvar como PDF para decidir se a cópia pura
-/// é fiel ao papel/orientação escolhidos.
+/// é fiel ao papel/orientação escolhidos. Vem do serviço Poppler
+/// (fatiado e cacheado no documento aberto).
 pub fn inspect_pdf_page_sizes(path: &Path) -> Result<Vec<(f64, f64)>, String> {
-    let document = open_pdf_document(path)?;
-    let _guard = crate::poppler_lock::lock_low_priority();
-    let mut sizes = Vec::new();
-    for index in 0..document.n_pages() {
-        let page = document
-            .page(index)
-            .ok_or_else(|| format!("Não foi possível carregar a página {}.", index + 1))?;
-        sizes.push(page.size());
-    }
+    let sizes = crate::poppler_service::PopplerService::global()
+        .page_sizes_blocking(path)
+        .map_err(|message| {
+            if message.contains("protegido por senha") {
+                "O PDF está protegido por senha. A impressão de PDFs com senha \
+                 ainda não é suportada."
+                    .to_string()
+            } else {
+                message
+            }
+        })?;
     if sizes.is_empty() {
         return Err("O PDF não contém páginas imprimíveis.".to_string());
     }
     Ok(sizes)
 }
 
-fn open_pdf_document(path: &Path) -> Result<crate::poppler_lock::LockedDocument, String> {
-    // Low priority: print raster/preview slices yield the Poppler
-    // lock to the page the user is looking at. The fast path does not
-    // render at all, so this never delays sending the original PDF
-    // to CUPS beyond one parse.
-    let _guard = crate::poppler_lock::lock_low_priority();
-    let file = gio::File::for_path(path);
-    Document::from_file(&file.uri(), None)
-        .map(crate::poppler_lock::LockedDocument::new)
-        .map_err(|error| {
-            let message = error.to_string();
-            if is_password_error(&message) {
-                "O PDF está protegido por senha. A impressão de PDFs com senha \
+/// Erro de abertura traduzido para a impressão, em português: senha
+/// diz que imprimir PDF com senha ainda não é suportado; corrompido
+/// mostra o detalhe do sistema curto e rotulado.
+pub(crate) fn print_open_error(error: &crate::engine::OpenError) -> String {
+    use crate::engine::OpenError;
+    match error {
+        OpenError::NeedsPassword | OpenError::WrongPassword => {
+            "O PDF está protegido por senha. A impressão de PDFs com senha \
              ainda não é suportada."
-                    .to_string()
-            } else {
-                format!(
-                    "Não foi possível abrir o PDF para impressão. Ele pode estar \
-                     corrompido. Detalhe do sistema: {}",
-                    short_detail(&message)
-                )
-            }
-        })
+                .to_string()
+        }
+        OpenError::Invalid {
+            message,
+            detail: Some(detail),
+        } => {
+            let _ = message;
+            format!(
+                "Não foi possível abrir o PDF para impressão. Ele pode estar \
+                 corrompido. Detalhe do sistema: {}",
+                short_detail(detail)
+            )
+        }
+        OpenError::Invalid { message, .. } => message.clone(),
+    }
 }
 
 /// Detalhe cru do sistema, curto e rotulado — nunca a mensagem em si.
@@ -983,14 +996,6 @@ fn cairo_error_pt(error: &impl std::fmt::Display) -> String {
         "falha ao gerar o arquivo de impressão ({})",
         short_detail(&error.to_string())
     )
-}
-
-fn is_password_error(message: &str) -> bool {
-    let lower = message.to_lowercase();
-    lower.contains("encrypt")
-        || lower.contains("password")
-        || lower.contains("senha")
-        || lower.contains("incorrect password")
 }
 
 /// Roda um comando com tempo limite e cancelamento.
@@ -1207,6 +1212,7 @@ struct PrintJob {
 #[derive(Default)]
 struct PrintRoutes {
     senders: HashMap<u64, Sender<PrintResult>>,
+    wakes: HashMap<u64, crate::ui_dispatch::WakeFn>,
     undelivered: HashMap<u64, usize>,
 }
 
@@ -1219,12 +1225,12 @@ fn lock_print_routes(routes: &SharedPrintRoutes) -> std::sync::MutexGuard<'_, Pr
 }
 
 fn route_print_outcome(routes: &SharedPrintRoutes, owner: u64, outcome: PrintResult) -> bool {
-    let sender = {
+    let (sender, wake) = {
         let mut routes = lock_print_routes(routes);
         match routes.senders.get(&owner).cloned() {
             Some(sender) => {
                 *routes.undelivered.entry(owner).or_insert(0) += 1;
-                sender
+                (sender, routes.wakes.get(&owner).cloned())
             }
             // Owner tab closed: drop the outcome, keep printing.
             None => return true,
@@ -1236,7 +1242,12 @@ fn route_print_outcome(routes: &SharedPrintRoutes, owner: u64, outcome: PrintRes
             *count = count.saturating_sub(1);
         }
         routes.senders.remove(&owner);
+        routes.wakes.remove(&owner);
         return false;
+    }
+    // Acorda a interface do dono por evento (sem poll).
+    if let Some(wake) = wake {
+        wake();
     }
     true
 }
@@ -1256,7 +1267,6 @@ pub const MAX_QUEUED_PRINT_JOBS: usize = 8;
 /// identificador no CUPS assim que o `lp` o entrega (para cancelar
 /// de verdade mesmo depois que o `lp` já retornou).
 struct CurrentJob {
-    owner: u64,
     cancel: Arc<AtomicBool>,
     cups_job: Arc<Mutex<Option<String>>>,
 }
@@ -1359,7 +1369,6 @@ impl PrintService {
                                     .lock()
                                     .unwrap_or_else(|poisoned| poisoned.into_inner());
                                 *slot = Some(CurrentJob {
-                                    owner: job.owner,
                                     cancel: job.cancel.clone(),
                                     cups_job: Arc::clone(&cups_job),
                                 });
@@ -1408,7 +1417,10 @@ impl PrintService {
     }
 
     /// Registra uma aba como dona de resultados de impressão.
-    pub fn register_owner(&self, owner: u64) {
+    pub fn register_owner(&self, owner: u64, wake: Option<crate::ui_dispatch::WakeFn>) {
+        if let Some(wake) = wake {
+            lock_print_routes(&self.routes).wakes.insert(owner, wake);
+        }
         let mut receivers = self
             .receivers
             .lock()
@@ -1429,6 +1441,7 @@ impl PrintService {
         {
             let mut routes = lock_print_routes(&self.routes);
             routes.senders.remove(&owner);
+            routes.wakes.remove(&owner);
             routes.undelivered.remove(&owner);
         }
         self.receivers
@@ -1440,27 +1453,6 @@ impl PrintService {
     /// Verdadeiro quando há impressão em andamento ou na fila.
     pub fn has_active_job(&self) -> bool {
         self.queued.load(Ordering::Relaxed) > 0 || self.current_job_active()
-    }
-
-    /// Verdadeiro enquanto esta aba tem trabalho na fila, rodando ou
-    /// resultado esperando a coleta do poll dela.
-    pub fn has_active_job_for(&self, owner: u64) -> bool {
-        let queued = self
-            .queued_by_owner
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .get(&owner)
-            .is_some_and(|count| *count > 0);
-        let running = self
-            .current_cancel
-            .lock()
-            .map(|slot| slot.as_ref().is_some_and(|job| job.owner == owner))
-            .unwrap_or(false);
-        let undelivered = lock_print_routes(&self.routes)
-            .undelivered
-            .get(&owner)
-            .is_some_and(|count| *count > 0);
-        queued || running || undelivered
     }
 
     pub fn backend(&self) -> &PrintBackend {
@@ -2169,10 +2161,9 @@ pub(crate) struct RenderedInfo {
 
 /// Renderiza as páginas pedidas num PDF novo (fallback raster).
 ///
-/// O lock global do Poppler é adquirido e liberado por página: outras
-/// leituras (render, busca, miniaturas) não ficam bloqueadas pela
-/// impressão inteira. O cancelamento e o tempo limite são verificados
-/// entre as folhas.
+/// A composição roda no serviço Poppler, uma folha por fatia: a
+/// página que a pessoa está olhando passa na frente entre folhas. O
+/// cancelamento e o tempo limite são verificados entre as folhas.
 pub(crate) fn render_for_printing(
     source: &Path,
     destination: &Path,
@@ -2198,6 +2189,11 @@ pub(crate) fn render_for_printing(
 /// folhas do verso vêm em ordem reversa e a última folha composta
 /// pode ter menos páginas que a grade — agrupar a lista plana de
 /// páginas desalinharia as células.
+///
+/// A composição roda no serviço Poppler, uma folha por fatia: entre
+/// folhas, a página que a pessoa está olhando passa na frente. Quem
+/// chama espera o fim (thread de impressão) e o cancelamento dela é
+/// espelhado para o trabalho na fila.
 fn render_sheets(
     source: &Path,
     destination: &Path,
@@ -2210,75 +2206,97 @@ fn render_sheets(
     if sheets.is_empty() || sheets.iter().all(|sheet| sheet.is_empty()) {
         return Err("O PDF não contém páginas imprimíveis.".to_string());
     }
-    let document = open_pdf_document(source)?;
-    let mut surface: Option<PdfSurface> = None;
-    let mut uniform_landscape: Option<bool> = None;
-    let mut mixed = false;
-    for sheet_pages in sheets {
-        if cancel.load(Ordering::Relaxed) {
-            return Err("Impressão cancelada pelo usuário.".to_string());
-        }
-        if Instant::now() >= deadline {
-            return Err("Tempo limite da impressão excedido.".to_string());
-        }
-        let first_page = *sheet_pages
-            .first()
-            .ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?;
-        let (first_width, first_height) = {
-            let _guard = crate::poppler_lock::lock_low_priority();
-            let page = document
-                .page(first_page)
-                .ok_or_else(|| format!("Não foi possível carregar a página {}.", first_page + 1))?;
-            page.size()
-        };
-        // A orientação automática segue a página como ela será impressa
-        // (já rodada), não o tamanho cru do PDF. A geometria é a mesma
-        // da pré-visualização (`print_plan::sheet_geometry`), inclusive
-        // a folha girada do N-up e a última folha na mesma grade.
-        let (first_width, first_height) = rotated_size(first_width, first_height, options.rotation);
-        let geometry = sheet_geometry(&options, first_width, first_height);
-        let landscape = geometry.sheet_width > geometry.sheet_height;
-        match uniform_landscape {
-            None => uniform_landscape = Some(landscape),
-            Some(previous) if previous != landscape => mixed = true,
-            _ => {}
-        }
-        if let Some(surface) = surface.as_mut() {
-            surface
-                .set_size(geometry.sheet_width, geometry.sheet_height)
-                .map_err(|error| cairo_error_pt(&error))?;
-        } else {
-            surface = Some(
-                PdfSurface::new(geometry.sheet_width, geometry.sheet_height, destination)
-                    .map_err(|error| cairo_error_pt(&error))?,
-            );
-        }
-        let surface = surface
-            .as_ref()
-            .ok_or_else(|| "Não foi possível inicializar a superfície de impressão.".to_string())?;
-        let context = Context::new(surface).map_err(|error| cairo_error_pt(&error))?;
-        draw_sheet(
-            &context,
-            &document,
-            sheet_pages,
-            &geometry,
-            &options,
-            cancel,
-        )?;
-        context
-            .show_page()
-            .map_err(|error| cairo_error_pt(&error))?;
-        // Entre folhas, cede o lock do Poppler para a página visível.
-        crate::poppler_lock::yield_to_priority();
-    }
+    let job = crate::service_work::PrintSheetsJob {
+        source: source.to_path_buf(),
+        destination: destination.to_path_buf(),
+        options,
+        sheets: sheets.to_vec(),
+        cancel: Arc::new(AtomicBool::new(cancel.load(Ordering::Relaxed))),
+        deadline,
+        reply: None,
+        next_sheet: 0,
+        surface: None,
+        uniform_landscape: None,
+        mixed: false,
+    };
+    crate::poppler_service::PopplerService::global().print_sheets_blocking(job, cancel)
+}
 
-    let surface = surface.ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?;
+/// Uma folha da composição, na thread do serviço (dona do documento).
+/// Devolve `true` se ainda há folhas (continuação na fila).
+pub(crate) fn print_sheets_slice(
+    document: &Document,
+    job: &mut crate::service_work::PrintSheetsJob,
+) -> Result<bool, String> {
+    let options = &job.options;
+    let sheet_pages = job
+        .sheets
+        .get(job.next_sheet)
+        .ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?
+        .clone();
+    let first_page = *sheet_pages
+        .first()
+        .ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?;
+    let (first_width, first_height) = {
+        let page = document
+            .page(first_page)
+            .ok_or_else(|| format!("Não foi possível carregar a página {}.", first_page + 1))?;
+        page.size()
+    };
+    // A orientação automática segue a página como ela será impressa
+    // (já rodada), não o tamanho cru do PDF. A geometria é a mesma
+    // da pré-visualização (`print_plan::sheet_geometry`), inclusive
+    // a folha girada do N-up e a última folha na mesma grade.
+    let (first_width, first_height) = rotated_size(first_width, first_height, options.rotation);
+    let geometry = sheet_geometry(options, first_width, first_height);
+    let landscape = geometry.sheet_width > geometry.sheet_height;
+    match job.uniform_landscape {
+        None => job.uniform_landscape = Some(landscape),
+        Some(previous) if previous != landscape => job.mixed = true,
+        _ => {}
+    }
+    if let Some(surface) = job.surface.as_mut() {
+        surface
+            .set_size(geometry.sheet_width, geometry.sheet_height)
+            .map_err(|error| cairo_error_pt(&error))?;
+    } else {
+        job.surface = Some(
+            PdfSurface::new(
+                geometry.sheet_width,
+                geometry.sheet_height,
+                &job.destination,
+            )
+            .map_err(|error| cairo_error_pt(&error))?,
+        );
+    }
+    let surface = job
+        .surface
+        .as_ref()
+        .ok_or_else(|| "Não foi possível inicializar a superfície de impressão.".to_string())?;
+    let context = Context::new(surface).map_err(|error| cairo_error_pt(&error))?;
+    draw_sheet(
+        &context,
+        document,
+        &sheet_pages,
+        &geometry,
+        options,
+        &job.cancel,
+    )?;
+    context
+        .show_page()
+        .map_err(|error| cairo_error_pt(&error))?;
+    drop(context);
+    job.next_sheet += 1;
+    if job.next_sheet < job.sheets.len() {
+        return Ok(true);
+    }
+    let surface = job
+        .surface
+        .take()
+        .ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?;
     surface.finish();
     surface.status().map_err(|error| cairo_error_pt(&error))?;
-    Ok(RenderedInfo {
-        sheets: sheets.len() as u32,
-        uniform_landscape: if mixed { None } else { uniform_landscape },
-    })
+    Ok(false)
 }
 
 /// Desenha uma folha (uma ou várias páginas) no contexto dado.
@@ -2322,8 +2340,7 @@ fn draw_page_cell(
     if cancel.load(Ordering::Relaxed) {
         return Err("Impressão cancelada pelo usuário.".to_string());
     }
-    // O lock é adquirido por página e liberado em seguida.
-    let _guard = crate::poppler_lock::lock_low_priority();
+    // Roda na thread do serviço Poppler (dona do documento).
     let page = document
         .page(page_index)
         .ok_or_else(|| format!("Não foi possível carregar a página {}.", page_index + 1))?;
@@ -2484,9 +2501,29 @@ pub fn render_print_preview_sheet(
     sheet_index: u32,
     max_dimension_px: u32,
 ) -> Result<PreviewImage, String> {
+    crate::poppler_service::PopplerService::global().print_preview_blocking(
+        source,
+        options.clone(),
+        sheet_index,
+        max_dimension_px,
+    )
+}
+
+/// Uma folha da prévia, na thread do serviço, com a mesma geometria
+/// da impressão de verdade — inclusive a última folha do N-up na
+/// mesma grade.
+pub(crate) fn preview_sheet(
+    document: &Document,
+    page_count: i32,
+    options: &PrintOptions,
+    sheet_index: u32,
+    max_dimension_px: u32,
+) -> Result<PreviewImage, String> {
     let options = options.normalized();
-    let info = inspect_pdf(source)?;
-    let pages = expand_print_pages(info.page_count, options.page_range, options.page_set)?;
+    if page_count <= 0 {
+        return Err("O PDF não contém páginas imprimíveis.".to_string());
+    }
+    let pages = expand_print_pages(page_count, options.page_range, options.page_set)?;
     let per_sheet = options.pages_per_sheet.max(1) as usize;
     let sheets: Vec<&[i32]> = pages.chunks(per_sheet).collect();
     let sheet_pages = sheets.get(sheet_index as usize).ok_or_else(|| {
@@ -2496,9 +2533,7 @@ pub fn render_print_preview_sheet(
             sheets.len()
         )
     })?;
-    let document = open_pdf_document(source)?;
     let (first_width, first_height) = {
-        let _guard = crate::poppler_lock::lock_low_priority();
         let page = document
             .page(sheet_pages[0])
             .ok_or_else(|| "Não foi possível carregar a primeira página da folha.".to_string())?;
@@ -2519,7 +2554,7 @@ pub fn render_print_preview_sheet(
         context.scale(scale, scale);
         draw_sheet(
             &context,
-            &document,
+            document,
             sheet_pages,
             &geometry,
             &options,
@@ -2552,11 +2587,7 @@ mod tests {
         PrinterDiscoveryCache, PrinterInfo, TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT,
         MAX_QUEUED_PRINT_JOBS, PRINTER_CACHE_TTL,
     };
-    use crate::poppler_lock;
     use cairo::{Context, PdfSurface};
-    use gtk4::gio;
-    use gtk4::gio::prelude::*;
-    use poppler::Document;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Arc;
@@ -2660,11 +2691,35 @@ mod tests {
         Instant::now() + Duration::from_secs(120)
     }
 
-    fn open_rendered(path: &Path) -> (Document, std::sync::MutexGuard<'static, ()>) {
-        let file = gio::File::for_path(path);
-        let guard = poppler_lock::lock();
-        let document = Document::from_file(&file.uri(), None).expect("open rendered PDF");
-        (document, guard)
+    /// O PDF gerado, conferido pelo serviço Poppler (a thread dona):
+    /// número de páginas e tamanho de cada folha.
+    struct RenderedDoc {
+        sizes: Vec<(f64, f64)>,
+    }
+
+    struct RenderedPage((f64, f64));
+
+    impl RenderedPage {
+        fn size(&self) -> (f64, f64) {
+            self.0
+        }
+    }
+
+    impl RenderedDoc {
+        fn n_pages(&self) -> i32 {
+            self.sizes.len() as i32
+        }
+
+        fn page(&self, index: i32) -> Option<RenderedPage> {
+            self.sizes.get(index as usize).copied().map(RenderedPage)
+        }
+    }
+
+    fn open_rendered(path: &Path) -> (RenderedDoc, ()) {
+        let sizes = crate::poppler_service::PopplerService::global()
+            .page_sizes_blocking(path)
+            .expect("open rendered PDF");
+        (RenderedDoc { sizes }, ())
     }
 
     #[test]
@@ -3235,21 +3290,21 @@ mod tests {
             }
         };
         let first = cache
-            .request(false, fetch.clone())
+            .request(false, None, fetch.clone())
             .recv_timeout(Duration::from_secs(5))
             .expect("first discovery");
         assert_eq!(first.expect("first result")[0].name, "Escritorio");
         // Dentro da validade: responde do cache, sem buscar de novo.
         assert_eq!(cache.fresh_printers().expect("fresh cache").len(), 1);
         let second = cache
-            .request(false, fetch.clone())
+            .request(false, None, fetch.clone())
             .recv_timeout(Duration::from_secs(5))
             .expect("cached discovery");
         assert!(second.is_ok());
         assert_eq!(fetches.load(Ordering::SeqCst), 1);
         // "Procurar de novo" ignora o cache.
         let third = cache
-            .request(true, fetch)
+            .request(true, None, fetch)
             .recv_timeout(Duration::from_secs(5))
             .expect("forced discovery");
         assert!(third.is_ok());
@@ -3271,7 +3326,7 @@ mod tests {
         for _ in 0..2 {
             let attempts = Arc::clone(&attempts);
             let result = failing_cache
-                .request(false, move || {
+                .request(false, None, move || {
                     attempts.fetch_add(1, Ordering::SeqCst);
                     Err("CUPS parado".to_string())
                 })
@@ -3423,7 +3478,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         let fixture = PathBuf::from("tests/fixtures/small.pdf");
         let options = PrintOptions {
             page_range: Some((2, 4)),
@@ -3467,7 +3522,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         let fixture = PathBuf::from("tests/fixtures/small.pdf");
         for _ in 0..3 {
             service
@@ -3500,7 +3555,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         let fixture = PathBuf::from("tests/fixtures/small.pdf");
         // The first job is picked up by the worker right away; give
         // it a moment so the queue below counts waiting jobs only.
@@ -3538,7 +3593,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         service
             .submit_for_owner(
                 1,
@@ -3565,7 +3620,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         service
             .submit_for_owner(
                 1,
@@ -3600,7 +3655,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         service
             .submit_for_owner(
                 1,
@@ -3640,7 +3695,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         let destination = directory.join("copia.pdf");
         // O fixture é Carta (612x792): com papel Carta e orientação
         // retrato, nada muda e a cópia é byte a byte. Com o padrão
@@ -3750,7 +3805,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         let destination = directory.join("duas-por-folha.pdf");
         let options = PrintOptions {
             print_to_file: Some(destination.clone()),
@@ -3780,7 +3835,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         service
     }
 
@@ -3994,7 +4049,6 @@ mod tests {
             "folha A3 paisagem"
         );
         drop(document);
-        drop(_guard);
 
         // Intervalo + ímpares + cinza + margem: só as páginas pedidas.
         let destination = directory.join("trecho.pdf");
@@ -4166,7 +4220,6 @@ mod tests {
             );
         }
         drop(document);
-        drop(_guard);
 
         let last = super::render_print_preview_sheet(&source.0 .0, &options, 1, 400)
             .expect("preview last sheet");
@@ -4187,7 +4240,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
-        service.register_owner(1);
+        service.register_owner(1, None);
         let fixture = PathBuf::from("tests/fixtures/large-long.pdf");
         assert!(fixture.is_file(), "477-page fixture missing");
 

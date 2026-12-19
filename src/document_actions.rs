@@ -38,7 +38,7 @@ pub(crate) fn selected_pdf_paths(model: &gtk4::gio::ListModel) -> Vec<PathBuf> {
 pub(crate) struct OpenDocumentContext {
     /// Shared render/print services for the whole window: every tab
     /// registers as an owner; closing a tab never stops them.
-    pub renderer: Rc<crate::engine::PdfRenderer>,
+    pub poppler: std::sync::Arc<crate::poppler_service::PopplerService>,
     pub printer: Rc<crate::printing::PrintService>,
     pub app: adw::Application,
     pub window: adw::ApplicationWindow,
@@ -106,7 +106,7 @@ pub(crate) fn open_document_in_new_tab(
 ) -> Result<Rc<ViewerController>, String> {
     // B10: validate before creating the tab, so a bad file does not
     // leave an empty tab behind.
-    crate::engine::validate_pdf_content(&path)?;
+    crate::poppler_service::validate_pdf_content(&path)?;
     let filename = path
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
@@ -114,7 +114,7 @@ pub(crate) fn open_document_in_new_tab(
     let new_controller = create_document_controller(DocumentControllerParams {
         app: context.app.clone(),
         window: &context.window,
-        renderer: context.renderer.clone(),
+        poppler: context.poppler.clone(),
         printer: context.printer.clone(),
         tab_manager: context.tab_manager.clone(),
         // B6: the controller used to open the document once for

@@ -21,7 +21,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
 
 /// O que o controlador espera de um trabalho enviado, para tratar
 /// o resultado certo quando ele voltar.
@@ -317,6 +316,31 @@ impl ViewerController {
         let backend = self.printer.backend().clone();
         let job_id_for_thread = job_id.clone();
         let (sender, receiver) = mpsc::channel::<Result<String, String>>();
+        let receiver = std::cell::RefCell::new(receiver);
+        let weak = Rc::downgrade(self);
+        let job_id_for_handler = job_id.clone();
+        // Resposta por evento, sem timer de espera.
+        let token =
+            crate::ui_dispatch::register(Rc::new(move || match receiver.borrow().try_recv() {
+                Ok(Ok(message)) => {
+                    if let Some(controller) = weak.upgrade() {
+                        controller.printer.forget_cups_job(&job_id_for_handler);
+                        controller.show_toast(&message);
+                        controller.show_status(&message);
+                    }
+                    false
+                }
+                Ok(Err(error)) => {
+                    if let Some(controller) = weak.upgrade() {
+                        controller.show_error_dialog("Cancelar impressão", &error);
+                        controller.show_status(&error);
+                    }
+                    false
+                }
+                Err(mpsc::TryRecvError::Empty) => true,
+                Err(mpsc::TryRecvError::Disconnected) => false,
+            }));
+        let wake = crate::ui_dispatch::wake_fn(token);
         let spawned = thread::Builder::new()
             .name("gpdfview-cancel-cups-job".into())
             .spawn(move || {
@@ -324,8 +348,10 @@ impl ViewerController {
                     &backend,
                     &job_id_for_thread,
                 ));
+                wake();
             });
         if spawned.is_err() {
+            crate::ui_dispatch::unregister(token);
             self.show_error_dialog(
                 "Cancelar impressão",
                 "Não foi possível iniciar o cancelamento do trabalho na fila.",
@@ -333,29 +359,6 @@ impl ViewerController {
             return;
         }
         self.show_status("Cancelando o trabalho na fila da impressora…");
-        let weak = Rc::downgrade(self);
-        let job_id = job_id.clone();
-        gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
-            match receiver.try_recv() {
-                Ok(Ok(message)) => {
-                    if let Some(controller) = weak.upgrade() {
-                        controller.printer.forget_cups_job(&job_id);
-                        controller.show_toast(&message);
-                        controller.show_status(&message);
-                    }
-                    gtk::glib::ControlFlow::Break
-                }
-                Ok(Err(error)) => {
-                    if let Some(controller) = weak.upgrade() {
-                        controller.show_error_dialog("Cancelar impressão", &error);
-                        controller.show_status(&error);
-                    }
-                    gtk::glib::ControlFlow::Break
-                }
-                Err(mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
-                Err(mpsc::TryRecvError::Disconnected) => gtk::glib::ControlFlow::Break,
-            }
-        });
     }
 
     /// Pergunta antes de sobrescrever o PDF que já existe.

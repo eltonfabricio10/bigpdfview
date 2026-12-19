@@ -1,16 +1,17 @@
 use crate::cache::LruCache;
 use crate::dialogs::build_document_properties_dialog;
 use crate::document_actions::OpenDocumentContext;
-use crate::engine::{PdfRenderer, RenderError, RenderedPage};
+use crate::engine::{RenderError, RenderedPage};
 use crate::keyboard::KeyAction;
 use crate::navigation::{
     change_zoom, fit_page, fit_width, handle_key_action, navigate_to, rotate_page,
 };
+use crate::poppler_service::{PopplerService, ServiceEvent};
 use crate::print_flow::PrintExpectation;
 use crate::printing::{needs_raster, ManualPassKind, PrintOptions, PrintService};
 use crate::rendering::{
-    poll, present_page, request_render, request_visible_continuous_pages, schedule_prefetch,
-    search_current_page,
+    drain_events, present_page, request_render, request_visible_continuous_pages,
+    schedule_prefetch, search_current_page,
 };
 #[cfg(test)]
 use crate::session::{
@@ -31,7 +32,6 @@ use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::atomic::AtomicU64;
 use std::sync::{mpsc, Arc};
-use std::thread;
 use std::time::{Duration, Instant};
 
 #[cfg(test)]
@@ -62,18 +62,9 @@ pub(crate) fn next_controller_id() -> u64 {
 }
 
 pub(crate) struct SearchResponse {
-    pub(crate) generation: u64,
-    pub(crate) path: PathBuf,
     pub(crate) query: String,
     pub(crate) pivot_page: i32,
     pub(crate) result: Result<crate::engine::DocumentSearchResult, String>,
-}
-
-pub(crate) struct SearchProgress {
-    pub(crate) generation: u64,
-    pub(crate) path: PathBuf,
-    pub(crate) current_page: i32,
-    pub(crate) total_pages: i32,
 }
 
 #[cfg(test)]
@@ -89,15 +80,6 @@ pub(crate) struct CachedPageMetadata {
     pub page_count: i32,
     pub page_width_points: f64,
     pub page_height_points: f64,
-}
-
-/// Page sizes of a document, delivered by the background loader thread.
-/// The `path` lets the poll loop ignore results of a document that was
-/// already closed or replaced.
-#[derive(Clone, Debug)]
-pub(crate) struct PageSizesResponse {
-    pub path: PathBuf,
-    pub sizes: Vec<(f64, f64)>,
 }
 
 /// Texto de estado enquanto o trabalho é enviado/renderizado:
@@ -133,7 +115,7 @@ fn print_sending_status(options: &PrintOptions) -> String {
 pub(crate) struct ViewerController {
     pub(crate) app: adw::Application,
     pub(crate) tab_manager: Weak<RefCell<crate::document_tabs::DocumentTabManager>>,
-    pub(crate) renderer: Rc<PdfRenderer>,
+    pub(crate) poppler: Arc<PopplerService>,
     pub(crate) printer: Rc<PrintService>,
     pub(crate) state: Rc<RefCell<ViewerState>>,
     pub(crate) cache: Rc<RefCell<LruCache<RenderKey, ImageSurface>>>,
@@ -176,22 +158,19 @@ pub(crate) struct ViewerController {
     pub(crate) root: gtk::Box,
     pub(crate) state_change_hooks: Rc<RefCell<Vec<StateChangeHook>>>,
     pub(crate) shortcut_settings_hooks: Rc<RefCell<Vec<ShortcutSettingsHook>>>,
-    pub(crate) search_sender: mpsc::Sender<SearchResponse>,
-    pub(crate) search_receiver: Rc<RefCell<mpsc::Receiver<SearchResponse>>>,
-    pub(crate) search_progress_sender: mpsc::SyncSender<SearchProgress>,
-    pub(crate) search_progress_receiver: Rc<RefCell<mpsc::Receiver<SearchProgress>>>,
     pub(crate) search_generation: Arc<AtomicU64>,
-    pub(crate) page_sizes_sender: mpsc::Sender<PageSizesResponse>,
-    pub(crate) page_sizes_receiver: Rc<RefCell<mpsc::Receiver<PageSizesResponse>>>,
+    /// Caixa de eventos do serviço Poppler para esta aba (página,
+    /// busca, tamanhos): drenada quando o serviço acorda a interface.
+    pub(crate) event_receiver: Rc<RefCell<Option<mpsc::Receiver<ServiceEvent>>>>,
+    /// Número do tratador de acorde desta aba (`ui_dispatch`).
+    pub(crate) dispatch_token: Rc<Cell<u64>>,
     /// Monotonic id, stable for the controller's lifetime (B30).
     pub(crate) id: u64,
     /// Weak self-reference, set right after construction: methods that
-    /// only have `&self` need the `Rc` to (re)start the poll timer (B15).
+    /// only have `&self` need the `Rc` para agendar drenagem/flush.
     pub(crate) weak_self: RefCell<Weak<ViewerController>>,
-    /// True while the 16 ms poll timer is running (B15). The timer
-    /// stops itself when there is no pending work and is re-armed by
-    /// `ensure_poll_running` whenever new background work starts.
-    pub(crate) poll_active: Rc<Cell<bool>>,
+    /// Verdadeiro enquanto o flush da vista pendente já está agendado.
+    pub(crate) pending_view_flush_scheduled: Rc<Cell<bool>>,
     /// Generation of the document search currently running, or 0 when
     /// none is (B15): a stale response must not clear the flag of a
     /// newer search.
@@ -204,8 +183,8 @@ pub(crate) struct ViewerController {
     pub(crate) worker_restarted_at: Rc<RefCell<Option<Instant>>>,
     /// The document view waiting to be persisted, with the time it was
     /// last updated (B24). Writing the session file on every navigation
-    /// fsyncs the disk on the hot path; the view is flushed by the poll
-    /// loop 500 ms after the last change, or immediately on close.
+    /// fsyncs the disk on the hot path; the view is flushed by o flush agendado
+    /// 500 ms depois da última mudança, or immediately on close.
     pub(crate) pending_view: Rc<RefCell<Option<PendingView>>>,
     /// Generation counter for the search debounce (B23): each toggle
     /// schedules a search 250 ms out, and only the latest one runs.
@@ -238,33 +217,50 @@ pub(crate) struct ViewerController {
 }
 
 impl ViewerController {
-    /// Tab shutdown: unregister this tab from the shared renderer and
+    /// Tab shutdown: unregister this tab from the shared poppler and
     /// printer. The shared workers keep running for the other tabs;
     /// they only stop when the application window closes.
     pub(crate) fn shutdown(&self) {
         self.search_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.search_in_flight.set(0);
+        *self.page_sizes_in_flight.borrow_mut() = None;
         self.cancel_pending_zoom();
         self.prefetch_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.prefetch_scheduled.set(false);
-        self.renderer.unregister_owner(self.id);
+        // Fechar a aba cancela os pedidos dela no serviço sem afetar
+        // as outras abas.
+        self.poppler.unregister_owner(self.id);
         self.printer.unregister_owner(self.id);
+        crate::ui_dispatch::unregister(self.dispatch_token.replace(0));
     }
 
-    /// True while any background work still needs the poll loop (B15).
-    /// Includes queued/rendering/undelivered render work and a dead
-    /// worker waiting out its restart throttle, so a late page (even
-    /// after the 30 s warning) still gets picked up.
-    pub(crate) fn has_pending_work(&self) -> bool {
-        self.state.borrow().request_started.is_some()
-            || self.search_in_flight.get() != 0
-            || self.page_sizes_in_flight.borrow().is_some()
-            || self.printer.has_active_job_for(self.id)
-            || self.pending_view.borrow().is_some()
-            || self.renderer.has_pending_work(self.id)
-            || self.prefetch_scheduled.get()
-            || (self.state.borrow().path.is_some() && !self.renderer.worker_alive())
+    /// Registra esta aba como dona no serviço Poppler e na impressão,
+    /// com o acorde que drena as respostas por evento (sem poll).
+    pub(crate) fn register_as_owner(&self) {
+        if self.dispatch_token.get() == 0 {
+            let weak = self.weak_self.borrow().clone();
+            let token = crate::ui_dispatch::register(Rc::new(move || match weak.upgrade() {
+                Some(controller) => {
+                    controller.drain_events();
+                    true
+                }
+                None => false,
+            }));
+            self.dispatch_token.set(token);
+        }
+        let token = self.dispatch_token.get();
+        let wake = if token != 0 {
+            Some(crate::ui_dispatch::wake_fn(token))
+        } else {
+            None
+        };
+        self.poppler.register_owner(self.id, wake.clone());
+        if let Some(receiver) = self.poppler.take_receiver(self.id) {
+            *self.event_receiver.borrow_mut() = Some(receiver);
+        }
+        self.printer.register_owner(self.id, wake);
     }
 
     /// Positions the continuous scroll from code (explicit navigation,
@@ -344,54 +340,22 @@ impl ViewerController {
         if self.page_sizes_in_flight.borrow().is_some() {
             return;
         }
-        let sender = self.page_sizes_sender.clone();
-        let path_for_sizes = path.clone();
-        *self.page_sizes_in_flight.borrow_mut() = Some(path);
-        let spawned = std::thread::Builder::new()
-            .name("gpdfview-page-sizes".into())
-            .spawn(move || {
-                // Always answer, even on error (empty sizes): the poll
-                // loop clears the in-flight flag on any response (B15).
-                let sizes = crate::engine::document_page_sizes(&path_for_sizes).unwrap_or_default();
-                let _ = sender.send(PageSizesResponse {
-                    path: path_for_sizes,
-                    sizes,
-                });
-            });
-        if spawned.is_err() {
-            *self.page_sizes_in_flight.borrow_mut() = None;
-        } else {
-            self.ensure_poll_running();
-        }
+        *self.page_sizes_in_flight.borrow_mut() = Some(path.clone());
+        // Fatiado e cacheado no serviço; o resultado volta como evento
+        // desta aba (tabela vazia em erro, como antes).
+        self.poppler.page_sizes(self.id, path);
     }
 
-    /// (Re)starts the 16 ms poll timer, if it is not already running
-    /// (B15). The timer stops itself on the first tick that finds no
-    /// pending work, so an idle tab costs no polling; every site that
-    /// starts background work (render, search, print, page sizes)
-    /// calls this to wake it back up.
-    pub(crate) fn ensure_poll_running(&self) {
-        if self.poll_active.get() {
-            return;
-        }
-        self.poll_active.set(true);
-        let weak = self.weak_self.borrow().clone();
-        gtk::glib::timeout_add_local(Duration::from_millis(16), move || {
-            let Some(controller) = weak.upgrade() else {
-                return gtk::glib::ControlFlow::Break;
-            };
-            controller.poll();
-            if controller.has_pending_work() {
-                gtk::glib::ControlFlow::Continue
-            } else {
-                controller.poll_active.set(false);
-                gtk::glib::ControlFlow::Break
-            }
-        });
+    /// Agenda uma drenagem das caixas de resposta na thread da
+    /// interface. As respostas em si acordam a interface por evento
+    /// (serviço Poppler e impressão chamam o acorde do dono); isto é
+    /// só para os pontos que antes ligavam o poll ao começar trabalho.
+    pub(crate) fn ensure_drain_scheduled(&self) {
+        crate::ui_dispatch::wake(self.dispatch_token.get());
     }
 
     /// Queues the current view for persistence (B24): the write itself
-    /// happens in the poll loop, 500 ms after the last change, or on
+    /// happens 500 ms after the last change (timer único), or on
     /// close via `flush_pending_document_view`.
     pub(crate) fn schedule_remember_document_view(
         &self,
@@ -411,6 +375,37 @@ impl ViewerController {
             layout_mode.to_string(),
             zoom_mode.to_string(),
         ));
+        self.schedule_pending_view_flush();
+    }
+
+    /// Agenda o flush da vista pendente para 500 ms depois da última
+    /// mudança (B24), sem poll: um timer único que se reagenda se a
+    /// navegação continuou no meio.
+    fn schedule_pending_view_flush(&self) {
+        if self.pending_view_flush_scheduled.replace(true) {
+            return;
+        }
+        let weak = self.weak_self.borrow().clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(500), move || {
+            let Some(controller) = weak.upgrade() else {
+                return gtk::glib::ControlFlow::Break;
+            };
+            let due = controller
+                .pending_view
+                .borrow()
+                .as_ref()
+                .is_some_and(|(queued_at, ..)| queued_at.elapsed() > Duration::from_millis(500));
+            if due {
+                controller.pending_view_flush_scheduled.set(false);
+                controller.flush_pending_document_view();
+                gtk::glib::ControlFlow::Break
+            } else if controller.pending_view.borrow().is_some() {
+                gtk::glib::ControlFlow::Continue
+            } else {
+                controller.pending_view_flush_scheduled.set(false);
+                gtk::glib::ControlFlow::Break
+            }
+        });
     }
 
     /// Writes the queued view to the session file now, if any (B24).
@@ -444,8 +439,7 @@ impl ViewerController {
     /// workers) alive for the next document, while the tab path stops
     /// them in `clear_document_after_close`.
     pub(crate) fn clear_document_state(&self) {
-        // B24: persist the last view now — the debounced flush would
-        // never run once the controller stops polling.
+        // B24: persist the last view now, sem esperar o flush agendado.
         self.flush_pending_document_view();
         // Cancel any search/render in flight for this document.
         self.search_generation
@@ -455,7 +449,9 @@ impl ViewerController {
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.prefetch_scheduled.set(false);
         self.first_page_pending.set(false);
-        self.renderer.invalidate(self.id);
+        self.search_in_flight.set(0);
+        *self.page_sizes_in_flight.borrow_mut() = None;
+        self.poppler.invalidate(self.id);
         let mut state = self.state.borrow_mut();
         state.path = None;
         state.page_index = 0;
@@ -653,7 +649,7 @@ impl ViewerController {
         // only failed later, in the render worker, with a generic
         // message. Encrypted PDFs get a clear message instead of a
         // cryptic render error (B2/F1 proper support is separate work).
-        if let Err(error) = crate::engine::validate_pdf_content(&path) {
+        if let Err(error) = crate::poppler_service::validate_pdf_content(&path) {
             // Erro de abertura é diálogo, nunca status invisível:
             // sem aba, a barra de status deste controlador nem está
             // na janela.
@@ -740,9 +736,8 @@ impl ViewerController {
         self.state.borrow_mut().page_sizes.clear();
         self.state.borrow_mut().cache_fingerprint = None;
         self.state.borrow_mut().request_timeout_notified = false;
-        // Shared workers, per-tab owner routing.
-        self.renderer.register_owner(self.id);
-        self.printer.register_owner(self.id);
+        // Serviço compartilhado, respostas roteadas a esta aba.
+        self.register_as_owner();
         // First page first: enqueue it before notifying the sidebars,
         // and hold outline/properties/thumbnails/page-sizes until it
         // is presented (`release_first_page`). Opening, checking and
@@ -835,34 +830,26 @@ impl ViewerController {
             self.show_toast("Abra um PDF antes de consultar suas propriedades.");
             return;
         };
-
         self.show_routine_status("Lendo propriedades do PDF…");
-        let (sender, receiver) = mpsc::channel();
-        if thread::Builder::new()
-            .name("gpdfview-document-properties-dialog".into())
-            .spawn(move || {
-                let _ = sender.send(crate::engine::document_properties(&path));
-            })
-            .is_err()
-        {
-            self.show_error_dialog(
-                "Propriedades do documento",
-                "Não foi possível iniciar a leitura das propriedades.",
-            );
-            return;
-        }
-
+        // Pelo serviço (cacheado no documento aberto); a resposta
+        // acorda a interface por evento, sem timer de espera. Dono
+        // próprio para não colidir com o painel de propriedades.
+        let owner = next_controller_id();
+        let receiver: crate::ui_dispatch::ReplyReceiver<Vec<(String, String)>> =
+            Rc::new(RefCell::new(None));
+        let receiver_slot = receiver.clone();
         let weak_window = self.window.downgrade();
-        gtk::glib::timeout_add_local(Duration::from_millis(20), move || {
-            match receiver.try_recv() {
-                Ok(Ok(properties)) => {
+        let token = crate::ui_dispatch::register(Rc::new(move || {
+            let result = receiver_slot.borrow().as_ref().map(|rx| rx.try_recv());
+            match result {
+                Some(Ok(Ok(properties))) => {
                     if let Some(window) = weak_window.upgrade() {
                         let dialog = build_document_properties_dialog(&window, &properties);
                         dialog.present();
                     }
-                    gtk::glib::ControlFlow::Break
+                    false
                 }
-                Ok(Err(error)) => {
+                Some(Ok(Err(error))) => {
                     if let Some(window) = weak_window.upgrade() {
                         crate::dialogs::show_error_dialog(
                             &window,
@@ -870,9 +857,9 @@ impl ViewerController {
                             &format!("Não foi possível ler as propriedades: {error}"),
                         );
                     }
-                    gtk::glib::ControlFlow::Break
+                    false
                 }
-                Err(mpsc::TryRecvError::Disconnected) => {
+                Some(Err(mpsc::TryRecvError::Disconnected)) => {
                     if let Some(window) = weak_window.upgrade() {
                         crate::dialogs::show_error_dialog(
                             &window,
@@ -880,11 +867,15 @@ impl ViewerController {
                             "A leitura das propriedades foi interrompida antes de terminar.",
                         );
                     }
-                    gtk::glib::ControlFlow::Break
+                    false
                 }
-                Err(mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
+                _ => true,
             }
-        });
+        }));
+        let rx = self
+            .poppler
+            .properties(owner, 1, path, crate::ui_dispatch::wake_fn(token));
+        *receiver.borrow_mut() = Some(rx);
     }
 
     pub(crate) fn submit_print(&self) {
@@ -915,7 +906,7 @@ impl ViewerController {
         };
         let status = print_sending_status(&options);
         self.printer.submit_for_owner(self.id, path, options)?;
-        // O resultado só é coletado pelo poll na thread da
+        // O resultado só é coletado na drenagem na thread da
         // interface, então registrar depois do envio é seguro:
         // nenhum resultado pode ser tratado antes desta linha.
         self.print_expectations.borrow_mut().push_back(expectation);
@@ -926,9 +917,8 @@ impl ViewerController {
         self.print_button.set_sensitive(true);
         self.set_render_spinner(true);
         self.show_status(&status);
-        // B15: the poll loop must run while the job is active so
-        // its completion is picked up.
-        self.ensure_poll_running();
+        // O resultado acorda a interface por evento quando chegar.
+        self.ensure_drain_scheduled();
         Ok(())
     }
 
@@ -983,8 +973,8 @@ impl ViewerController {
         }
     }
 
-    pub(crate) fn poll(&self) {
-        poll(self);
+    pub(crate) fn drain_events(&self) {
+        drain_events(self);
     }
 
     pub(crate) fn search_current_page(&self) {
@@ -1469,7 +1459,7 @@ pub fn run() {
             }
             if let Err(error) = crate::document_actions::open_document_in_new_tab(
                 &OpenDocumentContext {
-                    renderer: controller.renderer.clone(),
+                    poppler: controller.poppler.clone(),
                     printer: controller.printer.clone(),
                     app: controller.app.clone(),
                     window: controller.window.clone(),
@@ -1511,14 +1501,12 @@ pub(crate) fn apply_theme(theme: &str) {
     adw::StyleManager::default().set_color_scheme(scheme);
 }
 
-pub(crate) fn new_worker_pair() -> Result<(Rc<PdfRenderer>, Rc<PrintService>), String> {
-    let renderer = PdfRenderer::new()
-        .map(Rc::new)
-        .map_err(|error| format!("Não foi possível iniciar o renderizador de PDF: {error}"))?;
+pub(crate) fn new_worker_pair() -> Result<(Arc<PopplerService>, Rc<PrintService>), String> {
+    let poppler = PopplerService::global();
     let printer = PrintService::new()
         .map(Rc::new)
         .map_err(|error| format!("Não foi possível iniciar o serviço de impressão: {error}"))?;
-    Ok((renderer, printer))
+    Ok((poppler, printer))
 }
 
 #[cfg(test)]
