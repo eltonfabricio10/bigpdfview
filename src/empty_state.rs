@@ -41,7 +41,7 @@ impl EmptyState {
         content.append(&recents_box);
 
         let status_page = adw::StatusPage::builder()
-            .icon_name("x-office-document-symbolic")
+            .icon_name("gpdfview-file-symbolic")
             .title("Nenhum documento aberto")
             .description(
                 "Abra um PDF para começar a leitura ou escolha um documento recente. \

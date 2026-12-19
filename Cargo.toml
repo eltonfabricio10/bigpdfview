@@ -5,6 +5,9 @@ edition = "2021"
 license = "GPL-2.0-or-later"
 default-run = "gpdfview"
 
+[build-dependencies]
+glib-build-tools = "0.20"
+
 [dependencies]
 gtk4 = { version = "0.11", features = ["v4_10", "v4_12"] }
 libadwaita = { version = "0.9", features = ["v1_5"] }

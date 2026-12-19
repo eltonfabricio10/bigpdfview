@@ -28,9 +28,6 @@
 | Single-page layout | IMPLEMENTADO | `src/viewer_state.rs`, `src/window.rs` | Visual/runtime verification |
 | Continuous scrolling | PARCIAL | `src/viewer_state.rs`, `src/window.rs`, `src/rendering.rs`, render cache/prefetch paths | Canvas height expands to the full document in continuous mode; leaving it restores page-sized canvas and resets the old scroll offset; each surface is clipped to page bounds; verify mixed page sizes and scroll anchoring |
 | Two-page/facing-page layout | PARCIAL | `LayoutMode::TwoPage`, `src/window.rs` | Verify odd/even page alignment, mixed page dimensions and RTL policy |
-| Split view | PARCIAL | `SplitViewMode`, `src/viewer_state.rs`, `src/window.rs`, `src/ui_commands.rs` | Independent pane navigation/scroll state and clear sync semantics |
-| Fullscreen | IMPLEMENTADO | `src/window.rs`, `src/app.rs` | Manual desktop and keyboard regression tests |
-| Presentation mode | IMPLEMENTADO | `src/app.rs`, `src/window.rs`, `src/navigation.rs` | Verify navigation, exit behavior and multi-monitor behavior |
 | Document properties | PARCIAL | `src/dialogs.rs`, `src/engine.rs`, `src/sidebar.rs`, `src/app.rs` | PDF metadata, page count/version, file size/path, modal and auxiliary panel are implemented; both reading paths run off the GTK thread and report worker interruption, while the panel ignores stale results; security, page dimensions and font details remain absent |
 
 ## Search, navigation panels and document state
@@ -43,12 +40,10 @@
 | Highlight search results | IMPLEMENTADO | `src/viewer_state.rs`, `src/window.rs` | Visual tests for multiple matches and page changes |
 | Thumbnail page navigator | PARCIAL | `src/sidebar.rs` bounded thumbnail workers and `src/engine.rs::render_page_thumbnail_cancellable`, separate 24 MiB cache | Typing a page number starts the visible block there; paging controls hide when unavailable; empty text wraps and resets horizontal scroll so the message remains fully visible when a PDF closes or none is open; full-list virtualization and GUI verification remain |
 | PDF outline/bookmarks | PARCIAL | `src/engine.rs::document_outline_cancellable`, `src/sidebar.rs` asynchronous generation-aware loading | Only Go-To destinations become navigable; worker termination now replaces the loading row with a clear message; nested/edge-case behavior still needs verification |
-| Recent documents | IMPLEMENTADO | `src/session.rs`, `src/sidebar.rs` | Error handling, eviction tests and inaccessible-file UX |
-| Application favorites | IMPLEMENTADO | `src/session.rs`, `src/sidebar.rs` | Verify add/remove/duplicate handling with active-tab routing |
-| User page bookmarks | IMPLEMENTADO | `src/session.rs`, `src/sidebar.rs` | Verify persistence and navigation across multiple tabs |
+| Recent documents | IMPLEMENTADO | `src/session.rs`, empty state | Error handling, eviction tests and inaccessible-file UX |
 | Persist page, zoom and rotation per document | IMPLEMENTADO | `src/session.rs`, `src/app.rs` | The configured default layout is authoritative on open; page, zoom and rotation restore per file; atomic writes, versioned storage and file identity/invalidation remain |
 | Restore every previously open tab/session | PARCIAL | `src/session.rs`, `src/app.rs` | Current startup restore is centered on the last document, not a full multi-tab session |
-| Settings for default layout, split sync and zoom step | IMPLEMENTADO | `src/session.rs`, `src/dialogs.rs`, `src/navigation.rs` | Zoom values are clamped to 0.05–1.0; non-finite persisted values fall back safely and invalid UI input is rejected; save errors now use a Portuguese message with the system detail; schema versioning remains |
+| Settings for default layout, theme, thumbnail size, reopen-last-document and zoom step | IMPLEMENTADO | `src/session.rs`, `src/dialogs.rs`, `src/navigation.rs` | Zoom values are clamped to 0.05–1.0; non-finite persisted values fall back safely and invalid UI input is rejected; save errors now use a Portuguese message with the system detail; schema versioning remains |
 | Configurable keyboard shortcuts | PARCIAL | `src/keyboard.rs`, `src/dialogs.rs`, `src/session.rs`, `src/window.rs`, `src/app.rs` | All 12 mapped actions have editable fields; empty, invalid and duplicate combinations are rejected; matching distinguishes Ctrl/Alt/Shift/Meta/Super/Hyper and requires the exact modifier set; changed shortcuts suppress their former primary binding; menu hints refresh when settings are saved. Runtime behavior still needs GUI verification |
 | Configurable toolbars | AUSENTE | No equivalent model/UI found | Add action model and persistence if desired |
 
@@ -87,9 +82,9 @@
 
 | Area | Current implementation | Remaining validation |
 |---|---|---|
-| Menus | Portuguese labels, document-aware sensitivity, boundary-aware first/last page actions, restorable-tab availability and shortcut hints; all menu rows share a left-aligned label layout | Check menu geometry, accessibility names, and action feedback in a running GTK session |
+| Menus | Hamburger menu with a flat, lean item list in Portuguese (open, recents, print, search, go to page, layouts, fit, zoom row, panels, close, settings, about, quit), document-aware sensitivity and shortcut hints; embedded Tabler icons, one per action | Check menu geometry and action feedback in a running GTK session |
 | Reading layout | Dark canvas, light page, Portuguese tooltips, status messages, error feedback and empty/loading states, left thumbnail panel, auxiliary panels, and bottom search bar | Layout button label follows the saved document mode; both side panels use draggable GTK paned dividers; compare screenshots at the reference's approximate 1360 × 725 size and 50% zoom |
-| Auxiliary panels | Estrutura/sumário, busca, recent documents, favorites, user bookmarks and properties localized in Portuguese | Panel widths can be adjusted independently; validate narrow windows, long lists and switching documents visually |
+| Auxiliary panels | Sumário e detalhes do documento, em português | Largura mínima legível nos dois painéis; validar em janela estreita |
 | Preferences | Separate document-view and keyboard-shortcut categories; Portuguese layout choices; validation for shortcut conflicts; menu labels update after saving | Exercise save/cancel and verify updated labels and key actions in a running app |
 
 The visual review in [`UI_REFERENCE.md`](UI_REFERENCE.md) is source-based and maps reference states to implementation files. It is not a pixel comparison or a manual application run.

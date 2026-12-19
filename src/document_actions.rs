@@ -47,20 +47,6 @@ pub(crate) struct OpenDocumentContext {
     pub print_button: gtk4::Button,
     pub toolbar_host: gtk4::Box,
     pub search_host: gtk4::Box,
-    pub menu_bar: gtk4::Box,
-    pub header: gtk4::HeaderBar,
-    /// Shared fullscreen flag (B26): one Rc for the whole window.
-    pub fullscreen_active: Rc<std::cell::Cell<bool>>,
-    /// The window's sidebars (M3): presentation hides them.
-    pub sidebar: Rc<RefCell<Option<gtk4::Box>>>,
-    pub auxiliary_sidebar: Rc<RefCell<Option<gtk4::Box>>>,
-    /// Whether each sidebar was visible before presentation (M3).
-    pub presentation_sidebar_was_visible: Rc<std::cell::Cell<bool>>,
-    pub presentation_aux_was_visible: Rc<std::cell::Cell<bool>>,
-    /// Apresentação é estado da janela, compartilhado entre abas
-    /// (A6): os widgets escondidos são os da janela, não os da aba.
-    pub presentation_active: Rc<std::cell::Cell<bool>>,
-    pub presentation_was_fullscreen: Rc<std::cell::Cell<bool>>,
     /// Toasts da janela, compartilhados entre abas.
     pub toast_overlay: adw::ToastOverlay,
 }
@@ -139,15 +125,6 @@ pub(crate) fn open_document_in_new_tab(
         print_button: context.print_button.clone(),
         toolbar_host: context.toolbar_host.clone(),
         search_host: context.search_host.clone(),
-        menu_bar: context.menu_bar.clone(),
-        header: context.header.clone(),
-        fullscreen_active: context.fullscreen_active.clone(),
-        sidebar: context.sidebar.clone(),
-        auxiliary_sidebar: context.auxiliary_sidebar.clone(),
-        presentation_sidebar_was_visible: context.presentation_sidebar_was_visible.clone(),
-        presentation_aux_was_visible: context.presentation_aux_was_visible.clone(),
-        presentation_active: context.presentation_active.clone(),
-        presentation_was_fullscreen: context.presentation_was_fullscreen.clone(),
         toast_overlay: context.toast_overlay.clone(),
     });
     context.tab_manager.borrow().add_tab_with_path(

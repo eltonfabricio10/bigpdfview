@@ -124,7 +124,17 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     preview_frame.set_halign(gtk::Align::Center);
     preview_frame.set_valign(gtk::Align::Start);
     preview_frame.set_child(Some(&preview_picture));
-    preview_panel.append(&preview_frame);
+    // A prévia tem tamanho próprio (textura de até 480 px): sem o
+    // clamp, a altura natural do GtkPicture cresce com a largura
+    // oferecida (proporção da folha), e a caixa do diálogo mede
+    // altura natural absurda em janela larga — no GTK novo isso
+    // vira min > natural e warning repetido. O clamp fixa a
+    // largura de medida da prévia no tamanho dela.
+    let preview_clamp = adw::Clamp::new();
+    preview_clamp.set_maximum_size(342);
+    preview_clamp.set_tightening_threshold(342);
+    preview_clamp.set_child(Some(&preview_frame));
+    preview_panel.append(&preview_clamp);
     let preview_nav = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let previous_sheet_button = gtk::Button::with_label("Folha anterior");
     let sheet_label = gtk::Label::new(Some("Folha –"));
@@ -187,6 +197,10 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
          possível salvar como PDF.",
     ));
     cups_warning_label.set_visible(!cups_available);
+    // Rótulo com quebra dentro do grid: largura natural limitada,
+    // senão a altura mínima dele (medida na largura mínima das
+    // colunas) passa da altura natural e o grid mede inconsistente.
+    cups_warning_label.set_max_width_chars(52);
     grid.attach(&cups_warning_label, 0, row, 2, 1);
     row += 1;
 
@@ -204,6 +218,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     let discovery_spinner = gtk::Spinner::new();
     discovery_spinner.set_visible(false);
     let discovery_label = wrap_label(None);
+    discovery_label.set_max_width_chars(52);
     discovery_label.set_hexpand(true);
     discovery_label.set_visible(false);
     let retry_discovery_button = gtk::Button::with_label("Procurar de novo");
@@ -372,6 +387,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     row += 1;
 
     let duplex_note = wrap_label(None);
+    duplex_note.set_max_width_chars(52);
     duplex_note.set_visible(false);
     grid.attach(&duplex_note, 0, row, 2, 1);
     row += 1;

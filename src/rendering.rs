@@ -15,32 +15,28 @@ use crate::viewer_state::apply_render_request;
 use crate::viewer_state::LayoutMode;
 
 pub(crate) fn update_canvas_size(controller: &ViewerController) {
-    let (layout_mode, split_mode, page_count) = {
+    let (layout_mode, page_count) = {
         let state = controller.state.borrow();
-        (state.layout_mode, state.split_mode, state.page_count)
+        (state.layout_mode, state.page_count)
     };
     let Some(surface) = controller.surface.borrow().as_ref().cloned() else {
         return;
     };
 
-    // How many pages the draw function actually lays out side by side (or
-    // stacked). A lone last page in two-page mode (odd page count) is a
-    // single page: giving it a double-wide canvas would center it in the
-    // wide canvas and leave empty space on the left of the viewport.
+    // How many pages the draw function actually lays out side by side.
+    // A lone last page in two-page mode (odd page count) is a single
+    // page: giving it a double-wide canvas would center it in the wide
+    // canvas and leave empty space on the left of the viewport.
     let displayed_pages = {
         let state = controller.state.borrow();
-        if split_mode != crate::viewer_state::SplitViewMode::Off {
-            state.split_pages().len()
-        } else if layout_mode == LayoutMode::TwoPage {
+        if layout_mode == LayoutMode::TwoPage {
             state.two_page_layout_pages().len()
         } else {
             1
         }
     };
 
-    let (content_width, content_height) = if layout_mode == LayoutMode::Continuous
-        && split_mode == crate::viewer_state::SplitViewMode::Off
-    {
+    let (content_width, content_height) = if layout_mode == LayoutMode::Continuous {
         let (scale, rotation, sizes, fallback_height) = {
             let state = controller.state.borrow();
             (
@@ -64,33 +60,11 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
             )
         };
         (surface.width().saturating_add(96), height)
-    } else if split_mode == crate::viewer_state::SplitViewMode::Horizontal
-        || (split_mode == crate::viewer_state::SplitViewMode::Off
-            && layout_mode == LayoutMode::TwoPage)
-    {
-        if displayed_pages > 1 {
-            (
-                surface.width().saturating_mul(2).saturating_add(64),
-                surface.height().saturating_add(32),
-            )
-        } else {
-            (
-                surface.width().saturating_add(32),
-                surface.height().saturating_add(32),
-            )
-        }
-    } else if split_mode == crate::viewer_state::SplitViewMode::Vertical {
-        if displayed_pages > 1 {
-            (
-                surface.width().saturating_add(32),
-                surface.height().saturating_mul(2).saturating_add(64),
-            )
-        } else {
-            (
-                surface.width().saturating_add(32),
-                surface.height().saturating_add(32),
-            )
-        }
+    } else if layout_mode == LayoutMode::TwoPage && displayed_pages > 1 {
+        (
+            surface.width().saturating_mul(2).saturating_add(64),
+            surface.height().saturating_add(32),
+        )
     } else {
         (
             surface.width().saturating_add(32),
@@ -149,7 +123,7 @@ pub(crate) fn effective_scale_for_page(
 }
 
 /// Requests a page that is on screen next to the current one
-/// (two-page, split, or the continuous visible range) through the
+/// (two-page or the continuous visible range) through the
 /// renderer's priority companion queue. Cached pages are skipped
 /// without touching cache recency.
 pub(crate) fn request_companion_render(
@@ -185,9 +159,7 @@ pub(crate) fn request_companion_render(
 pub(crate) fn request_visible_continuous_pages(controller: &ViewerController) {
     let (path, page_index, page_count, scale, rotation, fallback_height, sizes) = {
         let state = controller.state.borrow();
-        if state.layout_mode != LayoutMode::Continuous
-            || state.split_mode != crate::viewer_state::SplitViewMode::Off
-        {
+        if state.layout_mode != LayoutMode::Continuous {
             return;
         }
         (
@@ -253,9 +225,6 @@ pub(crate) fn sync_current_page_from_scroll(controller: &ViewerController, targe
         {
             let mut state = controller.state.borrow_mut();
             state.page_index = target_page;
-            if state.split_sync && state.split_mode != crate::viewer_state::SplitViewMode::Off {
-                state.sync_split_view_to_primary();
-            }
         }
         controller.set_page_spin_value(f64::from(target_page + 1));
         controller.previous_button.set_sensitive(target_page > 0);
@@ -741,8 +710,8 @@ pub(crate) fn schedule_prefetch(
     });
 }
 
-/// Returns keyboard focus to the canvas after a view change (mode switch,
-/// split view). The keyboard shortcuts live on the DrawingArea, so after a
+/// Returns keyboard focus to the canvas after a view change (mode
+/// switch). The keyboard shortcuts live on the DrawingArea, so after a
 /// menu or toolbar action they would stay dead until the user clicked the
 /// page. Focusing the huge canvas makes the ScrolledWindow scroll it to
 /// "reveal" the focused widget, so the scroll position is saved and
@@ -782,14 +751,13 @@ fn position_scroll_for_layout(controller: &ViewerController, mode: LayoutMode, p
 }
 
 /// Single entry point for every layout-mode change (menu, toggle button,
-/// cycle): sets the mode, turns split view off, syncs the toggle label,
+/// cycle): sets the mode, syncs the toggle label,
 /// resizes the canvas, positions the scroll and renders the pages that
 /// become visible (B7, B49).
 pub(crate) fn apply_layout_mode(controller: &ViewerController, mode: LayoutMode) {
     let (path, page_index, scale, rotation) = {
         let mut state = controller.state.borrow_mut();
         state.layout_mode = mode;
-        state.split_mode = crate::viewer_state::SplitViewMode::Off;
         (
             state.path.clone(),
             state.page_index,
@@ -816,96 +784,6 @@ pub(crate) fn apply_layout_mode(controller: &ViewerController, mode: LayoutMode)
     }
     controller.area.queue_draw();
     return_focus_to_canvas(controller);
-}
-
-/// Turns split view on or off. Activating the mode that is already active
-/// closes the split (real toggle, B9); activating a split renders the
-/// secondary page so the panel is never blank.
-pub(crate) fn apply_split_view(
-    controller: &ViewerController,
-    mode: crate::viewer_state::SplitViewMode,
-) {
-    let (path, page_index, scale, rotation, activated) = {
-        let mut state = controller.state.borrow_mut();
-        let activated =
-            !(state.split_mode == mode && mode != crate::viewer_state::SplitViewMode::Off);
-        if activated {
-            state.split_mode = mode;
-            if state.split_sync {
-                state.sync_split_view_to_primary();
-            } else if state.split_secondary_page_index == state.page_index {
-                // Never show the same page in both panels on activation.
-                let page_count = state.page_count.max(1);
-                state.split_secondary_page_index = (state.page_index + 1).clamp(0, page_count - 1);
-            }
-        } else {
-            state.split_mode = crate::viewer_state::SplitViewMode::Off;
-        }
-        (
-            state.path.clone(),
-            state.page_index,
-            state.scale,
-            state.rotation,
-            activated,
-        )
-    };
-    update_canvas_size(controller);
-    let Some(path) = path else {
-        controller.area.queue_draw();
-        return;
-    };
-    controller.request_render(path.clone(), page_index, scale, rotation);
-    if activated && mode != crate::viewer_state::SplitViewMode::Off {
-        let secondary = controller.state.borrow().split_secondary_page_index;
-        if secondary != page_index {
-            request_companion_render(controller, path, secondary, scale, rotation);
-        }
-    }
-    controller.area.queue_draw();
-    return_focus_to_canvas(controller);
-}
-
-pub(crate) fn close_split_view(controller: &ViewerController) {
-    {
-        let mut state = controller.state.borrow_mut();
-        state.split_mode = crate::viewer_state::SplitViewMode::Off;
-    }
-    update_canvas_size(controller);
-    let (path, page_index, scale, rotation) = {
-        let state = controller.state.borrow();
-        (
-            state.path.clone(),
-            state.page_index,
-            state.scale,
-            state.rotation,
-        )
-    };
-    if let Some(path) = path {
-        controller.request_render(path, page_index, scale, rotation);
-    }
-    controller.area.queue_draw();
-}
-
-pub(crate) fn set_split_sync(controller: &ViewerController, sync: bool) {
-    let (path, scale, rotation, secondary) = {
-        let mut state = controller.state.borrow_mut();
-        state.split_sync = sync;
-        if sync {
-            state.sync_split_view_to_primary();
-        }
-        (
-            state.path.clone(),
-            state.scale,
-            state.rotation,
-            state.split_secondary_page_index,
-        )
-    };
-    if sync && controller.state.borrow().split_mode != crate::viewer_state::SplitViewMode::Off {
-        if let Some(path) = path {
-            request_companion_render(controller, path, secondary, scale, rotation);
-        }
-    }
-    controller.area.queue_draw();
 }
 
 pub(crate) fn poll(controller: &ViewerController) {

@@ -16,7 +16,7 @@ GTK4 / libadwaita application
     │       │   └── Poppler document + Cairo page surfaces
     │       ├── bounded page LRU cache
     │       └── PrintService worker
-    ├── Sidebar (thumbnails, outline, search, recents, favorites, bookmarks)
+    ├── Sidebar (thumbnails, outline, document details)
     └── Session/settings files under the user data directory
 ```
 
@@ -32,10 +32,10 @@ The diagram is a conceptual map. There are important integration gaps around res
 | Viewer model | `viewer_state.rs`, `navigation.rs`, `layout.rs` | Track page, scale, rotation, layout, split state and calculate geometry/navigation |
 | PDF engine | `engine.rs`, `poppler_lock.rs` | Load Poppler documents, render pages/thumbnails, extract outline and search text; serialize some native access via a mutex |
 | Render presentation | `rendering.rs`, `cache.rs` | Consume render/search results and maintain bounded cached page surfaces |
-| Sidebar | `sidebar.rs` | Build thumbnail/outline/search/recent/favorite/bookmark panels |
+| Sidebar | `sidebar.rs` | Build thumbnail, outline and document-details panels |
 | Commands and input | `ui_commands.rs`, `keyboard.rs` | Map UI and keyboard gestures to viewer actions |
 | Print pipeline | `printing.rs` | Background print queue, CUPS `lp` submission and Cairo PDF fallback |
-| Persistence | `session.rs` | Text-file settings, recent items, favorites, app bookmarks, window state and per-document viewer state |
+| Persistence | `session.rs` | Text-file settings, recent items, window state and per-document viewer state |
 
 ## 3. Document lifecycle
 
@@ -91,7 +91,7 @@ The fallback currently applies scale while generating the temporary PDF and forw
 
 ## 7. Persistence
 
-`session.rs` stores configuration and viewer data as plain text files in the gpdfview user-data directory. It stores recent documents, favorites, page bookmarks, window state and per-document page/scale/rotation/layout.
+`session.rs` stores configuration and viewer data as plain text files in the gpdfview user-data directory. It stores recent documents, window state and per-document page/scale/rotation/layout.
 
 Current limitations:
 

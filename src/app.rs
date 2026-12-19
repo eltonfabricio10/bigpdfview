@@ -5,7 +5,6 @@ use crate::engine::{PdfRenderer, RenderError, RenderedPage};
 use crate::keyboard::KeyAction;
 use crate::navigation::{
     change_zoom, fit_page, fit_width, handle_key_action, navigate_to, rotate_page,
-    toggle_presentation_mode,
 };
 use crate::print_flow::PrintExpectation;
 use crate::printing::{needs_raster, ManualPassKind, PrintOptions, PrintService};
@@ -157,17 +156,14 @@ pub(crate) struct ViewerController {
     pub(crate) search_previous_button: gtk::Button,
     pub(crate) search_next_button: gtk::Button,
     pub(crate) status: gtk::Label,
-    /// Linha de status inteira (spinner + texto): tela cheia e
-    /// apresentação escondem a linha, não só o texto.
-    pub(crate) status_row: gtk::Box,
     /// Spinner discreto enquanto a página pedida não chega: espera
     /// sem sinal parece clique ignorado.
     pub(crate) status_spinner: gtk::Spinner,
-    /// Toasts da janela (compartilhado): feedback visível mesmo em
-    /// tela cheia, onde a barra de status está oculta.
+    /// Toasts da janela (compartilhado): feedback visível mesmo
+    /// sem documento, onde a barra de status não aparece.
     pub(crate) toast_overlay: adw::ToastOverlay,
     /// Página à qual a mensagem útil atual pertence (ocorrência de
-    /// busca, favorito, impressão). A rotina de apresentação não a
+    /// busca, impressão). A rotina de apresentação da página não a
     /// sobrescreve enquanto o usuário estiver nessa página.
     pub(crate) sticky_status_page: Rc<Cell<Option<i32>>>,
     pub(crate) print_button: gtk::Button,
@@ -176,8 +172,6 @@ pub(crate) struct ViewerController {
     pub(crate) toolbar_host: gtk::Box,
     pub(crate) search_host: gtk::Box,
     pub(crate) search_bar: gtk::Box,
-    pub(crate) menu_bar: gtk::Box,
-    pub(crate) header: gtk::HeaderBar,
     pub(crate) window: adw::ApplicationWindow,
     pub(crate) root: gtk::Box,
     pub(crate) state_change_hooks: Rc<RefCell<Vec<StateChangeHook>>>,
@@ -194,28 +188,6 @@ pub(crate) struct ViewerController {
     /// Weak self-reference, set right after construction: methods that
     /// only have `&self` need the `Rc` to (re)start the poll timer (B15).
     pub(crate) weak_self: RefCell<Weak<ViewerController>>,
-    /// Presentation mode is explicit state (M3), not inferred from
-    /// widget visibility: entering remembers whether the window was
-    /// already fullscreen, so leaving restores exactly that.
-    pub(crate) presentation_active: Rc<Cell<bool>>,
-    pub(crate) presentation_was_fullscreen: Rc<Cell<bool>>,
-    /// Fullscreen state tracked by the app itself (B26): on a
-    /// machine without a window manager `window.is_fullscreen()`
-    /// never confirms the state, so F11/Esc could not leave
-    /// fullscreen. This flag is shared by all tabs — fullscreen
-    /// belongs to the window, not to a tab.
-    pub(crate) fullscreen_active: Rc<Cell<bool>>,
-    /// The window's sidebars (M3): presentation hides them and
-    /// restores their previous visibility on exit. Shared widgets,
-    /// like the header and the toolbar host.
-    /// Late-init handles: the sidebars are built after the first
-    /// controller (build_sidebar needs it), so build_ui fills these
-    /// in once they exist.
-    pub(crate) sidebar: Rc<RefCell<Option<gtk4::Box>>>,
-    pub(crate) auxiliary_sidebar: Rc<RefCell<Option<gtk4::Box>>>,
-    /// Whether each sidebar was visible before presentation (M3).
-    pub(crate) presentation_sidebar_was_visible: Rc<Cell<bool>>,
-    pub(crate) presentation_aux_was_visible: Rc<Cell<bool>>,
     /// True while the 16 ms poll timer is running (B15). The timer
     /// stops itself when there is no pending work and is re-armed by
     /// `ensure_poll_running` whenever new background work starts.
@@ -488,8 +460,6 @@ impl ViewerController {
         state.path = None;
         state.page_index = 0;
         state.page_count = 0;
-        state.page_history.clear();
-        state.forward_history.clear();
         state.page_width_points = 0.0;
         state.page_height_points = 0.0;
         state.page_sizes.clear();
@@ -507,7 +477,6 @@ impl ViewerController {
         state.fit_target_scale = None;
         state.rotation = 0;
         state.layout_mode = crate::viewer_state::LayoutMode::default();
-        state.split_mode = crate::viewer_state::SplitViewMode::Off;
         drop(state);
         // The render cache belongs to the closed document: drop every
         // surface so a reopened file cannot show stale pages (B16).
@@ -582,20 +551,6 @@ impl ViewerController {
         self.focus_global_search_result(index);
     }
 
-    pub(crate) fn go_page_back(&self) {
-        crate::navigation::go_page_back(self);
-        self.notify_state_changed();
-    }
-
-    pub(crate) fn go_page_forward(&self) {
-        crate::navigation::go_page_forward(self);
-        self.notify_state_changed();
-    }
-
-    pub(crate) fn toggle_presentation_mode(&self) {
-        toggle_presentation_mode(self);
-    }
-
     pub(crate) fn subscribe_state_changes<F>(&self, hook: F)
     where
         F: Fn() + 'static,
@@ -624,7 +579,7 @@ impl ViewerController {
     pub(crate) fn apply_app_settings(&self, settings: &crate::session::AppSettings) {
         apply_theme(&settings.theme);
         // Todas as abas, não só a ativa: as outras ficavam com
-        // sincronização de painéis e atalhos velhos (A12).
+        // atalhos velhos (A12).
         let controllers = self
             .tab_manager
             .upgrade()
@@ -633,16 +588,11 @@ impl ViewerController {
         match controllers {
             Some(controllers) => {
                 for controller in controllers {
-                    controller
-                        .state
-                        .borrow_mut()
-                        .apply_runtime_settings(settings);
                     controller.notify_shortcut_settings_changed(&settings.shortcuts);
                     controller.notify_state_changed();
                 }
             }
             None => {
-                self.state.borrow_mut().apply_runtime_settings(settings);
                 self.notify_shortcut_settings_changed(&settings.shortcuts);
                 self.notify_state_changed();
             }
@@ -666,8 +616,8 @@ impl ViewerController {
         self.status.set_text(message);
     }
 
-    /// Feedback passageiro visível mesmo em tela cheia/apresentação
-    /// e sem documento (a barra de status some nos dois casos).
+    /// Feedback passageiro visível mesmo sem documento (a barra
+    /// de status não aparece nesse caso).
     pub(crate) fn show_toast(&self, message: &str) {
         self.toast_overlay.add_toast(adw::Toast::new(message));
     }
@@ -740,16 +690,13 @@ impl ViewerController {
 
         {
             // Configurações em memória, sem reler o disco.
-            let (default_layout, split_sync) =
-                crate::session::with_current_app_settings(|settings| {
-                    (settings.default_layout.clone(), settings.split_sync)
-                });
+            let default_layout = crate::session::with_current_app_settings(|settings| {
+                settings.default_layout.clone()
+            });
             let mut state = self.state.borrow_mut();
             state.path = Some(path.clone());
             state.page_index = 0;
             state.page_count = 0;
-            state.page_history.clear();
-            state.forward_history.clear();
             state.page_width_points = 0.0;
             state.page_height_points = 0.0;
             state.scale = DEFAULT_ZOOM;
@@ -761,7 +708,6 @@ impl ViewerController {
             state.fit_target_scale = None;
             state.rotation = 0;
             state.layout_mode = crate::viewer_state::LayoutMode::from_str(&default_layout);
-            state.split_sync = split_sync;
             state.search_query.clear();
             state.search_results.clear();
             state.search_global_index = 0;
@@ -846,26 +792,6 @@ impl ViewerController {
         // Em modo fit, o layout novo pode pedir outra escala
         // (duas páginas dividem a largura).
         crate::navigation::refit_if_needed(self);
-        self.notify_state_changed();
-    }
-
-    /// Turns split view on or off. Passing the mode that is already active
-    /// closes the split (real toggle, B9); activating a split renders the
-    /// secondary page so the panel is never blank.
-    pub(crate) fn set_split_view(&self, mode: crate::viewer_state::SplitViewMode) {
-        crate::rendering::apply_split_view(self, mode);
-        crate::navigation::refit_if_needed(self);
-        self.notify_state_changed();
-    }
-
-    pub(crate) fn close_split_view(&self) {
-        crate::rendering::close_split_view(self);
-        crate::navigation::refit_if_needed(self);
-        self.notify_state_changed();
-    }
-
-    pub(crate) fn set_split_sync(&self, sync: bool) {
-        crate::rendering::set_split_sync(self, sync);
         self.notify_state_changed();
     }
 
@@ -993,7 +919,8 @@ impl ViewerController {
         // interface, então registrar depois do envio é seguro:
         // nenhum resultado pode ser tratado antes desta linha.
         self.print_expectations.borrow_mut().push_back(expectation);
-        self.print_button.set_icon_name("process-stop-symbolic");
+        self.print_button
+            .set_icon_name("gpdfview-player-stop-symbolic");
         self.print_button
             .set_tooltip_text(Some("Cancelar a impressão em andamento"));
         self.print_button.set_sensitive(true);
@@ -1024,7 +951,7 @@ impl ViewerController {
             return;
         }
         self.set_render_spinner(false);
-        self.print_button.set_icon_name("printer-symbolic");
+        self.print_button.set_icon_name("gpdfview-printer-symbolic");
         self.print_button
             .set_tooltip_text(Some("Enviar o PDF atual para a impressora"));
         self.print_button
@@ -1204,9 +1131,7 @@ impl ViewerController {
         // canvas, indicador e miniatura na página da ocorrência).
         let page_top = {
             let state = self.state.borrow();
-            if state.layout_mode == crate::viewer_state::LayoutMode::Continuous
-                && state.split_mode == crate::viewer_state::SplitViewMode::Off
-            {
+            if state.layout_mode == crate::viewer_state::LayoutMode::Continuous {
                 crate::layout::continuous_page_top_for_sizes(
                     page_index,
                     &state.page_sizes,
@@ -1303,14 +1228,8 @@ mod tests {
         assert_eq!(resolve_key_action("plus", 0), Some(KeyAction::ZoomIn));
         assert_eq!(resolve_key_action("minus", 0), Some(KeyAction::ZoomOut));
         assert_eq!(resolve_key_action("f", 0), Some(KeyAction::FitWidth));
-        assert_eq!(
-            resolve_key_action("F11", 0),
-            Some(KeyAction::ToggleFullscreen)
-        );
-        assert_eq!(
-            resolve_key_action("F5", 0),
-            Some(KeyAction::TogglePresentation)
-        );
+        assert_eq!(resolve_key_action("F11", 0), None);
+        assert_eq!(resolve_key_action("F5", 0), None);
         assert_eq!(
             resolve_key_action("f", gtk::gdk::ModifierType::CONTROL_MASK.bits()),
             Some(KeyAction::FocusSearch)
@@ -1487,7 +1406,14 @@ pub fn run() {
     let app = adw::Application::builder()
         .application_id("io.github.eltonfabricio10.gpdfview")
         .build();
+    // Ícones Tabler embutidos: registrados antes de qualquer janela,
+    // para o tema nunca mostrar ícone quebrado ou de outro tema.
+    register_bundled_icons();
     app.connect_startup(|_| {
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::IconTheme::for_display(&display)
+                .add_resource_path("/io/github/eltonfabricio10/gpdfview/icons");
+        }
         crate::session::with_current_app_settings(|settings| apply_theme(&settings.theme))
     });
     app.set_flags(gio::ApplicationFlags::HANDLES_OPEN);
@@ -1552,17 +1478,6 @@ pub fn run() {
                     print_button: controller.print_button.clone(),
                     toolbar_host: controller.toolbar_host.clone(),
                     search_host: controller.search_host.clone(),
-                    menu_bar: controller.menu_bar.clone(),
-                    header: controller.header.clone(),
-                    fullscreen_active: controller.fullscreen_active.clone(),
-                    sidebar: controller.sidebar.clone(),
-                    auxiliary_sidebar: controller.auxiliary_sidebar.clone(),
-                    presentation_sidebar_was_visible: controller
-                        .presentation_sidebar_was_visible
-                        .clone(),
-                    presentation_aux_was_visible: controller.presentation_aux_was_visible.clone(),
-                    presentation_active: controller.presentation_active.clone(),
-                    presentation_was_fullscreen: controller.presentation_was_fullscreen.clone(),
                     toast_overlay: controller.toast_overlay.clone(),
                 },
                 path.clone(),
@@ -1575,6 +1490,16 @@ pub fn run() {
         }
     });
     app.run();
+}
+
+fn register_bundled_icons() {
+    let bytes = gtk::glib::Bytes::from_static(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/gpdfview.gresource"
+    )));
+    if let Ok(resource) = gtk::gio::Resource::from_data(&bytes) {
+        gtk::gio::resources_register(&resource);
+    }
 }
 
 pub(crate) fn apply_theme(theme: &str) {

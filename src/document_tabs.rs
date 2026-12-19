@@ -10,12 +10,6 @@ use crate::app::ViewerController;
 type ActiveControllerHook = Rc<dyn Fn(Rc<ViewerController>)>;
 type ActiveControllerHooks = Rc<RefCell<Vec<ActiveControllerHook>>>;
 
-// B43: fired whenever a tab is pushed to `recently_closed`, so the
-// "Restaurar última aba" menu item stays sensitive even when a
-// non-active tab is closed (it used to update only on tab switches).
-type ClosedTabsHook = Rc<dyn Fn()>;
-type ClosedTabsHooks = Rc<RefCell<Vec<ClosedTabsHook>>>;
-
 // Fired whenever the number of tabs changes (open or close), so the
 // window can swap the empty state for the notebook and back.
 type TabsChangedHook = Rc<dyn Fn()>;
@@ -28,27 +22,13 @@ fn fire_tabs_changed(hooks: &TabsChangedHooks) {
     }
 }
 
-/// Os três conjuntos de hooks das abas, num pacote só: quem fecha
-/// uma aba precisa dos três, e passá-los soltos estourava a lista
-/// de argumentos.
+/// Os conjuntos de hooks das abas, num pacote só: quem fecha uma
+/// aba precisa dos dois, e passá-los soltos estourava a lista de
+/// argumentos.
 #[derive(Clone, Default)]
 struct TabHooks {
     active_controller: ActiveControllerHooks,
-    closed_tabs_changed: ClosedTabsHooks,
     tabs_changed: TabsChangedHooks,
-}
-
-// B29: "Restaurar última aba" keeps at most this many closed tabs.
-const MAX_RECENTLY_CLOSED: usize = 20;
-
-/// Pushes a closed tab's metadata, dropping the oldest entries past
-/// the cap (B29).
-fn push_recently_closed(recently_closed: &Rc<RefCell<Vec<TabMetadata>>>, metadata: TabMetadata) {
-    let mut recently_closed = recently_closed.borrow_mut();
-    recently_closed.push(metadata);
-    while recently_closed.len() > MAX_RECENTLY_CLOSED {
-        recently_closed.remove(0);
-    }
 }
 
 type Controllers = Rc<RefCell<HashMap<usize, Rc<ViewerController>>>>;
@@ -67,7 +47,6 @@ pub struct DocumentTabManager {
     tabs: Rc<RefCell<HashMap<usize, TabMetadata>>>,
     controllers: Controllers,
     hooks: TabHooks,
-    recently_closed: Rc<RefCell<Vec<TabMetadata>>>,
     #[cfg(test)]
     model_tabs: Rc<RefCell<Vec<TabMetadata>>>,
 }
@@ -101,7 +80,6 @@ fn remove_page(
     tabs: &Rc<RefCell<HashMap<usize, TabMetadata>>>,
     controllers: &Controllers,
     hooks: &TabHooks,
-    recently_closed: &Rc<RefCell<Vec<TabMetadata>>>,
 ) -> bool {
     let Some(page_index) = notebook.page_num(page) else {
         return false;
@@ -112,15 +90,7 @@ fn remove_page(
         .is_some_and(|current| std::ptr::eq(current.as_ptr(), page.as_ptr()));
 
     let key = page.as_ptr() as usize;
-    if let Some(metadata) = tabs.borrow_mut().remove(&key) {
-        push_recently_closed(recently_closed, metadata);
-        // B43: the closed-tabs list changed — update the menu item
-        // even when the closed tab was not the active one.
-        let hooks: Vec<ClosedTabsHook> = hooks.closed_tabs_changed.borrow().clone();
-        for hook in &hooks {
-            hook();
-        }
-    }
+    tabs.borrow_mut().remove(&key);
     let removed_controller = controllers.borrow_mut().remove(&key);
     if let Some(controller) = removed_controller.as_ref() {
         controller.clear_document_after_close();
@@ -152,24 +122,6 @@ fn remove_page(
 }
 
 impl DocumentTabManager {
-    /// Hides the tab bar for presentation mode (M3). Restoring is
-    /// `refresh_tab_visibility`, which re-derives it from the tab
-    /// count. Add/remove-tab paths call `set_show_tabs` themselves,
-    /// so a tab opened mid-presentation re-shows the bar — an
-    /// accepted edge case; leaving presentation restores it anyway.
-    pub fn set_tabs_visible(&self, visible: bool) {
-        if let Some(notebook) = self.notebook.as_ref() {
-            notebook.set_show_tabs(visible);
-        }
-    }
-
-    /// Restores the tab bar from the tab count after presentation.
-    pub fn refresh_tab_visibility(&self) {
-        if let Some(notebook) = self.notebook.as_ref() {
-            notebook.set_show_tabs(should_show_tabs(notebook.n_pages()));
-        }
-    }
-
     pub fn new(notebook: gtk4::Notebook) -> Self {
         let controllers = Rc::new(RefCell::new(HashMap::new()));
         let hooks = TabHooks::default();
@@ -197,7 +149,6 @@ impl DocumentTabManager {
             tabs: Rc::new(RefCell::new(HashMap::new())),
             controllers,
             hooks,
-            recently_closed: Rc::new(RefCell::new(Vec::new())),
             #[cfg(test)]
             model_tabs: Rc::new(RefCell::new(Vec::new())),
         }
@@ -210,7 +161,6 @@ impl DocumentTabManager {
             tabs: Rc::new(RefCell::new(HashMap::new())),
             controllers: Rc::new(RefCell::new(HashMap::new())),
             hooks: TabHooks::default(),
-            recently_closed: Rc::new(RefCell::new(Vec::new())),
             model_tabs: Rc::new(RefCell::new(Vec::new())),
         }
     }
@@ -229,46 +179,6 @@ impl DocumentTabManager {
             title: title.to_string(),
             path: Some(path),
         });
-    }
-
-    #[cfg(test)]
-    pub fn close_last_recorded_tab(&self) -> Option<String> {
-        let metadata = self.model_tabs.borrow_mut().pop()?;
-        let title = metadata.title.clone();
-        push_recently_closed(&self.recently_closed, metadata);
-        let hooks: Vec<ClosedTabsHook> = self.hooks.closed_tabs_changed.borrow().clone();
-        for hook in &hooks {
-            hook();
-        }
-        Some(title)
-    }
-
-    #[cfg(test)]
-    pub fn recent_closed_count(&self) -> usize {
-        self.recently_closed.borrow().len()
-    }
-
-    #[cfg(test)]
-    pub fn restore_last_closed_tab(&self) -> Option<String> {
-        self.recently_closed
-            .borrow_mut()
-            .pop()
-            .map(|metadata| metadata.title)
-    }
-
-    pub fn restore_last_closed_path(&self) -> Option<PathBuf> {
-        let mut recently_closed = self.recently_closed.borrow_mut();
-        let index = recently_closed
-            .iter()
-            .rposition(|metadata| metadata.path.is_some())?;
-        recently_closed.remove(index).path
-    }
-
-    pub fn has_restorable_closed_path(&self) -> bool {
-        self.recently_closed
-            .borrow()
-            .iter()
-            .any(|metadata| metadata.path.is_some())
     }
 
     #[allow(dead_code)]
@@ -303,7 +213,7 @@ impl DocumentTabManager {
         label_box.append(&title_label);
 
         let close_button = gtk4::Button::builder()
-            .icon_name("window-close-symbolic")
+            .icon_name("gpdfview-x-symbolic")
             .tooltip_text("Fechar aba")
             .has_frame(false)
             .focus_on_click(false)
@@ -320,20 +230,12 @@ impl DocumentTabManager {
         let tabs = Rc::clone(&self.tabs);
         let controllers = Rc::clone(&self.controllers);
         let hooks = self.hooks.clone();
-        let recently_closed = Rc::clone(&self.recently_closed);
         close_button.connect_clicked(move |_| {
             let (Some(notebook), Some(page)) = (weak_notebook.upgrade(), weak_page.upgrade())
             else {
                 return;
             };
-            let _ = remove_page(
-                &notebook,
-                page.upcast_ref(),
-                &tabs,
-                &controllers,
-                &hooks,
-                &recently_closed,
-            );
+            let _ = remove_page(&notebook, page.upcast_ref(), &tabs, &controllers, &hooks);
         });
         label_box.append(&close_button);
 
@@ -362,22 +264,6 @@ impl DocumentTabManager {
     /// the active one).
     pub fn all_controllers(&self) -> Vec<Rc<ViewerController>> {
         self.controllers.borrow().values().cloned().collect()
-    }
-
-    pub fn has_open_documents(&self) -> bool {
-        // O controller é a fonte da verdade (A4): os metadados da
-        // aba já disseram "aberto" para um documento fechado pelo
-        // menu, e ele reabria na sessão seguinte.
-        let controllers = self.controllers.borrow();
-        if !controllers.is_empty() {
-            return controllers
-                .values()
-                .any(|controller| controller.state.borrow().path.is_some());
-        }
-        self.tabs
-            .borrow()
-            .values()
-            .any(|metadata| metadata.path.is_some())
     }
 
     /// True when a tab already shows this file (B6 follow-up:
@@ -438,50 +324,6 @@ impl DocumentTabManager {
         }
     }
 
-    /// Subscribes to closed-tab list changes (B43). The hook fires
-    /// whenever a tab is pushed to `recently_closed`, including when
-    /// the closed tab was not the active one.
-    pub fn subscribe_closed_tabs_changed<F>(&self, hook: F)
-    where
-        F: Fn() + 'static,
-    {
-        self.hooks
-            .closed_tabs_changed
-            .borrow_mut()
-            .push(Rc::new(hook));
-    }
-
-    pub fn select_previous_tab(&self) -> bool {
-        let Some(notebook) = self.notebook.as_ref() else {
-            return false;
-        };
-        let count = self.tab_count() as u32;
-        let Some(current) = notebook.current_page() else {
-            return false;
-        };
-        if count <= 1 {
-            return false;
-        }
-        let previous = (current + count - 1) % count;
-        notebook.set_current_page(Some(previous));
-        true
-    }
-
-    pub fn select_next_tab(&self) -> bool {
-        let Some(notebook) = self.notebook.as_ref() else {
-            return false;
-        };
-        let count = self.tab_count() as u32;
-        let Some(current) = notebook.current_page() else {
-            return false;
-        };
-        if count <= 1 {
-            return false;
-        }
-        notebook.set_current_page(Some((current + 1) % count));
-        true
-    }
-
     pub fn close_current_tab(&self) -> bool {
         let Some(notebook) = self.notebook.as_ref() else {
             return false;
@@ -501,7 +343,6 @@ impl DocumentTabManager {
             &self.tabs,
             &self.controllers,
             &self.hooks,
-            &self.recently_closed,
         )
     }
 
@@ -570,84 +411,6 @@ mod tests {
     }
 
     #[test]
-    fn document_tab_manager_tracks_recently_closed_tabs() {
-        let manager = DocumentTabManager::new_model();
-        manager.record_tab("Alpha");
-        manager.record_tab("Beta");
-
-        assert_eq!(manager.close_last_recorded_tab(), Some("Beta".to_string()));
-        assert_eq!(manager.recent_closed_count(), 1);
-        assert_eq!(manager.restore_last_closed_tab(), Some("Beta".to_string()));
-    }
-
-    #[test]
-    fn restore_last_closed_path_skips_entries_without_a_document() {
-        let manager = DocumentTabManager::new_model();
-        let path = PathBuf::from("/tmp/alpha.pdf");
-        manager.record_tab_with_path("Alpha", path.clone());
-        manager.record_tab("Empty");
-
-        assert_eq!(manager.close_last_recorded_tab(), Some("Empty".to_string()));
-        // Add Alpha to the closed stack after Empty, mirroring two independent closes.
-        manager
-            .recently_closed
-            .borrow_mut()
-            .push(manager.model_tabs.borrow_mut().remove(0));
-
-        assert_eq!(manager.restore_last_closed_path(), Some(path));
-        assert_eq!(manager.recent_closed_count(), 1);
-        assert_eq!(manager.restore_last_closed_tab(), Some("Empty".to_string()));
-    }
-
-    #[test]
-    fn tracks_whether_any_document_is_open() {
-        let manager = DocumentTabManager::new_model();
-        assert!(!manager.has_open_documents());
-
-        manager.tabs.borrow_mut().insert(
-            1,
-            TabMetadata {
-                title: "Empty".to_string(),
-                path: None,
-            },
-        );
-        assert!(!manager.has_open_documents());
-
-        manager.tabs.borrow_mut().insert(
-            2,
-            TabMetadata {
-                title: "Document".to_string(),
-                path: Some(PathBuf::from("/tmp/doc.pdf")),
-            },
-        );
-        assert!(manager.has_open_documents());
-    }
-
-    #[test]
-    fn recently_closed_is_capped_at_twenty() {
-        let manager = DocumentTabManager::new_model();
-        for index in 0..25 {
-            manager.record_tab(&format!("Tab {index}"));
-        }
-        for _ in 0..25 {
-            manager.close_last_recorded_tab();
-        }
-        // B29: the oldest five closed tabs are dropped, the newest
-        // twenty remain. Tabs close in reverse order (Tab 24 first),
-        // so the remaining ones restore as Tab 0 .. Tab 19.
-        assert_eq!(manager.recent_closed_count(), MAX_RECENTLY_CLOSED);
-        let mut restored = Vec::new();
-        while let Some(title) = manager.restore_last_closed_tab() {
-            restored.push(title);
-        }
-        assert_eq!(restored.len(), MAX_RECENTLY_CLOSED);
-        let expected: Vec<String> = (0..MAX_RECENTLY_CLOSED)
-            .map(|index| format!("Tab {index}"))
-            .collect();
-        assert_eq!(restored, expected);
-    }
-
-    #[test]
     fn has_open_path_matches_canonical_paths() {
         let manager = DocumentTabManager::new_model();
         manager.tabs.borrow_mut().insert(
@@ -661,20 +424,5 @@ mod tests {
         assert!(manager.has_open_path(Path::new("tests/fixtures/small.pdf")));
         assert!(!manager.has_open_path(Path::new("tests/fixtures/medium.pdf")));
         assert!(!manager.has_open_path(Path::new("tests/fixtures/missing.pdf")));
-    }
-
-    #[test]
-    fn closed_tabs_hook_fires_when_a_tab_closes() {
-        let manager = DocumentTabManager::new_model();
-        let fired = Rc::new(RefCell::new(0usize));
-        let fired_clone = fired.clone();
-        manager.subscribe_closed_tabs_changed(move || {
-            *fired_clone.borrow_mut() += 1;
-        });
-        manager.record_tab("Alpha");
-        manager.close_last_recorded_tab();
-        // B43: fires even though the closed tab was not "active"
-        // (the model has no active tab at all).
-        assert_eq!(*fired.borrow(), 1);
     }
 }

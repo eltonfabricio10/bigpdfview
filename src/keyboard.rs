@@ -17,8 +17,6 @@ pub(crate) enum KeyAction {
     OpenFile,
     FocusSearch,
     Print,
-    ToggleFullscreen,
-    TogglePresentation,
 }
 
 fn normalize_shortcut_fragment(value: &str) -> String {
@@ -114,12 +112,6 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     if has_only_ctrl && lowered == "p" {
         return Some(KeyAction::Print);
     }
-    if has_no_modifiers && lowered == "f11" {
-        return Some(KeyAction::ToggleFullscreen);
-    }
-    if has_no_modifiers && lowered == "f5" {
-        return Some(KeyAction::TogglePresentation);
-    }
 
     if has_plain_modifiers {
         match lowered.as_str() {
@@ -145,8 +137,6 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         KeyAction::OpenFile => "open_file",
         KeyAction::FocusSearch => "focus_search",
         KeyAction::Print => "print",
-        KeyAction::ToggleFullscreen => "toggle_fullscreen",
-        KeyAction::TogglePresentation => "toggle_presentation",
         KeyAction::NextPage => "next_page",
         KeyAction::PreviousPage => "previous_page",
         KeyAction::ZoomIn => "zoom_in",
@@ -173,8 +163,6 @@ pub(crate) fn resolve_key_action_with_settings(
         ("open_file", KeyAction::OpenFile),
         ("focus_search", KeyAction::FocusSearch),
         ("print", KeyAction::Print),
-        ("toggle_fullscreen", KeyAction::ToggleFullscreen),
-        ("toggle_presentation", KeyAction::TogglePresentation),
         ("next_page", KeyAction::NextPage),
         ("previous_page", KeyAction::PreviousPage),
         ("zoom_in", KeyAction::ZoomIn),

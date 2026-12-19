@@ -7,9 +7,7 @@ use crate::layout::{
     continuous_page_top_for_sizes, CONTINUOUS_BOTTOM_MARGIN, CONTINUOUS_SIDE_MARGIN,
     CONTINUOUS_TOP_MARGIN,
 };
-use crate::viewer_state::{
-    apply_render_request, sanitize_scale, LayoutMode, SplitViewMode, ZoomMode,
-};
+use crate::viewer_state::{apply_render_request, sanitize_scale, LayoutMode, ZoomMode};
 
 fn zoom_step_from_settings() -> f64 {
     // Configurações em memória: nenhuma leitura de disco por tecla.
@@ -69,149 +67,7 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
         KeyAction::FocusSearch => {
             controller.show_search();
         }
-        KeyAction::ToggleFullscreen => toggle_fullscreen(controller),
-        KeyAction::TogglePresentation => toggle_presentation_mode(controller),
     }
-}
-
-pub(crate) fn toggle_fullscreen(controller: &ViewerController) {
-    if controller.presentation_active.get() {
-        // F11 inside presentation exits the presentation and restores
-        // the fullscreen state it started from.
-        toggle_presentation_mode(controller);
-        return;
-    }
-    // B26: entering fullscreen used to hide only the header — the menu
-    // bar, the toolbar and the status bar stayed on screen. Hide all
-    // chrome; leaving restores it (the search bar follows its own
-    // visibility). The state lives in `fullscreen_active`, not in
-    // `window.is_fullscreen()`: without a window manager the WM
-    // never confirms the state, so the toggle could not leave
-    // fullscreen at all.
-    if controller.fullscreen_active.get() {
-        controller.fullscreen_active.set(false);
-        controller.window.unfullscreen();
-        controller.header.set_visible(true);
-        controller.menu_bar.set_visible(true);
-        controller.toolbar_host.set_visible(true);
-        controller
-            .search_host
-            .set_visible(controller.search_bar.is_visible());
-        controller.status_row.set_visible(true);
-    } else {
-        controller.fullscreen_active.set(true);
-        controller.header.set_visible(false);
-        controller.menu_bar.set_visible(false);
-        controller.toolbar_host.set_visible(false);
-        controller.search_host.set_visible(false);
-        controller.status_row.set_visible(false);
-        controller.window.fullscreen();
-    }
-}
-
-/// Fullscreen without a document open (B4): the window-level chrome
-/// is shared, so it can be toggled even with no tab. The flag is the
-/// same shared `fullscreen_active` the controllers carry (B26).
-pub(crate) fn toggle_fullscreen_no_document(
-    window: &libadwaita::ApplicationWindow,
-    header: &gtk4::HeaderBar,
-    menu_bar: &gtk4::Box,
-    toolbar_host: &gtk4::Box,
-    fullscreen_active: &std::cell::Cell<bool>,
-) {
-    if fullscreen_active.get() {
-        fullscreen_active.set(false);
-        window.unfullscreen();
-        header.set_visible(true);
-        menu_bar.set_visible(true);
-        toolbar_host.set_visible(true);
-    } else {
-        fullscreen_active.set(true);
-        header.set_visible(false);
-        menu_bar.set_visible(false);
-        toolbar_host.set_visible(false);
-        window.fullscreen();
-    }
-}
-
-pub(crate) fn toggle_presentation_mode(controller: &ViewerController) {
-    // M3: presentation is an explicit mode, not "fullscreen + hidden
-    // menus inferred from widget visibility". Entering remembers
-    // whether the window was already fullscreen; leaving restores
-    // exactly that state, so Esc after F11+F5 returns to fullscreen
-    // instead of dropping out of both.
-    if controller.presentation_active.get() {
-        controller.presentation_active.set(false);
-        let was_fullscreen = controller.presentation_was_fullscreen.get();
-        controller.header.set_visible(true);
-        controller.menu_bar.set_visible(true);
-        controller.toolbar_host.set_visible(true);
-        controller
-            .search_host
-            .set_visible(controller.search_bar.is_visible());
-        controller.status_row.set_visible(true);
-        // M3: restore the sidebars to their pre-presentation state
-        // and the tab bar to its tab-count state.
-        if let Some(sidebar) = controller.sidebar.borrow().as_ref() {
-            sidebar.set_visible(controller.presentation_sidebar_was_visible.get());
-        }
-        if let Some(auxiliary) = controller.auxiliary_sidebar.borrow().as_ref() {
-            auxiliary.set_visible(controller.presentation_aux_was_visible.get());
-        }
-        if let Some(manager) = controller.tab_manager.upgrade() {
-            manager.borrow().refresh_tab_visibility();
-        }
-        if !was_fullscreen {
-            controller.fullscreen_active.set(false);
-            controller.window.unfullscreen();
-        }
-        // When coming back to fullscreen, nothing more is needed:
-        // the window manager keeps the fullscreen state unless
-        // unfullscreen() is called, and it was not called here.
-        // (Under Xvfb without a window manager fullscreen() changes
-        // no geometry at all, so the geometry could not be verified
-        // here — it needs a real machine. The flag logic above was
-        // verified with logging: F11 sets the flag, F5 remembers it,
-        // Esc restores exactly that state.)
-        controller.area.queue_draw();
-        return;
-    }
-    controller.presentation_active.set(true);
-    controller
-        .presentation_was_fullscreen
-        .set(controller.fullscreen_active.get());
-    // Presentation is fullscreen too: record it, so F11/Esc inside
-    // it see the real state (B26).
-    controller.fullscreen_active.set(true);
-    controller.header.set_visible(false);
-    controller.menu_bar.set_visible(false);
-    controller.toolbar_host.set_visible(false);
-    controller.search_host.set_visible(false);
-    controller.status_row.set_visible(false);
-    // M3: a presentation hides the interface — sidebars and tab bar
-    // included. Remember whether each sidebar was visible so the
-    // exit restores it instead of forcing it on or off.
-    if let Some(sidebar) = controller.sidebar.borrow().as_ref() {
-        controller
-            .presentation_sidebar_was_visible
-            .set(sidebar.is_visible());
-        sidebar.set_visible(false);
-    }
-    if let Some(auxiliary) = controller.auxiliary_sidebar.borrow().as_ref() {
-        controller
-            .presentation_aux_was_visible
-            .set(auxiliary.is_visible());
-        auxiliary.set_visible(false);
-    }
-    if let Some(manager) = controller.tab_manager.upgrade() {
-        manager.borrow().set_tabs_visible(false);
-    }
-    controller.window.fullscreen();
-    controller.area.queue_draw();
-}
-
-pub(crate) fn navigate_to(controller: &ViewerController, page_index: i32) {
-    navigate_to_with_history(controller, page_index, true);
 }
 
 /// Scroll target (pixels) for a page in continuous mode, using the per-page
@@ -244,7 +100,7 @@ fn continuous_scroll_target(
     ))
 }
 
-fn navigate_to_with_history(controller: &ViewerController, page_index: i32, record_history: bool) {
+pub(crate) fn navigate_to(controller: &ViewerController, page_index: i32) {
     let (path, page_index, scale, rotation) = {
         let mut state = controller.state.borrow_mut();
         if state.page_count == 0 {
@@ -254,19 +110,8 @@ fn navigate_to_with_history(controller: &ViewerController, page_index: i32, reco
         let current_scale = state.scale;
         let current_rotation = state.rotation;
         let target = page_index.clamp(0, state.page_count - 1);
-        if target != state.page_index && record_history {
-            let current_page = state.page_index;
-            if state.page_history.len() == 128 {
-                state.page_history.remove(0);
-            }
-            state.page_history.push(current_page);
-            state.forward_history.clear();
-        }
         let render_context =
             apply_render_request(&mut state, path, target, current_scale, current_rotation);
-        if state.split_sync && state.split_mode != crate::viewer_state::SplitViewMode::Off {
-            state.sync_split_view_to_primary();
-        }
         match render_context {
             Some((path, page_index, scale, rotation)) => (path, page_index, scale, rotation),
             None => return,
@@ -284,38 +129,6 @@ fn navigate_to_with_history(controller: &ViewerController, page_index: i32, reco
             controller.set_scroll_value_programmatic(target.clamp(lower, max_value));
         }
     }
-}
-
-pub(crate) fn go_page_back(controller: &ViewerController) {
-    let target = {
-        let mut state = controller.state.borrow_mut();
-        let Some(target) = state.page_history.pop() else {
-            return;
-        };
-        let current_page = state.page_index;
-        if state.forward_history.len() == 128 {
-            state.forward_history.remove(0);
-        }
-        state.forward_history.push(current_page);
-        target
-    };
-    navigate_to_with_history(controller, target, false);
-}
-
-pub(crate) fn go_page_forward(controller: &ViewerController) {
-    let target = {
-        let mut state = controller.state.borrow_mut();
-        let Some(target) = state.forward_history.pop() else {
-            return;
-        };
-        let current_page = state.page_index;
-        if state.page_history.len() == 128 {
-            state.page_history.remove(0);
-        }
-        state.page_history.push(current_page);
-        target
-    };
-    navigate_to_with_history(controller, target, false);
 }
 
 pub(crate) fn change_zoom(controller: &ViewerController, delta: f64) {
@@ -395,7 +208,6 @@ pub(crate) fn rotate_page(controller: &ViewerController, delta: i32) {
                 controller.scrolled.width(),
                 controller.scrolled.height(),
                 state.layout_mode,
-                state.split_mode,
             )
             .unwrap_or(state.scale)
         } else {
@@ -430,7 +242,6 @@ pub(crate) fn fit_scale(
     viewport_width: i32,
     viewport_height: i32,
     layout_mode: LayoutMode,
-    split_mode: SplitViewMode,
 ) -> Option<f64> {
     if !mode.is_fit()
         || !page_width_points.is_finite()
@@ -442,33 +253,30 @@ pub(crate) fn fit_scale(
     {
         return None;
     }
-    let side_by_side = split_mode == SplitViewMode::Horizontal
-        || (split_mode == SplitViewMode::Off && layout_mode == LayoutMode::TwoPage);
-    let stacked = split_mode == SplitViewMode::Vertical;
-    let (available_width, available_height) =
-        if layout_mode == LayoutMode::Continuous && split_mode == SplitViewMode::Off {
-            (
-                f64::from(
-                    viewport_width
-                        .saturating_sub((CONTINUOUS_SIDE_MARGIN as i32) * 2)
-                        .saturating_sub(8)
-                        .max(1),
-                ),
-                f64::from(
-                    viewport_height
-                        .saturating_sub((CONTINUOUS_TOP_MARGIN + CONTINUOUS_BOTTOM_MARGIN) as i32)
-                        .saturating_sub(8)
-                        .max(1),
-                ),
-            )
-        } else {
-            (
-                f64::from(viewport_width.saturating_sub(32).max(1)),
-                f64::from(viewport_height.saturating_sub(56).max(1)),
-            )
-        };
+    let side_by_side = layout_mode == LayoutMode::TwoPage;
+    let (available_width, available_height) = if layout_mode == LayoutMode::Continuous {
+        (
+            f64::from(
+                viewport_width
+                    .saturating_sub((CONTINUOUS_SIDE_MARGIN as i32) * 2)
+                    .saturating_sub(8)
+                    .max(1),
+            ),
+            f64::from(
+                viewport_height
+                    .saturating_sub((CONTINUOUS_TOP_MARGIN + CONTINUOUS_BOTTOM_MARGIN) as i32)
+                    .saturating_sub(8)
+                    .max(1),
+            ),
+        )
+    } else {
+        (
+            f64::from(viewport_width.saturating_sub(32).max(1)),
+            f64::from(viewport_height.saturating_sub(56).max(1)),
+        )
+    };
     // Duas páginas: a largura útil é dividida entre elas (com o vão
-    // de 24 px do desenho); empilhadas, o mesmo vale para a altura.
+    // de 24 px do desenho).
     let width_scale = if side_by_side {
         (available_width - 24.0).max(1.0) / (2.0 * page_width_points)
     } else {
@@ -477,11 +285,7 @@ pub(crate) fn fit_scale(
     let scale = match mode {
         ZoomMode::FitWidth => width_scale,
         ZoomMode::FitPage => {
-            let height_scale = if stacked {
-                (available_height - 24.0).max(1.0) / (2.0 * page_height_points)
-            } else {
-                available_height / page_height_points
-            };
+            let height_scale = available_height / page_height_points;
             width_scale.min(height_scale)
         }
         ZoomMode::Manual => return None,
@@ -546,7 +350,6 @@ pub(crate) fn refit_if_needed(controller: &ViewerController) -> bool {
             controller.scrolled.width(),
             controller.scrolled.height(),
             state.layout_mode,
-            state.split_mode,
         ) else {
             return false;
         };
@@ -590,7 +393,7 @@ pub(crate) fn refit_if_needed(controller: &ViewerController) -> bool {
 #[cfg(test)]
 mod tests {
     use super::fit_scale;
-    use crate::viewer_state::{LayoutMode, SplitViewMode, ZoomMode};
+    use crate::viewer_state::{LayoutMode, ZoomMode};
 
     #[test]
     fn fit_page_uses_the_tighter_dimension() {
@@ -602,7 +405,6 @@ mod tests {
             800,
             600,
             LayoutMode::SinglePage,
-            SplitViewMode::Off,
         )
         .expect("fit scale");
         assert!((scale - 544.0 / 842.0).abs() < 0.001);
@@ -621,7 +423,6 @@ mod tests {
             800,
             600,
             LayoutMode::SinglePage,
-            SplitViewMode::Off,
         )
         .expect("fit width");
         assert!((single - 768.0 / 595.0).abs() < 0.001);
@@ -632,7 +433,6 @@ mod tests {
             800,
             600,
             LayoutMode::TwoPage,
-            SplitViewMode::Off,
         )
         .expect("fit width two pages");
         assert!(two < single);
@@ -647,8 +447,7 @@ mod tests {
             842.0,
             800,
             600,
-            LayoutMode::SinglePage,
-            SplitViewMode::Off
+            LayoutMode::SinglePage
         )
         .is_none());
         // Área ainda não alocada / dimensões desconhecidas: sem
@@ -659,8 +458,7 @@ mod tests {
             0.0,
             800,
             600,
-            LayoutMode::SinglePage,
-            SplitViewMode::Off
+            LayoutMode::SinglePage
         )
         .is_none());
         // Dimensões inválidas (B50) não dividem para infinito/NaN.
@@ -671,8 +469,7 @@ mod tests {
                 height,
                 800,
                 600,
-                LayoutMode::SinglePage,
-                SplitViewMode::Off
+                LayoutMode::SinglePage
             )
             .is_none());
         }
@@ -682,8 +479,7 @@ mod tests {
             842.0,
             1,
             1,
-            LayoutMode::SinglePage,
-            SplitViewMode::Off
+            LayoutMode::SinglePage
         )
         .is_none());
     }

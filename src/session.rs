@@ -195,7 +195,9 @@ fn remembered_printer_name_is_storable(name: &str) -> bool {
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppSettings {
     pub default_layout: String,
-    pub split_sync: bool,
+    /// Tamanho das miniaturas da barra lateral: "small", "medium"
+    /// ou "large".
+    pub thumbnail_size: String,
     pub zoom_step: f64,
     /// "system" (follow the desktop), "light" or "dark" (B40). The old
     /// code forced dark with no way to change it.
@@ -234,11 +236,21 @@ pub fn normalize_layout(value: &str) -> String {
     }
 }
 
+/// Tamanho das miniaturas: só os três valores conhecidos; qualquer
+/// outra coisa volta para o médio.
+pub fn normalize_thumbnail_size(value: &str) -> String {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "small" => "small".to_string(),
+        "large" => "large".to_string(),
+        _ => "medium".to_string(),
+    }
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
             default_layout: "single".to_string(),
-            split_sync: true,
+            thumbnail_size: "medium".to_string(),
             zoom_step: 0.1,
             theme: "system".to_string(),
             shortcuts: default_shortcuts(),
@@ -253,8 +265,6 @@ pub fn default_shortcuts() -> HashMap<String, String> {
         ("open_file".to_string(), "Ctrl+O".to_string()),
         ("focus_search".to_string(), "Ctrl+F".to_string()),
         ("print".to_string(), "Ctrl+P".to_string()),
-        ("toggle_fullscreen".to_string(), "F11".to_string()),
-        ("toggle_presentation".to_string(), "F5".to_string()),
         ("next_page".to_string(), "PageDown".to_string()),
         ("previous_page".to_string(), "PageUp".to_string()),
         // B54: first/last page are now remappable (defaults Home/End).
@@ -276,7 +286,10 @@ pub fn settings_file_for_home(home: &Path) -> PathBuf {
 pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Result<(), String> {
     let mut lines = vec![
         format!("default_layout={}", settings.default_layout),
-        format!("split_sync={}", settings.split_sync),
+        format!(
+            "thumbnail_size={}",
+            normalize_thumbnail_size(&settings.thumbnail_size)
+        ),
         format!("zoom_step={}", normalize_zoom_step(settings.zoom_step)),
         format!("theme={}", normalize_theme(&settings.theme)),
     ];
@@ -332,15 +345,7 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
         };
         match key {
             "default_layout" => settings.default_layout = normalize_layout(value),
-            // B39: a garbage value used to become `false` silently
-            // ("maybe" is not "true"). Only true/false are accepted.
-            "split_sync" => {
-                if value.eq_ignore_ascii_case("true") {
-                    settings.split_sync = true;
-                } else if value.eq_ignore_ascii_case("false") {
-                    settings.split_sync = false;
-                }
-            }
+            "thumbnail_size" => settings.thumbnail_size = normalize_thumbnail_size(value),
             "theme" => settings.theme = normalize_theme(value),
             "zoom_step" => {
                 if let Ok(parsed) = value.parse::<f64>() {
@@ -367,7 +372,9 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
                 let action = key.trim_start_matches("shortcut:");
                 // B39: a malformed shortcut in the file used to replace
                 // the working default with garbage. Keep the default.
-                if !action.is_empty() && crate::dialogs::normalized_shortcut(value).is_some() {
+                if defaults.shortcuts.contains_key(action)
+                    && crate::dialogs::normalized_shortcut(value).is_some()
+                {
                     settings
                         .shortcuts
                         .insert(action.to_string(), value.to_string());
@@ -448,13 +455,6 @@ pub struct PersistedDocumentView {
     /// leitura deles devolve "manual" com a escala salva, que era a
     /// vista que o usuário tinha.
     pub zoom_mode: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AppBookmark {
-    pub path: PathBuf,
-    pub page_index: i32,
-    pub label: String,
 }
 
 pub fn session_storage_dir_for(home: &Path) -> PathBuf {
@@ -549,19 +549,15 @@ fn window_state_file_for_home(home: &Path) -> PathBuf {
     session_storage_dir_for(home).join("window_state.txt")
 }
 
-pub fn remember_window_state_for_home(home: &Path, is_maximized: bool, is_fullscreen: bool) {
+pub fn remember_window_state_for_home(home: &Path, is_maximized: bool) {
     let file = window_state_file_for_home(home);
     let maximized = if is_maximized { "1" } else { "0" };
-    let fullscreen = if is_fullscreen { "1" } else { "0" };
-    persist_session_file(
-        &file,
-        format!("maximized={maximized}\nfullscreen={fullscreen}\n").as_bytes(),
-    );
+    persist_session_file(&file, format!("maximized={maximized}\n").as_bytes());
 }
 
-pub fn remember_window_state(is_maximized: bool, is_fullscreen: bool) {
+pub fn remember_window_state(is_maximized: bool) {
     let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    remember_window_state_for_home(Path::new(&home), is_maximized, is_fullscreen);
+    remember_window_state_for_home(Path::new(&home), is_maximized);
 }
 
 pub fn remember_window_geometry(width: i32, height: i32) {
@@ -578,35 +574,21 @@ pub fn last_window_geometry_for_home(home: &Path) -> Option<(i32, i32)> {
     Some(normalize_window_geometry(width, height))
 }
 
-pub fn last_window_state_for_home(home: &Path) -> Option<(bool, bool)> {
-    let file = window_state_file_for_home(home);
-    let content = fs::read_to_string(file).ok()?;
-    let mut is_maximized = None;
-    let mut is_fullscreen = None;
+pub fn last_window_state_for_home(home: &Path) -> Option<bool> {
+    let content = fs::read_to_string(window_state_file_for_home(home)).ok()?;
     for line in content.lines() {
-        // B17: one malformed line used to discard the whole file (`?`
-        // inside the loop returned None). Skip bad lines instead.
-        let mut parts = line.splitn(2, '=');
-        let Some(key) = parts.next() else {
+        // B17: one malformed line used to discard the whole file.
+        // Skip bad lines instead. Arquivo antigo pode ter a linha
+        // fullscreen= de quando o recurso existia: é ignorada.
+        let Some((key, value)) = line.split_once('=') else {
             continue;
         };
-        let Some(value) = parts.next() else {
-            continue;
-        };
-        let key = key.trim();
-        let value = value.trim();
-        match key {
-            "maximized" => is_maximized = Some(value == "1" || value.eq_ignore_ascii_case("true")),
-            "fullscreen" => {
-                is_fullscreen = Some(value == "1" || value.eq_ignore_ascii_case("true"))
-            }
-            _ => {}
+        if key.trim() == "maximized" {
+            let value = value.trim();
+            return Some(value == "1" || value.eq_ignore_ascii_case("true"));
         }
     }
-    Some((
-        is_maximized.unwrap_or(false),
-        is_fullscreen.unwrap_or(false),
-    ))
+    Some(false)
 }
 
 pub fn remember_last_directory_for_home(home: &Path, dir: &Path) {
@@ -646,7 +628,7 @@ pub fn last_window_geometry_for_home_path() -> Option<(i32, i32)> {
     last_window_geometry_for_home(Path::new(&home))
 }
 
-pub fn last_window_state_for_home_path() -> Option<(bool, bool)> {
+pub fn last_window_state_for_home_path() -> Option<bool> {
     let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
     last_window_state_for_home(Path::new(&home))
 }
@@ -720,157 +702,6 @@ pub fn load_recent_documents() -> Vec<PathBuf> {
     let file = session_storage_dir().join("recent.txt");
     let docs = read_session_entries(&file);
     normalize_recent_paths(docs)
-}
-
-pub fn toggle_favorite_document(path: &Path) -> bool {
-    let file = session_storage_dir().join("favorites.txt");
-    let mut favorites = read_session_entries(&file);
-    if let Some(index) = favorites.iter().position(|entry| entry == path) {
-        favorites.remove(index);
-        write_session_entries(&file, &favorites);
-        return false;
-    }
-    favorites.insert(0, path.to_path_buf());
-    let deduped = normalize_recent_paths(favorites);
-    write_session_entries(&file, &deduped[..deduped.len().min(12)]);
-    true
-}
-
-pub fn load_favorite_documents() -> Vec<PathBuf> {
-    let file = session_storage_dir().join("favorites.txt");
-    normalize_recent_paths(read_session_entries(&file))
-}
-
-pub fn is_favorite_document(path: &Path) -> bool {
-    load_favorite_documents()
-        .iter()
-        .any(|favorite| favorite == path)
-}
-
-fn bookmarks_file_for_home(home: &Path) -> PathBuf {
-    session_storage_dir_for(home).join("app_bookmarks.txt")
-}
-
-fn normalize_bookmark_path(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
-}
-
-fn write_app_bookmarks(home: &Path, entries: &[AppBookmark]) {
-    // B37: bookmarks of deleted files accumulated forever. Prune them
-    // on every write; the file only grows with documents that exist.
-    let file = bookmarks_file_for_home(home);
-    let content = entries
-        .iter()
-        .filter(|entry| entry.path.is_file())
-        .map(|entry| {
-            format!(
-                "{}\t{}\t{}",
-                entry.path.to_string_lossy(),
-                entry.page_index,
-                entry.label
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    persist_session_file(&file, format!("{content}\n").as_bytes());
-}
-
-fn load_all_app_bookmarks_for_home(home: &Path) -> Vec<AppBookmark> {
-    let file = bookmarks_file_for_home(home);
-    let Ok(content) = fs::read_to_string(file) else {
-        return Vec::new();
-    };
-
-    let mut entries = Vec::new();
-    for line in content.lines() {
-        let mut parts = line.splitn(3, '\t');
-        let Some(path) = parts.next() else {
-            continue;
-        };
-        let Some(page_index) = parts.next().and_then(|value| value.parse::<i32>().ok()) else {
-            continue;
-        };
-        let label = parts.next().unwrap_or_default().to_string();
-        entries.push(AppBookmark {
-            path: PathBuf::from(path),
-            page_index,
-            label,
-        });
-    }
-    entries
-}
-
-pub fn load_bookmarks_for_home(home: &Path, path: &Path) -> Vec<AppBookmark> {
-    let document_path = normalize_bookmark_path(path);
-    let mut bookmarks = load_all_app_bookmarks_for_home(home)
-        .into_iter()
-        .filter(|bookmark| normalize_bookmark_path(&bookmark.path) == document_path)
-        .collect::<Vec<_>>();
-    bookmarks.sort_by_key(|bookmark| bookmark.page_index);
-    bookmarks
-}
-
-pub fn load_document_bookmarks(path: &Path) -> Vec<AppBookmark> {
-    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    load_bookmarks_for_home(Path::new(&home), path)
-}
-
-pub fn toggle_bookmark_page(path: &Path, page_index: i32, label: Option<&str>) -> bool {
-    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    toggle_bookmark_for_home(Path::new(&home), path, page_index, label)
-}
-
-pub fn toggle_bookmark_for_home(
-    home: &Path,
-    document_path: &Path,
-    page_index: i32,
-    label: Option<&str>,
-) -> bool {
-    let canonical_path = normalize_bookmark_path(document_path);
-    let bookmarks = load_all_app_bookmarks_for_home(home);
-    let existing = bookmarks.iter().any(|bookmark| {
-        normalize_bookmark_path(&bookmark.path) == canonical_path
-            && bookmark.page_index == page_index
-    });
-
-    if existing {
-        let next = bookmarks
-            .into_iter()
-            .filter(|bookmark| {
-                normalize_bookmark_path(&bookmark.path) != canonical_path
-                    || bookmark.page_index != page_index
-            })
-            .collect::<Vec<_>>();
-        write_app_bookmarks(home, &next);
-        return false;
-    }
-
-    let bookmark_label = match label.map(str::trim).filter(|value| !value.is_empty()) {
-        Some(value) => value.to_string(),
-        None => format!("Página {}", page_index + 1),
-    };
-
-    let mut next = bookmarks;
-    next.push(AppBookmark {
-        path: canonical_path,
-        page_index,
-        label: bookmark_label,
-    });
-    write_app_bookmarks(home, &next);
-    true
-}
-
-pub fn remove_bookmark_page(path: &Path, page_index: i32) -> bool {
-    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let canonical_path = normalize_bookmark_path(path);
-    let mut bookmarks = load_all_app_bookmarks_for_home(Path::new(&home));
-    let original_len = bookmarks.len();
-    bookmarks.retain(|bookmark| {
-        normalize_bookmark_path(&bookmark.path) != canonical_path
-            || bookmark.page_index != page_index
-    });
-    write_app_bookmarks(Path::new(&home), &bookmarks);
-    original_len != bookmarks.len()
 }
 
 fn document_state_file(home: &Path) -> PathBuf {
@@ -1072,36 +903,6 @@ mod tests {
     }
 
     #[test]
-    fn app_bookmarks_persist_per_document_and_page() {
-        let base = std::env::temp_dir().join(format!(
-            "gpdfview-bookmarks-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .expect("unix epoch available")
-                .as_nanos()
-        ));
-        let home = base.join("home");
-        let docs = home.join("docs");
-        let _ = fs::create_dir_all(&docs);
-        let doc = docs.join("sample.pdf");
-        let _ = fs::write(&doc, b"pdf");
-
-        let added = toggle_bookmark_for_home(&home, &doc, 3, Some("Resumo"));
-        assert!(added);
-        let stored = load_bookmarks_for_home(&home, &doc);
-        assert_eq!(stored.len(), 1);
-        assert_eq!(stored[0].page_index, 3);
-        assert_eq!(stored[0].label, "Resumo");
-
-        let removed = toggle_bookmark_for_home(&home, &doc, 3, None);
-        assert!(!removed);
-        assert!(load_bookmarks_for_home(&home, &doc).is_empty());
-
-        let _ = fs::remove_dir_all(&base);
-    }
-
-    #[test]
     fn app_settings_roundtrip_and_shortcut_overrides() {
         let base = std::env::temp_dir().join(format!(
             "gpdfview-settings-{}-{}",
@@ -1114,7 +915,7 @@ mod tests {
         let home = base.join("home");
         let settings = AppSettings {
             default_layout: "continuous".to_string(),
-            split_sync: true,
+            thumbnail_size: "large".to_string(),
             zoom_step: 0.12,
             theme: "dark".to_string(),
             shortcuts: HashMap::from([("open_file".to_string(), "Ctrl+O".to_string())]),
@@ -1124,7 +925,7 @@ mod tests {
         try_save_app_settings_for_home(&home, &settings).expect("save application settings");
         let restored = load_app_settings_for_home(&home);
         assert_eq!(restored.default_layout, "continuous");
-        assert!(restored.split_sync);
+        assert_eq!(restored.thumbnail_size, "large");
         assert_eq!(restored.theme, "dark");
         assert_eq!(
             restored.shortcuts.get("open_file").map(String::as_str),
@@ -1156,13 +957,14 @@ mod tests {
         fs::create_dir_all(file.parent().expect("settings parent")).expect("create settings dir");
         fs::write(
             &file,
-            "default_layout=continuous\nsplit_sync=false\nzoom_step=0.2\ntheme=light\n\
+            "default_layout=continuous\nsplit_sync=false\nthumbnail_size=huge\nzoom_step=0.2\ntheme=light\n\
              shortcut:open_file=Ctrl+O\n",
         )
         .expect("write old settings");
 
         let restored = load_app_settings_for_home(&home);
         assert_eq!(restored.default_layout, "continuous");
+        assert_eq!(restored.thumbnail_size, "medium");
         assert!(restored.print_options_by_printer.is_empty());
         assert_eq!(restored.last_printer, None);
 
@@ -1278,11 +1080,11 @@ mod tests {
         ));
         let home = base.join("home");
 
-        remember_window_state_for_home(&home, true, false);
-        assert_eq!(last_window_state_for_home(&home), Some((true, false)));
+        remember_window_state_for_home(&home, true);
+        assert_eq!(last_window_state_for_home(&home), Some(true));
 
-        remember_window_state_for_home(&home, false, true);
-        assert_eq!(last_window_state_for_home(&home), Some((false, true)));
+        remember_window_state_for_home(&home, false);
+        assert_eq!(last_window_state_for_home(&home), Some(false));
 
         let _ = fs::remove_dir_all(&base);
     }
@@ -1307,7 +1109,7 @@ mod tests {
         )
         .expect("write malformed window state");
 
-        assert_eq!(last_window_state_for_home(&home), Some((true, true)));
+        assert_eq!(last_window_state_for_home(&home), Some(true));
         let _ = fs::remove_dir_all(&base);
     }
 
@@ -1328,13 +1130,14 @@ mod tests {
         let _ = fs::create_dir_all(&storage);
         fs::write(
             storage.join("app_settings.txt"),
-            "default_layout=sideways\nsplit_sync=maybe\ntheme=neon\nzoom_step=0.12\nshortcut:open_file=Ctrl+Banana\nshortcut:next_page=PageDown\n",
+            "default_layout=sideways\nthumbnail_size=huge\ntheme=neon\nzoom_step=0.12\nshortcut:open_file=Ctrl+Banana\nshortcut:toggle_fullscreen=F11\nshortcut:next_page=PageDown\n",
         )
         .expect("write garbage settings");
 
         let restored = load_app_settings_for_home(&home);
         assert_eq!(restored.default_layout, "single");
-        assert!(restored.split_sync, "garbage must keep the default (true)");
+        assert_eq!(restored.thumbnail_size, "medium");
+        assert!(!restored.shortcuts.contains_key("toggle_fullscreen"));
         assert_eq!(restored.theme, "system");
         assert_eq!(
             restored.shortcuts.get("open_file").map(String::as_str),

@@ -55,19 +55,17 @@ The following table reflects the source code in this repository, not the older p
 | Area | Current implementation | Notes |
 |---|---|---|
 | PDF documents | Open local PDF files | Non-local URIs and other document formats are not supported by the current application flow. |
-| Tabs | Multiple document tabs, close buttons and restore-last-closed-tab action | Each tab has its own viewer state and worker pair. |
+| Tabs | Multiple document tabs with close buttons; the last active document reopens on start (configurable) | Each tab has its own viewer state; render/print workers are shared. |
 | Navigation | Previous/next page and direct page selection | Page numbering shown to the user starts at 1. |
 | Zoom | Zoom in/out, fit width and fit page | Zoom step is configurable. |
 | Page layouts | Single page, continuous and two-page | Layout choice can be saved as the default. |
-| Split view | Horizontal or vertical split, with optional synchronization | This is a separate viewing mode from the two-page layout. |
 | Rotation | Rotate pages left or right | Rotation is persisted per document. |
-| Text search | Search across the current document, highlight matches and move next/previous | Results include page references and can be selected from the sidebar. |
-| Sidebar | Page thumbnails, PDF outline, app bookmarks, search results, recent files and favorites | Thumbnails are shown around the current page and use a separate bounded cache. |
-| Bookmarks | Navigate PDF outline entries and create/remove application page bookmarks | Application bookmarks are stored separately from the PDF's embedded outline. |
-| Document information | Display basic PDF metadata and page count | Metadata availability depends on the source PDF. |
+| Text search | Search across the current document, highlight matches and move next/previous | Whole-word and case-sensitive options. |
+| Sidebar | Thumbnails of every page in a virtualized list that scrolls independently of the main view (small/medium/large, remembered), plus an auxiliary panel with the PDF outline and document details | Panels have a readable minimum width; thumbnails render on demand into a separate bounded cache. |
+| Document information | Title/author when present, page count, page size (paper name and mm), file size | Metadata availability depends on the source PDF. |
 | Session | Restore the last document, last directory, window geometry/state and per-document view settings | Per-document state includes page, zoom, rotation and layout. |
-| Preferences | Default layout, split synchronization, zoom increment and a set of configurable shortcuts | This is a focused preferences dialog, not yet a full qpdfview-equivalent settings system. |
-| Display modes | Fullscreen and presentation mode | Presentation mode uses the current document viewer. |
+| Interface | Lean header with a hamburger menu (flat list, no submenus) and embedded Tabler icons (MIT), one distinct icon per action | Icons ship in a GResource; no system icon theme dependency. |
+| Preferences | Default layout, theme, thumbnail size, reopen-last-document, zoom increment and configurable shortcuts | A focused preferences dialog. |
 | Printing | CUPS submission through `lp`, with page range, copies, orientation and scale | Direct PDF submission is attempted first; a Poppler/Cairo PDF fallback is used if it fails. |
 
 ## Architecture
@@ -115,12 +113,12 @@ The worker keeps the active Poppler document while processing requests for the s
 | `engine.rs` | Poppler document access, page rendering, thumbnails, search, outline and document metadata |
 | `rendering.rs` | Render request coordination, result handling and adjacent-page prefetch |
 | `cache.rs` | Byte-accounted LRU cache used for rendered pages and thumbnails |
-| `navigation.rs` | Page navigation, zoom, fit modes, rotation and presentation behavior |
-| `viewer_state.rs` | Viewer state, layout modes, split-view state and search occurrences |
-| `document_tabs.rs` | Tab bookkeeping and recently closed document paths |
+| `navigation.rs` | Page navigation, zoom, fit modes and rotation |
+| `viewer_state.rs` | Viewer state, layout modes, zoom modes and search occurrences |
+| `document_tabs.rs` | Tab bookkeeping (open, close, switch) |
 | `document_actions.rs` | File selection and opening documents in tabs |
-| `sidebar.rs` | Thumbnails, PDF outline, application bookmarks, search results, recents and favorites |
-| `session.rs` | Preferences, recent files, favorites, bookmarks, window state and per-document persistence |
+| `sidebar.rs` | Thumbnails, PDF outline and document details |
+| `session.rs` | Preferences, recent files, window state and per-document persistence |
 | `printing.rs` | Print worker, CUPS submission and generated-PDF fallback |
 | `dialogs.rs` | Preferences and document-properties dialogs |
 | `keyboard.rs` | Shortcut matching and action resolution |
@@ -374,7 +372,7 @@ User preferences and session data are stored locally under:
 ~/.local/share/gpdfview/
 ```
 
-This directory is used for settings, recent documents, favorites, page bookmarks, per-document view state, last-directory information and window/session state. The current application does not need a network service to open or view local PDF files.
+This directory is used for settings, recent documents, per-document view state, last-directory information and window/session state. The current application does not need a network service to open or view local PDF files.
 
 ## License
 

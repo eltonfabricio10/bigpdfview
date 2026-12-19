@@ -23,8 +23,8 @@ pub(crate) fn close_on_escape(dialog: &gtk::Window) {
 
 /// Erro que bloqueia o usuário (não abriu, não imprimiu) em diálogo
 /// modal, em português claro. Antes, esses erros iam só para a barra
-/// de status — que nem existe sem documento e fica oculta em tela
-/// cheia — e o usuário via um programa vazio sem explicação.
+/// de status — que nem existe sem documento — e o usuário via um
+/// programa vazio sem explicação.
 pub(crate) fn show_error_dialog(parent: &impl IsA<gtk::Widget>, heading: &str, body: &str) {
     let dialog = libadwaita::AlertDialog::builder()
         .heading(heading)
@@ -253,15 +253,36 @@ pub(crate) fn build_settings_dialog(
     theme_row.append(&theme_combo);
     view_options.append(&theme_row);
 
-    let sync_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let sync_label = gtk::Label::new(Some("Sincronizar painéis divididos"));
-    sync_label.set_xalign(0.0);
-    sync_label.set_hexpand(true);
-    let sync_switch = gtk::Switch::new();
-    sync_switch.set_active(settings.split_sync);
-    sync_row.append(&sync_label);
-    sync_row.append(&sync_switch);
-    view_options.append(&sync_row);
+    let thumbnail_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let thumbnail_label = gtk::Label::new(Some("Tamanho das miniaturas:"));
+    thumbnail_label.set_width_chars(18);
+    thumbnail_label.set_xalign(0.0);
+    let thumbnail_ids = ["small", "medium", "large"];
+    let thumbnail_labels = ["Pequenas", "Médias", "Grandes"];
+    let thumbnail_model = gtk::StringList::new(&thumbnail_labels);
+    let thumbnail_combo =
+        gtk::DropDown::new(Some(thumbnail_model.clone()), None::<gtk::Expression>);
+    thumbnail_combo.set_selected(
+        thumbnail_ids
+            .iter()
+            .position(|size| {
+                *size == crate::session::normalize_thumbnail_size(&settings.thumbnail_size)
+            })
+            .unwrap_or(1) as u32,
+    );
+    thumbnail_row.append(&thumbnail_label);
+    thumbnail_row.append(&thumbnail_combo);
+    view_options.append(&thumbnail_row);
+
+    let resume_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let resume_label = gtk::Label::new(Some("Reabrir o último documento ao iniciar"));
+    resume_label.set_xalign(0.0);
+    resume_label.set_hexpand(true);
+    let resume_switch = gtk::Switch::new();
+    resume_switch.set_active(crate::session::should_resume_last_document());
+    resume_row.append(&resume_label);
+    resume_row.append(&resume_switch);
+    view_options.append(&resume_row);
 
     let zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let zoom_label = gtk::Label::new(Some("Incremento do zoom:"));
@@ -298,8 +319,6 @@ pub(crate) fn build_settings_dialog(
         // setting key, so they could not be remapped.
         ("first_page", "Primeira página"),
         ("last_page", "Última página"),
-        ("toggle_fullscreen", "Tela cheia"),
-        ("toggle_presentation", "Apresentação"),
         ("zoom_in", "Zoom +"),
         ("zoom_out", "Zoom -"),
         ("fit_width", "Ajustar à largura"),
@@ -355,7 +374,9 @@ pub(crate) fn build_settings_dialog(
     let theme_combo_for_save = theme_combo.clone();
     let theme_ids_for_save = theme_ids;
     let zoom_entry_for_save = zoom_entry.clone();
-    let sync_switch_for_save = sync_switch.clone();
+    let thumbnail_combo_for_save = thumbnail_combo.clone();
+    let thumbnail_ids_for_save = thumbnail_ids;
+    let resume_switch_for_save = resume_switch.clone();
     let shortcut_error_for_save = shortcut_error.clone();
     let zoom_error_for_save = zoom_error.clone();
     let settings_error_for_save = settings_error.clone();
@@ -366,7 +387,7 @@ pub(crate) fn build_settings_dialog(
             let value = entry.text().to_string().trim().to_string();
             let Some(normalized) = normalized_shortcut(&value) else {
                 shortcut_error_for_save
-                    .set_text("Use uma tecla válida, como Ctrl+O, F5, PageDown ou Home.");
+                    .set_text("Use uma tecla válida, como Ctrl+O, PageDown ou Home.");
                 shortcut_error_for_save.set_visible(true);
                 entry.grab_focus();
                 return;
@@ -404,7 +425,12 @@ pub(crate) fn build_settings_dialog(
             .copied()
             .unwrap_or("single")
             .to_string();
-        next_settings.split_sync = sync_switch_for_save.is_active();
+        let selected_thumbnail_index = thumbnail_combo_for_save.selected() as usize;
+        next_settings.thumbnail_size = thumbnail_ids_for_save
+            .get(selected_thumbnail_index)
+            .copied()
+            .unwrap_or("medium")
+            .to_string();
         let selected_theme_index = theme_combo_for_save.selected() as usize;
         next_settings.theme = theme_ids_for_save
             .get(selected_theme_index)
@@ -434,6 +460,7 @@ pub(crate) fn build_settings_dialog(
             return;
         }
         settings_error_for_save.set_visible(false);
+        crate::session::remember_resume_last_document(resume_switch_for_save.is_active());
         if let Some(controller) = controller_for_save.clone() {
             // Aplica em todas as abas, não só na ativa.
             controller.apply_app_settings(&next_settings);

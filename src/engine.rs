@@ -1157,62 +1157,81 @@ pub fn document_properties(path: &PathBuf) -> Result<Vec<(String, String)>, Stri
     let guard = crate::poppler_lock::lock_low_priority();
     let fallback_title = path
         .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("Untitled PDF")
-        .to_string();
-    let title = document
-        .title()
-        .map(|value| value.to_string())
-        .unwrap_or_else(|| fallback_title.clone());
-    let author = document
-        .author()
-        .map(|value| value.to_string())
-        .unwrap_or_else(|| "Unknown".to_string());
-    let subject = document
-        .subject()
-        .map(|value| value.to_string())
-        .unwrap_or_else(|| "Unknown".to_string());
-    let creator = document
-        .creator()
-        .map(|value| value.to_string())
-        .unwrap_or_else(|| "Unknown".to_string());
-    let producer = document
-        .producer()
-        .map(|value| value.to_string())
-        .unwrap_or_else(|| "Unknown".to_string());
-    let page_count = document.n_pages().to_string();
-    let pdf_version = document
-        .pdf_version_string()
-        .map(|value| value.to_string())
-        .unwrap_or_else(|| "Unknown".to_string());
-
-    let mut properties = [
-        ("Title", title),
-        ("Author", author),
-        ("Subject", subject),
-        ("Creator", creator),
-        ("Producer", producer),
-        ("Pages", page_count),
-        ("PDF version", pdf_version),
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "Documento PDF".to_string());
+    let text = |value: Option<gtk4::glib::GString>| {
+        value
+            .map(|value| value.to_string())
+            .filter(|value| !value.trim().is_empty())
+    };
+    let page_count = document.n_pages();
+    // Tamanho da primeira página: é o que se confere antes de
+    // imprimir (A4, Carta, outro).
+    let page_size = document.page(0).map(|page| {
+        let (width_points, height_points) = page.size();
+        let width_mm = width_points * 25.4 / 72.0;
+        let height_mm = height_points * 25.4 / 72.0;
+        let paper = paper_name(width_mm, height_mm);
+        match paper {
+            Some(name) => format!("{name} ({width_mm:.0} × {height_mm:.0} mm)"),
+            None => format!("{width_mm:.0} × {height_mm:.0} mm"),
+        }
+    });
+    let mut properties: Vec<(String, String)> = [
+        ("Título", text(document.title()).or(Some(fallback_title))),
+        ("Autor", text(document.author())),
+        ("Assunto", text(document.subject())),
+        ("Criado por", text(document.creator())),
+        ("Produzido por", text(document.producer())),
+        ("Páginas", Some(page_count.to_string())),
+        ("Tamanho da página", page_size),
+        ("Versão do PDF", text(document.pdf_version_string())),
     ]
     .into_iter()
-    .filter_map(|(label, value)| {
-        let normalized = value.trim();
-        if normalized.is_empty() {
-            None
-        } else {
-            Some((label.to_string(), normalized.to_string()))
-        }
-    })
-    .collect::<Vec<_>>();
-
+    .filter_map(|(label, value)| value.map(|value| (label.to_string(), value.trim().to_string())))
+    .collect();
     if let Ok(metadata) = std::fs::metadata(path) {
-        properties.push(("File size".to_string(), format!("{} bytes", metadata.len())));
+        properties.push((
+            "Tamanho do arquivo".to_string(),
+            human_file_size(metadata.len()),
+        ));
     }
-    properties.push(("File path".to_string(), path.display().to_string()));
+    properties.push(("Arquivo".to_string(), path.display().to_string()));
     drop(guard);
     drop(document);
     Ok(properties)
+}
+
+/// Nome do papel pelo tamanho em mm (retrato ou paisagem), com
+/// tolerância de 3 mm. `None` para tamanho fora do comum.
+fn paper_name(width_mm: f64, height_mm: f64) -> Option<&'static str> {
+    let (short, long) = if width_mm <= height_mm {
+        (width_mm, height_mm)
+    } else {
+        (height_mm, width_mm)
+    };
+    for (name, paper_short, paper_long) in [
+        ("A5", 148.0, 210.0),
+        ("A4", 210.0, 297.0),
+        ("A3", 297.0, 420.0),
+        ("Carta", 216.0, 279.0),
+        ("Ofício", 216.0, 356.0),
+    ] {
+        if (short - paper_short).abs() <= 3.0 && (long - paper_long).abs() <= 3.0 {
+            return Some(name);
+        }
+    }
+    None
+}
+
+fn human_file_size(bytes: u64) -> String {
+    if bytes < 1024 {
+        format!("{bytes} bytes")
+    } else if bytes < 1024 * 1024 {
+        format!("{:.0} KB", bytes as f64 / 1024.0)
+    } else {
+        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0)).replace('.', ",")
+    }
 }
 
 fn normalize_rotation(rotation: i32) -> i32 {
@@ -1660,7 +1679,7 @@ mod tests {
         assert!(
             properties
                 .iter()
-                .any(|(name, value)| name == "Pages" && value == "2"),
+                .any(|(name, value)| name == "Páginas" && value == "2"),
             "expected page count in metadata output: {properties:?}"
         );
     }

@@ -5,19 +5,9 @@ use gtk4::prelude::*;
 
 use crate::app::ViewerController;
 use crate::dialogs::close_on_escape;
-use crate::session::{toggle_bookmark_page, toggle_favorite_document};
-use crate::viewer_state::SplitViewMode;
 
 pub(crate) enum UiCommand {
     FocusSearch,
-    ToggleFavoriteDocument,
-    ToggleFullscreen,
-    TogglePresentation,
-    ToggleCurrentPageBookmark,
-    ToggleSplitViewHorizontal,
-    ToggleSplitViewVertical,
-    CloseSplitView,
-    ToggleSplitSync,
     ShowDocumentProperties,
     ZoomPreset(f64),
     FitWidth,
@@ -30,54 +20,6 @@ pub(crate) fn dispatch_ui_command(controller: Rc<ViewerController>, command: UiC
     match command {
         UiCommand::FocusSearch => {
             controller.show_search();
-        }
-        UiCommand::ToggleFavoriteDocument => {
-            let path = controller.state.borrow().path.clone();
-            if let Some(path) = path {
-                let enabled = toggle_favorite_document(&path);
-                if enabled {
-                    controller.show_status("Documento adicionado aos favoritos.");
-                } else {
-                    controller.show_status("Documento removido dos favoritos.");
-                }
-            } else {
-                controller.show_toast("Abra um documento para favoritar.");
-            }
-        }
-        UiCommand::ToggleFullscreen => {
-            crate::navigation::toggle_fullscreen(&controller);
-        }
-        UiCommand::TogglePresentation => {
-            controller.toggle_presentation_mode();
-        }
-        UiCommand::ToggleCurrentPageBookmark => {
-            let Some(path) = controller.state.borrow().path.clone() else {
-                controller.show_toast("Abra um documento antes de criar um marcador.");
-                return;
-            };
-            let page_index = controller.state.borrow().page_index;
-            let label = format!("Página {}", page_index + 1);
-            let added = toggle_bookmark_page(&path, page_index, Some(&label));
-            if added {
-                controller.show_status("Marcador da página atual adicionado.");
-            } else {
-                controller.show_status("Marcador da página atual removido.");
-            }
-        }
-        UiCommand::ToggleSplitViewHorizontal => {
-            controller.set_split_view(SplitViewMode::Horizontal);
-        }
-        UiCommand::ToggleSplitViewVertical => {
-            controller.set_split_view(SplitViewMode::Vertical);
-        }
-        UiCommand::CloseSplitView => {
-            controller.close_split_view();
-        }
-        UiCommand::ToggleSplitSync => {
-            let sync = !controller.state.borrow().split_sync;
-            controller.set_split_sync(sync);
-            let mode_message = if sync { "sincronizado" } else { "desacoplado" };
-            controller.show_status(&format!("Divisão de visualização {mode_message}."));
         }
         UiCommand::ShowDocumentProperties => {
             controller.show_document_properties();
@@ -100,9 +42,7 @@ pub(crate) fn dispatch_ui_command(controller: Rc<ViewerController>, command: UiC
     }
     // B33: commands that call navigation helpers directly (ZoomPreset,
     // FitWidth, FitPage) used to skip the state notification, so the
-    // sidebar and the menu sensitivity lagged behind the view. Most
-    // commands already notify inside their own method; a second
-    // notification is harmless (the listeners are gated).
+    // sidebar and the menu sensitivity lagged behind the view.
     controller.notify_state_changed();
 }
 
