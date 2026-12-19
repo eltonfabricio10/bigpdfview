@@ -19,8 +19,8 @@ use crate::print_choice::{
 };
 use crate::print_flow::PrintExpectation;
 use crate::printing::{
-    cached_printers, discover_printers_async, inspect_pdf_page_sizes, paper_size_by_name,
-    print_path, print_path_for_file, print_summary, printer_duplex_options,
+    cached_printers, discover_printers_async, inspect_pdf, inspect_pdf_page_sizes,
+    paper_size_by_name, print_path, print_path_for_file, print_summary, printer_duplex_options,
     render_print_preview_sheet, Duplex, ManualDuplexPlan, ManualPassKind, PreviewImage, PrintColor,
     PrintOptions, PrintOrientation, PrintScale, PrinterDiscoveryResult, SheetOrder, PAPER_SIZES,
 };
@@ -439,11 +439,14 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     let duplex_pending: Rc<RefCell<HashSet<String>>> = Rc::new(RefCell::new(HashSet::new()));
     let discovery_rx: Rc<RefCell<Option<mpsc::Receiver<PrinterDiscoveryResult>>>> =
         Rc::new(RefCell::new(None));
-    // Tamanhos reais das páginas, lidos em segundo plano ao abrir:
-    // é o que decide se salvar como PDF copia o original ou gera
-    // arquivo novo, e o aviso de caminho tem de dizer a verdade.
+    // Tamanhos reais das páginas e se o documento está protegido
+    // por senha, lidos em segundo plano ao abrir: é o que decide se
+    // salvar como PDF copia o original ou gera arquivo novo (e se
+    // desprotege), e o aviso de caminho tem de dizer a verdade —
+    // documento cifrado compõe local, nunca vai direto ao CUPS.
     let page_sizes: Rc<RefCell<Option<PageSizes>>> = Rc::new(RefCell::new(None));
-    let (page_sizes_tx, page_sizes_rx) = mpsc::channel::<PageSizes>();
+    let document_encrypted = Rc::new(Cell::new(false));
+    let (page_sizes_tx, page_sizes_rx) = mpsc::channel::<(PageSizes, bool)>();
     let page_sizes_rx = Rc::new(RefCell::new(page_sizes_rx));
     {
         let path = document_path.clone();
@@ -451,7 +454,11 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         let _ = thread::Builder::new()
             .name("gpdfview-print-page-sizes".into())
             .spawn(move || {
-                let _ = page_sizes_tx.send(inspect_pdf_page_sizes(&path).unwrap_or_default());
+                let sizes = inspect_pdf_page_sizes(&path).unwrap_or_default();
+                let encrypted = inspect_pdf(&path)
+                    .map(|info| info.encrypted)
+                    .unwrap_or(false);
+                let _ = page_sizes_tx.send((sizes, encrypted));
                 wake();
             });
     }
@@ -478,6 +485,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         let color_combo = color_combo.clone();
         let duplex_combo = duplex_combo.clone();
         let rotation_combo = rotation_combo.clone();
+        let document_encrypted = document_encrypted.clone();
         Rc::new(move || {
             let mode = range_combo
                 .active_id()
@@ -550,6 +558,8 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                         .unwrap_or(0),
                     manual_duplex_pass: None,
                     overwrite_existing: false,
+                    preserve_page_sizes: false,
+                    document_encrypted: document_encrypted.get(),
                 },
                 duplex,
             }
@@ -1239,6 +1249,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         let refresh_summary = refresh_summary.clone();
         let page_sizes = page_sizes.clone();
         let page_sizes_rx = page_sizes_rx.clone();
+        let document_encrypted = document_encrypted.clone();
         let picture_weak = preview_picture.downgrade();
         let error_weak = preview_error_label.downgrade();
         let preview_rx = preview_rx.clone();
@@ -1276,8 +1287,9 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                 apply_discovery(result);
             }
             if let Ok(rx) = page_sizes_rx.try_borrow_mut() {
-                if let Ok(sizes) = rx.try_recv() {
+                if let Ok((sizes, encrypted)) = rx.try_recv() {
                     *page_sizes.borrow_mut() = Some(sizes);
+                    document_encrypted.set(encrypted);
                     refresh_summary();
                 }
             }

@@ -194,7 +194,7 @@ pub(crate) enum JobKind {
     },
     Inspect {
         path: PathBuf,
-        reply: mpsc::Sender<Result<i32, OpenError>>,
+        reply: mpsc::Sender<Result<crate::printing::PdfPrintInfo, OpenError>>,
     },
     PrintSheets(PrintSheetsJob),
     PrintPreview {
@@ -336,7 +336,13 @@ pub(crate) fn cancel_job(job: Job) {
                 let _ = reply.send(Err("Leitura dos tamanhos cancelada.".to_string()));
             }
         }
-        JobKind::Open { reply, .. } | JobKind::Inspect { reply, .. } => {
+        JobKind::Open { reply, .. } => {
+            let _ = reply.send(Err(OpenError::Invalid {
+                message: "O serviço de PDF foi encerrado.".to_string(),
+                detail: None,
+            }));
+        }
+        JobKind::Inspect { reply, .. } => {
             let _ = reply.send(Err(OpenError::Invalid {
                 message: "O serviço de PDF foi encerrado.".to_string(),
                 detail: None,

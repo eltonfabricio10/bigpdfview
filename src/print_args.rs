@@ -95,10 +95,13 @@ pub fn lp_arguments(options: &PrintOptions, path: &Path, job_title: &str) -> Vec
 /// - `print-color-mode=color|monochrome`, inclusive colorido;
 /// - `media=<papel>`;
 /// - escala: ajustar = `fit-to-page=true` + `print-scaling=fit`;
-///   tamanho real = `fit-to-page=false` + `scaling=100` +
-///   `print-scaling=none`; percentual = `fit-to-page=false` +
-///   `scaling=N` (percentual arbitrário não tem equivalente IPP
-///   confiável, por isso sem `print-scaling` nesse caso);
+///   tamanho real e percentual 100 = `fit-to-page=false` +
+///   `scaling=100` + `print-scaling=none`. Percentual diferente de
+///   100 nunca chega aqui com o arquivo original: ele é composto
+///   localmente já no percentual escolhido (o `scaling=N` do envio
+///   direto é opção dos filtros de imagem e o filtro de PDF não o
+///   aplica de forma confiável) e o envio do composto fixa escala
+///   100 sem reescala — nenhum `scaling=N` órfão sai daqui;
 /// - `outputorder=normal|reverse` (normal explícito, para o padrão
 ///   da fila não inverter a pilha em silêncio);
 /// - `orientation-requested` conforme a tabela de
@@ -206,9 +209,16 @@ pub fn lp_arguments_with(
             option(&mut args, "scaling=100".to_string());
             option(&mut args, "print-scaling=none".to_string());
         }
-        PrintScale::Percent(percent) => {
+        PrintScale::Percent(_) => {
+            // Percentual 100 é tamanho real. Percentual diferente
+            // de 100 só chega aqui com o arquivo já composto na
+            // escala escolhida (ver `raster_reasons`): fixar 100
+            // sem reescala é o honesto; `scaling=N` seria ignorado
+            // pelo filtro de PDF e a escala sairia errada em
+            // silêncio.
             option(&mut args, "fit-to-page=false".to_string());
-            option(&mut args, format!("scaling={}", percent.clamp(10, 400)));
+            option(&mut args, "scaling=100".to_string());
+            option(&mut args, "print-scaling=none".to_string());
         }
     }
     option(
@@ -451,13 +461,22 @@ mod tests {
         assert!(actual.contains("scaling=100"), "{actual}");
         assert!(actual.contains("print-scaling=none"), "{actual}");
 
-        let percent = PrintOptions {
-            scale: PrintScale::Percent(80),
-            ..PrintOptions::default()
-        };
-        let args = joined(&percent);
-        assert!(args.contains("fit-to-page=false"), "{args}");
-        assert!(args.contains("scaling=80"), "{args}");
+        // Percentual 100 = tamanho real, com print-scaling junto.
+        // Percentual diferente de 100 é composto localmente já na
+        // escala escolhida; o argv do composto fixa 100 sem
+        // reescala — nunca um `scaling=80` órfão que o filtro de
+        // PDF ignoraria em silêncio.
+        for percent in [100, 80] {
+            let options = PrintOptions {
+                scale: PrintScale::Percent(percent),
+                ..PrintOptions::default()
+            };
+            let args = joined(&options);
+            assert!(args.contains("fit-to-page=false"), "{args}");
+            assert!(args.contains("scaling=100"), "{args}");
+            assert!(args.contains("print-scaling=none"), "{args}");
+            assert!(!args.contains("scaling=80"), "{args}");
+        }
     }
 
     #[test]

@@ -4,10 +4,10 @@
 //! toca o original, erro sempre em português claro.
 
 use crate::app::ViewerController;
-use crate::printing::{PaperSize, PrintErrorKind, PrintOptions, PrintOrientation, PrintScale};
+use crate::printing::{PrintErrorKind, PrintOptions, PrintOrientation, PrintScale};
 use gtk4 as gtk;
 use gtk4::prelude::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
@@ -69,6 +69,54 @@ pub(crate) fn show_extract_dialog(controller: &Rc<ViewerController>) {
     row.append(&label("até"));
     row.append(&to_spin);
     root.append(&row);
+    // Aviso de desproteção, preenchido em segundo plano pela
+    // inspeção: extrair gera arquivo novo, sem a senha do original
+    // — a pessoa tem de saber antes, não depois.
+    let encrypted_note = label("");
+    encrypted_note.set_visible(false);
+    root.append(&encrypted_note);
+    let document_encrypted = Rc::new(Cell::new(false));
+    {
+        let (sender, receiver) = std::sync::mpsc::channel::<bool>();
+        let receiver = Rc::new(RefCell::new(Some(receiver)));
+        let slot = receiver.clone();
+        let note = encrypted_note.clone();
+        let flag = document_encrypted.clone();
+        let dialog_weak = dialog.downgrade();
+        let token = crate::ui_dispatch::register(Rc::new(move || {
+            if dialog_weak.upgrade().is_none() {
+                return false;
+            }
+            let result = slot.borrow().as_ref().map(|rx| rx.try_recv());
+            match result {
+                Some(Ok(encrypted)) => {
+                    flag.set(encrypted);
+                    if encrypted {
+                        note.set_text(
+                            "Atenção: este documento está protegido por senha. \
+                             O PDF extraído NÃO terá essa proteção: quem receber \
+                             o arquivo novo abre sem senha.",
+                        );
+                        note.set_visible(true);
+                    }
+                    false
+                }
+                Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => false,
+                _ => true,
+            }
+        }));
+        let wake = crate::ui_dispatch::wake_fn(token);
+        let path_for_inspect = path.clone();
+        let _ = std::thread::Builder::new()
+            .name("gpdfview-extract-inspect".into())
+            .spawn(move || {
+                let encrypted = crate::printing::inspect_pdf(&path_for_inspect)
+                    .map(|info| info.encrypted)
+                    .unwrap_or(false);
+                let _ = sender.send(encrypted);
+                wake();
+            });
+    }
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
     let cancel = gtk::Button::with_label("Cancelar");
@@ -85,9 +133,16 @@ pub(crate) fn show_extract_dialog(controller: &Rc<ViewerController>) {
     extract.connect_clicked(move |_| {
         let from = from_spin.value_as_int().max(1);
         let to = to_spin.value_as_int().max(from);
+        let encrypted = document_encrypted.get();
         dialog_extract.close();
         if let Some(controller) = weak.upgrade() {
-            choose_extract_destination(&controller, path.clone(), from as u32, to as u32);
+            choose_extract_destination(
+                &controller,
+                path.clone(),
+                from as u32,
+                to as u32,
+                encrypted,
+            );
         }
     });
     dialog.present();
@@ -98,6 +153,7 @@ fn choose_extract_destination(
     source: PathBuf,
     from: u32,
     to: u32,
+    encrypted: bool,
 ) {
     let stem = source
         .file_stem()
@@ -131,7 +187,15 @@ fn choose_extract_destination(
                         // de sobrescrever do caminho de salvar fica
                         // como rede de segurança (corrida entre o
                         // seletor e a gravação).
-                        run_extract(&controller, source.clone(), destination, from, to, true);
+                        run_extract(
+                            &controller,
+                            source.clone(),
+                            destination,
+                            from,
+                            to,
+                            true,
+                            encrypted,
+                        );
                     }
                 }
                 Err(error) if error.matches(gtk::gio::IOErrorEnum::Cancelled) => {}
@@ -144,26 +208,17 @@ fn choose_extract_destination(
     );
 }
 
-/// Opções fiéis ao tamanho da página: papel = tamanho da
-/// primeira página do intervalo, orientação automática, 100%.
-fn extract_options(
-    controller: &ViewerController,
-    from: u32,
-    to: u32,
-    overwrite: bool,
-) -> PrintOptions {
-    let (width, height) = crate::page_paint::unrotated_page_size(controller, from as i32 - 1)
-        .unwrap_or((595.0, 842.0));
+/// Opções fiéis ao tamanho de cada página: modo preservar
+/// tamanhos (cada página na sua folha, inclusive deitada — papel
+/// e orientação não mandam), 100%. Documento com tamanhos mistos
+/// não sai cortado/em branco na folha da primeira página.
+fn extract_options(from: u32, to: u32, overwrite: bool, encrypted: bool) -> PrintOptions {
     PrintOptions {
         page_range: Some((from, to)),
         orientation: PrintOrientation::Auto,
         scale: PrintScale::ActualSize,
-        paper: PaperSize {
-            name: "Página",
-            media: "Custom",
-            width_points: width.min(height),
-            height_points: width.max(height),
-        },
+        preserve_page_sizes: true,
+        document_encrypted: encrypted,
         overwrite_existing: overwrite,
         ..PrintOptions::default()
     }
@@ -176,8 +231,9 @@ fn run_extract(
     from: u32,
     to: u32,
     overwrite: bool,
+    encrypted: bool,
 ) {
-    let options = extract_options(controller, from, to, overwrite);
+    let options = extract_options(from, to, overwrite, encrypted);
     controller.show_status("Extraindo páginas…");
     let (sender, receiver) =
         std::sync::mpsc::channel::<Result<String, crate::printing::PrintFailure>>();
@@ -211,6 +267,7 @@ fn run_extract(
                                 from,
                                 to,
                                 true,
+                                encrypted,
                             );
                         }),
                     );

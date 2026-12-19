@@ -167,6 +167,25 @@ pub struct SheetGeometry {
 
 pub fn sheet_geometry(options: &PrintOptions, page_width: f64, page_height: f64) -> SheetGeometry {
     let options = options.normalized();
+    if options.preserve_page_sizes {
+        // Extrair páginas: a folha é a própria página (já com a
+        // rotação pedida aplicada em `page_width`/`page_height`),
+        // uma página por folha, sem margem — tamanhos mistos saem
+        // cada um no seu tamanho, sem corte nem branco. Papel e
+        // orientação escolhidos não mandam aqui.
+        return SheetGeometry {
+            sheet_width: page_width,
+            sheet_height: page_height,
+            cols: 1,
+            rows: 1,
+            cells: vec![CellRect {
+                x: 0.0,
+                y: 0.0,
+                width: page_width,
+                height: page_height,
+            }],
+        };
+    }
     let (sheet_width, sheet_height) = effective_sheet_size(&options, page_width, page_height);
     let margin = options.margin_mm * 72.0 / 25.4;
     let printable = CellRect {
@@ -603,11 +622,18 @@ pub struct PrintPathDecision {
 
 /// Motivos que exigem renderização local, em português.
 ///
-/// Só três coisas tiram o trabalho do caminho rápido: várias páginas
-/// por folha, escala de cinza e margens. Frente e verso (automático
-/// ou manual), ímpares/pares, intervalo, cópias, intercalar, papel,
-/// orientação, escala, rotação e cor colorida vão direto ao CUPS com
-/// o PDF original. Cinza e N-up nativos do CUPS por capacidade da
+/// O que tira o trabalho do caminho rápido: várias páginas por
+/// folha, escala de cinza, margens, escala personalizada diferente
+/// de 100% (o `scaling=N` do envio direto é opção dos filtros de
+/// imagem e o filtro de PDF do CUPS não o aplica de forma
+/// confiável: a prévia prometia 80% e o papel tendia a sair a
+/// 100%, em silêncio), documento protegido por senha (o filtro do
+/// CUPS não tem a senha: o arquivo cifrado falharia na fila depois
+/// do "enviado") e preservar o tamanho de cada página (extrair).
+/// Frente e verso (automático ou manual), ímpares/pares, intervalo,
+/// cópias, intercalar, papel, orientação, ajustar/tamanho real/
+/// percentual 100, rotação e cor colorida vão direto ao CUPS com o
+/// PDF original. Cinza e N-up nativos do CUPS por capacidade da
 /// fila são uma fase futura; hoje a composição local é o que garante
 /// que a prévia é o que sai, em qualquer fila.
 pub fn raster_reasons(options: &PrintOptions) -> Vec<&'static str> {
@@ -621,6 +647,15 @@ pub fn raster_reasons(options: &PrintOptions) -> Vec<&'static str> {
     }
     if options.margin_mm > 0.0 {
         reasons.push("margens");
+    }
+    if matches!(options.scale, PrintScale::Percent(percent) if percent != 100) {
+        reasons.push("escala personalizada");
+    }
+    if options.document_encrypted {
+        reasons.push("documento protegido por senha");
+    }
+    if options.preserve_page_sizes {
+        reasons.push("preservar o tamanho de cada página");
     }
     reasons
 }
@@ -662,6 +697,13 @@ pub fn print_path_for_file(
     }
     if options.print_to_file.is_some() {
         if crate::printing::print_to_file_is_plain_copy(&options, page_sizes) {
+            if options.document_encrypted {
+                notes.push(
+                    "A cópia mantém a senha/proteção do original: o arquivo \
+                     salvo continua protegido."
+                        .to_string(),
+                );
+            }
             return PrintPathDecision {
                 kind: PrintPathKind::PlainCopyToFile,
                 reason_pt: "salvar como PDF copiando o original: nenhuma opção \
@@ -669,6 +711,13 @@ pub fn print_path_for_file(
                     .to_string(),
                 notes_pt: notes,
             };
+        }
+        if options.document_encrypted {
+            notes.push(
+                "Atenção: o arquivo gerado NÃO terá a senha/proteção do \
+                 original. Quem receber o arquivo novo abre sem senha."
+                    .to_string(),
+            );
         }
         let mut file_reasons = reasons.clone();
         if file_reasons.is_empty() {
@@ -685,6 +734,23 @@ pub fn print_path_for_file(
             ),
             notes_pt: notes,
         };
+    }
+    if options.document_encrypted {
+        notes.push(
+            "O documento está protegido por senha: as páginas são compostas \
+             aqui, já abertas, e só o resultado vai para a impressora — o \
+             arquivo cifrado original nunca é enviado. Em documento grande, \
+             preparar pode demorar um pouco mais."
+                .to_string(),
+        );
+    }
+    if matches!(options.scale, PrintScale::Percent(percent) if percent != 100) {
+        notes.push(
+            "A escala personalizada é aplicada aqui, na composição, para sair \
+             exatamente no percentual escolhido; em documento grande, \
+             preparar pode demorar um pouco mais."
+                .to_string(),
+        );
     }
     if reasons.is_empty() {
         PrintPathDecision {
@@ -1014,7 +1080,8 @@ mod tests {
     #[test]
     fn path_decision_fast_for_common_options_raster_only_when_required() {
         // Duplex, ímpares, intervalo, cópias, intercalar, papel,
-        // orientação, escala, rotação e cor: tudo direto ao CUPS.
+        // orientação, percentual 100, rotação e cor: tudo direto
+        // ao CUPS.
         let fast = PrintOptions {
             page_range: Some((2, 9)),
             page_set: PageSet::Odd,
@@ -1022,7 +1089,7 @@ mod tests {
             collate: false,
             duplex: Duplex::LongEdge,
             orientation: PrintOrientation::Landscape,
-            scale: PrintScale::Percent(80),
+            scale: PrintScale::Percent(100),
             paper: PAPER_A5,
             rotation: 90,
             color: PrintColor::Color,
@@ -1053,6 +1120,20 @@ mod tests {
                 },
                 "margens",
             ),
+            (
+                PrintOptions {
+                    scale: PrintScale::Percent(80),
+                    ..options()
+                },
+                "escala personalizada",
+            ),
+            (
+                PrintOptions {
+                    document_encrypted: true,
+                    ..options()
+                },
+                "documento protegido por senha",
+            ),
         ] {
             let decision = print_path(&opts);
             assert_eq!(decision.kind, PrintPathKind::RenderedThenCups);
@@ -1064,5 +1145,100 @@ mod tests {
             assert!(needs_raster(&opts));
         }
         let _ = PAPER_A4;
+    }
+    #[test]
+    fn percent_and_encrypted_decisions_say_cost_and_unprotecting() {
+        // Percentual != 100 compõe local com motivo visível;
+        // percentual 100 continua direto.
+        let percent = PrintOptions {
+            scale: PrintScale::Percent(80),
+            ..options()
+        };
+        let decision = print_path(&percent);
+        assert_eq!(decision.kind, PrintPathKind::RenderedThenCups);
+        assert!(
+            decision.reason_pt.contains("escala personalizada"),
+            "{}",
+            decision.reason_pt
+        );
+        assert!(decision
+            .notes_pt
+            .iter()
+            .any(|note| note.contains("percentual escolhido")));
+        assert_eq!(
+            print_path(&PrintOptions {
+                scale: PrintScale::Percent(100),
+                ..options()
+            })
+            .kind,
+            PrintPathKind::DirectToCups
+        );
+
+        // Cifrado imprimindo: composto já aberto, original nunca direto.
+        let encrypted = PrintOptions {
+            document_encrypted: true,
+            ..options()
+        };
+        let decision = print_path(&encrypted);
+        assert_eq!(decision.kind, PrintPathKind::RenderedThenCups);
+        assert!(decision
+            .notes_pt
+            .iter()
+            .any(|note| note.contains("nunca é enviado")));
+
+        // Salvar gerando arquivo novo desprotege e avisa; cópia pura
+        // preserva e diz que preserva (não diz que desprotegeu).
+        let mut save_rendered = encrypted.clone();
+        save_rendered.print_to_file = Some(std::path::PathBuf::from("/tmp/saida.pdf"));
+        save_rendered.page_range = Some((1, 1));
+        let decision = print_path_for_file(&save_rendered, Some(&[(595.0, 842.0)]));
+        assert_eq!(decision.kind, PrintPathKind::RenderedToFile);
+        assert!(decision
+            .notes_pt
+            .iter()
+            .any(|note| note.contains("NÃO terá a senha")));
+
+        let mut save_copy = encrypted;
+        save_copy.print_to_file = Some(std::path::PathBuf::from("/tmp/saida.pdf"));
+        let decision = print_path_for_file(&save_copy, Some(&[(595.0, 842.0)]));
+        assert_eq!(decision.kind, PrintPathKind::PlainCopyToFile);
+        assert!(decision
+            .notes_pt
+            .iter()
+            .any(|note| note.contains("mantém a senha")));
+        assert!(!decision
+            .notes_pt
+            .iter()
+            .any(|note| note.contains("NÃO terá")));
+    }
+
+    #[test]
+    fn preserve_page_sizes_geometry_is_the_page_itself() {
+        // Extrair misto: folha = página (A3, depois A4 deitado),
+        // papel/orientação escolhidos não mandam, célula cheia.
+        let opts = PrintOptions {
+            preserve_page_sizes: true,
+            paper: PAPER_A5,
+            orientation: PrintOrientation::Portrait,
+            ..options()
+        };
+        for (width, height) in [(420.0, 595.0), (842.0, 1191.0), (842.0, 595.0)] {
+            let geometry = sheet_geometry(&opts, width, height);
+            assert_eq!(
+                (geometry.sheet_width, geometry.sheet_height),
+                (width, height)
+            );
+            assert_eq!(geometry.cells.len(), 1);
+            assert_eq!(
+                (
+                    geometry.cells[0].x,
+                    geometry.cells[0].y,
+                    geometry.cells[0].width,
+                    geometry.cells[0].height
+                ),
+                (0.0, 0.0, width, height)
+            );
+        }
+        assert!(needs_raster(&opts));
     }
 }

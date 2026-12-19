@@ -142,9 +142,13 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             None
         }
         JobKind::Inspect { path, reply } => {
-            let result = store
-                .get_or_open(shared, &path)
-                .map(|entry| entry.page_count);
+            let result =
+                store
+                    .get_or_open(shared, &path)
+                    .map(|entry| crate::printing::PdfPrintInfo {
+                        page_count: entry.page_count,
+                        encrypted: entry.encrypted,
+                    });
             let _ = reply.send(result);
             None
         }

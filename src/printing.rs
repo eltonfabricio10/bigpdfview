@@ -4,8 +4,10 @@
 //! Caminho rápido: quando as opções permitem, o PDF original é enviado
 //! direto ao CUPS sem renderizar nenhuma página — é assim que um documento
 //! grande vai rápido para a impressora. Só renderizamos quando o modo exige
-//! (páginas por folha, escala de cinza ou margens) ou para imprimir em
-//! arquivo com alterações.
+//! (páginas por folha, escala de cinza, margens, escala personalizada
+//! diferente de 100% — que o filtro do CUPS não aplica de forma confiável —
+//! ou documento protegido por senha, que o filtro não consegue abrir) ou
+//! para imprimir em arquivo com alterações.
 //!
 //! A lógica pura mora em módulos pequenos: `print_plan` (geometria da
 //! folha, resumo de folhas, plano do frente e verso manual, decisão de
@@ -200,6 +202,25 @@ pub struct PrintOptions {
     /// silêncio. Só a interface marca `true`, depois da confirmação
     /// da pessoa.
     pub overwrite_existing: bool,
+    /// Cada página sai na sua própria folha, no tamanho fiel dela
+    /// (inclusive página deitada), ignorando papel/orientação
+    /// escolhidos. Modo explícito só do "extrair páginas": documento
+    /// com tamanhos mistos não pode sair cortado/em branco numa
+    /// folha do tamanho da primeira página. Exige 1 página por
+    /// folha e sem margem (a validação recusa o resto, sem ajustar
+    /// em silêncio). Salvar como PDF com papel escolhido não usa
+    /// isto: lá a prévia mostra a folha escolhida.
+    pub preserve_page_sizes: bool,
+    /// O documento está protegido por senha/criptografia (aberto
+    /// com senha, ou com restrições que só documento cifrado tem).
+    /// Não é escolha da pessoa: é informação da inspeção do serviço
+    /// Poppler, que atravessa até a decisão de caminho e a
+    /// execução. Documento cifrado nunca vai direto ao CUPS (o
+    /// filtro não tem a senha e o trabalho falharia na fila depois
+    /// de o programa dizer "enviado"): compõe local já aberto. A
+    /// execução confere de novo na inspeção, então um `false`
+    /// velho aqui nunca manda o arquivo cifrado direto.
+    pub document_encrypted: bool,
 }
 
 impl PrintOptions {
@@ -257,6 +278,8 @@ impl Default for PrintOptions {
             rotation: 0,
             manual_duplex_pass: None,
             overwrite_existing: false,
+            preserve_page_sizes: false,
+            document_encrypted: false,
         }
     }
 }
@@ -815,6 +838,7 @@ pub fn print_to_file_is_plain_copy(
         || options.rotation != 0
         || options.margin_mm != 0.0
         || !scale_keeps_size
+        || options.preserve_page_sizes
         || options.manual_duplex_pass.is_some()
     {
         return false;
@@ -888,27 +912,44 @@ pub fn validate_print_options(options: &PrintOptions, page_count: i32) -> Result
             options.rotation
         ));
     }
+    if options.preserve_page_sizes && (options.pages_per_sheet != 1 || options.margin_mm != 0.0) {
+        return Err(
+            "Preservar o tamanho de cada página (extrair páginas) não combina              com várias páginas por folha nem com margem: cada página sai na              sua própria folha, no tamanho dela."
+                .to_string(),
+        );
+    }
     Ok(())
 }
 
 /// Informações mínimas do PDF para imprimir, lidas sem renderizar nada.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PdfPrintInfo {
     pub page_count: i32,
+    /// O documento está protegido por senha/criptografia: foi aberto
+    /// com senha informada, ou tem restrições de permissão que só
+    /// documento cifrado tem (abre sem senha, mas é cifrado).
+    /// Limitação honesta: PDF cifrado que abre sem senha e sem
+    /// nenhuma restrição não é detectável pela interface do
+    /// Poppler; esse caso raro ainda iria direto ao CUPS.
+    pub encrypted: bool,
 }
 
 /// Abre o PDF só para validar e contar as páginas (sem renderizar).
 ///
-/// Distingue PDF com senha de PDF corrompido: senha dá erro claro dizendo
-/// que a impressão de PDFs com senha ainda não é suportada.
+/// PDF com senha já aberto com a senha inspeciona normalmente e
+/// volta com `encrypted = true` (quem imprime compõe local, nunca
+/// manda o arquivo cifrado ao CUPS). PDF com senha ainda não
+/// aberto dá erro claro pedindo para abrir e informar a senha
+/// antes — nunca um envio que falha calado na fila.
 pub fn inspect_pdf(path: &Path) -> Result<PdfPrintInfo, String> {
     crate::engine::validate_pdf_path(path)?;
-    let page_count = crate::poppler_service::PopplerService::global()
+    let info = crate::poppler_service::PopplerService::global()
         .inspect_blocking(path)
         .map_err(|error| print_open_error(&error))?;
-    if page_count <= 0 {
+    if info.page_count <= 0 {
         return Err("O PDF não contém páginas imprimíveis.".to_string());
     }
-    Ok(PdfPrintInfo { page_count })
+    Ok(info)
 }
 
 /// Tamanhos (largura, altura em pt) de todas as páginas, sem
@@ -920,8 +961,8 @@ pub fn inspect_pdf_page_sizes(path: &Path) -> Result<Vec<(f64, f64)>, String> {
         .page_sizes_blocking(path)
         .map_err(|message| {
             if message.contains("protegido por senha") {
-                "O PDF está protegido por senha. A impressão de PDFs com senha \
-                 ainda não é suportada."
+                "O PDF está protegido por senha e ainda não foi aberto com ela. \
+                 Abra o documento, informe a senha e tente de novo."
                     .to_string()
             } else {
                 message
@@ -934,14 +975,20 @@ pub fn inspect_pdf_page_sizes(path: &Path) -> Result<Vec<(f64, f64)>, String> {
 }
 
 /// Erro de abertura traduzido para a impressão, em português: senha
-/// diz que imprimir PDF com senha ainda não é suportado; corrompido
-/// mostra o detalhe do sistema curto e rotulado.
+/// ainda não informada (ou errada) pede para abrir o documento com
+/// a senha antes de imprimir; corrompido mostra o detalhe do
+/// sistema curto e rotulado.
 pub(crate) fn print_open_error(error: &crate::engine::OpenError) -> String {
     use crate::engine::OpenError;
     match error {
-        OpenError::NeedsPassword | OpenError::WrongPassword => {
-            "O PDF está protegido por senha. A impressão de PDFs com senha \
-             ainda não é suportada."
+        OpenError::NeedsPassword => {
+            "O PDF está protegido por senha e ainda não foi aberto com ela. \
+             Abra o documento, informe a senha e tente imprimir de novo."
+                .to_string()
+        }
+        OpenError::WrongPassword => {
+            "A senha guardada não abre este PDF. Abra o documento, informe a \
+             senha certa e tente imprimir de novo."
                 .to_string()
         }
         OpenError::Invalid {
@@ -1791,7 +1838,7 @@ fn print_pdf_inner(
     lp_timeout: Duration,
     job_sink: &Arc<Mutex<Option<String>>>,
 ) -> PrintResult {
-    let options = options.normalized();
+    let mut options = options.normalized();
     if cancel.load(Ordering::Relaxed) {
         return Err(PrintFailure::new(
             PrintErrorKind::Cancelled,
@@ -1799,7 +1846,11 @@ fn print_pdf_inner(
         ));
     }
     // Validação antes de qualquer renderização: arquivo, senha e faixa.
+    // A inspeção manda no "está cifrado": mesmo se a interface ainda
+    // não sabia (inspeção dela em segundo plano), documento protegido
+    // nunca vai direto ao CUPS.
     let info = inspect_pdf(path).map_err(PrintFailure::from)?;
+    options.document_encrypted = options.document_encrypted || info.encrypted;
     validate_print_options(&options, info.page_count)
         .map_err(|message| PrintFailure::new(PrintErrorKind::InvalidOptions, message))?;
 
@@ -1856,6 +1907,8 @@ fn print_pdf_inner(
         fallback_options.margin_mm = 0.0;
         fallback_options.rotation = 0;
         fallback_options.manual_duplex_pass = None;
+        fallback_options.preserve_page_sizes = false;
+        fallback_options.document_encrypted = false;
         fallback_options.orientation = match rendered_info.uniform_landscape {
             Some(true) => PrintOrientation::Landscape,
             Some(false) => PrintOrientation::Portrait,
@@ -1974,6 +2027,8 @@ fn print_manual_pass(
         fallback_options.rotation = 0;
         fallback_options.duplex = Duplex::OneSided;
         fallback_options.manual_duplex_pass = None;
+        fallback_options.preserve_page_sizes = false;
+        fallback_options.document_encrypted = false;
         fallback_options.orientation = match rendered_info.uniform_landscape {
             Some(true) => PrintOrientation::Landscape,
             Some(false) => PrintOrientation::Portrait,
@@ -2582,10 +2637,10 @@ mod tests {
         expand_print_pages, is_same_file, list_printers, lp_arguments, merge_printer_names,
         needs_raster, orientation_requested_value, parse_lpoptions_values, parse_lpstat_names,
         parse_lpstat_printers, print_to_file, print_to_file_is_plain_copy, render_for_printing,
-        render_print_preview, run_command_with_timeout, sheet_grid, Duplex, PageSet, PaperSize,
-        PrintBackend, PrintColor, PrintOptions, PrintOrientation, PrintScale, PrintService,
-        PrinterDiscoveryCache, PrinterInfo, TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT,
-        MAX_QUEUED_PRINT_JOBS, PRINTER_CACHE_TTL,
+        render_print_preview, run_command_with_timeout, sheet_grid, Duplex, ManualPassKind,
+        PageSet, PaperSize, PrintBackend, PrintColor, PrintOptions, PrintOrientation,
+        PrintPathKind, PrintScale, PrintService, PrinterDiscoveryCache, PrinterInfo, TemporaryPdf,
+        DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS, PRINTER_CACHE_TTL,
     };
     use cairo::{Context, PdfSurface};
     use std::path::{Path, PathBuf};
@@ -2945,7 +3000,11 @@ mod tests {
         assert!(joined.contains("sides=two-sided-long-edge"), "{joined}");
         assert!(joined.contains("orientation-requested=4"), "{joined}");
         assert!(joined.contains("media=A4"), "{joined}");
-        assert!(joined.contains("scaling=80"), "{joined}");
+        // Percentual != 100 é composto localmente; o argv fixa
+        // 100 sem reescala, nunca um scaling=80 órfão.
+        assert!(joined.contains("scaling=100"), "{joined}");
+        assert!(joined.contains("print-scaling=none"), "{joined}");
+        assert!(!joined.contains("scaling=80"), "{joined}");
         assert!(joined.ends_with("/tmp/doc.pdf"), "{joined}");
     }
 
@@ -3003,7 +3062,7 @@ mod tests {
     }
 
     #[test]
-    fn raster_is_needed_only_for_n_up_grayscale_or_margins() {
+    fn raster_is_needed_only_when_the_fast_path_cannot_honour_it() {
         assert!(!needs_raster(&PrintOptions::default()));
         assert!(needs_raster(&PrintOptions {
             pages_per_sheet: 2,
@@ -3017,7 +3076,18 @@ mod tests {
             margin_mm: 10.0,
             ..PrintOptions::default()
         }));
-        // Intervalo, cópias, frente e verso, orientação e escala vão direto.
+        // Percentual != 100 e documento cifrado compõem local: o
+        // filtro do CUPS não aplica um nem abre o outro.
+        assert!(needs_raster(&PrintOptions {
+            scale: PrintScale::Percent(80),
+            ..PrintOptions::default()
+        }));
+        assert!(needs_raster(&PrintOptions {
+            document_encrypted: true,
+            ..PrintOptions::default()
+        }));
+        // Intervalo, cópias, frente e verso, orientação, rotação e
+        // percentual 100 vão direto.
         assert!(!needs_raster(&PrintOptions {
             page_range: Some((2, 5)),
             page_set: PageSet::Odd,
@@ -3025,7 +3095,7 @@ mod tests {
             duplex: Duplex::LongEdge,
             orientation: PrintOrientation::Landscape,
             rotation: 90,
-            scale: PrintScale::Percent(80),
+            scale: PrintScale::Percent(100),
             ..PrintOptions::default()
         }));
     }
@@ -4290,5 +4360,602 @@ mod tests {
             fast_elapsed < Duration::from_secs(10),
             "fast path took too long: {fast_elapsed:?}"
         );
+    }
+    // ---- Lote 1: silenciosos da impressão (regressões) ----
+
+    /// Corpo de `lp` falso que guarda os bytes de cada arquivo
+    /// recebido (`captured-N.pdf`), para provar o que foi enviado.
+    fn capturing_lp_body(directory: &Path) -> String {
+        format!(
+            "for last; do :; done\n\
+             n=$(cat '{0}/count' 2>/dev/null || echo 0); n=$((n+1)); \
+             echo $n > '{0}/count'; cp \"$last\" \"{0}/captured-$n.pdf\"\n\
+             echo 'request id is Mock-1 (1 file(s))'",
+            directory.display()
+        )
+    }
+
+    fn capturing_service(directory: &Path) -> PrintService {
+        let (backend, _lp) = mock_backend(directory, "lp", &capturing_lp_body(directory));
+        let service = PrintService::with_backend_and_timeouts(
+            backend,
+            Duration::from_secs(10),
+            DEFAULT_JOB_TIMEOUT,
+        )
+        .expect("start capturing print service");
+        service.register_owner(1, None);
+        service
+    }
+
+    fn submit_and_wait(
+        service: &PrintService,
+        path: PathBuf,
+        options: PrintOptions,
+    ) -> Result<super::PrintOutcome, super::PrintFailure> {
+        service
+            .submit_for_owner(1, path, options)
+            .expect("submit print job");
+        wait_for_outcome(service, Duration::from_secs(30))
+    }
+
+    fn captured_text(path: &Path, page_index: i32) -> String {
+        let receiver = crate::poppler_service::PopplerService::global().selected_text(
+            path.to_path_buf(),
+            page_index,
+            (0.0, 0.0),
+            (2000.0, 2000.0),
+            Arc::new(|| {}),
+        );
+        match receiver
+            .recv_timeout(Duration::from_secs(15))
+            .expect("selected text reply")
+            .expect("selected text")
+        {
+            crate::page_ops::SelectedText::Text { text, .. } => text,
+            other => panic!("expected text on page {page_index}, got {other:?}"),
+        }
+    }
+
+    fn decode_base64_fixture(name: &str) -> Vec<u8> {
+        fn value(byte: u8) -> Option<u8> {
+            match byte {
+                b'A'..=b'Z' => Some(byte - b'A'),
+                b'a'..=b'z' => Some(byte - b'a' + 26),
+                b'0'..=b'9' => Some(byte - b'0' + 52),
+                b'+' => Some(62),
+                b'/' => Some(63),
+                _ => None,
+            }
+        }
+        let encoded =
+            std::fs::read_to_string(format!("tests/fixtures/{name}")).expect("read b64 fixture");
+        let mut out = Vec::new();
+        let (mut acc, mut nbits) = (0u32, 0u32);
+        for &byte in encoded.as_bytes() {
+            if byte == b'=' {
+                break;
+            }
+            let Some(v) = value(byte) else { continue };
+            acc = (acc << 6) | u32::from(v);
+            nbits += 6;
+            if nbits >= 8 {
+                nbits -= 8;
+                out.push((acc >> nbits) as u8);
+            }
+        }
+        out
+    }
+
+    /// PDF numerado gerado no teste: `pages` folhas A4 com
+    /// "Pagina N" bem visível.
+    fn write_numbered_pdf(path: &Path, pages: u32) {
+        let surface = PdfSurface::new(595.0, 842.0, path).expect("create numbered PDF");
+        for page in 1..=pages {
+            if page > 1 {
+                surface.set_size(595.0, 842.0).expect("page size");
+            }
+            let context = Context::new(&surface).expect("numbered context");
+            context.set_font_size(48.0);
+            context.move_to(72.0, 144.0);
+            context
+                .show_text(&format!("Pagina {page}"))
+                .expect("draw page number");
+            context.show_page().expect("finish page");
+        }
+        surface.finish();
+    }
+
+    fn ink_width(image: &super::PreviewImage) -> i32 {
+        let (mut min_x, mut max_x) = (image.width, -1);
+        for y in 0..image.height {
+            for x in 0..image.width {
+                let offset = y as usize * image.stride + x as usize * 4;
+                if image.pixels[offset..offset + 3] != [255, 255, 255] {
+                    min_x = min_x.min(x);
+                    max_x = max_x.max(x);
+                }
+            }
+        }
+        (max_x - min_x + 1).max(0)
+    }
+
+    #[test]
+    fn percent_80_is_composed_locally_and_sent_at_fixed_100() {
+        let directory = temp_work_dir("percent80");
+        let source = directory.join("doc.pdf");
+        write_numbered_pdf(&source, 2);
+        let original = std::fs::read(&source).unwrap();
+        let service = capturing_service(&directory);
+        let outcome = submit_and_wait(
+            &service,
+            source.clone(),
+            PrintOptions {
+                scale: PrintScale::Percent(80),
+                printer: Some("Escritorio".to_string()),
+                copies: 2,
+                collate: false,
+                duplex: Duplex::LongEdge,
+                ..PrintOptions::default()
+            },
+        )
+        .expect("percent print outcome");
+        assert_eq!(outcome.path, PrintPathKind::RenderedThenCups);
+        let log = std::fs::read_to_string(directory.join("lp.log")).unwrap();
+        assert!(log.contains("scaling=100"), "{log}");
+        assert!(log.contains("print-scaling=none"), "{log}");
+        assert!(!log.contains("scaling=80"), "{log}");
+        // Papel/orientação/cópias/duplex escolhidos sobrevivem à
+        // composição: quem muda é só a escala, aplicada aqui.
+        assert!(log.contains("-n"), "{log}");
+        assert!(log.contains("Collate=False"), "{log}");
+        assert!(log.contains("sides=two-sided-long-edge"), "{log}");
+        assert!(log.contains("media=A4"), "{log}");
+        // O arquivo enviado não é o original: já vem composto a 80%.
+        let captured = directory.join("captured-1.pdf");
+        assert_ne!(std::fs::read(&captured).unwrap(), original);
+        assert!(captured_text(&captured, 0).contains("Pagina 1"));
+        // A prévia a 80% mostra o conteúdo menor que a 100%: é a
+        // mesma geometria da composição enviada.
+        let at_80 = render_print_preview(
+            &source,
+            &PrintOptions {
+                scale: PrintScale::Percent(80),
+                ..PrintOptions::default()
+            },
+            800,
+        )
+        .expect("preview 80");
+        let at_100 = render_print_preview(
+            &source,
+            &PrintOptions {
+                scale: PrintScale::Percent(100),
+                ..PrintOptions::default()
+            },
+            800,
+        )
+        .expect("preview 100");
+        assert!(
+            ink_width(&at_80) < ink_width(&at_100) * 9 / 10,
+            "80% deveria encolher: {} vs {}",
+            ink_width(&at_80),
+            ink_width(&at_100)
+        );
+        service.shutdown();
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn percent_100_and_manual_fast_path_send_original_bytes() {
+        let directory = temp_work_dir("fast-bytes");
+        let fixture = PathBuf::from("tests/fixtures/small.pdf");
+        let original = std::fs::read(&fixture).unwrap();
+        let service = capturing_service(&directory);
+        // Percentual 100: caminho rápido, bytes do original.
+        let outcome = submit_and_wait(
+            &service,
+            fixture.clone(),
+            PrintOptions {
+                scale: PrintScale::Percent(100),
+                ..PrintOptions::default()
+            },
+        )
+        .expect("percent 100 outcome");
+        assert_eq!(outcome.path, PrintPathKind::DirectToCups);
+        assert_eq!(
+            std::fs::read(directory.join("captured-1.pdf")).unwrap(),
+            original
+        );
+        // Manual ímpares/pares rápido, sem regressão: page-set
+        // odd/even, verso reverso, bytes do original nas duas.
+        for pass in [ManualPassKind::Front, ManualPassKind::Back] {
+            let outcome = submit_and_wait(
+                &service,
+                fixture.clone(),
+                PrintOptions {
+                    manual_duplex_pass: Some(pass),
+                    ..PrintOptions::default()
+                },
+            )
+            .expect("manual fast outcome");
+            assert_eq!(outcome.path, PrintPathKind::DirectToCups);
+        }
+        assert_eq!(
+            std::fs::read(directory.join("captured-2.pdf")).unwrap(),
+            original
+        );
+        assert_eq!(
+            std::fs::read(directory.join("captured-3.pdf")).unwrap(),
+            original
+        );
+        let log = std::fs::read_to_string(directory.join("lp.log")).unwrap();
+        assert!(log.contains("page-set=odd"), "{log}");
+        assert!(log.contains("page-set=even"), "{log}");
+        assert!(log.contains("outputorder=reverse"), "{log}");
+        assert!(log.contains("sides=one-sided"), "{log}");
+        service.shutdown();
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn manual_percent_composes_front_and_back_in_order() {
+        let directory = temp_work_dir("manual-percent");
+        let source = directory.join("doc.pdf");
+        write_numbered_pdf(&source, 5);
+        let original = std::fs::read(&source).unwrap();
+        let service = capturing_service(&directory);
+        for pass in [ManualPassKind::Front, ManualPassKind::Back] {
+            let outcome = submit_and_wait(
+                &service,
+                source.clone(),
+                PrintOptions {
+                    scale: PrintScale::Percent(80),
+                    manual_duplex_pass: Some(pass),
+                    ..PrintOptions::default()
+                },
+            )
+            .expect("manual percent outcome");
+            assert_eq!(outcome.path, PrintPathKind::RenderedThenCups);
+        }
+        // Frente composta: páginas 1, 3, 5. Verso composto já na
+        // ordem da pilha virada: 4, 2. Nada é o original.
+        let front = directory.join("captured-1.pdf");
+        let back = directory.join("captured-2.pdf");
+        assert_ne!(std::fs::read(&front).unwrap(), original);
+        assert_ne!(std::fs::read(&back).unwrap(), original);
+        for (page, expected) in [(0, "Pagina 1"), (1, "Pagina 3"), (2, "Pagina 5")] {
+            assert!(captured_text(&front, page).contains(expected));
+        }
+        for (page, expected) in [(0, "Pagina 4"), (1, "Pagina 2")] {
+            assert!(captured_text(&back, page).contains(expected));
+        }
+        let log = std::fs::read_to_string(directory.join("lp.log")).unwrap();
+        assert!(!log.contains("scaling=80"), "{log}");
+        assert!(log.contains("scaling=100"), "{log}");
+        service.shutdown();
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn encrypted_opened_with_password_is_composed_never_sent_ciphered() {
+        let directory = temp_work_dir("encrypted-print");
+        let source = directory.join("protegido.pdf");
+        std::fs::write(&source, decode_base64_fixture("encrypted.pdf.b64")).unwrap();
+        let original = std::fs::read(&source).unwrap();
+        // Abre com a senha (fica só na memória do serviço).
+        crate::poppler_service::PopplerService::global()
+            .open_and_validate(&source, Some("senha123"))
+            .expect("open with password");
+        let info = super::inspect_pdf(&source).expect("inspect encrypted");
+        assert!(info.encrypted, "aberto com senha tem de constar cifrado");
+
+        let service = capturing_service(&directory);
+        // Mesmo sem a interface avisar (document_encrypted=false),
+        // a execução inspeciona e compõe: nunca o cifrado ao CUPS.
+        let outcome = submit_and_wait(&service, source.clone(), PrintOptions::default())
+            .expect("encrypted print outcome");
+        assert_eq!(outcome.path, PrintPathKind::RenderedThenCups);
+        let captured = directory.join("captured-1.pdf");
+        assert_ne!(std::fs::read(&captured).unwrap(), original);
+        // O composto abre sem senha e tem o conteúdo de verdade.
+        assert!(!super::inspect_pdf(&captured).unwrap().encrypted);
+        assert!(captured_text(&captured, 0).contains("segredo"));
+        // Senha nunca no argv.
+        let log = std::fs::read_to_string(directory.join("lp.log")).unwrap();
+        assert!(!log.contains("senha123"), "{log}");
+
+        // Manual também compõe (uma página: passada da frente).
+        let outcome = submit_and_wait(
+            &service,
+            source.clone(),
+            PrintOptions {
+                manual_duplex_pass: Some(ManualPassKind::Front),
+                ..PrintOptions::default()
+            },
+        )
+        .expect("encrypted manual outcome");
+        assert_eq!(outcome.path, PrintPathKind::RenderedThenCups);
+        assert_ne!(
+            std::fs::read(directory.join("captured-2.pdf")).unwrap(),
+            original
+        );
+        service.shutdown();
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn encrypted_without_opening_fails_clearly_before_any_lp() {
+        let directory = temp_work_dir("encrypted-closed");
+        let source = directory.join("fechado.pdf");
+        std::fs::write(&source, decode_base64_fixture("encrypted.pdf.b64")).unwrap();
+        let service = capturing_service(&directory);
+        let failure = submit_and_wait(&service, source, PrintOptions::default())
+            .expect_err("encrypted not opened must fail");
+        assert!(
+            failure.message.contains("informe a senha"),
+            "{}",
+            failure.message
+        );
+        assert!(
+            !directory.join("captured-1.pdf").exists(),
+            "nada pode ir ao lp"
+        );
+        service.shutdown();
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn encrypted_that_opens_without_password_is_detected_by_restrictions() {
+        // Abre sem senha, mas é cifrado com restrições (copiar não):
+        // a inspeção detecta e a impressão compõe, sem falso
+        // positivo para documento comum.
+        let directory = temp_work_dir("encrypted-restricted");
+        let source = directory.join("restrito.pdf");
+        std::fs::write(&source, decode_base64_fixture("copia-proibida.pdf.b64")).unwrap();
+        let original = std::fs::read(&source).unwrap();
+        assert!(super::inspect_pdf(&source).unwrap().encrypted);
+        assert!(
+            !super::inspect_pdf(Path::new("tests/fixtures/small.pdf"))
+                .unwrap()
+                .encrypted
+        );
+        let service = capturing_service(&directory);
+        let outcome = submit_and_wait(&service, source, PrintOptions::default())
+            .expect("restricted print outcome");
+        assert_eq!(outcome.path, PrintPathKind::RenderedThenCups);
+        assert_ne!(
+            std::fs::read(directory.join("captured-1.pdf")).unwrap(),
+            original
+        );
+        service.shutdown();
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn saving_encrypted_plain_copy_keeps_password_rendered_warns_it_drops() {
+        let directory = temp_work_dir("encrypted-save");
+        let source = directory.join("protegido.pdf");
+        std::fs::write(&source, decode_base64_fixture("encrypted.pdf.b64")).unwrap();
+        let original = std::fs::read(&source).unwrap();
+        crate::poppler_service::PopplerService::global()
+            .open_and_validate(&source, Some("senha123"))
+            .expect("open with password");
+        let cancel = AtomicBool::new(false);
+
+        // Cópia pura (papel Carta = tamanho do documento): mantém
+        // a proteção, byte a byte, e diz que manteve.
+        let copy_destination = directory.join("copia.pdf");
+        let outcome = print_to_file(
+            &source,
+            &copy_destination,
+            &PrintOptions {
+                paper: super::PAPER_LETTER,
+                ..PrintOptions::default()
+            },
+            &cancel,
+            render_deadline(),
+        )
+        .expect("plain copy save");
+        assert_eq!(outcome.path, PrintPathKind::PlainCopyToFile);
+        assert!(
+            outcome.message.contains("foi mantida"),
+            "{}",
+            outcome.message
+        );
+        assert_eq!(std::fs::read(&copy_destination).unwrap(), original);
+
+        // Gerando arquivo novo (extrair): desprotege e avisa.
+        let rendered_destination = directory.join("extraido.pdf");
+        let outcome = print_to_file(
+            &source,
+            &rendered_destination,
+            &PrintOptions {
+                page_range: Some((1, 1)),
+                orientation: PrintOrientation::Auto,
+                preserve_page_sizes: true,
+                ..PrintOptions::default()
+            },
+            &cancel,
+            render_deadline(),
+        )
+        .expect("rendered save");
+        assert_eq!(outcome.path, PrintPathKind::RenderedToFile);
+        assert!(
+            outcome.message.contains("não tem a senha"),
+            "{}",
+            outcome.message
+        );
+        assert!(!super::inspect_pdf(&rendered_destination).unwrap().encrypted);
+        assert!(captured_text(&rendered_destination, 0).contains("segredo"));
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn extract_mixed_sizes_keeps_each_sheet_and_content() {
+        let directory = temp_work_dir("extract-mixed");
+        let source = directory.join("misto.pdf");
+        // A5 + A3 + A4 deitado, texto no começo e no fim de cada
+        // página: na folha errada, o fim some (era o defeito).
+        let pages = [
+            (420.0, 595.0, "Inicio A5", "Fim A5"),
+            (842.0, 1191.0, "Inicio A3", "Fim A3"),
+            (842.0, 595.0, "Inicio deitado", "Fim deitado"),
+        ];
+        let surface = PdfSurface::new(pages[0].0, pages[0].1, &source).expect("mixed PDF");
+        for (index, (width, height, start, end)) in pages.into_iter().enumerate() {
+            if index > 0 {
+                surface.set_size(width, height).expect("mixed page size");
+            }
+            let context = Context::new(&surface).expect("mixed context");
+            context.set_font_size(24.0);
+            context.move_to(36.0, 48.0);
+            context.show_text(start).expect("draw start");
+            context.move_to(width - 220.0, height - 36.0);
+            context.show_text(end).expect("draw end");
+            context.show_page().expect("finish mixed page");
+        }
+        surface.finish();
+        let original = std::fs::read(&source).unwrap();
+        let destination = directory.join("extraidas.pdf");
+        let options = PrintOptions {
+            page_range: Some((1, 3)),
+            orientation: PrintOrientation::Auto,
+            scale: PrintScale::ActualSize,
+            preserve_page_sizes: true,
+            ..PrintOptions::default()
+        };
+        let cancel = AtomicBool::new(false);
+        // Sobrescrever sem confirmar: recusado, destino intacto.
+        std::fs::write(&destination, b"ocupado").unwrap();
+        let failure = print_to_file(&source, &destination, &options, &cancel, render_deadline())
+            .expect_err("overwrite without confirmation");
+        assert_eq!(failure.kind, super::PrintErrorKind::DestinationExists);
+        assert_eq!(std::fs::read(&destination).unwrap(), b"ocupado");
+
+        let mut confirmed = options.clone();
+        confirmed.overwrite_existing = true;
+        print_to_file(
+            &source,
+            &destination,
+            &confirmed,
+            &cancel,
+            render_deadline(),
+        )
+        .expect("extract mixed");
+        // Original intacto, folhas fiéis na ordem, conteúdo inteiro.
+        assert_eq!(std::fs::read(&source).unwrap(), original);
+        let (document, _guard) = open_rendered(&destination);
+        assert_eq!(document.n_pages(), 3);
+        for (index, (width, height, start, end)) in pages.into_iter().enumerate() {
+            assert_eq!(
+                document.page(index as i32).unwrap().size(),
+                (width, height),
+                "folha {} no tamanho dela",
+                index + 1
+            );
+            let text = captured_text(&destination, index as i32);
+            assert!(text.contains(start), "página {}: {text}", index + 1);
+            assert!(text.contains(end), "página {} cortada: {text}", index + 1);
+        }
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn extract_rotated_page_keeps_landscape_sheet_and_content() {
+        // Página com /Rotate 90: a folha extraída sai deitada, com
+        // o conteúdo, sem corte.
+        let directory = temp_work_dir("extract-rotated");
+        let source = directory.join("girada.pdf");
+        std::fs::write(&source, rotated_page_pdf()).unwrap();
+        let destination = directory.join("extraida.pdf");
+        print_to_file(
+            &source,
+            &destination,
+            &PrintOptions {
+                page_range: Some((1, 1)),
+                orientation: PrintOrientation::Auto,
+                scale: PrintScale::ActualSize,
+                preserve_page_sizes: true,
+                ..PrintOptions::default()
+            },
+            &AtomicBool::new(false),
+            render_deadline(),
+        )
+        .expect("extract rotated");
+        let (document, _guard) = open_rendered(&destination);
+        assert_eq!(document.n_pages(), 1);
+        assert_eq!(document.page(0).unwrap().size(), (842.0, 595.0));
+        assert!(captured_text(&destination, 0).contains("Pagina girada"));
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    /// PDF mínimo de uma página A4 em pé com `/Rotate 90`.
+    fn rotated_page_pdf() -> Vec<u8> {
+        let content = "BT /F1 24 Tf 72 720 Td (Pagina girada) Tj ET";
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Rotate 90 \
+             /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>"
+                .to_string(),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+            format!(
+                "<< /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            ),
+        ];
+        let mut pdf = String::from("%PDF-1.4\n");
+        let mut offsets = Vec::new();
+        for (index, object) in objects.iter().enumerate() {
+            offsets.push(pdf.len());
+            pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", index + 1));
+        }
+        let xref = pdf.len();
+        pdf.push_str(&format!(
+            "xref\n0 {}\n0000000000 65535 f \n",
+            objects.len() + 1
+        ));
+        for offset in offsets {
+            pdf.push_str(&format!("{offset:010} 00000 n \n"));
+        }
+        pdf.push_str(&format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objects.len() + 1
+        ));
+        pdf.into_bytes()
+    }
+
+    #[test]
+    fn saving_percent_matches_preview_geometry() {
+        // Salvar percentual já compunha: prévia e arquivo têm a
+        // mesma folha e o mesmo conteúdo encolhido.
+        let directory = temp_work_dir("save-percent");
+        let source = directory.join("doc.pdf");
+        write_numbered_pdf(&source, 1);
+        let destination = directory.join("salvo.pdf");
+        let options = PrintOptions {
+            scale: PrintScale::Percent(80),
+            ..PrintOptions::default()
+        };
+        print_to_file(
+            &source,
+            &destination,
+            &options,
+            &AtomicBool::new(false),
+            render_deadline(),
+        )
+        .expect("save percent");
+        let (document, _guard) = open_rendered(&destination);
+        assert_eq!(document.page(0).unwrap().size(), (595.0, 842.0));
+        assert!(captured_text(&destination, 0).contains("Pagina 1"));
+        let preview = render_print_preview(&source, &options, 800).expect("preview percent");
+        let saved = render_print_preview(&destination, &PrintOptions::default(), 800)
+            .expect("preview saved");
+        assert!(
+            (ink_width(&preview) - ink_width(&saved)).abs() <= 3,
+            "prévia {} vs arquivo {}",
+            ink_width(&preview),
+            ink_width(&saved)
+        );
+        let _ = std::fs::remove_dir_all(&directory);
     }
 }

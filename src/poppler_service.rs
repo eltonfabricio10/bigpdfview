@@ -692,8 +692,12 @@ impl PopplerService {
         )
     }
 
-    /// Inspeção para impressão: número de páginas, sem renderizar.
-    pub(crate) fn inspect_blocking(&self, path: &Path) -> Result<i32, OpenError> {
+    /// Inspeção para impressão: número de páginas e se o documento
+    /// está protegido por senha, sem renderizar.
+    pub(crate) fn inspect_blocking(
+        &self,
+        path: &Path,
+    ) -> Result<crate::printing::PdfPrintInfo, OpenError> {
         let path = path.to_path_buf();
         self.blocking(
             Priority::Print,

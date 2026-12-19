@@ -3,8 +3,9 @@
 //! `printing::print_to_file_is_plain_copy`; aqui é a execução.
 
 use crate::printing::{
-    inspect_pdf_page_sizes, io_error_pt, print_to_file_is_plain_copy, render_for_printing, Duplex,
-    PrintErrorKind, PrintFailure, PrintOptions, PrintOutcome, PrintPathKind, PrintResult,
+    inspect_pdf, inspect_pdf_page_sizes, io_error_pt, print_to_file_is_plain_copy,
+    render_for_printing, validate_print_options, Duplex, PrintErrorKind, PrintFailure,
+    PrintOptions, PrintOutcome, PrintPathKind, PrintResult,
 };
 use std::io;
 use std::path::{Path, PathBuf};
@@ -208,6 +209,13 @@ pub(crate) fn print_to_file(
         ));
     }
     let page_sizes = inspect_pdf_page_sizes(source).map_err(PrintFailure::from)?;
+    validate_print_options(options, page_sizes.len() as i32)
+        .map_err(|message| PrintFailure::new(PrintErrorKind::InvalidOptions, message))?;
+    // A inspeção manda no "está cifrado" (a interface pode ainda
+    // não saber): cópia pura preserva a proteção e diz isso;
+    // arquivo gerado desprotege e avisa — nunca em silêncio.
+    let encrypted =
+        options.document_encrypted || inspect_pdf(source).map_err(PrintFailure::from)?.encrypted;
     let plain_copy = print_to_file_is_plain_copy(options, Some(&page_sizes));
     let mut atomic = AtomicDestination::create(destination)?;
     let (message, path_kind) = if plain_copy {
@@ -224,9 +232,14 @@ pub(crate) fn print_to_file(
         })?;
         (
             format!(
-                "Arquivo PDF salvo ({} bytes): {}.",
+                "Arquivo PDF salvo ({} bytes): {}.{}",
                 bytes,
-                destination.display()
+                destination.display(),
+                if encrypted {
+                    " A senha/proteção do original foi mantida."
+                } else {
+                    ""
+                }
             ),
             PrintPathKind::PlainCopyToFile,
         )
@@ -234,7 +247,15 @@ pub(crate) fn print_to_file(
         render_for_printing(source, atomic.temp_path(), options, cancel, deadline)
             .map_err(PrintFailure::from)?;
         (
-            format!("Arquivo PDF gerado: {}.", destination.display()),
+            format!(
+                "Arquivo PDF gerado: {}.{}",
+                destination.display(),
+                if encrypted {
+                    " Atenção: o arquivo gerado não tem a senha/proteção do original."
+                } else {
+                    ""
+                }
+            ),
             PrintPathKind::RenderedToFile,
         )
     };

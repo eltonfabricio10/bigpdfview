@@ -16,6 +16,12 @@ pub(crate) struct OpenDocument {
     pub(crate) fingerprint: Option<(u128, u64)>,
     pub(crate) document: Document,
     pub(crate) page_count: i32,
+    /// Protegido por senha/criptografia: aberto com senha, ou com
+    /// restrições de permissão que só documento cifrado tem. A
+    /// impressão usa isto para nunca mandar o arquivo cifrado
+    /// direto ao CUPS. (Cifrado que abre sem senha e sem restrição
+    /// nenhuma não é detectável pelo Poppler — limitação conhecida.)
+    pub(crate) encrypted: bool,
     pub(crate) sizes: Option<Vec<(f64, f64)>>,
     pub(crate) outline: Option<Vec<OutlineEntry>>,
     pub(crate) properties: Option<Vec<(String, String)>>,
@@ -31,6 +37,15 @@ pub(crate) struct DocumentStore {
 }
 
 const MAX_OPEN_DOCUMENTS: usize = 2;
+
+/// O documento é cifrado? Aberto com senha, sim. Sem senha, só
+/// documento cifrado tem permissão restrita (o Poppler devolve
+/// permissão total para documento sem criptografia) — é assim que
+/// o PDF que abre sem senha mas tem dono/restrições também é
+/// detectado, sem falso positivo para documento comum.
+fn document_is_encrypted(document: &Document, opened_with_password: bool) -> bool {
+    opened_with_password || document.permissions() != poppler::Permissions::FULL
+}
 
 impl DocumentStore {
     /// O documento aberto de `path`, abrindo (uma vez) se preciso.
@@ -53,14 +68,17 @@ impl DocumentStore {
         // Fora do cache ou arquivo mudou: descarta a cópia velha e abre.
         self.documents.retain(|entry| entry.path != path);
         let password = self.passwords.get(path).cloned();
+        let opened_with_password = password.is_some();
         let document = crate::engine::open_document(path, password.as_deref())?;
         shared.note_open(path);
         let page_count = document.n_pages();
+        let encrypted = document_is_encrypted(&document, opened_with_password);
         self.documents.push_front(OpenDocument {
             path: path.to_path_buf(),
             fingerprint,
             document,
             page_count,
+            encrypted,
             sizes: None,
             outline: None,
             properties: None,
@@ -88,6 +106,7 @@ impl DocumentStore {
         let document = crate::engine::open_document(path, password)?;
         shared.note_open(path);
         let page_count = document.n_pages();
+        let encrypted = document_is_encrypted(&document, true);
         self.passwords
             .insert(path.to_path_buf(), password.expect("checked").to_string());
         self.documents.retain(|entry| entry.path != path);
@@ -96,6 +115,7 @@ impl DocumentStore {
             fingerprint: crate::cache::file_fingerprint(path),
             document,
             page_count,
+            encrypted,
             sizes: None,
             outline: None,
             properties: None,
