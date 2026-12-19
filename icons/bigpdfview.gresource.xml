@@ -38,5 +38,6 @@
     <file>scalable/actions/bigpdfview-scan-text-symbolic.svg</file>
     <file>scalable/actions/bigpdfview-text-select-symbolic.svg</file>
       <file>256x256/apps/io.github.eltonfabricio10.BigPdfView.png</file>
+    <file>scalable/apps/io.github.eltonfabricio10.BigPdfView.svg</file>
   </gresource>
 </gresources>
