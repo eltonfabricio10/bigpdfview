@@ -1,0 +1,462 @@
+//! Escolha de impressão feita no diálogo: lógica pura, sem GTK.
+//!
+//! O diálogo (`print_dialog`) lê os controles para um
+//! [`DialogChoice`]; aqui essa escolha é validada antes de fechar
+//! (intervalo inválido, opção incompatível com salvar como PDF,
+//! frente e verso automático que a impressora não anuncia…),
+//! resumida para a prévia e convertida para a memória por impressora
+//! (`session::RememberedPrintOptions`). Nada é ajustado em silêncio:
+//! o que não dá para fazer como escolhido vira mensagem clara em
+//! português e o diálogo continua aberto para corrigir.
+
+use crate::printing::{
+    manual_duplex_plan, print_summary, validate_print_options, Duplex, ManualDuplexPlan, PageSet,
+    PrintColor, PrintOptions, PrintOrientation, PrintScale, PrintSummary, SheetOrder,
+};
+use crate::session::RememberedPrintOptions;
+
+/// Como o frente e verso será feito, do ponto de vista de quem usa.
+///
+/// O manual está sempre disponível, mesmo em impressora sem duplex
+/// automático: quem vira a pilha é a pessoa, guiada pelo programa.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DuplexChoice {
+    OneSided,
+    /// A impressora vira sozinha, como um livro (borda longa).
+    AutomaticLongEdge,
+    /// A impressora vira sozinha, como um bloco (borda curta).
+    AutomaticShortEdge,
+    /// Você vira a pilha na mão, em duas passadas guiadas.
+    Manual,
+}
+
+impl DuplexChoice {
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            DuplexChoice::OneSided => "one-sided",
+            DuplexChoice::AutomaticLongEdge => "long-edge",
+            DuplexChoice::AutomaticShortEdge => "short-edge",
+            DuplexChoice::Manual => "manual",
+        }
+    }
+
+    pub(crate) fn from_id(id: &str) -> Self {
+        match id {
+            "long-edge" => DuplexChoice::AutomaticLongEdge,
+            "short-edge" => DuplexChoice::AutomaticShortEdge,
+            "manual" => DuplexChoice::Manual,
+            _ => DuplexChoice::OneSided,
+        }
+    }
+
+    /// Rótulo para leigo: diz quem vira a folha, não o nome técnico.
+    pub(crate) fn label_pt(self) -> &'static str {
+        match self {
+            DuplexChoice::OneSided => "Um lado só",
+            DuplexChoice::AutomaticLongEdge => "Frente e verso (a impressora vira, como livro)",
+            DuplexChoice::AutomaticShortEdge => "Frente e verso (a impressora vira, como bloco)",
+            DuplexChoice::Manual => "Frente e verso manual (você vira a pilha)",
+        }
+    }
+
+    pub(crate) fn is_manual(self) -> bool {
+        self == DuplexChoice::Manual
+    }
+
+    pub(crate) fn is_automatic(self) -> bool {
+        matches!(
+            self,
+            DuplexChoice::AutomaticLongEdge | DuplexChoice::AutomaticShortEdge
+        )
+    }
+
+    /// Valor para `PrintOptions::duplex`. No manual, cada passada é
+    /// enviada um lado só; quem manda é `manual_duplex_pass`.
+    pub(crate) fn options_duplex(self) -> Duplex {
+        match self {
+            DuplexChoice::AutomaticLongEdge => Duplex::LongEdge,
+            DuplexChoice::AutomaticShortEdge => Duplex::ShortEdge,
+            DuplexChoice::OneSided | DuplexChoice::Manual => Duplex::OneSided,
+        }
+    }
+}
+
+/// A escolha completa do diálogo: opções do núcleo + modo de frente
+/// e verso (o manual não cabe em `PrintOptions::duplex`).
+#[derive(Clone, Debug)]
+pub(crate) struct DialogChoice {
+    pub(crate) options: PrintOptions,
+    pub(crate) duplex: DuplexChoice,
+}
+
+impl DialogChoice {
+    pub(crate) fn is_file(&self) -> bool {
+        self.options.print_to_file.is_some()
+    }
+}
+
+/// Opções com que o diálogo abre quando não há nada lembrado:
+/// orientação automática e escala que não corta a página. Os
+/// controles do diálogo nascem nesses valores; esta função é a
+/// referência testável deles.
+#[cfg(test)]
+pub(crate) fn default_dialog_options() -> PrintOptions {
+    PrintOptions {
+        orientation: PrintOrientation::Auto,
+        scale: PrintScale::FitToPage,
+        ..PrintOptions::default()
+    }
+}
+
+/// Seleção de páginas a partir do modo do diálogo, sem ajustar nada
+/// em silêncio: intervalo invertido continua invertido aqui e é
+/// recusado na validação, para a pessoa corrigir no diálogo.
+pub(crate) fn page_selection(
+    mode: &str,
+    current_page: u32,
+    custom_range: (u32, u32),
+) -> (Option<(u32, u32)>, PageSet) {
+    match mode {
+        "current" => (Some((current_page, current_page)), PageSet::All),
+        "range" => (Some(custom_range), PageSet::All),
+        "even" => (None, PageSet::Even),
+        "odd" => (None, PageSet::Odd),
+        _ => (None, PageSet::All),
+    }
+}
+
+/// Escolha validada: resumo de folhas e, no manual, o plano das
+/// passadas. É o que a prévia mostra e o envio usa.
+pub(crate) struct ValidatedChoice {
+    pub(crate) summary: PrintSummary,
+    pub(crate) manual_plan: Option<ManualDuplexPlan>,
+}
+
+/// Valida a escolha antes de enviar. `automatic_duplex_supported`
+/// é o que a impressora anuncia: `Some(false)` recusa o automático
+/// (a fila ignoraria a opção e sairia um lado só, em silêncio) e
+/// sugere o manual; `None` (não deu para confirmar) deixa passar,
+/// com o aviso visível no diálogo.
+pub(crate) fn validate_choice(
+    choice: &DialogChoice,
+    page_count: u32,
+    automatic_duplex_supported: Option<bool>,
+) -> Result<ValidatedChoice, String> {
+    let options = &choice.options;
+    if let Some((from, to)) = options.page_range {
+        if from > to {
+            return Err(format!(
+                "Intervalo de páginas inválido: a página inicial ({from}) é maior \
+                 que a final ({to}). Corrija o intervalo para imprimir."
+            ));
+        }
+    }
+    validate_print_options(options, page_count as i32)?;
+    if choice.is_file() {
+        if let Some(path) = &options.print_to_file {
+            if path.as_os_str().is_empty() {
+                return Err("Escolha o arquivo de destino para salvar o PDF.".to_string());
+            }
+        }
+        // Cópias e frente e verso não existem em arquivo: avisar e
+        // não enviar, em vez de ignorar a escolha em silêncio.
+        let mut incompatible = Vec::new();
+        if options.copies > 1 {
+            incompatible.push(format!("{} cópias", options.copies));
+        }
+        if choice.duplex != DuplexChoice::OneSided {
+            incompatible.push("frente e verso".to_string());
+        }
+        if !incompatible.is_empty() {
+            return Err(format!(
+                "{} não se aplica a salvar como PDF. Volte para um lado só e \
+                 1 cópia, ou escolha uma impressora.",
+                incompatible.join(" e ")
+            ));
+        }
+    }
+    if choice.duplex.is_automatic() && automatic_duplex_supported == Some(false) {
+        return Err(
+            "Esta impressora não anuncia frente e verso automático: se enviar \
+             assim, pode sair um lado só sem aviso. Use “Frente e verso manual \
+             (você vira a pilha)” ou “Um lado só”."
+                .to_string(),
+        );
+    }
+    // Resumo e plano recusam seleção vazia/inválida com mensagem
+    // clara (ex.: páginas pares num documento de 1 página).
+    let summary = print_summary(options, page_count, choice.duplex.is_manual())?;
+    let manual_plan = if choice.duplex.is_manual() {
+        Some(manual_duplex_plan(options, page_count)?)
+    } else {
+        None
+    };
+    Ok(ValidatedChoice {
+        summary,
+        manual_plan,
+    })
+}
+
+/// Aviso das cópias no frente e verso manual: a pilha da frente
+/// junta todas as cópias, então virar e imprimir o verso exige
+/// separar as cópias depois — em pilha grande, o seguro é uma
+/// cópia por vez. `None` quando não há o que avisar.
+pub(crate) fn manual_copies_warning(copies: u32, front_sheets_one_copy: u32) -> Option<String> {
+    if copies <= 1 {
+        return None;
+    }
+    let total_front = copies * front_sheets_one_copy.max(1);
+    Some(format!(
+        "Atenção: são {copies} cópias no frente e verso manual. A pilha da \
+         frente terá {total_front} folhas com as cópias juntas; depois do \
+         verso, você precisará separar as cópias e conferir a ordem. Para \
+         pilha grande, o caminho seguro é imprimir 1 cópia por vez."
+    ))
+}
+
+/// Avisos honestos sobre a escolha, para mostrar no diálogo antes
+/// de enviar (nada disso bloqueia; bloquear é da validação).
+pub(crate) fn choice_warnings(choice: &DialogChoice, validated: &ValidatedChoice) -> Vec<String> {
+    let mut warnings = Vec::new();
+    if let Some(plan) = &validated.manual_plan {
+        let front_sheets = plan
+            .passes
+            .first()
+            .map(|pass| pass.sheet_count())
+            .unwrap_or(0);
+        if let Some(warning) = manual_copies_warning(plan.copies, front_sheets) {
+            warnings.push(warning);
+        }
+        if !plan.needs_flip() {
+            warnings.push(
+                "É uma folha só: não há verso para virar, imprime numa passada só.".to_string(),
+            );
+        }
+    }
+    if choice.options.pages_per_sheet > 1 && choice.options.scale == PrintScale::ActualSize {
+        warnings.push(
+            "Tamanho real (100%) com várias páginas por folha corta o conteúdo \
+             de cada página. Para encolher as páginas na folha, use “Ajustar \
+             à página”."
+                .to_string(),
+        );
+    }
+    warnings
+}
+
+/// Lado da folha composta na prévia do manual: folhas alternam
+/// frente/verso. Fora do manual, não há lado para dizer.
+pub(crate) fn preview_sheet_side(manual: bool, sheet_index: u32) -> Option<&'static str> {
+    if !manual {
+        return None;
+    }
+    Some(if sheet_index.is_multiple_of(2) {
+        "frente"
+    } else {
+        "verso"
+    })
+}
+
+/// Converte a escolha para a memória por impressora. Intervalo,
+/// página atual, cópias e caminho de arquivo ficam de fora de
+/// propósito (ver `RememberedPrintOptions`).
+pub(crate) fn remembered_from_choice(choice: &DialogChoice) -> RememberedPrintOptions {
+    let options = &choice.options;
+    let (scale, scale_percent) = match options.scale {
+        PrintScale::FitToPage => ("fit", 100),
+        PrintScale::ActualSize => ("actual", 100),
+        PrintScale::Percent(percent) => ("percent", percent),
+    };
+    RememberedPrintOptions {
+        paper: options.paper.media.to_string(),
+        orientation: match options.orientation {
+            PrintOrientation::Auto => "auto",
+            PrintOrientation::Portrait => "portrait",
+            PrintOrientation::Landscape => "landscape",
+        }
+        .to_string(),
+        scale: scale.to_string(),
+        scale_percent,
+        color: match options.color {
+            PrintColor::Color => "color",
+            PrintColor::Grayscale => "gray",
+        }
+        .to_string(),
+        duplex: choice.duplex.id().to_string(),
+        pages_per_sheet: options.pages_per_sheet,
+        margin_mm: options.margin_mm,
+        sheet_order: match options.sheet_order {
+            SheetOrder::RowsFirst => "rows",
+            SheetOrder::ColumnsFirst => "columns",
+        }
+        .to_string(),
+    }
+    .normalized()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn choice() -> DialogChoice {
+        DialogChoice {
+            options: default_dialog_options(),
+            duplex: DuplexChoice::OneSided,
+        }
+    }
+
+    #[test]
+    fn duplex_choice_ids_roundtrip_and_manual_is_always_available() {
+        for duplex in [
+            DuplexChoice::OneSided,
+            DuplexChoice::AutomaticLongEdge,
+            DuplexChoice::AutomaticShortEdge,
+            DuplexChoice::Manual,
+        ] {
+            assert_eq!(DuplexChoice::from_id(duplex.id()), duplex);
+            assert!(!duplex.label_pt().is_empty());
+        }
+        assert!(DuplexChoice::Manual.is_manual());
+        assert_eq!(DuplexChoice::Manual.options_duplex(), Duplex::OneSided);
+        assert_eq!(
+            DuplexChoice::from_id("desconhecido"),
+            DuplexChoice::OneSided
+        );
+    }
+
+    #[test]
+    fn defaults_are_automatic_orientation_and_fit_scale() {
+        let options = default_dialog_options();
+        assert_eq!(options.orientation, PrintOrientation::Auto);
+        assert_eq!(options.scale, PrintScale::FitToPage);
+    }
+
+    #[test]
+    fn inverted_range_is_refused_with_a_clear_message() {
+        let mut choice = choice();
+        choice.options.page_range = Some((5, 2));
+        let error = validate_choice(&choice, 10, None)
+            .err()
+            .expect("intervalo invertido deve ser recusado");
+        assert!(error.contains("inicial (5)"), "{error}");
+        assert!(error.contains("final (2)"), "{error}");
+    }
+
+    #[test]
+    fn even_pages_of_a_one_page_document_is_refused() {
+        let mut choice = choice();
+        choice.options.page_set = PageSet::Even;
+        assert!(validate_choice(&choice, 1, None).is_err());
+    }
+
+    #[test]
+    fn file_destination_refuses_copies_and_duplex_instead_of_ignoring() {
+        let mut manual = choice();
+        manual.options.print_to_file = Some(PathBuf::from("/tmp/saida.pdf"));
+        manual.duplex = DuplexChoice::Manual;
+        let error = validate_choice(&manual, 4, None)
+            .err()
+            .expect("manual em arquivo deve ser recusado");
+        assert!(error.contains("frente e verso"), "{error}");
+
+        let mut copies = choice();
+        copies.options.print_to_file = Some(PathBuf::from("/tmp/saida.pdf"));
+        copies.options.copies = 3;
+        let error = validate_choice(&copies, 4, None)
+            .err()
+            .expect("cópias em arquivo devem ser recusadas");
+        assert!(error.contains("3 cópias"), "{error}");
+    }
+
+    #[test]
+    fn automatic_duplex_refused_when_printer_does_not_announce_it() {
+        let mut choice = choice();
+        choice.duplex = DuplexChoice::AutomaticLongEdge;
+        choice.options.duplex = Duplex::LongEdge;
+        let error = validate_choice(&choice, 4, Some(false))
+            .err()
+            .expect("automático sem suporte deve ser recusado");
+        assert!(error.contains("manual"), "{error}");
+        // Sem confirmação (None) ou com suporte, passa; o manual
+        // passa sempre, mesmo sem duplex automático.
+        assert!(validate_choice(&choice, 4, None).is_ok());
+        assert!(validate_choice(&choice, 4, Some(true)).is_ok());
+        choice.duplex = DuplexChoice::Manual;
+        choice.options.duplex = Duplex::OneSided;
+        assert!(validate_choice(&choice, 4, Some(false)).is_ok());
+    }
+
+    #[test]
+    fn one_page_manual_has_one_pass_and_no_flip() {
+        let mut choice = choice();
+        choice.duplex = DuplexChoice::Manual;
+        choice.options.page_range = Some((1, 1));
+        let validated = validate_choice(&choice, 5, Some(false)).expect("página atual manual");
+        let plan = validated.manual_plan.as_ref().expect("plano manual");
+        assert!(!plan.needs_flip());
+        assert_eq!(validated.summary.passes, 1);
+        assert!(choice_warnings(&choice, &validated)
+            .iter()
+            .any(|warning| warning.contains("folha só")));
+    }
+
+    #[test]
+    fn summary_describes_passes_with_correct_plural() {
+        let mut choice = choice();
+        choice.duplex = DuplexChoice::Manual;
+        choice.options.page_range = Some((2, 4));
+        let validated = validate_choice(&choice, 5, None).expect("intervalo manual");
+        let text = validated.summary.describe_pt();
+        assert!(text.contains("3 páginas em 2 folhas"), "{text}");
+        assert!(text.contains("frente: 2 folhas, verso: 1 folha"), "{text}");
+    }
+
+    #[test]
+    fn manual_with_copies_warns_before_sending() {
+        assert_eq!(manual_copies_warning(1, 10), None);
+        let warning = manual_copies_warning(3, 10).expect("aviso de cópias");
+        assert!(warning.contains("3 cópias"), "{warning}");
+        assert!(warning.contains("30 folhas"), "{warning}");
+        assert!(warning.contains("1 cópia por vez"), "{warning}");
+    }
+
+    #[test]
+    fn remembered_options_keep_printer_choices_not_range_or_copies() {
+        let mut choice = choice();
+        choice.options.page_range = Some((2, 4));
+        choice.options.copies = 7;
+        choice.options.color = PrintColor::Grayscale;
+        choice.options.pages_per_sheet = 2;
+        choice.duplex = DuplexChoice::Manual;
+        let remembered = remembered_from_choice(&choice);
+        assert_eq!(remembered.duplex, "manual");
+        assert_eq!(remembered.color, "gray");
+        assert_eq!(remembered.pages_per_sheet, 2);
+        assert_eq!(remembered.orientation, "auto");
+        assert_eq!(remembered.scale, "fit");
+        // A estrutura lembrada não tem onde guardar intervalo nem
+        // cópias: repetir a escolha não repete páginas nem cópias.
+    }
+
+    #[test]
+    fn preview_sheet_side_alternates_only_in_manual() {
+        assert_eq!(preview_sheet_side(true, 0), Some("frente"));
+        assert_eq!(preview_sheet_side(true, 1), Some("verso"));
+        assert_eq!(preview_sheet_side(true, 2), Some("frente"));
+        assert_eq!(preview_sheet_side(false, 1), None);
+    }
+
+    #[test]
+    fn page_selection_does_not_swap_an_inverted_range() {
+        assert_eq!(
+            page_selection("range", 3, (7, 4)),
+            (Some((7, 4)), PageSet::All)
+        );
+        assert_eq!(
+            page_selection("current", 3, (1, 9)),
+            (Some((3, 3)), PageSet::All)
+        );
+        assert_eq!(page_selection("even", 3, (1, 9)), (None, PageSet::Even));
+    }
+}

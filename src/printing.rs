@@ -6,6 +6,15 @@
 //! grande vai rápido para a impressora. Só renderizamos quando o modo exige
 //! (páginas por folha, escala de cinza ou margens) ou para imprimir em
 //! arquivo com alterações.
+//!
+//! A lógica pura mora em módulos pequenos: `print_plan` (geometria da
+//! folha, resumo de folhas, plano do frente e verso manual, decisão de
+//! caminho) e `print_args` (argv do `lp` sempre explícito, tabela de
+//! rotação, leitura do id do trabalho, tradução de erros). Este módulo
+//! executa: serviço com fila, envio, renderização, salvar como PDF e
+//! cancelamento de verdade no CUPS. Nada é silencioso: opção escolhida
+//! é opção enviada; o que não dá para fazer como escolhido vira erro
+//! claro em português antes de enviar.
 
 use cairo::{Context, Format, ImageSurface, PdfSurface};
 use gtk4::gio;
@@ -46,8 +55,20 @@ const PRINTER_CACHE_TTL: Duration = Duration::from_secs(60);
 const GRAYSCALE_DPI: f64 = 300.0;
 /// Lado máximo, em pixels, da imagem intermediária em cinza.
 const GRAYSCALE_MAX_SIDE_PX: i32 = 4096;
-/// Espaço entre páginas dentro de uma folha com várias páginas (em pontos).
-const SHEET_GUTTER_POINTS: f64 = 6.0;
+
+// API pura reexportada para a interface usar num lugar só. Nem tudo
+// é usado ainda pelo diálogo atual (a interface nova consome daqui).
+#[allow(unused_imports)]
+pub use crate::print_args::{lp_arguments, orientation_requested_value};
+#[allow(unused_imports)] // is_same_file é usado pelos testes
+pub(crate) use crate::print_file::{is_same_file, print_to_file};
+#[allow(unused_imports)]
+pub use crate::print_plan::{
+    manual_duplex_plan, needs_raster, print_path, print_path_for_file, print_summary,
+    raster_reasons, selected_pages, sheet_geometry, sheet_grid, CellRect, DuplexMode,
+    ManualDuplexPlan, ManualPassKind, ManualPassPlan, PassSubmission, PrintPathDecision,
+    PrintPathKind, PrintSummary, SheetGeometry,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrintOrientation {
@@ -169,6 +190,18 @@ pub struct PrintOptions {
     pub duplex: Duplex,
     /// Rotação pedida pelo usuário (0, 90, 180 ou 270 graus).
     pub rotation: i32,
+    /// Passada do frente e verso manual guiado. `Some(Front)` /
+    /// `Some(Back)` envia só aquela passada (um lado só, sempre),
+    /// conforme o plano de `manual_duplex_plan`; a interface guia a
+    /// virada da pilha entre as duas. `None` = impressão normal.
+    /// Não se aplica a salvar como PDF (erro claro, sem fingir).
+    pub manual_duplex_pass: Option<ManualPassKind>,
+    /// Salvar como PDF por cima de um arquivo que já existe.
+    /// `false` (padrão) recusa com `PrintErrorKind::DestinationExists`
+    /// para a interface perguntar antes; nunca sobrescreve em
+    /// silêncio. Só a interface marca `true`, depois da confirmação
+    /// da pessoa.
+    pub overwrite_existing: bool,
 }
 
 impl PrintOptions {
@@ -224,6 +257,8 @@ impl Default for PrintOptions {
             color: PrintColor::Color,
             duplex: Duplex::OneSided,
             rotation: 0,
+            manual_duplex_pass: None,
+            overwrite_existing: false,
         }
     }
 }
@@ -241,15 +276,19 @@ pub struct PrintBackend {
     pub lp: Option<PathBuf>,
     pub lpstat: Option<PathBuf>,
     pub lpoptions: Option<PathBuf>,
+    /// Comando `cancel`, para cancelar de verdade um trabalho já
+    /// entregue ao CUPS.
+    pub cancel: Option<PathBuf>,
 }
 
 impl PrintBackend {
-    /// Procura `lp`, `lpstat` e `lpoptions` no PATH.
+    /// Procura `lp`, `lpstat`, `lpoptions` e `cancel` no PATH.
     pub fn detect() -> Self {
         Self {
             lp: find_in_path("lp"),
             lpstat: find_in_path("lpstat"),
             lpoptions: find_in_path("lpoptions"),
+            cancel: find_in_path("cancel"),
         }
     }
 
@@ -673,12 +712,36 @@ pub fn printer_duplex_options(backend: &PrintBackend, printer: &str) -> Option<V
         return None;
     }
     let text = String::from_utf8_lossy(&output.stdout);
-    let values = parse_lpoptions_values(&text, "sides")?;
+    parse_duplex_options(&text)
+}
+
+/// Valores de frente e verso anunciados na saída do `lpoptions -l`.
+///
+/// Filas IPP anunciam a opção `sides`; filas PPD clássicas anunciam
+/// `Duplex` com valores `None`/`DuplexNoTumble` (borda longa)/
+/// `DuplexTumble` (borda curta). Ler só `sides` deixava a fila PPD
+/// sem detecção. `None` = nenhuma das duas opções anunciada (não foi
+/// possível descobrir; a interface habilita e avisa que a impressora
+/// pode não ter frente e verso — opção não suportada costuma ser
+/// ignorada pelo filtro, não recusada com erro).
+pub fn parse_duplex_options(lpoptions_output: &str) -> Option<Vec<Duplex>> {
+    if let Some(values) = parse_lpoptions_values(lpoptions_output, "sides") {
+        let mut duplex = vec![Duplex::OneSided];
+        for value in values {
+            match value.as_str() {
+                "two-sided-long-edge" => duplex.push(Duplex::LongEdge),
+                "two-sided-short-edge" => duplex.push(Duplex::ShortEdge),
+                _ => {}
+            }
+        }
+        return Some(duplex);
+    }
+    let values = parse_lpoptions_values(lpoptions_output, "Duplex")?;
     let mut duplex = vec![Duplex::OneSided];
     for value in values {
         match value.as_str() {
-            "two-sided-long-edge" => duplex.push(Duplex::LongEdge),
-            "two-sided-short-edge" => duplex.push(Duplex::ShortEdge),
+            "DuplexNoTumble" => duplex.push(Duplex::LongEdge),
+            "DuplexTumble" => duplex.push(Duplex::ShortEdge),
             _ => {}
         }
     }
@@ -711,134 +774,62 @@ pub fn parse_lpoptions_values(output: &str, option: &str) -> Option<Vec<String>>
     None
 }
 
-/// Valor de `orientation-requested` do CUPS para a orientação e a rotação
-/// pedidas. `None` = deixar o CUPS decidir (orientação automática sem
-/// rotação).
+/// Verdadeiro quando salvar como PDF é só copiar o PDF original —
+/// ou seja, quando o arquivo gerado seria de fato o mesmo documento:
+/// todas as páginas, sem N-up, sem cinza, sem rotação, sem margem,
+/// escala que não muda o tamanho (100%, ajustar ou percentual 100)
+/// **e** papel e orientação escolhidos batendo com o tamanho real de
+/// todas as páginas.
 ///
-/// A rotação é somada à orientação da folha: retrato = 0°, paisagem = 90°.
-/// 0 = retrato (3), 90 = paisagem (4), 180 = retrato invertido (5),
-/// 270 = paisagem invertida (6).
-pub fn orientation_requested_value(orientation: PrintOrientation, rotation: i32) -> Option<u32> {
-    let rotation = rotation.rem_euclid(360);
-    let base = match orientation {
-        PrintOrientation::Portrait => Some(0),
-        PrintOrientation::Landscape => Some(90),
-        PrintOrientation::Auto => None,
-    };
-    let angle = match base {
-        Some(base) => (base + rotation).rem_euclid(360),
-        None => {
-            if rotation == 0 {
-                return None;
-            }
-            rotation
-        }
-    };
-    Some(match angle {
-        0 => 3,
-        90 => 4,
-        180 => 5,
-        270 => 6,
-        _ => 3,
-    })
-}
-
-/// Argumentos do comando `lp` para enviar o PDF com as opções pedidas.
-/// Função pura (sem executar nada) para ser testável.
-pub fn lp_arguments(options: &PrintOptions, path: &Path, job_title: &str) -> Vec<String> {
+/// `page_sizes` são os tamanhos (largura, altura em pt) de todas as
+/// páginas; sem eles (`None`), papel/orientação não podem ser
+/// conferidos e a resposta é `false` fora do caso trivial em que a
+/// interface nem mexeu neles — quem salva de verdade sempre passa os
+/// tamanhos. Escolher A3 + paisagem para um documento A4 em pé gera
+/// arquivo novo em A3 paisagem, nunca uma cópia silenciosa do A4.
+pub fn print_to_file_is_plain_copy(
+    options: &PrintOptions,
+    page_sizes: Option<&[(f64, f64)]>,
+) -> bool {
     let options = options.normalized();
-    let mut args: Vec<String> = Vec::new();
-    if let Some(printer) = &options.printer {
-        args.push("-d".to_string());
-        args.push(printer.clone());
-    }
-    if !job_title.is_empty() {
-        args.push("-t".to_string());
-        args.push(job_title.to_string());
-    }
-    args.push("-o".to_string());
-    args.push("document-format=application/pdf".to_string());
-    if let Some((start, end)) = options.page_range {
-        let from = start.max(1);
-        let to = end.max(from);
-        args.push("-P".to_string());
-        args.push(format!("{from}-{to}"));
-    }
-    match options.page_set {
-        PageSet::All => {}
-        PageSet::Even => {
-            args.push("-o".to_string());
-            args.push("page-set=even".to_string());
-        }
-        PageSet::Odd => {
-            args.push("-o".to_string());
-            args.push("page-set=odd".to_string());
-        }
-    }
-    args.push("-n".to_string());
-    args.push(options.copies.max(1).to_string());
-    if options.collate {
-        args.push("-o".to_string());
-        args.push("Collate=True".to_string());
-    }
-    match options.duplex {
-        Duplex::OneSided => {}
-        Duplex::LongEdge => {
-            args.push("-o".to_string());
-            args.push("sides=two-sided-long-edge".to_string());
-        }
-        Duplex::ShortEdge => {
-            args.push("-o".to_string());
-            args.push("sides=two-sided-short-edge".to_string());
-        }
-    }
-    if let Some(orientation_requested) =
-        orientation_requested_value(options.orientation, options.rotation)
+    let scale_keeps_size = match options.scale {
+        PrintScale::ActualSize | PrintScale::FitToPage => true,
+        PrintScale::Percent(percent) => percent == 100,
+    };
+    if options.page_range.is_some()
+        || options.page_set != PageSet::All
+        || options.pages_per_sheet != 1
+        || options.color != PrintColor::Color
+        || options.rotation != 0
+        || options.margin_mm != 0.0
+        || !scale_keeps_size
+        || options.manual_duplex_pass.is_some()
     {
-        args.push("-o".to_string());
-        args.push(format!("orientation-requested={orientation_requested}"));
+        return false;
     }
-    args.push("-o".to_string());
-    args.push(format!("media={}", options.paper.media));
-    match options.scale {
-        PrintScale::FitToPage => {
-            args.push("-o".to_string());
-            args.push("fit-to-page".to_string());
-        }
-        PrintScale::ActualSize => {}
-        PrintScale::Percent(percent) => {
-            args.push("-o".to_string());
-            args.push(format!("scaling={}", percent.clamp(10, 400)));
-        }
+    let Some(page_sizes) = page_sizes else {
+        // Sem os tamanhos do documento, só o padrão intocado
+        // (A4 em pé, tamanho real) é tratado como cópia na decisão
+        // de caminho da interface; a gravação confere de verdade.
+        return options.paper.media == PAPER_A4.media
+            && options.orientation == PrintOrientation::Portrait
+            && matches!(options.scale, PrintScale::ActualSize);
+    };
+    if page_sizes.is_empty() {
+        return false;
     }
-    args.push(path.to_string_lossy().into_owned());
-    args
-}
-
-/// Verdadeiro quando as opções exigem rasterizar as páginas em vez de
-/// enviar o PDF original ao CUPS.
-///
-/// O CUPS aceita PDF nativamente e cobre intervalo, pares/ímpares, cópias,
-/// intercalação, frente e verso, orientação, papel e escala. Só precisam
-/// de renderização: várias páginas por folha, escala de cinza e margens
-/// (o CUPS não tem opção de margem para PDF direto).
-pub fn needs_raster(options: &PrintOptions) -> bool {
-    options.pages_per_sheet > 1 || options.color == PrintColor::Grayscale || options.margin_mm > 0.0
-}
-
-/// Verdadeiro quando imprimir em arquivo é só copiar o PDF original.
-///
-/// Vale quando nenhuma opção altera o conteúdo do arquivo: todas as
-/// páginas, sem páginas por folha, sem cinza, sem rotação, sem margem e
-/// em tamanho real.
-pub fn print_to_file_is_plain_copy(options: &PrintOptions) -> bool {
-    options.page_range.is_none()
-        && options.page_set == PageSet::All
-        && options.pages_per_sheet == 1
-        && options.color == PrintColor::Color
-        && options.rotation == 0
-        && options.margin_mm == 0.0
-        && matches!(options.scale, PrintScale::ActualSize)
+    // Tolerância de 2 pt: A4 real é 595,28 x 841,89 pt.
+    let close = |a: f64, b: f64| (a - b).abs() <= 2.0;
+    let (paper_w, paper_h) = (options.paper.width_points, options.paper.height_points);
+    page_sizes.iter().all(|&(width, height)| {
+        let portrait_match = close(width, paper_w) && close(height, paper_h);
+        let landscape_match = close(width, paper_h) && close(height, paper_w);
+        match options.orientation {
+            PrintOrientation::Portrait => portrait_match,
+            PrintOrientation::Landscape => landscape_match,
+            PrintOrientation::Auto => portrait_match || landscape_match,
+        }
+    })
 }
 
 /// Páginas a imprimir, 0-based, na ordem do documento.
@@ -850,44 +841,8 @@ pub fn expand_print_pages(
     range: Option<(u32, u32)>,
     page_set: PageSet,
 ) -> Result<Vec<i32>, String> {
-    let total = page_count.max(0);
-    let (start, end) = match range {
-        Some((start, end)) => (start.max(1) as i32, end as i32),
-        None => (1, total),
-    };
-    if start > end || start > total || end > total || end < 1 {
-        return Err(format!(
-            "Intervalo de páginas inválido: {start}–{end} para um documento de {total} páginas."
-        ));
-    }
-    let mut pages = Vec::new();
-    for page in start..=end {
-        let include = match page_set {
-            PageSet::All => true,
-            PageSet::Even => page % 2 == 0,
-            PageSet::Odd => page % 2 == 1,
-        };
-        if include {
-            pages.push(page - 1);
-        }
-    }
-    if pages.is_empty() {
-        return Err("O intervalo selecionado não contém páginas para imprimir.".to_string());
-    }
-    Ok(pages)
-}
-
-/// Colunas e linhas da grade de uma folha com `pages_per_sheet` páginas.
-pub fn sheet_grid(pages_per_sheet: u32) -> (u32, u32) {
-    match pages_per_sheet {
-        1 => (1, 1),
-        2 => (1, 2),
-        4 => (2, 2),
-        6 => (2, 3),
-        9 => (3, 3),
-        16 => (4, 4),
-        _ => (1, 1),
-    }
+    let pages = selected_pages(page_count.max(0) as u32, range, page_set)?;
+    Ok(pages.into_iter().map(|page| page as i32 - 1).collect())
 }
 
 /// Valida as opções contra o número de páginas do documento.
@@ -915,6 +870,12 @@ pub fn validate_print_options(options: &PrintOptions, page_count: i32) -> Result
     if options.margin_mm < 0.0 || options.margin_mm > 50.0 {
         return Err("Margem inválida: use de 0 a 50 mm.".to_string());
     }
+    if options.rotation.rem_euclid(90) != 0 {
+        return Err(format!(
+            "Rotação inválida: {}°. Use 0°, 90°, 180° ou 270°.",
+            options.rotation
+        ));
+    }
     Ok(())
 }
 
@@ -941,6 +902,25 @@ pub fn inspect_pdf(path: &Path) -> Result<PdfPrintInfo, String> {
     Ok(PdfPrintInfo { page_count })
 }
 
+/// Tamanhos (largura, altura em pt) de todas as páginas, sem
+/// renderizar. Usado ao salvar como PDF para decidir se a cópia pura
+/// é fiel ao papel/orientação escolhidos.
+pub fn inspect_pdf_page_sizes(path: &Path) -> Result<Vec<(f64, f64)>, String> {
+    let document = open_pdf_document(path)?;
+    let _guard = crate::poppler_lock::lock_low_priority();
+    let mut sizes = Vec::new();
+    for index in 0..document.n_pages() {
+        let page = document
+            .page(index)
+            .ok_or_else(|| format!("Não foi possível carregar a página {}.", index + 1))?;
+        sizes.push(page.size());
+    }
+    if sizes.is_empty() {
+        return Err("O PDF não contém páginas imprimíveis.".to_string());
+    }
+    Ok(sizes)
+}
+
 fn open_pdf_document(path: &Path) -> Result<crate::poppler_lock::LockedDocument, String> {
     // Low priority: print raster/preview slices yield the Poppler
     // lock to the page the user is looking at. The fast path does not
@@ -957,9 +937,52 @@ fn open_pdf_document(path: &Path) -> Result<crate::poppler_lock::LockedDocument,
              ainda não é suportada."
                     .to_string()
             } else {
-                format!("Não foi possível abrir o PDF para impressão: {message}")
+                format!(
+                    "Não foi possível abrir o PDF para impressão. Ele pode estar \
+                     corrompido. Detalhe do sistema: {}",
+                    short_detail(&message)
+                )
             }
         })
+}
+
+/// Detalhe cru do sistema, curto e rotulado — nunca a mensagem em si.
+fn short_detail(detail: &str) -> String {
+    detail
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("sem detalhe")
+        .chars()
+        .take(160)
+        .collect()
+}
+
+/// Erro de entrada/saída em português claro, sem o inglês do sistema
+/// como mensagem.
+pub(crate) fn io_error_pt(error: &io::Error) -> String {
+    use io::ErrorKind;
+    match error.kind() {
+        ErrorKind::NotFound => "o arquivo ou a pasta não foi encontrado".to_string(),
+        ErrorKind::PermissionDenied => {
+            "sem permissão para acessar o arquivo ou a pasta".to_string()
+        }
+        ErrorKind::AlreadyExists => "já existe um arquivo com esse nome".to_string(),
+        ErrorKind::StorageFull => "não há espaço livre no disco".to_string(),
+        ErrorKind::ReadOnlyFilesystem => "o disco ou a pasta é somente leitura".to_string(),
+        _ => format!(
+            "falha do sistema de arquivos ({})",
+            short_detail(&error.to_string())
+        ),
+    }
+}
+
+/// Erro do Cairo (geração do PDF/imagem) em português claro.
+fn cairo_error_pt(error: &impl std::fmt::Display) -> String {
+    format!(
+        "falha ao gerar o arquivo de impressão ({})",
+        short_detail(&error.to_string())
+    )
 }
 
 fn is_password_error(message: &str) -> bool {
@@ -984,7 +1007,12 @@ pub fn run_command_with_timeout(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("Não foi possível iniciar o comando: {error}"))?;
+        .map_err(|error| {
+            format!(
+                "Não foi possível iniciar o comando de impressão: {}.",
+                io_error_pt(&error)
+            )
+        })?;
     // Ler stdout/stderr em threads desde o início (A7): só ler
     // depois que o processo termina trava quando a saída passa do
     // buffer do pipe (~64 KiB) — o filho bloqueia escrevendo, o pai
@@ -1024,7 +1052,12 @@ pub fn run_command_with_timeout(
                 }
                 thread::sleep(Duration::from_millis(10));
             }
-            Err(error) => return Err(format!("Falha ao aguardar o comando: {error}")),
+            Err(error) => {
+                return Err(format!(
+                    "Falha ao aguardar o comando de impressão: {}.",
+                    io_error_pt(&error)
+                ))
+            }
         }
     };
     let stdout = stdout_reader
@@ -1040,10 +1073,126 @@ pub fn run_command_with_timeout(
     })
 }
 
+/// Resultado de um trabalho que terminou bem.
+///
+/// "Enviado" não é "impresso": quando o trabalho vai para o CUPS, o
+/// resultado guarda o identificador do trabalho e a impressora, para
+/// a interface mostrar "na fila da impressora X" e oferecer cancelar
+/// de verdade (`PrintService::cancel_cups_job`).
 #[derive(Clone, Debug)]
 pub struct PrintOutcome {
+    /// Mensagem em português para a pessoa (enviado ≠ impresso).
     pub message: String,
+    /// Identificador do trabalho no CUPS (`Escritorio-123`), quando
+    /// o `lp` o informou. `None` em salvar como PDF ou quando a
+    /// saída do `lp` não pôde ser lida (nunca inventado).
+    pub cups_job_id: Option<String>,
+    /// Impressora de destino pelo nome; `None` = padrão do CUPS ou
+    /// arquivo.
+    pub printer: Option<String>,
+    /// Passada do frente e verso manual que foi enviada, se era uma.
+    pub manual_pass: Option<ManualPassKind>,
+    /// Caminho que o trabalho tomou (direto, renderizado, arquivo).
+    pub path: PrintPathKind,
 }
+
+impl PrintOutcome {
+    pub(crate) fn simple(message: String, path: PrintPathKind) -> Self {
+        Self {
+            message,
+            cups_job_id: None,
+            printer: None,
+            manual_pass: None,
+            path,
+        }
+    }
+}
+
+/// Tipo da falha, para a interface reagir sem interpretar texto
+/// (ex.: perguntar antes de sobrescrever).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrintErrorKind {
+    /// Destino já existe e sobrescrever não foi confirmado.
+    DestinationExists,
+    /// Destino é o próprio documento (ou atalho para ele).
+    SameFile,
+    /// Cancelado pela pessoa.
+    Cancelled,
+    /// Opções inválidas para o documento/destino.
+    InvalidOptions,
+    /// Falha ao falar com o CUPS/impressora.
+    Cups,
+    /// Falha de arquivo (ler, gravar, pasta).
+    Io,
+    /// Outra falha, com a mensagem explicando.
+    Other,
+}
+
+/// Falha de impressão: mensagem em português + o que a interface
+/// precisa saber (tipo, passada do manual que falhou, trabalho no
+/// CUPS quando existe). Uma passada do frente e verso manual que
+/// falha nunca finge sucesso: `manual_pass` diz qual foi.
+#[derive(Clone, Debug)]
+pub struct PrintFailure {
+    pub kind: PrintErrorKind,
+    pub message: String,
+    pub manual_pass: Option<ManualPassKind>,
+    pub cups_job_id: Option<String>,
+}
+
+impl PrintFailure {
+    pub fn new(kind: PrintErrorKind, message: String) -> Self {
+        Self {
+            kind,
+            message,
+            manual_pass: None,
+            cups_job_id: None,
+        }
+    }
+
+    fn with_manual_pass(mut self, pass: Option<ManualPassKind>) -> Self {
+        if self.manual_pass.is_none() {
+            self.manual_pass = pass;
+            if let Some(pass) = pass {
+                let pass_label = match pass {
+                    ManualPassKind::Front => "a frente",
+                    ManualPassKind::Back => "o verso",
+                };
+                self.message = format!(
+                    "Falha ao imprimir {pass_label} do frente e verso manual: {}",
+                    self.message
+                );
+            }
+        }
+        self
+    }
+}
+
+impl std::fmt::Display for PrintFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl From<String> for PrintFailure {
+    fn from(message: String) -> Self {
+        let kind = if message.contains("cancelad") {
+            PrintErrorKind::Cancelled
+        } else {
+            PrintErrorKind::Other
+        };
+        Self::new(kind, message)
+    }
+}
+
+impl From<&str> for PrintFailure {
+    fn from(message: &str) -> Self {
+        Self::from(message.to_string())
+    }
+}
+
+/// Resultado entregue pelo serviço de impressão.
+pub type PrintResult = Result<PrintOutcome, PrintFailure>;
 
 struct PrintJob {
     /// Controller (tab) that submitted the job: the outcome is routed
@@ -1057,7 +1206,7 @@ struct PrintJob {
 /// Outcome channels keyed by owner (tab), shared with the worker.
 #[derive(Default)]
 struct PrintRoutes {
-    senders: HashMap<u64, Sender<Result<PrintOutcome, String>>>,
+    senders: HashMap<u64, Sender<PrintResult>>,
     undelivered: HashMap<u64, usize>,
 }
 
@@ -1069,11 +1218,7 @@ fn lock_print_routes(routes: &SharedPrintRoutes) -> std::sync::MutexGuard<'_, Pr
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-fn route_print_outcome(
-    routes: &SharedPrintRoutes,
-    owner: u64,
-    outcome: Result<PrintOutcome, String>,
-) -> bool {
+fn route_print_outcome(routes: &SharedPrintRoutes, owner: u64, outcome: PrintResult) -> bool {
     let sender = {
         let mut routes = lock_print_routes(routes);
         match routes.senders.get(&owner).cloned() {
@@ -1107,13 +1252,31 @@ enum PrintCommand {
 /// message; the cap counts waiting jobs only, not the running one.
 pub const MAX_QUEUED_PRINT_JOBS: usize = 8;
 
-/// (owner, cancel flag) of the job currently printing, if any.
-type CurrentCancel = Arc<Mutex<Option<(u64, Arc<AtomicBool>)>>>;
+/// Trabalho em andamento: dono, bandeira de cancelamento local e o
+/// identificador no CUPS assim que o `lp` o entrega (para cancelar
+/// de verdade mesmo depois que o `lp` já retornou).
+struct CurrentJob {
+    owner: u64,
+    cancel: Arc<AtomicBool>,
+    cups_job: Arc<Mutex<Option<String>>>,
+}
+
+type CurrentCancel = Arc<Mutex<Option<CurrentJob>>>;
+
+/// Identificador do último trabalho entregue ao CUPS, compartilhado
+/// entre o worker e o serviço.
+type LastCupsJob = Arc<Mutex<Option<String>>>;
+
+fn lock_string_slot(
+    slot: &Arc<Mutex<Option<String>>>,
+) -> std::sync::MutexGuard<'_, Option<String>> {
+    slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 pub struct PrintService {
     requests: Sender<PrintCommand>,
     routes: SharedPrintRoutes,
-    receivers: Mutex<HashMap<u64, Receiver<Result<PrintOutcome, String>>>>,
+    receivers: Mutex<HashMap<u64, Receiver<PrintResult>>>,
     stopped: Arc<AtomicBool>,
     backend: PrintBackend,
     queued: Arc<AtomicUsize>,
@@ -1122,6 +1285,9 @@ pub struct PrintService {
     /// Cancelamento pedido enquanto nenhum trabalho rodava: o próximo
     /// trabalho da fila é descartado como cancelado em vez de rodar.
     cancel_pending: Arc<AtomicBool>,
+    /// Último trabalho entregue ao CUPS (para cancelar de verdade
+    /// depois do "enviado": enviado não é impresso).
+    last_cups_job: LastCupsJob,
 }
 
 impl PrintService {
@@ -1149,10 +1315,12 @@ impl PrintService {
         let worker_queued = queued.clone();
         let queued_by_owner: Arc<Mutex<HashMap<u64, usize>>> = Arc::new(Mutex::new(HashMap::new()));
         let worker_queued_by_owner = Arc::clone(&queued_by_owner);
-        let current_cancel = Arc::new(Mutex::new(None::<(u64, Arc<AtomicBool>)>));
+        let current_cancel: CurrentCancel = Arc::new(Mutex::new(None));
         let worker_cancel = current_cancel.clone();
         let cancel_pending = Arc::new(AtomicBool::new(false));
         let worker_cancel_pending = cancel_pending.clone();
+        let last_cups_job: LastCupsJob = Arc::new(Mutex::new(None));
+        let worker_last_cups_job = Arc::clone(&last_cups_job);
         let worker_backend = backend.clone();
         thread::Builder::new()
             .name("gpdfview-printer".into())
@@ -1173,8 +1341,11 @@ impl PrintService {
                             // Cancelamento pedido enquanto o trabalho ainda
                             // estava na fila: descarta sem rodar.
                             if worker_cancel_pending.swap(false, Ordering::Relaxed) {
-                                let cancelled: Result<PrintOutcome, String> =
-                                    Err("Impressão cancelada pelo usuário.".to_string());
+                                let cancelled: PrintResult = Err(PrintFailure::new(
+                                    PrintErrorKind::Cancelled,
+                                    "Impressão cancelada pelo usuário.".to_string(),
+                                )
+                                .with_manual_pass(job.options.manual_duplex_pass));
                                 if !route_print_outcome(&worker_routes, job.owner, cancelled)
                                     || worker_stopped.load(Ordering::Relaxed)
                                 {
@@ -1182,11 +1353,16 @@ impl PrintService {
                                 }
                                 continue;
                             }
+                            let cups_job: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
                             {
                                 let mut slot = worker_cancel
                                     .lock()
                                     .unwrap_or_else(|poisoned| poisoned.into_inner());
-                                *slot = Some((job.owner, job.cancel.clone()));
+                                *slot = Some(CurrentJob {
+                                    owner: job.owner,
+                                    cancel: job.cancel.clone(),
+                                    cups_job: Arc::clone(&cups_job),
+                                });
                             }
                             let deadline = Instant::now() + job_timeout;
                             let result = print_pdf(
@@ -1196,7 +1372,11 @@ impl PrintService {
                                 &job.cancel,
                                 deadline,
                                 lp_timeout,
+                                &cups_job,
                             );
+                            if let Some(job_id) = lock_string_slot(&cups_job).clone() {
+                                *lock_string_slot(&worker_last_cups_job) = Some(job_id);
+                            }
                             {
                                 let mut slot = worker_cancel
                                     .lock()
@@ -1223,6 +1403,7 @@ impl PrintService {
             queued_by_owner,
             current_cancel,
             cancel_pending,
+            last_cups_job,
         })
     }
 
@@ -1273,10 +1454,7 @@ impl PrintService {
         let running = self
             .current_cancel
             .lock()
-            .map(|slot| {
-                slot.as_ref()
-                    .is_some_and(|(job_owner, _)| *job_owner == owner)
-            })
+            .map(|slot| slot.as_ref().is_some_and(|job| job.owner == owner))
             .unwrap_or(false);
         let undelivered = lock_print_routes(&self.routes)
             .undelivered
@@ -1308,25 +1486,86 @@ impl PrintService {
         self.queued.load(Ordering::Relaxed)
     }
 
-    /// Cancela o trabalho em andamento, se houver. Trabalhos na fila
-    /// não são cancelados.
-    /// Cancela o trabalho em andamento; se nenhum estiver rodando mas
-    /// houver trabalho na fila, o próximo é descartado como cancelado.
-    /// Devolve `false` quando não havia nada para cancelar.
+    /// Cancela o trabalho em andamento de verdade.
+    ///
+    /// Se o trabalho ainda está renderizando ou o `lp` ainda não
+    /// entregou, para o trabalho local. Se o `lp` já entregou ao
+    /// CUPS (o caso comum: ele retorna em milissegundos), também
+    /// cancela o trabalho na fila do CUPS pelo identificador — sem
+    /// isso, "cancelado" na tela imprimia mesmo assim. Sem trabalho
+    /// rodando, descarta o próximo da fila; sem fila, cancela o
+    /// último trabalho entregue ao CUPS, se houver. Devolve `false`
+    /// quando não havia nada para cancelar.
     pub fn cancel_current(&self) -> bool {
-        let slot = match self.current_cancel.lock() {
-            Ok(slot) => slot,
-            Err(poisoned) => poisoned.into_inner(),
+        let (running_cancel, running_cups_job) = {
+            let slot = match self.current_cancel.lock() {
+                Ok(slot) => slot,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            match slot.as_ref() {
+                Some(job) => (
+                    Some(job.cancel.clone()),
+                    lock_string_slot(&job.cups_job).clone(),
+                ),
+                None => (None, None),
+            }
         };
-        if let Some((_, cancel)) = slot.as_ref() {
+        if let Some(cancel) = running_cancel {
             cancel.store(true, Ordering::Relaxed);
-            true
-        } else if self.queued.load(Ordering::Relaxed) > 0 {
-            self.cancel_pending.store(true, Ordering::Relaxed);
-            true
-        } else {
-            false
+            if let Some(job_id) = running_cups_job {
+                cancel_cups_job_async(self.backend.clone(), job_id);
+            }
+            return true;
         }
+        if self.queued.load(Ordering::Relaxed) > 0 {
+            self.cancel_pending.store(true, Ordering::Relaxed);
+            return true;
+        }
+        if let Some(job_id) = lock_string_slot(&self.last_cups_job).take() {
+            cancel_cups_job_async(self.backend.clone(), job_id);
+            return true;
+        }
+        false
+    }
+
+    /// Identificador do último trabalho entregue ao CUPS, se houver.
+    #[allow(dead_code)] // API do serviço; a interface cancela pelo backend clonado
+    pub fn last_cups_job(&self) -> Option<String> {
+        lock_string_slot(&self.last_cups_job).clone()
+    }
+
+    /// Cancela um trabalho já entregue ao CUPS, pelo identificador
+    /// (`PrintOutcome::cups_job_id`). Bloqueia até o comando
+    /// `cancel` responder (tempo limite curto): chamar fora da
+    /// thread da interface. Mensagens em português.
+    #[allow(dead_code)] // API do serviço; a interface cancela pelo backend clonado
+    pub fn cancel_cups_job(&self, job_id: &str) -> Result<String, String> {
+        let message = run_cancel_command(&self.backend, job_id)?;
+        let mut last = lock_string_slot(&self.last_cups_job);
+        if last.as_deref() == Some(job_id) {
+            *last = None;
+        }
+        Ok(message)
+    }
+
+    /// Esquece o identificador guardado quando ele foi cancelado
+    /// por fora (`cancel_cups_job_with_backend`), para o botão de
+    /// cancelar não tentar cancelar o mesmo trabalho de novo.
+    pub fn forget_cups_job(&self, job_id: &str) {
+        let mut last = lock_string_slot(&self.last_cups_job);
+        if last.as_deref() == Some(job_id) {
+            *last = None;
+        }
+    }
+
+    /// Cancela o último trabalho entregue ao CUPS. Como
+    /// `cancel_cups_job`, bloqueia pouco; chamar fora da interface.
+    #[allow(dead_code)] // API do serviço; a interface cancela pelo backend clonado
+    pub fn cancel_last_cups_job(&self) -> Result<String, String> {
+        let job_id = self
+            .last_cups_job()
+            .ok_or_else(|| "Não há trabalho de impressão na fila para cancelar.".to_string())?;
+        self.cancel_cups_job(&job_id)
     }
 
     pub fn submit_for_owner(
@@ -1384,7 +1623,7 @@ impl PrintService {
         }
     }
 
-    pub fn try_recv(&self, owner: u64) -> Result<Result<PrintOutcome, String>, TryRecvError> {
+    pub fn try_recv(&self, owner: u64) -> Result<PrintResult, TryRecvError> {
         let result = {
             let receivers = self
                 .receivers
@@ -1465,6 +1704,76 @@ fn job_title_for(path: &Path) -> String {
         .unwrap_or_else(|| "gpdfview".to_string())
 }
 
+/// Tempo limite do comando `cancel` (responde em milissegundos num
+/// CUPS local; o teto só evita esperar para sempre num servidor de
+/// rede morto).
+const CANCEL_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Cancela um trabalho no CUPS pelo identificador, com o comando
+/// `cancel`. Mensagens em português; identificador inválido é
+/// recusado antes de virar argumento de comando.
+/// Cancela um trabalho na fila do CUPS a partir do backend
+/// clonado. É o caminho da interface: o serviço vive em `Rc` (não
+/// pode ir para outra thread), o backend pode — e cancelar bloqueia
+/// até o comando `cancel` responder, então roda fora da interface.
+pub fn cancel_cups_job_with_backend(
+    backend: &PrintBackend,
+    job_id: &str,
+) -> Result<String, String> {
+    run_cancel_command(backend, job_id)
+}
+
+fn run_cancel_command(backend: &PrintBackend, job_id: &str) -> Result<String, String> {
+    let args = crate::print_args::cancel_arguments(job_id).ok_or_else(|| {
+        "Identificador de trabalho inválido; não foi possível cancelar.".to_string()
+    })?;
+    let cancel = backend
+        .cancel
+        .clone()
+        .or_else(|| find_in_path("cancel"))
+        .ok_or_else(|| {
+            "Não foi possível cancelar: o comando cancel (CUPS) não foi \
+             encontrado. Cancele pela fila de impressão do sistema."
+                .to_string()
+        })?;
+    let mut command = Command::new(cancel);
+    command.args(&args).env("LC_ALL", "C").env("LANG", "C");
+    let never_cancel = AtomicBool::new(false);
+    let output = run_command_with_timeout(&mut command, CANCEL_TIMEOUT, &never_cancel)
+        .map_err(|error| format!("Não foi possível cancelar o trabalho {job_id}: {error}"))?;
+    if output.status.success() {
+        Ok(format!(
+            "Trabalho {job_id} cancelado na fila da impressora."
+        ))
+    } else {
+        let detail = String::from_utf8_lossy(&output.stderr).to_lowercase();
+        if detail.contains("does not exist")
+            || detail.contains("not found")
+            || detail.contains("unknown")
+        {
+            Err(format!(
+                "O trabalho {job_id} não está mais na fila: ele já imprimiu \
+                 ou já tinha sido cancelado."
+            ))
+        } else {
+            Err(format!(
+                "Não foi possível cancelar o trabalho {job_id}. Cancele pela \
+                 fila de impressão do sistema. Detalhe do sistema: {}",
+                short_detail(&String::from_utf8_lossy(&output.stderr))
+            ))
+        }
+    }
+}
+
+/// Cancela em segundo plano, sem travar quem pediu (botão de parar).
+fn cancel_cups_job_async(backend: PrintBackend, job_id: String) {
+    let _ = thread::Builder::new()
+        .name("gpdfview-print-cancel".into())
+        .spawn(move || {
+            let _ = run_cancel_command(&backend, &job_id);
+        });
+}
+
 fn print_pdf(
     backend: &PrintBackend,
     path: &Path,
@@ -1472,131 +1781,309 @@ fn print_pdf(
     cancel: &AtomicBool,
     deadline: Instant,
     lp_timeout: Duration,
-) -> Result<PrintOutcome, String> {
+    job_sink: &Arc<Mutex<Option<String>>>,
+) -> PrintResult {
+    let manual_pass = options.manual_duplex_pass;
+    print_pdf_inner(
+        backend, path, options, cancel, deadline, lp_timeout, job_sink,
+    )
+    .map_err(|failure| failure.with_manual_pass(manual_pass))
+}
+
+fn print_pdf_inner(
+    backend: &PrintBackend,
+    path: &Path,
+    options: &PrintOptions,
+    cancel: &AtomicBool,
+    deadline: Instant,
+    lp_timeout: Duration,
+    job_sink: &Arc<Mutex<Option<String>>>,
+) -> PrintResult {
     let options = options.normalized();
     if cancel.load(Ordering::Relaxed) {
-        return Err("Impressão cancelada pelo usuário.".to_string());
+        return Err(PrintFailure::new(
+            PrintErrorKind::Cancelled,
+            "Impressão cancelada pelo usuário.".to_string(),
+        ));
     }
     // Validação antes de qualquer renderização: arquivo, senha e faixa.
-    let info = inspect_pdf(path)?;
-    validate_print_options(&options, info.page_count)?;
+    let info = inspect_pdf(path).map_err(PrintFailure::from)?;
+    validate_print_options(&options, info.page_count)
+        .map_err(|message| PrintFailure::new(PrintErrorKind::InvalidOptions, message))?;
 
     if let Some(destination) = &options.print_to_file {
         return print_to_file(path, destination, &options, cancel, deadline);
     }
 
     if !backend.cups_available() {
-        return Err(PrintBackend::unavailable_message());
+        return Err(PrintFailure::new(
+            PrintErrorKind::Cups,
+            PrintBackend::unavailable_message(),
+        ));
     }
     let title = job_title_for(path);
+    let page_count = info.page_count.max(0) as u32;
+
+    if let Some(pass) = options.manual_duplex_pass {
+        return print_manual_pass(
+            backend, path, &options, pass, page_count, &title, cancel, deadline, lp_timeout,
+            job_sink,
+        );
+    }
 
     if needs_raster(&options) {
-        let rendered = TemporaryPdf::create()
-            .map_err(|error| format!("Falha na criação do temporário para impressão: {error}"))?;
-        render_for_printing(path, &rendered.0, &options, cancel, deadline).map_err(
-            |render_error| format!("Falha na geração da versão para impressão: {render_error}"),
-        )?;
-        // A versão processada já incorpora faixa, páginas por folha, cinza,
-        // margens, rotação e escala: o envio repete só o que é da
-        // impressora (cópias, intercalação, frente e verso, papel).
+        let rendered = TemporaryPdf::create().map_err(|error| {
+            PrintFailure::new(
+                PrintErrorKind::Io,
+                format!(
+                    "Falha na criação do temporário para impressão: {}.",
+                    io_error_pt(&error)
+                ),
+            )
+        })?;
+        let rendered_info = render_for_printing(path, &rendered.0, &options, cancel, deadline)
+            .map_err(|render_error| {
+                PrintFailure::from(format!(
+                    "Falha na geração da versão para impressão: {render_error}"
+                ))
+            })?;
+        // A versão processada já incorpora faixa, páginas por folha,
+        // cinza, margens, rotação e escala. O envio repete explicitamente
+        // o que é da impressora (cópias, intercalar, frente e verso,
+        // papel, cor) e fixa escala 100% sem ajuste, para a fila não
+        // reescalar a folha já composta. A orientação vai explícita
+        // conforme a folha composta; folhas mistas (automática com
+        // tamanhos variados) vão sem orientação forçada, porque um
+        // valor só não expressa a mistura — o tamanho de cada página
+        // do arquivo composto manda.
         let mut fallback_options = options.clone();
         fallback_options.page_range = None;
         fallback_options.page_set = PageSet::All;
         fallback_options.scale = PrintScale::ActualSize;
         fallback_options.pages_per_sheet = 1;
-        fallback_options.color = PrintColor::Color;
         fallback_options.margin_mm = 0.0;
         fallback_options.rotation = 0;
-        fallback_options.orientation = PrintOrientation::Auto;
-        let output = submit_to_cups(
+        fallback_options.manual_duplex_pass = None;
+        fallback_options.orientation = match rendered_info.uniform_landscape {
+            Some(true) => PrintOrientation::Landscape,
+            Some(false) => PrintOrientation::Portrait,
+            None => PrintOrientation::Auto,
+        };
+        let submission = submit_to_cups(
             backend,
             &rendered.0,
             &fallback_options,
             &title,
             cancel,
             lp_timeout,
+            None,
+            false,
+            job_sink,
         )
-        .map_err(|fallback_error| {
-            format!("Falha no envio da versão processada: {fallback_error}")
+        .map_err(|failure| {
+            PrintFailure::new(
+                failure.kind,
+                format!("Falha no envio da versão processada: {}", failure.message),
+            )
         })?;
         Ok(PrintOutcome {
-            message: format!("Páginas processadas e enviadas à impressora. {output}"),
+            message: queued_message(
+                &format!(
+                    "Páginas processadas ({} folha(s)) e enviadas à impressora.",
+                    rendered_info.sheets
+                ),
+                options.printer.as_deref(),
+                submission.job_id.as_deref(),
+            ),
+            cups_job_id: submission.job_id,
+            printer: options.printer.clone(),
+            manual_pass: None,
+            path: PrintPathKind::RenderedThenCups,
         })
     } else {
-        let output = submit_to_cups(backend, path, &options, &title, cancel, lp_timeout)?;
+        let submission = submit_to_cups(
+            backend, path, &options, &title, cancel, lp_timeout, None, false, job_sink,
+        )?;
         Ok(PrintOutcome {
-            message: format!("PDF enviado direto à impressora, sem renderizar. {output}"),
+            message: queued_message(
+                "PDF enviado direto à impressora, sem renderizar.",
+                options.printer.as_deref(),
+                submission.job_id.as_deref(),
+            ),
+            cups_job_id: submission.job_id,
+            printer: options.printer.clone(),
+            manual_pass: None,
+            path: PrintPathKind::DirectToCups,
         })
     }
 }
 
-/// Verdadeiro quando os dois caminhos são o mesmo arquivo — pelo
-/// caminho canonicalizado (symlink, "..", grafia diferente) ou, no
-/// Unix, pelo par dispositivo+inode (hardlink). Comparar só o texto
-/// do caminho deixava um symlink para o próprio documento truncar o
-/// original ao salvar como PDF (A2).
-pub(crate) fn is_same_file(first: &Path, second: &Path) -> bool {
-    if first == second {
-        return true;
-    }
-    if let (Ok(first_canonical), Ok(second_canonical)) =
-        (first.canonicalize(), second.canonicalize())
-    {
-        if first_canonical == second_canonical {
-            return true;
-        }
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if let (Ok(first_meta), Ok(second_meta)) =
-            (std::fs::metadata(first), std::fs::metadata(second))
-        {
-            return first_meta.dev() == second_meta.dev() && first_meta.ino() == second_meta.ino();
-        }
-    }
-    false
-}
-
-fn print_to_file(
-    source: &Path,
-    destination: &Path,
+/// Envia uma passada do frente e verso manual guiado.
+///
+/// A passada é sempre um lado só (`sides=one-sided` explícito, mesmo
+/// em fila com padrão frente e verso). No caminho rápido, documento
+/// inteiro usa `page-set=odd/even` (+ `outputorder=reverse` no
+/// verso) e seleção parcial usa lista explícita de páginas no `-P`
+/// (+ `outputorder=reverse` no verso). Com N-up/cinza/margem, as
+/// folhas da passada são compostas aqui já na ordem de impressão e
+/// enviadas sem ordem reversa. Falha nesta passada volta com
+/// `manual_pass` preenchido: nunca finge sucesso.
+#[allow(clippy::too_many_arguments)]
+fn print_manual_pass(
+    backend: &PrintBackend,
+    path: &Path,
     options: &PrintOptions,
+    pass: ManualPassKind,
+    page_count: u32,
+    title: &str,
     cancel: &AtomicBool,
     deadline: Instant,
-) -> Result<PrintOutcome, String> {
-    if is_same_file(source, destination) {
-        return Err(
-            "O arquivo de destino é o próprio documento (ou um atalho para ele). Escolha outro nome para não perder o original."
+    lp_timeout: Duration,
+    job_sink: &Arc<Mutex<Option<String>>>,
+) -> PrintResult {
+    let plan = manual_duplex_plan(options, page_count)
+        .map_err(|message| PrintFailure::new(PrintErrorKind::InvalidOptions, message))?;
+    let pass_plan = plan.pass(pass).ok_or_else(|| {
+        PrintFailure::new(
+            PrintErrorKind::InvalidOptions,
+            "Este trabalho não tem passada do verso: é uma folha só. \
+             Imprima a frente e pronto, sem virar a pilha."
                 .to_string(),
-        );
-    }
-    if let Some(parent) = destination.parent() {
-        if !parent.as_os_str().is_empty() && !parent.is_dir() {
-            return Err(format!(
-                "A pasta de destino não existe: {}.",
-                parent.display()
-            ));
+        )
+    })?;
+
+    let (submission, path_kind) = if needs_raster(options) {
+        let rendered = TemporaryPdf::create().map_err(|error| {
+            PrintFailure::new(
+                PrintErrorKind::Io,
+                format!(
+                    "Falha na criação do temporário para impressão: {}.",
+                    io_error_pt(&error)
+                ),
+            )
+        })?;
+        let sheets: Vec<Vec<i32>> = pass_plan
+            .sheets
+            .iter()
+            .map(|sheet| sheet.iter().map(|page| *page as i32 - 1).collect())
+            .collect();
+        let rendered_info = render_sheets(path, &rendered.0, options, &sheets, cancel, deadline)
+            .map_err(|render_error| {
+                PrintFailure::from(format!(
+                    "Falha na geração da versão para impressão: {render_error}"
+                ))
+            })?;
+        let mut fallback_options = options.clone();
+        fallback_options.page_range = None;
+        fallback_options.page_set = PageSet::All;
+        fallback_options.scale = PrintScale::ActualSize;
+        fallback_options.pages_per_sheet = 1;
+        fallback_options.margin_mm = 0.0;
+        fallback_options.rotation = 0;
+        fallback_options.duplex = Duplex::OneSided;
+        fallback_options.manual_duplex_pass = None;
+        fallback_options.orientation = match rendered_info.uniform_landscape {
+            Some(true) => PrintOrientation::Landscape,
+            Some(false) => PrintOrientation::Portrait,
+            None => PrintOrientation::Auto,
+        };
+        let submission = submit_to_cups(
+            backend,
+            &rendered.0,
+            &fallback_options,
+            title,
+            cancel,
+            lp_timeout,
+            None,
+            false,
+            job_sink,
+        )?;
+        (submission, PrintPathKind::RenderedThenCups)
+    } else {
+        let mut pass_options = options.clone();
+        pass_options.duplex = Duplex::OneSided;
+        pass_options.manual_duplex_pass = None;
+        let (explicit_pages, reverse_output) = match &pass_plan.submission {
+            PassSubmission::PageSet {
+                page_set,
+                reverse_output,
+            } => {
+                pass_options.page_range = None;
+                pass_options.page_set = *page_set;
+                (None, *reverse_output)
+            }
+            PassSubmission::ExplicitPages {
+                pages,
+                reverse_output,
+            } => (Some(pages.clone()), *reverse_output),
+        };
+        let submission = submit_to_cups(
+            backend,
+            path,
+            &pass_options,
+            title,
+            cancel,
+            lp_timeout,
+            explicit_pages.as_deref(),
+            reverse_output,
+            job_sink,
+        )?;
+        (submission, PrintPathKind::DirectToCups)
+    };
+
+    let next_step = match pass {
+        ManualPassKind::Front if plan.needs_flip() => {
+            " Quando terminar de imprimir, vire a pilha inteira (sem \
+             embaralhar), coloque de volta na bandeja e envie a passada \
+             do verso."
         }
-    }
-    if print_to_file_is_plain_copy(options) {
-        // Caminho rápido também para arquivo: nada muda no conteúdo.
-        let bytes = std::fs::copy(source, destination)
-            .map_err(|error| format!("Não foi possível salvar o arquivo PDF: {error}"))?;
-        return Ok(PrintOutcome {
-            message: format!(
-                "Arquivo PDF salvo ({} bytes): {}.",
-                bytes,
-                destination.display()
-            ),
-        });
-    }
-    render_for_printing(source, destination, options, cancel, deadline)?;
+        ManualPassKind::Front => " É uma folha só, sem verso para virar.",
+        ManualPassKind::Back => {
+            " Confira a primeira folha: o verso tem de casar com a frente dela."
+        }
+    };
     Ok(PrintOutcome {
-        message: format!("Arquivo PDF gerado: {}.", destination.display()),
+        message: format!(
+            "{}{next_step}",
+            queued_message(
+                &format!("Passada do {} enviada.", pass.label_pt()),
+                options.printer.as_deref(),
+                submission.job_id.as_deref(),
+            )
+        ),
+        cups_job_id: submission.job_id,
+        printer: options.printer.clone(),
+        manual_pass: Some(pass),
+        path: path_kind,
     })
 }
 
+/// Mensagem de "enviado" honesta: está na fila da impressora X,
+/// enviado não quer dizer impresso.
+fn queued_message(prefix: &str, printer: Option<&str>, job_id: Option<&str>) -> String {
+    let printer = printer.unwrap_or("padrão");
+    let job = match job_id {
+        Some(job_id) => format!(" (trabalho {job_id})"),
+        None => String::new(),
+    };
+    format!(
+        "{prefix} Está na fila da impressora {printer}{job}. \
+         Enviado não quer dizer impresso: confira o papel na impressora."
+    )
+}
+
+/// Trabalho entregue ao CUPS.
+struct CupsSubmission {
+    /// Identificador do trabalho, quando o `lp` o informou.
+    job_id: Option<String>,
+}
+
+/// Envia o arquivo ao CUPS com o `lp`, com idioma forçado
+/// (`LC_ALL=C`) para ler o identificador do trabalho sem depender da
+/// tradução do sistema — o nome da impressora não muda com o idioma.
+/// O identificador é guardado em `job_sink` assim que o `lp`
+/// retorna, para o cancelamento alcançar o trabalho na fila.
+#[allow(clippy::too_many_arguments)]
 fn submit_to_cups(
     backend: &PrintBackend,
     path: &Path,
@@ -1604,34 +2091,61 @@ fn submit_to_cups(
     job_title: &str,
     cancel: &AtomicBool,
     lp_timeout: Duration,
-) -> Result<String, String> {
-    let lp = backend
-        .lp
-        .clone()
-        .ok_or_else(PrintBackend::unavailable_message)?;
-    let args = lp_arguments(options, path, job_title);
+    explicit_pages: Option<&[u32]>,
+    reverse_output: bool,
+    job_sink: &Arc<Mutex<Option<String>>>,
+) -> Result<CupsSubmission, PrintFailure> {
+    let lp = backend.lp.clone().ok_or_else(|| {
+        PrintFailure::new(PrintErrorKind::Cups, PrintBackend::unavailable_message())
+    })?;
+    let args = crate::print_args::lp_arguments_with(
+        options,
+        path,
+        job_title,
+        explicit_pages,
+        reverse_output,
+    );
     let mut command = Command::new(lp);
-    command.args(&args);
-    let output = run_command_with_timeout(&mut command, lp_timeout, cancel)
-        .map_err(|error| format!("Não foi possível enviar para a impressora: {error}"))?;
+    command.args(&args).env("LC_ALL", "C").env("LANG", "C");
+    let output = run_command_with_timeout(&mut command, lp_timeout, cancel).map_err(|error| {
+        if error.contains("cancelada") {
+            PrintFailure::new(PrintErrorKind::Cancelled, error)
+        } else if error.contains("Tempo limite") {
+            // Matar o cliente não desfaz um trabalho que o servidor
+            // já aceitou: avisar para não imprimir em dobro.
+            PrintFailure::new(
+                PrintErrorKind::Cups,
+                format!(
+                    "{error} O trabalho pode já ter entrado na fila da \
+                     impressora; confira a fila antes de imprimir de novo \
+                     para não sair em dobro."
+                ),
+            )
+        } else {
+            PrintFailure::new(
+                PrintErrorKind::Cups,
+                format!("Não foi possível enviar para a impressora: {error}"),
+            )
+        }
+    })?;
 
     if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+        let job_id =
+            crate::print_args::parse_lp_request_id(&String::from_utf8_lossy(&output.stdout));
+        if let Some(job_id) = &job_id {
+            *lock_string_slot(job_sink) = Some(job_id.clone());
+        }
+        Ok(CupsSubmission { job_id })
     } else {
-        let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        Err(if detail.is_empty() {
-            format!("O comando lp terminou com o estado {}.", output.status)
-        } else {
-            detail
-        })
+        Err(PrintFailure::new(
+            PrintErrorKind::Cups,
+            crate::print_args::translate_lp_error(
+                &String::from_utf8_lossy(&output.stderr),
+                options.printer.as_deref(),
+            ),
+        ))
     }
 }
-
-/// Tamanho da folha em pontos, com a orientação aplicada.
-///
-/// Retrato usa o papel como está; paisagem troca largura e altura;
-/// automática escolhe pela primeira página da folha (página mais larga
-/// que alta vira paisagem).
 /// Dimensões efetivas da página depois da rotação pedida: 90° e 270°
 /// trocam largura e altura; 0° e 180° mantêm.
 fn rotated_size(width: f64, height: f64, rotation: i32) -> (f64, f64) {
@@ -1641,27 +2155,16 @@ fn rotated_size(width: f64, height: f64, rotation: i32) -> (f64, f64) {
     }
 }
 
-fn sheet_size_for(
-    options: &PrintOptions,
-    first_page_width: f64,
-    first_page_height: f64,
-) -> (f64, f64) {
-    let (width, height) = (options.paper.width_points, options.paper.height_points);
-    match options.orientation {
-        PrintOrientation::Portrait => (width, height),
-        PrintOrientation::Landscape => (height, width),
-        PrintOrientation::Auto => {
-            if first_page_width > first_page_height {
-                (height, width)
-            } else {
-                (width, height)
-            }
-        }
-    }
-}
-
-fn mm_to_points(mm: f64) -> f64 {
-    mm * 72.0 / 25.4
+/// O que a renderização local produziu, para o envio ao CUPS repetir
+/// a orientação da folha composta explicitamente.
+#[derive(Debug)]
+pub(crate) struct RenderedInfo {
+    /// Folhas compostas no arquivo gerado.
+    pub(crate) sheets: u32,
+    /// `Some(true)` se todas as folhas são paisagem, `Some(false)` se
+    /// todas são retrato, `None` se há mistura (automática com
+    /// páginas de tamanhos variados).
+    pub(crate) uniform_landscape: Option<bool>,
 }
 
 /// Renderiza as páginas pedidas num PDF novo (fallback raster).
@@ -1669,113 +2172,141 @@ fn mm_to_points(mm: f64) -> f64 {
 /// O lock global do Poppler é adquirido e liberado por página: outras
 /// leituras (render, busca, miniaturas) não ficam bloqueadas pela
 /// impressão inteira. O cancelamento e o tempo limite são verificados
-/// entre as páginas.
-fn render_for_printing(
+/// entre as folhas.
+pub(crate) fn render_for_printing(
     source: &Path,
     destination: &Path,
     options: &PrintOptions,
     cancel: &AtomicBool,
     deadline: Instant,
-) -> Result<(), String> {
+) -> Result<RenderedInfo, String> {
     let options = options.normalized();
     let info = inspect_pdf(source)?;
     let pages = expand_print_pages(info.page_count, options.page_range, options.page_set)?;
-    let document = open_pdf_document(source)?;
     let per_sheet = options.pages_per_sheet.max(1) as usize;
+    let sheets: Vec<Vec<i32>> = pages
+        .chunks(per_sheet)
+        .map(|chunk| chunk.to_vec())
+        .collect();
+    render_sheets(source, destination, &options, &sheets, cancel, deadline)
+}
 
+/// Renderiza folhas compostas explícitas (cada folha lista as
+/// páginas 0-based que a compõem, na ordem de impressão).
+///
+/// É o caminho da passada do frente e verso manual com N-up: as
+/// folhas do verso vêm em ordem reversa e a última folha composta
+/// pode ter menos páginas que a grade — agrupar a lista plana de
+/// páginas desalinharia as células.
+fn render_sheets(
+    source: &Path,
+    destination: &Path,
+    options: &PrintOptions,
+    sheets: &[Vec<i32>],
+    cancel: &AtomicBool,
+    deadline: Instant,
+) -> Result<RenderedInfo, String> {
+    let options = options.normalized();
+    if sheets.is_empty() || sheets.iter().all(|sheet| sheet.is_empty()) {
+        return Err("O PDF não contém páginas imprimíveis.".to_string());
+    }
+    let document = open_pdf_document(source)?;
     let mut surface: Option<PdfSurface> = None;
-    for chunk in pages.chunks(per_sheet) {
+    let mut uniform_landscape: Option<bool> = None;
+    let mut mixed = false;
+    for sheet_pages in sheets {
         if cancel.load(Ordering::Relaxed) {
             return Err("Impressão cancelada pelo usuário.".to_string());
         }
         if Instant::now() >= deadline {
             return Err("Tempo limite da impressão excedido.".to_string());
         }
+        let first_page = *sheet_pages
+            .first()
+            .ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?;
         let (first_width, first_height) = {
             let _guard = crate::poppler_lock::lock_low_priority();
             let page = document
-                .page(chunk[0])
-                .ok_or_else(|| format!("Não foi possível carregar a página {}.", chunk[0] + 1))?;
+                .page(first_page)
+                .ok_or_else(|| format!("Não foi possível carregar a página {}.", first_page + 1))?;
             page.size()
         };
         // A orientação automática segue a página como ela será impressa
-        // (já rodada), não o tamanho cru do PDF.
+        // (já rodada), não o tamanho cru do PDF. A geometria é a mesma
+        // da pré-visualização (`print_plan::sheet_geometry`), inclusive
+        // a folha girada do N-up e a última folha na mesma grade.
         let (first_width, first_height) = rotated_size(first_width, first_height, options.rotation);
-        let (sheet_width, sheet_height) = sheet_size_for(&options, first_width, first_height);
+        let geometry = sheet_geometry(&options, first_width, first_height);
+        let landscape = geometry.sheet_width > geometry.sheet_height;
+        match uniform_landscape {
+            None => uniform_landscape = Some(landscape),
+            Some(previous) if previous != landscape => mixed = true,
+            _ => {}
+        }
         if let Some(surface) = surface.as_mut() {
             surface
-                .set_size(sheet_width, sheet_height)
-                .map_err(|error| error.to_string())?;
+                .set_size(geometry.sheet_width, geometry.sheet_height)
+                .map_err(|error| cairo_error_pt(&error))?;
         } else {
             surface = Some(
-                PdfSurface::new(sheet_width, sheet_height, destination)
-                    .map_err(|error| error.to_string())?,
+                PdfSurface::new(geometry.sheet_width, geometry.sheet_height, destination)
+                    .map_err(|error| cairo_error_pt(&error))?,
             );
         }
         let surface = surface
             .as_ref()
             .ok_or_else(|| "Não foi possível inicializar a superfície de impressão.".to_string())?;
-        let context = Context::new(surface).map_err(|error| error.to_string())?;
+        let context = Context::new(surface).map_err(|error| cairo_error_pt(&error))?;
         draw_sheet(
             &context,
             &document,
-            chunk,
-            sheet_width,
-            sheet_height,
+            sheet_pages,
+            &geometry,
             &options,
             cancel,
         )?;
-        context.show_page().map_err(|error| error.to_string())?;
+        context
+            .show_page()
+            .map_err(|error| cairo_error_pt(&error))?;
         // Entre folhas, cede o lock do Poppler para a página visível.
         crate::poppler_lock::yield_to_priority();
     }
 
     let surface = surface.ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?;
     surface.finish();
-    surface.status().map_err(|error| error.to_string())
+    surface.status().map_err(|error| cairo_error_pt(&error))?;
+    Ok(RenderedInfo {
+        sheets: sheets.len() as u32,
+        uniform_landscape: if mixed { None } else { uniform_landscape },
+    })
 }
 
 /// Desenha uma folha (uma ou várias páginas) no contexto dado.
 ///
 /// Usado tanto pelo fallback raster (superfície PDF) quanto pela
-/// pré-visualização (superfície de imagem).
+/// pré-visualização (superfície de imagem), com a mesma geometria:
+/// a última folha usa a mesma grade das outras, nunca tamanho cheio.
 fn draw_sheet(
     context: &Context,
     document: &Document,
     pages: &[i32],
-    sheet_width: f64,
-    sheet_height: f64,
+    geometry: &SheetGeometry,
     options: &PrintOptions,
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let margin = mm_to_points(options.margin_mm);
-    let printable = (
-        margin,
-        margin,
-        (sheet_width - 2.0 * margin).max(1.0),
-        (sheet_height - 2.0 * margin).max(1.0),
-    );
-    if pages.len() == 1 {
-        draw_page_cell(context, document, pages[0], printable, options, cancel)?;
-        return Ok(());
-    }
-    let (cols, rows) = sheet_grid(options.pages_per_sheet);
-    let cell_width = printable.2 / cols as f64;
-    let cell_height = printable.3 / rows as f64;
     for (index, &page_index) in pages.iter().enumerate() {
-        let (col, row) = match options.sheet_order {
-            SheetOrder::RowsFirst => ((index as u32 % cols) as f64, (index as u32 / cols) as f64),
-            SheetOrder::ColumnsFirst => {
-                ((index as u32 / rows) as f64, (index as u32 % rows) as f64)
-            }
-        };
-        let cell = (
-            printable.0 + col * cell_width + SHEET_GUTTER_POINTS / 2.0,
-            printable.1 + row * cell_height + SHEET_GUTTER_POINTS / 2.0,
-            (cell_width - SHEET_GUTTER_POINTS).max(1.0),
-            (cell_height - SHEET_GUTTER_POINTS).max(1.0),
-        );
-        draw_page_cell(context, document, page_index, cell, options, cancel)?;
+        let cell = geometry
+            .cells
+            .get(index)
+            .ok_or_else(|| "Folha com páginas demais para a grade escolhida.".to_string())?;
+        draw_page_cell(
+            context,
+            document,
+            page_index,
+            (cell.x, cell.y, cell.width, cell.height),
+            options,
+            cancel,
+        )?;
     }
     Ok(())
 }
@@ -1812,8 +2343,9 @@ fn draw_page_cell(
 
 /// Desenha uma página dentro de um retângulo, com rotação, escala e cor.
 ///
-/// A rotação gira o conteúdo ao redor do centro do retângulo; a escala
-/// `FitToPage` cabe a página (já girada) dentro do retângulo.
+/// A rotação gira o conteúdo ao redor do centro do retângulo. Com
+/// várias páginas por folha, a escala é limitada ao ajuste na célula
+/// (`print_plan::cell_scale`): a página nunca sai cortada no N-up.
 fn draw_page_into_rect(
     context: &Context,
     page: &poppler::Page,
@@ -1830,11 +2362,7 @@ fn draw_page_into_rect(
         (page_width, page_height)
     };
     let fit_scale = (rect_width / effective_width).min(rect_height / effective_height);
-    let scale = match options.scale {
-        PrintScale::FitToPage => fit_scale,
-        PrintScale::ActualSize => 1.0,
-        PrintScale::Percent(percent) => f64::from(percent.clamp(10, 400)) / 100.0,
-    };
+    let scale = crate::print_plan::cell_scale(options.scale, fit_scale, options.pages_per_sheet);
     let draw_width = effective_width * scale;
     let draw_height = effective_height * scale;
     let offset_x = rect_x + (rect_width - draw_width) / 2.0;
@@ -1860,6 +2388,9 @@ fn draw_page_into_rect(
 ///
 /// O `ImageSurface` cobre exatamente a página em unidades de usuário
 /// (a transformação de rotação/escala já foi aplicada pelo chamador).
+/// Fundo branco antes de desenhar (página com transparência sai como
+/// na prévia, não mais escura) e `render_for_printing` como no
+/// caminho em cor (anotação que não deve imprimir não aparece).
 fn paint_page_grayscale(
     context: &Context,
     page: &poppler::Page,
@@ -1875,19 +2406,23 @@ fn paint_page_grayscale(
         height_px = (height_px as f64 * shrink).max(1.0) as i32;
     }
     let mut image = ImageSurface::create(Format::ARgb32, width_px.max(1), height_px.max(1))
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| cairo_error_pt(&error))?;
     {
-        let image_context = Context::new(&image).map_err(|error| error.to_string())?;
+        let image_context = Context::new(&image).map_err(|error| cairo_error_pt(&error))?;
+        image_context.set_source_rgb(1.0, 1.0, 1.0);
+        image_context
+            .paint()
+            .map_err(|error| cairo_error_pt(&error))?;
         image_context.scale(width_px as f64 / page_width, height_px as f64 / page_height);
-        page.render(&image_context);
+        page.render_for_printing(&image_context);
     }
     convert_image_to_grayscale(&mut image)?;
     let _ = context.save();
     context.scale(page_width / width_px as f64, page_height / height_px as f64);
     context
         .set_source_surface(&image, 0.0, 0.0)
-        .map_err(|error| error.to_string())?;
-    context.paint().map_err(|error| error.to_string())?;
+        .map_err(|error| cairo_error_pt(&error))?;
+    context.paint().map_err(|error| cairo_error_pt(&error))?;
     let _ = context.restore();
     Ok(())
 }
@@ -1899,7 +2434,7 @@ fn paint_page_grayscale(
 fn convert_image_to_grayscale(image: &mut ImageSurface) -> Result<(), String> {
     let stride = image.stride() as usize;
     let height = image.height() as usize;
-    let mut data = image.data().map_err(|error| error.to_string())?;
+    let mut data = image.data().map_err(|error| cairo_error_pt(&error))?;
     for row in data.chunks_mut(stride).take(height) {
         for pixel in row.as_chunks_mut::<4>().0 {
             let blue = pixel[0] as f64;
@@ -1916,6 +2451,7 @@ fn convert_image_to_grayscale(image: &mut ImageSurface) -> Result<(), String> {
 
 /// Uma folha renderizada para pré-visualização, em pixels BGRA
 /// pré-multiplicados (o formato ARGB32 do Cairo em little-endian).
+#[derive(Debug)]
 pub struct PreviewImage {
     pub width: i32,
     pub height: i32,
@@ -1924,45 +2460,68 @@ pub struct PreviewImage {
 }
 
 /// Renderiza a primeira folha da impressão numa imagem em memória.
-///
-/// A imagem volta pronta para virar textura do GTK (`MemoryTexture` com
-/// o formato `B8g8r8a8Premultiplied`).
+#[allow(dead_code)] // atalho da primeira folha; o diálogo usa a versão por folha
 pub fn render_print_preview(
     source: &Path,
     options: &PrintOptions,
+    max_dimension_px: u32,
+) -> Result<PreviewImage, String> {
+    render_print_preview_sheet(source, options, 0, max_dimension_px)
+}
+
+/// Renderiza uma folha da impressão (0-based) numa imagem em
+/// memória, com a mesma geometria da impressão de verdade —
+/// inclusive a última folha do N-up na mesma grade. O total de
+/// folhas vem de `print_summary(...).composed_sheets_per_copy`.
+/// Folha fora do trabalho é erro claro, para a interface mostrar em
+/// vez de manter uma prévia velha na tela.
+///
+/// A imagem volta pronta para virar textura do GTK (`MemoryTexture`
+/// com o formato `B8g8r8a8Premultiplied`).
+pub fn render_print_preview_sheet(
+    source: &Path,
+    options: &PrintOptions,
+    sheet_index: u32,
     max_dimension_px: u32,
 ) -> Result<PreviewImage, String> {
     let options = options.normalized();
     let info = inspect_pdf(source)?;
     let pages = expand_print_pages(info.page_count, options.page_range, options.page_set)?;
     let per_sheet = options.pages_per_sheet.max(1) as usize;
-    let first_sheet: Vec<i32> = pages.iter().take(per_sheet).copied().collect();
+    let sheets: Vec<&[i32]> = pages.chunks(per_sheet).collect();
+    let sheet_pages = sheets.get(sheet_index as usize).ok_or_else(|| {
+        format!(
+            "A folha {} não existe neste trabalho de {} folha(s).",
+            sheet_index + 1,
+            sheets.len()
+        )
+    })?;
     let document = open_pdf_document(source)?;
     let (first_width, first_height) = {
         let _guard = crate::poppler_lock::lock_low_priority();
         let page = document
-            .page(first_sheet[0])
-            .ok_or_else(|| "Não foi possível carregar a primeira página.".to_string())?;
+            .page(sheet_pages[0])
+            .ok_or_else(|| "Não foi possível carregar a primeira página da folha.".to_string())?;
         page.size()
     };
     let (first_width, first_height) = rotated_size(first_width, first_height, options.rotation);
-    let (sheet_width, sheet_height) = sheet_size_for(&options, first_width, first_height);
-    let scale = (f64::from(max_dimension_px) / sheet_width.max(sheet_height)).min(2.0);
-    let width_px = (sheet_width * scale).ceil().max(1.0) as i32;
-    let height_px = (sheet_height * scale).ceil().max(1.0) as i32;
+    let geometry = sheet_geometry(&options, first_width, first_height);
+    let scale =
+        (f64::from(max_dimension_px) / geometry.sheet_width.max(geometry.sheet_height)).min(2.0);
+    let width_px = (geometry.sheet_width * scale).ceil().max(1.0) as i32;
+    let height_px = (geometry.sheet_height * scale).ceil().max(1.0) as i32;
     let mut surface = ImageSurface::create(Format::ARgb32, width_px, height_px)
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| cairo_error_pt(&error))?;
     {
-        let context = Context::new(&surface).map_err(|error| error.to_string())?;
+        let context = Context::new(&surface).map_err(|error| cairo_error_pt(&error))?;
         context.set_source_rgb(1.0, 1.0, 1.0);
-        context.paint().map_err(|error| error.to_string())?;
+        context.paint().map_err(|error| cairo_error_pt(&error))?;
         context.scale(scale, scale);
         draw_sheet(
             &context,
             &document,
-            &first_sheet,
-            sheet_width,
-            sheet_height,
+            sheet_pages,
+            &geometry,
             &options,
             &AtomicBool::new(false),
         )?;
@@ -1970,7 +2529,10 @@ pub fn render_print_preview(
     let width = surface.width();
     let height = surface.height();
     let stride = surface.stride() as usize;
-    let pixels = surface.data().map_err(|error| error.to_string())?.to_vec();
+    let pixels = surface
+        .data()
+        .map_err(|error| cairo_error_pt(&error))?
+        .to_vec();
     Ok(PreviewImage {
         width,
         height,
@@ -2288,11 +2850,12 @@ mod tests {
             &AtomicBool::new(false),
             render_deadline(),
             DEFAULT_LP_TIMEOUT,
+            &std::sync::Arc::new(std::sync::Mutex::new(None)),
         )
         .expect_err("missing input must fail");
 
         assert!(
-            error.contains("não é um arquivo PDF"),
+            error.message.contains("não é um arquivo PDF"),
             "unexpected error: {error}"
         );
     }
@@ -2344,11 +2907,15 @@ mod tests {
         assert!(joined.contains("page-set=odd"), "{joined}");
         assert!(joined.contains("fit-to-page"), "{joined}");
         assert!(joined.contains("sides=two-sided-short-edge"), "{joined}");
-        assert!(!joined.contains("scaling="), "{joined}");
+        assert!(!joined.contains(" scaling="), "{joined}");
     }
 
     #[test]
     fn orientation_requested_combines_rotation_with_orientation() {
+        // Regressão: a tabela antiga trocava 5 e 6 (180° imprimia
+        // 270°) e este teste esperava o valor errado. No IPP, 6 é
+        // retrato invertido (180°) e 5 é paisagem invertida (270°).
+        // A tabela inteira está em print_args::tests.
         assert_eq!(
             orientation_requested_value(PrintOrientation::Portrait, 0),
             Some(3)
@@ -2359,6 +2926,10 @@ mod tests {
         );
         assert_eq!(
             orientation_requested_value(PrintOrientation::Portrait, 180),
+            Some(6)
+        );
+        assert_eq!(
+            orientation_requested_value(PrintOrientation::Portrait, 270),
             Some(5)
         );
         assert_eq!(
@@ -2367,7 +2938,7 @@ mod tests {
         );
         assert_eq!(
             orientation_requested_value(PrintOrientation::Landscape, 90),
-            Some(5)
+            Some(6)
         );
         assert_eq!(orientation_requested_value(PrintOrientation::Auto, 0), None);
         assert_eq!(
@@ -2406,23 +2977,69 @@ mod tests {
 
     #[test]
     fn plain_copy_only_when_nothing_changes_the_content() {
-        assert!(print_to_file_is_plain_copy(&PrintOptions::default()));
-        assert!(!print_to_file_is_plain_copy(&PrintOptions {
-            page_range: Some((1, 2)),
-            ..PrintOptions::default()
-        }));
-        assert!(!print_to_file_is_plain_copy(&PrintOptions {
-            rotation: 90,
-            ..PrintOptions::default()
-        }));
-        assert!(!print_to_file_is_plain_copy(&PrintOptions {
-            pages_per_sheet: 4,
-            ..PrintOptions::default()
-        }));
-        assert!(!print_to_file_is_plain_copy(&PrintOptions {
-            color: PrintColor::Grayscale,
-            ..PrintOptions::default()
-        }));
+        // Documento A4 em pé: padrão intocado é cópia pura.
+        let a4_portrait = [(595.28, 841.89)];
+        assert!(print_to_file_is_plain_copy(
+            &PrintOptions::default(),
+            Some(&a4_portrait)
+        ));
+        for changed in [
+            PrintOptions {
+                page_range: Some((1, 2)),
+                ..PrintOptions::default()
+            },
+            PrintOptions {
+                rotation: 90,
+                ..PrintOptions::default()
+            },
+            PrintOptions {
+                pages_per_sheet: 4,
+                ..PrintOptions::default()
+            },
+            PrintOptions {
+                color: PrintColor::Grayscale,
+                ..PrintOptions::default()
+            },
+            // Papel diferente do documento: gera arquivo novo, nunca
+            // copia o A4 fingindo que é A3.
+            PrintOptions {
+                paper: super::PAPER_A3,
+                ..PrintOptions::default()
+            },
+            // Orientação diferente da página: idem.
+            PrintOptions {
+                orientation: PrintOrientation::Landscape,
+                ..PrintOptions::default()
+            },
+            PrintOptions {
+                scale: PrintScale::Percent(50),
+                ..PrintOptions::default()
+            },
+            PrintOptions {
+                margin_mm: 10.0,
+                ..PrintOptions::default()
+            },
+        ] {
+            assert!(
+                !print_to_file_is_plain_copy(&changed, Some(&a4_portrait)),
+                "não devia ser cópia pura: {changed:?}"
+            );
+        }
+        // Documento A4 deitado com paisagem escolhida: cópia fiel.
+        let a4_landscape = [(841.89, 595.28)];
+        assert!(print_to_file_is_plain_copy(
+            &PrintOptions {
+                orientation: PrintOrientation::Landscape,
+                ..PrintOptions::default()
+            },
+            Some(&a4_landscape)
+        ));
+        // Páginas mistas (A4 + A3) com papel A4: não é cópia.
+        let mixed = [(595.0, 842.0), (842.0, 1191.0)];
+        assert!(!print_to_file_is_plain_copy(
+            &PrintOptions::default(),
+            Some(&mixed)
+        ));
     }
 
     #[test]
@@ -2450,12 +3067,16 @@ mod tests {
 
     #[test]
     fn sheet_grid_matches_pages_per_sheet() {
-        assert_eq!(sheet_grid(1), (1, 1));
-        assert_eq!(sheet_grid(2), (1, 2));
-        assert_eq!(sheet_grid(4), (2, 2));
-        assert_eq!(sheet_grid(6), (2, 3));
-        assert_eq!(sheet_grid(9), (3, 3));
-        assert_eq!(sheet_grid(16), (4, 4));
+        // A grade depende da folha estar deitada ou em pé (2 e 6
+        // giram a folha); a tabela inteira está em print_plan.
+        assert_eq!(sheet_grid(1, false), (1, 1));
+        assert_eq!(sheet_grid(2, false), (1, 2));
+        assert_eq!(sheet_grid(2, true), (2, 1));
+        assert_eq!(sheet_grid(4, false), (2, 2));
+        assert_eq!(sheet_grid(6, false), (2, 3));
+        assert_eq!(sheet_grid(6, true), (3, 2));
+        assert_eq!(sheet_grid(9, false), (3, 3));
+        assert_eq!(sheet_grid(16, false), (4, 4));
     }
 
     #[test]
@@ -2565,6 +3186,7 @@ mod tests {
             lp: None,
             lpstat: Some(lpstat),
             lpoptions: None,
+            cancel: None,
         };
         let printers = list_printers(&backend).expect("list printers with fake lpstat");
         assert_eq!(
@@ -2591,6 +3213,7 @@ mod tests {
             lp: None,
             lpstat: Some(failing),
             lpoptions: None,
+            cancel: None,
         };
         let error = list_printers(&backend).expect_err("failing lpstat must be an error");
         assert!(error.contains("Não foi possível procurar as impressoras"));
@@ -2744,6 +3367,7 @@ mod tests {
                 lp: Some(lp.clone()),
                 lpstat: None,
                 lpoptions: None,
+                cancel: Some(write_mock_lp(directory, "cancel", "")),
             },
             lp,
         )
@@ -2752,19 +3376,23 @@ mod tests {
     fn wait_for_outcome(
         service: &PrintService,
         timeout: Duration,
-    ) -> Result<super::PrintOutcome, String> {
+    ) -> Result<super::PrintOutcome, super::PrintFailure> {
         let deadline = Instant::now() + timeout;
         loop {
             match service.try_recv(1) {
                 Ok(result) => return result,
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     if Instant::now() >= deadline {
-                        return Err("tempo limite aguardando o resultado da impressão".to_string());
+                        return Err(super::PrintFailure::from(
+                            "tempo limite aguardando o resultado da impressão",
+                        ));
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    return Err("o serviço de impressão foi interrompido".to_string())
+                    return Err(super::PrintFailure::from(
+                        "o serviço de impressão foi interrompido",
+                    ))
                 }
             }
         }
@@ -2920,7 +3548,10 @@ mod tests {
             .expect("submit slow print job");
         let error = wait_for_outcome(&service, Duration::from_secs(15))
             .expect_err("slow lp must fail with a timeout");
-        assert!(error.contains("Tempo limite"), "unexpected error: {error}");
+        assert!(
+            error.message.contains("Tempo limite"),
+            "unexpected error: {error}"
+        );
         let _ = std::fs::remove_dir_all(&directory);
     }
 
@@ -2952,7 +3583,10 @@ mod tests {
         assert!(service.cancel_current(), "no active job to cancel");
         let error = wait_for_outcome(&service, Duration::from_secs(15))
             .expect_err("cancelled print must fail");
-        assert!(error.contains("cancelada"), "unexpected error: {error}");
+        assert!(
+            error.message.contains("cancelada"),
+            "unexpected error: {error}"
+        );
         let _ = std::fs::remove_dir_all(&directory);
     }
 
@@ -2998,6 +3632,7 @@ mod tests {
             lp: None,
             lpstat: None,
             lpoptions: None,
+            cancel: None,
         };
         let service = PrintService::with_backend_and_timeouts(
             backend,
@@ -3007,8 +3642,12 @@ mod tests {
         .expect("start print service");
         service.register_owner(1);
         let destination = directory.join("copia.pdf");
+        // O fixture é Carta (612x792): com papel Carta e orientação
+        // retrato, nada muda e a cópia é byte a byte. Com o padrão
+        // A4, o arquivo seria gerado em A4 (teste de fidelidade).
         let options = PrintOptions {
             print_to_file: Some(destination.clone()),
+            paper: super::PAPER_LETTER,
             ..PrintOptions::default()
         };
         service
@@ -3062,7 +3701,10 @@ mod tests {
                     render_deadline(),
                 )
                 .expect_err("destination is the document itself");
-                assert!(error.contains("próprio documento"), "unexpected: {error}");
+                assert!(
+                    error.message.contains("próprio documento"),
+                    "unexpected: {error}"
+                );
             }
         }
         assert_eq!(
@@ -3100,6 +3742,7 @@ mod tests {
             lp: None,
             lpstat: None,
             lpoptions: None,
+            cancel: None,
         };
         let service = PrintService::with_backend_and_timeouts(
             backend,
@@ -3127,6 +3770,410 @@ mod tests {
         let (document, _guard) = open_rendered(&destination);
         assert_eq!(document.n_pages(), 3);
         let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    fn mock_service(directory: &Path, body: &str) -> PrintService {
+        let (backend, _lp) = mock_backend(directory, "lp", body);
+        let service = PrintService::with_backend_and_timeouts(
+            backend,
+            Duration::from_secs(10),
+            DEFAULT_JOB_TIMEOUT,
+        )
+        .expect("start print service");
+        service.register_owner(1);
+        service
+    }
+
+    #[test]
+    fn manual_passes_send_page_set_one_sided_and_reverse_back() {
+        // Documento inteiro (small.pdf, 6 páginas): frente =
+        // page-set=odd um lado só, verso = page-set=even com ordem
+        // reversa — mesmo com duplex automático escolhido, a
+        // passada manual é sempre um lado só.
+        let directory = temp_work_dir("manual");
+        let service = mock_service(&directory, "echo 'request id is Mock-7 (1 file(s))'");
+        let fixture = PathBuf::from("tests/fixtures/small.pdf");
+        for (pass, expected) in [
+            (super::ManualPassKind::Front, "page-set=odd"),
+            (super::ManualPassKind::Back, "page-set=even"),
+        ] {
+            let options = PrintOptions {
+                printer: Some("Escritorio".to_string()),
+                duplex: Duplex::LongEdge,
+                manual_duplex_pass: Some(pass),
+                ..PrintOptions::default()
+            };
+            service
+                .submit_for_owner(1, fixture.clone(), options)
+                .expect("submit manual pass");
+            let outcome =
+                wait_for_outcome(&service, Duration::from_secs(15)).expect("manual pass outcome");
+            assert_eq!(outcome.manual_pass, Some(pass));
+            assert_eq!(outcome.cups_job_id.as_deref(), Some("Mock-7"));
+            assert!(
+                outcome.message.contains("fila da impressora Escritorio"),
+                "{}",
+                outcome.message
+            );
+            assert!(
+                outcome.message.contains("Enviado não quer dizer impresso"),
+                "{}",
+                outcome.message
+            );
+            let log = std::fs::read_to_string(directory.join("lp.log")).expect("read lp log");
+            assert!(log.contains(expected), "{log}");
+            assert!(log.contains("sides=one-sided"), "{log}");
+            assert!(!log.contains("two-sided"), "{log}");
+        }
+        let log = std::fs::read_to_string(directory.join("lp.log")).expect("read lp log");
+        assert!(log.contains("outputorder=normal"), "{log}");
+        assert!(log.contains("outputorder=reverse"), "{log}");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn manual_partial_range_uses_explicit_page_list() {
+        // Intervalo 2–5 começando em página par: frente 2,4 e verso
+        // 3,5 com ordem reversa, por lista explícita — sem inverter
+        // frente/verso pela paridade absoluta.
+        let directory = temp_work_dir("manual-range");
+        let service = mock_service(&directory, "echo 'request id is Mock-8 (1 file(s))'");
+        let fixture = PathBuf::from("tests/fixtures/small.pdf");
+        for pass in [super::ManualPassKind::Front, super::ManualPassKind::Back] {
+            let options = PrintOptions {
+                page_range: Some((2, 5)),
+                manual_duplex_pass: Some(pass),
+                ..PrintOptions::default()
+            };
+            service
+                .submit_for_owner(1, fixture.clone(), options)
+                .expect("submit manual range pass");
+            wait_for_outcome(&service, Duration::from_secs(15)).expect("manual range outcome");
+        }
+        let log = std::fs::read_to_string(directory.join("lp.log")).expect("read lp log");
+        assert!(log.contains("2,4"), "{log}");
+        assert!(log.contains("3,5"), "{log}");
+        assert!(!log.contains("page-set="), "{log}");
+        assert!(log.contains("outputorder=reverse"), "{log}");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn manual_pass_failure_says_which_pass_failed_in_portuguese() {
+        let directory = temp_work_dir("manual-fail");
+        let service = mock_service(
+            &directory,
+            "echo 'lp: Error - The printer or class does not exist.' >&2\nexit 1",
+        );
+        let options = PrintOptions {
+            printer: Some("Escritorio".to_string()),
+            manual_duplex_pass: Some(super::ManualPassKind::Back),
+            ..PrintOptions::default()
+        };
+        service
+            .submit_for_owner(1, PathBuf::from("tests/fixtures/small.pdf"), options)
+            .expect("submit failing manual pass");
+        let error = wait_for_outcome(&service, Duration::from_secs(15))
+            .expect_err("failing pass must not pretend success");
+        assert_eq!(error.manual_pass, Some(super::ManualPassKind::Back));
+        assert_eq!(error.kind, super::PrintErrorKind::Cups);
+        assert!(
+            error.message.contains("imprimir o verso"),
+            "{}",
+            error.message
+        );
+        assert!(error.message.contains("não existe"), "{}", error.message);
+        assert!(
+            !error.message.contains("does not exist"),
+            "{}",
+            error.message
+        );
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn sent_job_can_be_cancelled_in_cups_by_id() {
+        let directory = temp_work_dir("cancel-cups");
+        let service = mock_service(&directory, "echo 'request id is Mock-42 (1 file(s))'");
+        service
+            .submit_for_owner(
+                1,
+                PathBuf::from("tests/fixtures/small.pdf"),
+                PrintOptions::default(),
+            )
+            .expect("submit job");
+        let outcome = wait_for_outcome(&service, Duration::from_secs(15)).expect("outcome");
+        assert_eq!(outcome.cups_job_id.as_deref(), Some("Mock-42"));
+        assert_eq!(service.last_cups_job().as_deref(), Some("Mock-42"));
+
+        let message = service
+            .cancel_last_cups_job()
+            .expect("cancel sent job in CUPS");
+        assert!(message.contains("Mock-42"), "{message}");
+        assert!(message.contains("cancelado"), "{message}");
+        let log = std::fs::read_to_string(directory.join("cancel.log")).expect("read cancel log");
+        assert!(log.contains("Mock-42"), "{log}");
+        assert_eq!(service.last_cups_job(), None);
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn raster_submission_repeats_orientation_color_and_scale_explicitly() {
+        // Folha composta 2 por folha é paisagem: o envio diz
+        // orientation-requested=4, cor explícita, escala 100% sem
+        // ajuste — o filtro não decide em silêncio.
+        let directory = temp_work_dir("raster-submit");
+        let service = mock_service(&directory, "echo 'request id is Mock-9 (1 file(s))'");
+        let options = PrintOptions {
+            printer: Some("Escritorio".to_string()),
+            pages_per_sheet: 2,
+            ..PrintOptions::default()
+        };
+        service
+            .submit_for_owner(1, PathBuf::from("tests/fixtures/small.pdf"), options)
+            .expect("submit raster job");
+        let outcome = wait_for_outcome(&service, Duration::from_secs(15)).expect("outcome");
+        assert_eq!(outcome.path, super::PrintPathKind::RenderedThenCups);
+        let log = std::fs::read_to_string(directory.join("lp.log")).expect("read lp log");
+        for expected in [
+            "orientation-requested=4",
+            "sides=one-sided",
+            "print-color-mode=color",
+            "media=A4",
+            "fit-to-page=false",
+            "scaling=100",
+            "page-set=all",
+        ] {
+            assert!(log.contains(expected), "faltou {expected}: {log}");
+        }
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn duplex_options_are_read_from_sides_and_ppd() {
+        let sides = "sides/Two-Sided: one-sided *two-sided-long-edge\n";
+        assert_eq!(
+            super::parse_duplex_options(sides),
+            Some(vec![Duplex::OneSided, Duplex::LongEdge])
+        );
+        // Fila PPD clássica: Duplex None/DuplexNoTumble/DuplexTumble.
+        let ppd = "Duplex/Double-Sided Printing: *None DuplexNoTumble DuplexTumble\n";
+        assert_eq!(
+            super::parse_duplex_options(ppd),
+            Some(vec![Duplex::OneSided, Duplex::LongEdge, Duplex::ShortEdge])
+        );
+        assert_eq!(super::parse_duplex_options("PageSize/Media: A4\n"), None);
+    }
+
+    #[test]
+    fn print_to_file_respects_paper_orientation_and_selection() {
+        // small.pdf é Carta em pé, 6 páginas. Salvar em A3 paisagem
+        // gera arquivo A3 paisagem de verdade (antes copiava o
+        // original em silêncio).
+        let directory = temp_work_dir("file-fidelity");
+        let destination = directory.join("a3-paisagem.pdf");
+        let options = PrintOptions {
+            paper: super::PAPER_A3,
+            orientation: PrintOrientation::Landscape,
+            ..PrintOptions::default()
+        };
+        let outcome = print_to_file(
+            Path::new("tests/fixtures/small.pdf"),
+            &destination,
+            &options,
+            &AtomicBool::new(false),
+            render_deadline(),
+        )
+        .expect("save A3 landscape");
+        assert_eq!(outcome.path, super::PrintPathKind::RenderedToFile);
+        let (document, _guard) = open_rendered(&destination);
+        assert_eq!(document.n_pages(), 6);
+        assert_eq!(
+            document.page(0).expect("page").size(),
+            (1191.0, 842.0),
+            "folha A3 paisagem"
+        );
+        drop(document);
+        drop(_guard);
+
+        // Intervalo + ímpares + cinza + margem: só as páginas pedidas.
+        let destination = directory.join("trecho.pdf");
+        let options = PrintOptions {
+            page_range: Some((2, 6)),
+            page_set: PageSet::Odd,
+            color: PrintColor::Grayscale,
+            margin_mm: 10.0,
+            ..PrintOptions::default()
+        };
+        print_to_file(
+            Path::new("tests/fixtures/small.pdf"),
+            &destination,
+            &options,
+            &AtomicBool::new(false),
+            render_deadline(),
+        )
+        .expect("save selection");
+        let (document, _guard) = open_rendered(&destination);
+        assert_eq!(
+            document.n_pages(),
+            2,
+            "ímpares do intervalo 2-6: páginas 3 e 5"
+        );
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn print_to_file_never_overwrites_without_confirmation() {
+        let directory = temp_work_dir("file-overwrite");
+        let destination = directory.join("saida.pdf");
+        std::fs::write(&destination, b"conteudo antigo").expect("write existing");
+        let error = print_to_file(
+            Path::new("tests/fixtures/small.pdf"),
+            &destination,
+            &PrintOptions::default(),
+            &AtomicBool::new(false),
+            render_deadline(),
+        )
+        .expect_err("existing destination must be refused");
+        assert_eq!(error.kind, super::PrintErrorKind::DestinationExists);
+        assert_eq!(
+            std::fs::read(&destination).expect("read existing"),
+            b"conteudo antigo",
+            "arquivo anterior intacto"
+        );
+
+        // Com confirmação explícita, substitui — e não sobra
+        // temporário na pasta.
+        let options = PrintOptions {
+            overwrite_existing: true,
+            ..PrintOptions::default()
+        };
+        print_to_file(
+            Path::new("tests/fixtures/small.pdf"),
+            &destination,
+            &options,
+            &AtomicBool::new(false),
+            render_deadline(),
+        )
+        .expect("overwrite confirmed");
+        assert_ne!(
+            std::fs::read(&destination).expect("read new"),
+            b"conteudo antigo"
+        );
+        let leftovers: Vec<_> = std::fs::read_dir(&directory)
+            .expect("list dir")
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().contains("gpdfview-tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "temporário sobrou: {leftovers:?}");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn print_to_file_cancelled_keeps_previous_file() {
+        // Escrita atômica: cancelar no meio não destrói o arquivo
+        // anterior nem deixa PDF parcial com nome bom.
+        let directory = temp_work_dir("file-atomic");
+        let destination = directory.join("saida.pdf");
+        std::fs::write(&destination, b"conteudo antigo").expect("write existing");
+        let options = PrintOptions {
+            overwrite_existing: true,
+            pages_per_sheet: 2,
+            ..PrintOptions::default()
+        };
+        let error = print_to_file(
+            Path::new("tests/fixtures/small.pdf"),
+            &destination,
+            &options,
+            &AtomicBool::new(true),
+            render_deadline(),
+        )
+        .expect_err("cancelled save must fail");
+        assert_eq!(error.kind, super::PrintErrorKind::Cancelled);
+        assert_eq!(
+            std::fs::read(&destination).expect("read existing"),
+            b"conteudo antigo"
+        );
+        let leftovers: Vec<_> = std::fs::read_dir(&directory)
+            .expect("list dir")
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().contains("gpdfview-tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "temporário sobrou: {leftovers:?}");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn print_to_file_symlink_destination_replaces_link_not_target() {
+        let directory = temp_work_dir("file-symlink");
+        let target = directory.join("alvo.pdf");
+        std::fs::write(&target, b"alvo intacto").expect("write target");
+        let link = directory.join("atalho.pdf");
+        std::os::unix::fs::symlink(&target, &link).expect("create symlink");
+        let options = PrintOptions {
+            overwrite_existing: true,
+            ..PrintOptions::default()
+        };
+        print_to_file(
+            Path::new("tests/fixtures/small.pdf"),
+            &link,
+            &options,
+            &AtomicBool::new(false),
+            render_deadline(),
+        )
+        .expect("save over symlink");
+        assert_eq!(
+            std::fs::read(&target).expect("read target"),
+            b"alvo intacto"
+        );
+        assert!(
+            !std::fs::symlink_metadata(&link)
+                .expect("link metadata")
+                .file_type()
+                .is_symlink(),
+            "o atalho virou arquivo de verdade"
+        );
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn two_up_sheets_are_landscape_and_last_sheet_keeps_the_grid() {
+        // 3 páginas a 2 por folha: 2 folhas paisagem; a última, com
+        // uma página só, continua na grade (prévia da folha 2 também
+        // é paisagem, não folha cheia em pé).
+        let source = PdfFixture::create();
+        let destination = TemporaryPdf::create().expect("reserve destination");
+        let options = PrintOptions {
+            pages_per_sheet: 2,
+            ..PrintOptions::default()
+        };
+        render_for_printing(
+            &source.0 .0,
+            &destination.0,
+            &options,
+            &AtomicBool::new(false),
+            render_deadline(),
+        )
+        .expect("render two-up");
+        let (document, _guard) = open_rendered(&destination.0);
+        assert_eq!(document.n_pages(), 2);
+        for index in 0..2 {
+            assert_eq!(
+                document.page(index).expect("sheet").size(),
+                (842.0, 595.0),
+                "folha {index} paisagem"
+            );
+        }
+        drop(document);
+        drop(_guard);
+
+        let last = super::render_print_preview_sheet(&source.0 .0, &options, 1, 400)
+            .expect("preview last sheet");
+        assert!(last.width > last.height, "última folha paisagem na prévia");
+        let error = super::render_print_preview_sheet(&source.0 .0, &options, 2, 400)
+            .expect_err("sheet out of range must be a clear error");
+        assert!(error.contains("não existe"), "{error}");
     }
 
     #[test]

@@ -48,6 +48,150 @@ fn persist_session_file(path: &Path, contents: &[u8]) {
     }
 }
 
+/// Últimas opções de impressão lembradas para uma impressora.
+///
+/// Só o que faz sentido repetir na próxima vez: papel, orientação,
+/// escala, cor, modo frente e verso, páginas por folha, margem e
+/// ordem das páginas na folha. Intervalo de páginas, página atual,
+/// cópias e caminho de arquivo nunca são lembrados — repetir isso
+/// sem a pessoa pedir imprimiria páginas/cópias erradas em silêncio.
+/// Os valores são os identificadores estáveis do diálogo
+/// (`"auto"`, `"fit"`, `"manual"`…); valor desconhecido no arquivo
+/// volta ao padrão daquele campo, nunca a um chute.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RememberedPrintOptions {
+    /// Nome do papel como o CUPS entende (`media`, ex.: `"A4"`).
+    pub paper: String,
+    /// `"auto"`, `"portrait"` ou `"landscape"`.
+    pub orientation: String,
+    /// `"fit"`, `"actual"` ou `"percent"`.
+    pub scale: String,
+    pub scale_percent: u32,
+    /// `"color"` ou `"gray"`.
+    pub color: String,
+    /// `"one-sided"`, `"long-edge"`, `"short-edge"` ou `"manual"`.
+    pub duplex: String,
+    pub pages_per_sheet: u32,
+    pub margin_mm: f64,
+    /// `"rows"` ou `"columns"`.
+    pub sheet_order: String,
+}
+
+impl Default for RememberedPrintOptions {
+    fn default() -> Self {
+        // Padrões de leigo: orientação automática e escala que não
+        // corta, um lado só, uma página por folha.
+        Self {
+            paper: "A4".to_string(),
+            orientation: "auto".to_string(),
+            scale: "fit".to_string(),
+            scale_percent: 100,
+            color: "color".to_string(),
+            duplex: "one-sided".to_string(),
+            pages_per_sheet: 1,
+            margin_mm: 0.0,
+            sheet_order: "rows".to_string(),
+        }
+    }
+}
+
+impl RememberedPrintOptions {
+    /// Troca qualquer valor fora do conjunto conhecido pelo padrão
+    /// do campo (arquivo editado à mão ou de versão futura).
+    pub fn normalized(mut self) -> Self {
+        let defaults = Self::default();
+        if self.paper.trim().is_empty() {
+            self.paper = defaults.paper;
+        }
+        if !matches!(self.orientation.as_str(), "auto" | "portrait" | "landscape") {
+            self.orientation = defaults.orientation;
+        }
+        if !matches!(self.scale.as_str(), "fit" | "actual" | "percent") {
+            self.scale = defaults.scale;
+        }
+        self.scale_percent = self.scale_percent.clamp(10, 400);
+        if !matches!(self.color.as_str(), "color" | "gray") {
+            self.color = defaults.color;
+        }
+        if !matches!(
+            self.duplex.as_str(),
+            "one-sided" | "long-edge" | "short-edge" | "manual"
+        ) {
+            self.duplex = defaults.duplex;
+        }
+        if !matches!(self.pages_per_sheet, 1 | 2 | 4 | 6 | 9 | 16) {
+            self.pages_per_sheet = defaults.pages_per_sheet;
+        }
+        self.margin_mm = if self.margin_mm.is_finite() {
+            self.margin_mm.clamp(0.0, 25.0)
+        } else {
+            defaults.margin_mm
+        };
+        if !matches!(self.sheet_order.as_str(), "rows" | "columns") {
+            self.sheet_order = defaults.sheet_order;
+        }
+        self
+    }
+
+    fn encode(&self) -> String {
+        let options = self.clone().normalized();
+        format!(
+            "paper={};orientation={};scale={};percent={};color={};duplex={};\
+             per_sheet={};margin_mm={};order={}",
+            options.paper,
+            options.orientation,
+            options.scale,
+            options.scale_percent,
+            options.color,
+            options.duplex,
+            options.pages_per_sheet,
+            options.margin_mm,
+            options.sheet_order
+        )
+    }
+
+    fn decode(value: &str) -> Self {
+        let mut options = Self::default();
+        for field in value.split(';') {
+            let Some((key, field_value)) = field.split_once('=') else {
+                continue;
+            };
+            match key.trim() {
+                "paper" => options.paper = field_value.trim().to_string(),
+                "orientation" => options.orientation = field_value.trim().to_string(),
+                "scale" => options.scale = field_value.trim().to_string(),
+                "percent" => {
+                    if let Ok(parsed) = field_value.trim().parse() {
+                        options.scale_percent = parsed;
+                    }
+                }
+                "color" => options.color = field_value.trim().to_string(),
+                "duplex" => options.duplex = field_value.trim().to_string(),
+                "per_sheet" => {
+                    if let Ok(parsed) = field_value.trim().parse() {
+                        options.pages_per_sheet = parsed;
+                    }
+                }
+                "margin_mm" => {
+                    if let Ok(parsed) = field_value.trim().replace(',', ".").parse() {
+                        options.margin_mm = parsed;
+                    }
+                }
+                "order" => options.sheet_order = field_value.trim().to_string(),
+                _ => {}
+            }
+        }
+        options.normalized()
+    }
+}
+
+/// Nome de impressora que cabe no arquivo de configurações
+/// (`print_options:<nome>=…`). Nome do CUPS não tem `=` nem quebra
+/// de linha; se tiver, simplesmente não lembramos as opções dela.
+fn remembered_printer_name_is_storable(name: &str) -> bool {
+    !name.trim().is_empty() && !name.contains(['=', '\n', '\r'])
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppSettings {
     pub default_layout: String,
@@ -57,6 +201,10 @@ pub struct AppSettings {
     /// code forced dark with no way to change it.
     pub theme: String,
     pub shortcuts: HashMap<String, String>,
+    /// Últimas opções de impressão por impressora (nome → opções).
+    pub print_options_by_printer: HashMap<String, RememberedPrintOptions>,
+    /// Última impressora usada, para pré-selecionar no diálogo.
+    pub last_printer: Option<String>,
 }
 
 pub fn normalize_zoom_step(value: f64) -> f64 {
@@ -94,6 +242,8 @@ impl Default for AppSettings {
             zoom_step: 0.1,
             theme: "system".to_string(),
             shortcuts: default_shortcuts(),
+            print_options_by_printer: HashMap::new(),
+            last_printer: None,
         }
     }
 }
@@ -140,6 +290,23 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
     for (action, value) in shortcuts.iter() {
         lines.push(format!("shortcut:{action}={value}"));
     }
+    if let Some(printer) = &settings.last_printer {
+        if remembered_printer_name_is_storable(printer) {
+            lines.push(format!("print_last_printer={printer}"));
+        }
+    }
+    // Ordem estável no arquivo, para ele não mudar à toa a cada
+    // salvamento (HashMap não garante ordem).
+    let mut printers: Vec<&String> = settings.print_options_by_printer.keys().collect();
+    printers.sort();
+    for printer in printers {
+        if remembered_printer_name_is_storable(printer) {
+            lines.push(format!(
+                "print_options:{printer}={}",
+                settings.print_options_by_printer[printer].encode()
+            ));
+        }
+    }
     try_persist_session_file(&settings_file_for_home(home), lines.join("\n").as_bytes())
 }
 
@@ -178,6 +345,22 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
             "zoom_step" => {
                 if let Ok(parsed) = value.parse::<f64>() {
                     settings.zoom_step = normalize_zoom_step(parsed);
+                }
+            }
+            // Arquivo antigo, sem estes campos, abre com os padrões:
+            // nenhuma opção lembrada e nenhuma última impressora.
+            "print_last_printer" => {
+                if remembered_printer_name_is_storable(value) {
+                    settings.last_printer = Some(value.trim().to_string());
+                }
+            }
+            _ if key.starts_with("print_options:") => {
+                let printer = key.trim_start_matches("print_options:");
+                if remembered_printer_name_is_storable(printer) {
+                    settings.print_options_by_printer.insert(
+                        printer.trim().to_string(),
+                        RememberedPrintOptions::decode(value),
+                    );
                 }
             }
             _ if key.starts_with("shortcut:") => {
@@ -935,6 +1118,7 @@ mod tests {
             zoom_step: 0.12,
             theme: "dark".to_string(),
             shortcuts: HashMap::from([("open_file".to_string(), "Ctrl+O".to_string())]),
+            ..AppSettings::default()
         };
 
         try_save_app_settings_for_home(&home, &settings).expect("save application settings");
@@ -948,6 +1132,92 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    fn settings_test_home(label: &str) -> (PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!(
+            "gpdfview-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("unix epoch available")
+                .as_nanos()
+        ));
+        let home = base.join("home");
+        (base, home)
+    }
+
+    #[test]
+    fn old_settings_file_without_print_fields_opens_with_defaults() {
+        // Arquivo gravado antes da memória de impressão: sem nenhum
+        // campo novo, abre com padrões e sem última impressora.
+        let (base, home) = settings_test_home("settings-old-print");
+        let file = settings_file_for_home(&home);
+        fs::create_dir_all(file.parent().expect("settings parent")).expect("create settings dir");
+        fs::write(
+            &file,
+            "default_layout=continuous\nsplit_sync=false\nzoom_step=0.2\ntheme=light\n\
+             shortcut:open_file=Ctrl+O\n",
+        )
+        .expect("write old settings");
+
+        let restored = load_app_settings_for_home(&home);
+        assert_eq!(restored.default_layout, "continuous");
+        assert!(restored.print_options_by_printer.is_empty());
+        assert_eq!(restored.last_printer, None);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn remembered_print_options_roundtrip_per_printer() {
+        let (base, home) = settings_test_home("settings-print-memory");
+        let remembered = RememberedPrintOptions {
+            paper: "Letter".to_string(),
+            orientation: "landscape".to_string(),
+            scale: "percent".to_string(),
+            scale_percent: 90,
+            color: "gray".to_string(),
+            duplex: "manual".to_string(),
+            pages_per_sheet: 2,
+            margin_mm: 5.0,
+            sheet_order: "columns".to_string(),
+        };
+        let settings = AppSettings {
+            print_options_by_printer: HashMap::from([
+                ("Escritorio".to_string(), remembered.clone()),
+                ("Casa".to_string(), RememberedPrintOptions::default()),
+            ]),
+            last_printer: Some("Escritorio".to_string()),
+            ..AppSettings::default()
+        };
+
+        try_save_app_settings_for_home(&home, &settings).expect("save settings");
+        let restored = load_app_settings_for_home(&home);
+        assert_eq!(
+            restored.print_options_by_printer.get("Escritorio"),
+            Some(&remembered)
+        );
+        assert_eq!(
+            restored.print_options_by_printer.get("Casa"),
+            Some(&RememberedPrintOptions::default())
+        );
+        assert_eq!(restored.last_printer.as_deref(), Some("Escritorio"));
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn remembered_print_options_with_garbage_values_fall_back_per_field() {
+        let decoded = RememberedPrintOptions::decode(
+            "paper=;orientation=deitada;scale=enorme;percent=abc;color=azul;\
+             duplex=triplo;per_sheet=3;margin_mm=abc;order=diagonal",
+        );
+        assert_eq!(decoded, RememberedPrintOptions::default());
+        // Percentual fora do intervalo é ajustado, não descartado.
+        let clamped = RememberedPrintOptions::decode("scale=percent;percent=9999");
+        assert_eq!(clamped.scale, "percent");
+        assert_eq!(clamped.scale_percent, 400);
     }
 
     #[test]

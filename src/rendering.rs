@@ -990,31 +990,13 @@ pub(crate) fn poll(controller: &ViewerController) {
     }
     loop {
         match controller.printer.try_recv(controller.id) {
-            Ok(result) => {
-                controller.finish_print_job();
-                match result {
-                    Ok(outcome) => {
-                        controller.show_toast(&outcome.message);
-                        controller.show_status(&outcome.message);
-                    }
-                    Err(error) => {
-                        // Falha de impressão é erro sério: diálogo,
-                        // mesmo em tela cheia ou com outra aba ativa.
-                        controller.show_error_dialog(
-                            "Falha na impressão",
-                            &format!("Não foi possível imprimir: {error}"),
-                        );
-                        controller.show_status(&format!("Falha na impressão: {error}"));
-                    }
-                }
-            }
+            // O tratamento (frente e verso manual, sobrescrever,
+            // cancelar na fila, erro persistente) mora no fluxo
+            // guiado, que sabe qual trabalho originou o resultado.
+            Ok(result) => controller.handle_print_result(result),
             Err(std::sync::mpsc::TryRecvError::Empty) => break,
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                controller.finish_print_job();
-                controller.show_error_dialog(
-                    "Falha na impressão",
-                    "O serviço de impressão foi interrompido. Reinicie o aplicativo para tentar novamente.",
-                );
+                controller.handle_print_disconnected();
                 break;
             }
         }

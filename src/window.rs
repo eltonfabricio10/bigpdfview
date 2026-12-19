@@ -1603,6 +1603,7 @@ pub(crate) fn create_document_controller(
         prefetch_scheduled: Rc::new(Cell::new(false)),
         zoom_pending_target: Rc::new(RefCell::new(None)),
         zoom_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        print_expectations: Rc::new(RefCell::new(std::collections::VecDeque::new())),
     });
     controller.renderer.register_owner(controller.id);
     controller.printer.register_owner(controller.id);
