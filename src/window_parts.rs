@@ -1,0 +1,496 @@
+//! Peças da janela principal: casca (header/hosts/notebook),
+//! retomada do último documento, layout com painéis, estado vazio,
+//! arrastar-e-soltar e atalhos da janela inteira. `window::build_ui`
+//! só orquestra a ordem de montagem.
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gtk4 as gtk;
+use gtk4::prelude::*;
+use libadwaita as adw;
+
+use crate::app::ViewerController;
+use crate::document_actions::{
+    open_paths_with_feedback, show_open_dialog, split_dropped_paths, OpenDocumentContext,
+};
+use crate::document_tabs::DocumentTabManager;
+use crate::keyboard::KeyAction;
+use crate::session::{
+    last_directory_for_home_path, last_window_geometry_for_home_path,
+    last_window_state_for_home_path, load_recent_documents, newest_valid_recent_document,
+    remember_window_geometry, should_resume_last_document,
+};
+use crate::ui_helpers::action_button;
+use crate::window::{
+    active_controller, SIDEBAR_DEFAULT_WIDTH, SIDEBAR_HIDE_THRESHOLD, SIDEBAR_MIN_WIDTH,
+};
+
+/// Casca da janela: tudo que existe antes do primeiro documento.
+pub(crate) struct WindowChromeParts {
+    pub(crate) window: adw::ApplicationWindow,
+    pub(crate) shell: gtk::Box,
+    pub(crate) hamburger_button: gtk::MenuButton,
+    pub(crate) menu_box: gtk::Box,
+    pub(crate) menu_popover: gtk::Popover,
+    pub(crate) header: gtk::HeaderBar,
+    pub(crate) title: gtk::Label,
+    pub(crate) sidebar_button: gtk::Button,
+    pub(crate) open_button: gtk::Button,
+    pub(crate) properties_button: gtk::Button,
+    pub(crate) print_button: gtk::Button,
+    pub(crate) toolbar_host: gtk::Box,
+    pub(crate) search_host: gtk::Box,
+    pub(crate) last_directory: Option<PathBuf>,
+    pub(crate) toast_overlay: adw::ToastOverlay,
+    pub(crate) notebook: gtk::Notebook,
+    pub(crate) tab_manager: Rc<RefCell<DocumentTabManager>>,
+}
+
+pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
+    let window = adw::ApplicationWindow::builder()
+        .application(app)
+        .title("BigPdfView")
+        .default_width(1080)
+        .default_height(760)
+        .build();
+    if let Some((width, height)) = last_window_geometry_for_home_path() {
+        window.set_default_size(width, height);
+        remember_window_geometry(width, height);
+    } else {
+        remember_window_geometry(1080, 760);
+    }
+    if last_window_state_for_home_path() == Some(true) {
+        window.maximize();
+    }
+
+    let shell = gtk::Box::new(gtk::Orientation::Vertical, 0);
+
+    let (hamburger_button, menu_box, menu_popover) = crate::main_menu::create_hamburger_button();
+    let header = gtk::HeaderBar::new();
+    let title = gtk::Label::new(Some("BigPdfView"));
+    header.set_title_widget(Some(&title));
+
+    let sidebar_button = action_button(
+        "gpdfview-layout-sidebar-symbolic",
+        "Alternar painel de miniaturas",
+    );
+    header.pack_start(&sidebar_button);
+    let open_button = action_button("gpdfview-folder-open-symbolic", "Abrir um documento PDF");
+    header.pack_start(&open_button);
+    let properties_button =
+        action_button("gpdfview-file-info-symbolic", "Propriedades do documento");
+    header.pack_end(&hamburger_button);
+    header.pack_end(&properties_button);
+    let print_button = action_button(
+        "gpdfview-printer-symbolic",
+        "Enviar o PDF atual para a impressora padrão",
+    );
+    print_button.set_sensitive(false);
+    header.pack_end(&print_button);
+
+    let toolbar_host = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    let search_host = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    search_host.set_visible(false);
+
+    let last_directory = last_directory_for_home_path();
+
+    // Toasts por cima de tudo: feedback visível mesmo sem
+    // documento, onde a barra de status não aparece.
+    let toast_overlay = adw::ToastOverlay::new();
+
+    let notebook = gtk::Notebook::new();
+    notebook.set_scrollable(true);
+    notebook.set_show_border(false);
+    notebook.set_show_tabs(false);
+    notebook.set_tab_pos(gtk::PositionType::Top);
+    notebook.set_hexpand(true);
+    notebook.set_vexpand(true);
+
+    let tab_manager = Rc::new(RefCell::new(DocumentTabManager::new(notebook.clone())));
+    WindowChromeParts {
+        window,
+        shell,
+        hamburger_button,
+        menu_box,
+        menu_popover,
+        header,
+        title,
+        sidebar_button,
+        open_button,
+        properties_button,
+        print_button,
+        toolbar_host,
+        search_host,
+        last_directory,
+        toast_overlay,
+        notebook,
+        tab_manager,
+    }
+}
+
+/// Reabre o último documento (ou o recente mais novo, avisando).
+pub(crate) fn resume_last_document(
+    initial: &Rc<ViewerController>,
+    tab_manager: &Rc<RefCell<DocumentTabManager>>,
+    toast_overlay: &adw::ToastOverlay,
+) {
+    if should_resume_last_document() {
+        let last = crate::session::last_opened_document();
+        let fell_back = last.is_none();
+        let restore_path = last.or_else(|| newest_valid_recent_document(&load_recent_documents()));
+        if let Some(path) = restore_path {
+            if fell_back {
+                // Último documento sumiu: abrir outro em silêncio
+                // confunde — avisa qual abriu e por quê.
+                toast_overlay.add_toast(adw::Toast::new(&format!(
+                    "O último documento não foi encontrado; abri o recente {}.",
+                    path.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "documento".to_string())
+                )));
+            }
+            let title_text = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("Documento")
+                .to_string();
+            tab_manager.borrow().add_tab_with_path(
+                &initial.widgets.root,
+                &title_text,
+                Some(path.clone()),
+            );
+            tab_manager
+                .borrow()
+                .register_controller(&initial.widgets.root, initial.clone());
+            initial.open_document_resume(path);
+        }
+    }
+}
+
+/// Layout: notebook/estado vazio entre miniaturas e painel
+/// auxiliar, com os divisores e suas larguras mínimas.
+pub(crate) fn build_layout(
+    notebook: &gtk::Notebook,
+    sidebar: &gtk::Box,
+    auxiliary_sidebar: &gtk::Box,
+    shell: &gtk::Box,
+    header: &gtk::HeaderBar,
+    toolbar_host: &gtk::Box,
+    search_host: &gtk::Box,
+) -> (gtk::Stack, gtk::Paned, gtk::Paned) {
+    // Sem documento, o lugar do notebook é o estado vazio (Abrir +
+    // recentes); com documento, o notebook. A troca segue o número
+    // de abas.
+    let document_stack = gtk::Stack::new();
+    document_stack.set_hexpand(true);
+    document_stack.set_vexpand(true);
+    document_stack.add_named(notebook, Some("document"));
+
+    let document_paned = gtk::Paned::new(gtk::Orientation::Horizontal);
+    document_paned.set_start_child(Some(&document_stack));
+    document_paned.set_end_child(Some(auxiliary_sidebar));
+    document_paned.set_resize_start_child(true);
+    document_paned.set_resize_end_child(false);
+    document_paned.set_shrink_start_child(false);
+    // O painel auxiliar não encolhe abaixo da largura mínima
+    // legível dele (220 px) ao arrastar o divisor.
+    document_paned.set_shrink_end_child(false);
+    document_paned.set_position(820);
+
+    let content_paned = gtk::Paned::new(gtk::Orientation::Horizontal);
+    content_paned.set_start_child(Some(sidebar));
+    content_paned.set_end_child(Some(&document_paned));
+    content_paned.set_resize_start_child(false);
+    content_paned.set_resize_end_child(true);
+    content_paned.set_shrink_start_child(true);
+    content_paned.set_shrink_end_child(false);
+    content_paned.set_position(SIDEBAR_DEFAULT_WIDTH);
+
+    let sidebar_for_resize = sidebar.clone();
+    let paned_for_resize = content_paned.clone();
+    let sidebar_adjusting = Rc::new(Cell::new(false));
+    let resize_adjusting = sidebar_adjusting.clone();
+    content_paned.connect_position_notify(move |paned| {
+        if resize_adjusting.get() || !sidebar_for_resize.is_visible() {
+            return;
+        }
+
+        let current = paned.position();
+        if current <= SIDEBAR_HIDE_THRESHOLD {
+            resize_adjusting.set(true);
+            sidebar_for_resize.set_visible(false);
+            paned_for_resize.set_position(0);
+            resize_adjusting.set(false);
+            return;
+        }
+
+        if current < SIDEBAR_MIN_WIDTH {
+            resize_adjusting.set(true);
+            paned_for_resize.set_position(SIDEBAR_MIN_WIDTH);
+            resize_adjusting.set(false);
+        }
+    });
+
+    let paned_for_visibility = content_paned.clone();
+    let visibility_adjusting = sidebar_adjusting.clone();
+    sidebar.connect_visible_notify(move |panel| {
+        if visibility_adjusting.get() || !panel.is_visible() {
+            return;
+        }
+        visibility_adjusting.set(true);
+        let restored = if paned_for_visibility.position() <= SIDEBAR_HIDE_THRESHOLD {
+            SIDEBAR_DEFAULT_WIDTH
+        } else {
+            paned_for_visibility.position().max(SIDEBAR_MIN_WIDTH)
+        };
+        paned_for_visibility.set_position(restored);
+        visibility_adjusting.set(false);
+    });
+    shell.append(header);
+    shell.append(toolbar_host);
+    shell.append(&content_paned);
+    shell.append(search_host);
+    (document_stack, document_paned, content_paned)
+}
+
+/// Estado vazio + coerência sem documento. Devolve a função que
+/// troca notebook/estado vazio conforme o número de abas.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_empty_state(
+    poppler: &std::sync::Arc<crate::poppler_service::PopplerService>,
+    printer: &Rc<crate::printing::PrintService>,
+    app: &adw::Application,
+    window: &adw::ApplicationWindow,
+    document_stack: &gtk::Stack,
+    tab_manager: &Rc<RefCell<DocumentTabManager>>,
+    toolbar_host: &gtk::Box,
+    search_host: &gtk::Box,
+    print_button: &gtk::Button,
+    properties_button: &gtk::Button,
+    title: &gtk::Label,
+    last_directory: &Option<PathBuf>,
+    toast_overlay: &adw::ToastOverlay,
+) -> (OpenDocumentContext, Rc<dyn Fn()>) {
+    // Contexto de abertura compartilhado: estado vazio, recentes e
+    // arrastar-e-soltar abrem pelo mesmo caminho, com o mesmo
+    // feedback de erro.
+    let base_open_context = OpenDocumentContext {
+        poppler: poppler.clone(),
+        printer: printer.clone(),
+        app: app.clone(),
+        window: window.clone(),
+        tab_manager: tab_manager.clone(),
+        title_label: title.clone(),
+        print_button: print_button.clone(),
+        toolbar_host: toolbar_host.clone(),
+        search_host: search_host.clone(),
+        toast_overlay: toast_overlay.clone(),
+    };
+    let empty_open_context = base_open_context.clone();
+    let empty_last_directory = last_directory.clone();
+    let empty_tab_manager = tab_manager.clone();
+    let empty_state = Rc::new(crate::empty_state::EmptyState::new(
+        Rc::new(move || {
+            show_open_dialog(
+                empty_open_context.clone(),
+                active_controller(&empty_tab_manager),
+                empty_last_directory.clone(),
+            );
+        }),
+        Rc::new({
+            let context = base_open_context.clone();
+            move |path| {
+                open_paths_with_feedback(&context, vec![path]);
+            }
+        }),
+    ));
+    document_stack.add_named(&empty_state.root, Some("empty"));
+
+    // Coerência sem documento: estado vazio no lugar do notebook,
+    // toolbar e botões de documento desabilitados, busca escondida.
+    let update_empty_state: Rc<dyn Fn()> = Rc::new({
+        let document_stack = document_stack.clone();
+        let tab_manager = tab_manager.clone();
+        let toolbar_host = toolbar_host.clone();
+        let search_host = search_host.clone();
+        let print_button = print_button.clone();
+        let properties_button = properties_button.clone();
+        let title = title.clone();
+        let empty_state = empty_state.clone();
+        move || {
+            let has_document = tab_manager.borrow().tab_count() > 0;
+            if has_document {
+                document_stack.set_visible_child_name("document");
+            } else {
+                empty_state.refresh();
+                document_stack.set_visible_child_name("empty");
+                search_host.set_visible(false);
+                title.set_text("BigPdfView");
+            }
+            toolbar_host.set_sensitive(has_document);
+            properties_button.set_sensitive(has_document);
+            if !has_document {
+                print_button.set_sensitive(false);
+            }
+        }
+    });
+    tab_manager.borrow().subscribe_tabs_changed({
+        let update_empty_state = update_empty_state.clone();
+        move || update_empty_state()
+    });
+    update_empty_state();
+    (base_open_context, update_empty_state)
+}
+
+/// Arrastar-e-soltar PDFs na janela (gerenciador de arquivos).
+pub(crate) fn install_drop_target(
+    window: &adw::ApplicationWindow,
+    base_open_context: &OpenDocumentContext,
+) {
+    // Arrastar-e-soltar PDFs na janela (gerenciador de arquivos).
+    let drop_target = gtk::DropTarget::new(
+        gtk::gdk::FileList::static_type(),
+        gtk::gdk::DragAction::COPY,
+    );
+    let drop_context = (*base_open_context).clone();
+    drop_target.connect_drop(move |_, value, _, _| {
+        let Ok(file_list) = value.get::<gtk::gdk::FileList>() else {
+            return false;
+        };
+        let paths: Vec<PathBuf> = file_list
+            .files()
+            .iter()
+            .filter_map(|file| file.path())
+            .collect();
+        let (pdfs, rejected) = split_dropped_paths(paths);
+        if pdfs.is_empty() {
+            drop_context
+                .toast_overlay
+                .add_toast(adw::Toast::new("Solte um arquivo PDF para abrir."));
+            return false;
+        }
+        if !rejected.is_empty() {
+            drop_context.toast_overlay.add_toast(adw::Toast::new(
+                "Só arquivos PDF são abertos; os demais foram ignorados.",
+            ));
+        }
+        open_paths_with_feedback(&drop_context, pdfs) > 0
+    });
+    window.add_controller(drop_target);
+}
+
+/// Atalhos da janela inteira: leitura vale com qualquer foco
+/// (miniatura, sumário, botão da barra, menu fechado), não só no
+/// canvas. Campo de texto é sagrado: digitando na busca/senha/
+/// spin, tecla comum é do campo; só atalhos com Ctrl/F3/Esc
+/// atravessam.
+pub(crate) fn install_window_keys(
+    window: &adw::ApplicationWindow,
+    tab_manager: &Rc<RefCell<DocumentTabManager>>,
+    base_open_context: &OpenDocumentContext,
+    last_directory: &Option<PathBuf>,
+    toast_overlay: &adw::ToastOverlay,
+) {
+    // Atalhos da janela inteira: leitura vale com qualquer foco
+    // (miniatura, sumário, botão da barra, menu fechado), não só
+    // no canvas. Fase de captura para Espaço não reativar o botão
+    // focado em vez de avançar a página. Campo de texto é sagrado:
+    // digitando na busca/senha/spin, tecla comum é do campo; só
+    // atalhos com Ctrl/F3/Esc atravessam.
+    let window_keys = gtk::EventControllerKey::new();
+    window_keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let keys_tab_manager = tab_manager.clone();
+    let keys_context = (*base_open_context).clone();
+    let keys_last_directory = last_directory.clone();
+    let keys_toast_overlay = toast_overlay.clone();
+    window_keys.connect_key_pressed(move |_, keyval, _, state| {
+        let editing = gtk::prelude::GtkWindowExt::focus(&keys_context.window)
+            .is_some_and(|widget| widget.downcast::<gtk::Editable>().is_ok());
+        // Esc fecha a barra de busca (e devolve foco à página),
+        // mesmo digitando nela. Diálogos modais têm o Esc deles.
+        if keyval == gtk::gdk::Key::Escape {
+            if let Some(controller) = active_controller(&keys_tab_manager) {
+                if controller.widgets.search_bar.is_visible() {
+                    controller.hide_search();
+                    return gtk::glib::Propagation::Stop;
+                }
+            }
+            return gtk::glib::Propagation::Proceed;
+        }
+        let key_name = keyval.name().unwrap_or_default();
+        let action = crate::session::with_current_app_settings(|settings| {
+            crate::keyboard::resolve_key_action_with_settings(&key_name, state.bits(), settings)
+        });
+        let Some(action) = action else {
+            return gtk::glib::Propagation::Proceed;
+        };
+        if editing {
+            // No campo: copiar/selecionar/colar e digitar são do
+            // campo. Atravessam só comandos de janela/aba/busca.
+            match action {
+                KeyAction::OpenFile
+                | KeyAction::Print
+                | KeyAction::FocusSearch
+                | KeyAction::CloseTab
+                | KeyAction::NextTab
+                | KeyAction::PreviousTab
+                | KeyAction::NextMatch
+                | KeyAction::PreviousMatch => {}
+                _ => return gtk::glib::Propagation::Proceed,
+            }
+        }
+        match action {
+            KeyAction::OpenFile => {
+                show_open_dialog(
+                    keys_context.clone(),
+                    active_controller(&keys_tab_manager),
+                    keys_last_directory.clone(),
+                );
+                gtk::glib::Propagation::Stop
+            }
+            KeyAction::Print => {
+                if let Some(controller) = active_controller(&keys_tab_manager) {
+                    controller.submit_print();
+                } else {
+                    keys_toast_overlay.add_toast(adw::Toast::new("Abra um PDF antes de imprimir."));
+                }
+                gtk::glib::Propagation::Stop
+            }
+            KeyAction::FocusSearch => {
+                if let Some(controller) = active_controller(&keys_tab_manager) {
+                    if controller.runtime.state.borrow().path.is_some() {
+                        controller.show_search();
+                    } else {
+                        keys_toast_overlay
+                            .add_toast(adw::Toast::new("Abra um PDF antes de buscar."));
+                    }
+                } else {
+                    keys_toast_overlay.add_toast(adw::Toast::new("Abra um PDF antes de buscar."));
+                }
+                gtk::glib::Propagation::Stop
+            }
+            KeyAction::CloseTab => {
+                // Sem aba, Ctrl+W não fecha a janela em silêncio.
+                if let Some(controller) = active_controller(&keys_tab_manager) {
+                    controller.handle_key_action(action);
+                }
+                gtk::glib::Propagation::Stop
+            }
+            _ => {
+                if let Some(controller) = active_controller(&keys_tab_manager) {
+                    controller.handle_key_action(action);
+                    gtk::glib::Propagation::Stop
+                } else {
+                    gtk::glib::Propagation::Proceed
+                }
+            }
+        }
+    });
+    window.add_controller(window_keys);
+}
+
+pub(crate) use crate::window_install::{
+    build_sidebars, install_main_menu, wire_header_and_close, wire_print_button, MenuInstall,
+};

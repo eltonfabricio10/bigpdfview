@@ -1,0 +1,24 @@
+pkgbase = bigpdfview-git
+	pkgdesc = Leitor de PDF rápido para Linux, focado em imprimir com as configurações desejadas (GTK4/libadwaita/Poppler) — versão de desenvolvimento
+	pkgver = 0.1.0.r0.g0000000
+	pkgrel = 1
+	url = https://github.com/eltonfabricio10/gpdfview
+	arch = x86_64
+	arch = aarch64
+	license = GPL-2.0-or-later
+	makedepends = rust
+	makedepends = pkgconf
+	makedepends = git
+	depends = gtk4
+	depends = libadwaita
+	depends = poppler-glib
+	depends = cairo
+	depends = cups
+	optdepends = tesseract: OCR de documentos escaneados (só-imagem)
+	optdepends = tesseract-data-por: OCR em português
+	provides = bigpdfview
+	conflicts = bigpdfview
+	source = bigpdfview-git::git+https://github.com/eltonfabricio10/gpdfview.git
+	sha256sums = SKIP
+
+pkgname = bigpdfview-git

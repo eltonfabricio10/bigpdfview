@@ -48,11 +48,12 @@ impl ViewerController {
     /// o trabalho que o originou. Chamado pelo laço de poll.
     pub(crate) fn handle_print_result(&self, result: PrintResult) {
         let expectation = self
+            .runtime
             .print_expectations
             .borrow_mut()
             .pop_front()
             .unwrap_or(PrintExpectation::Normal);
-        let Some(controller) = self.weak_self.borrow().upgrade() else {
+        let Some(controller) = self.runtime.weak_self.borrow().upgrade() else {
             self.finish_print_job();
             return;
         };
@@ -70,7 +71,7 @@ impl ViewerController {
 
     /// O serviço de impressão morreu: nenhum resultado mais volta.
     pub(crate) fn handle_print_disconnected(&self) {
-        self.print_expectations.borrow_mut().clear();
+        self.runtime.print_expectations.borrow_mut().clear();
         self.finish_print_job();
         self.show_error_dialog(
             "Falha na impressão",
@@ -228,7 +229,7 @@ impl ViewerController {
                         );
                     }
                 });
-                dialog.present(Some(&self.window));
+                dialog.present(Some(&self.chrome.window));
                 self.show_status(&format!("Falha na impressão: {}", failure.message));
             }
         }
@@ -257,7 +258,7 @@ impl ViewerController {
         dialog.add_response("ok", "Entendi");
         dialog.set_default_response(Some("ok"));
         dialog.set_close_response("ok");
-        dialog.present(Some(&self.window));
+        dialog.present(Some(&self.chrome.window));
     }
 
     /// Confirmação de término do frente e verso manual, com a
@@ -289,7 +290,7 @@ impl ViewerController {
         dialog.add_response("ok", "Entendi");
         dialog.set_default_response(Some("ok"));
         dialog.set_close_response("ok");
-        dialog.present(Some(&self.window));
+        dialog.present(Some(&self.chrome.window));
     }
 
     /// Toast de "enviado" com botão para cancelar o trabalho na
@@ -305,7 +306,7 @@ impl ViewerController {
                 controller.cancel_cups_job_in_background(job_id.clone());
             });
         }
-        self.toast_overlay.add_toast(toast);
+        self.chrome.toast_overlay.add_toast(toast);
     }
 
     /// Cancela um trabalho já entregue ao CUPS fora da thread da
@@ -313,7 +314,7 @@ impl ViewerController {
     fn cancel_cups_job_in_background(self: &Rc<Self>, job_id: String) {
         // O serviço vive em Rc e não pode ir para outra thread; o
         // backend clonado pode, e é ele que sabe cancelar.
-        let backend = self.printer.backend().clone();
+        let backend = self.services.printer.backend().clone();
         let job_id_for_thread = job_id.clone();
         let (sender, receiver) = mpsc::channel::<Result<String, String>>();
         let receiver = std::cell::RefCell::new(receiver);
@@ -324,7 +325,10 @@ impl ViewerController {
             crate::ui_dispatch::register(Rc::new(move || match receiver.borrow().try_recv() {
                 Ok(Ok(message)) => {
                     if let Some(controller) = weak.upgrade() {
-                        controller.printer.forget_cups_job(&job_id_for_handler);
+                        controller
+                            .services
+                            .printer
+                            .forget_cups_job(&job_id_for_handler);
                         controller.show_toast(&message);
                         controller.show_status(&message);
                     }
@@ -402,7 +406,7 @@ impl ViewerController {
                 controller.show_status("Salvar como PDF cancelado; arquivo atual mantido.");
             }
         });
-        dialog.present(Some(&self.window));
+        dialog.present(Some(&self.chrome.window));
     }
 
     /// Envia uma passada do manual e devolve o erro imediato, se
@@ -477,7 +481,7 @@ impl ViewerController {
         note: Option<String>,
     ) {
         let dialog = gtk::Window::new();
-        dialog.set_transient_for(Some(&self.window));
+        dialog.set_transient_for(Some(&self.chrome.window));
         dialog.set_modal(true);
         dialog.set_title(Some("Frente e verso manual"));
         dialog.set_default_size(520, 0);
@@ -609,7 +613,7 @@ impl ViewerController {
                     info.add_response("ok", "Entendi");
                     info.set_default_response(Some("ok"));
                     info.set_close_response("ok");
-                    info.present(Some(&controller.window));
+                    info.present(Some(&controller.chrome.window));
                 }
                 gtk::glib::Propagation::Proceed
             });

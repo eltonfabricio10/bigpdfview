@@ -1,9 +1,9 @@
 [package]
-name = "gpdfview"
+name = "bigpdfview"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-2.0-or-later"
-default-run = "gpdfview"
+default-run = "bigpdfview"
 
 [build-dependencies]
 glib-build-tools = "0.20"
@@ -16,7 +16,7 @@ poppler-rs = "0.26"
 anyhow = "1"
 
 [[bin]]
-name = "gpdfview"
+name = "bigpdfview"
 path = "src/main.rs"
 
 [[bin]]

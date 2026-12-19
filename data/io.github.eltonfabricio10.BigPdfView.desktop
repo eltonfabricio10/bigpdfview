@@ -1,0 +1,21 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=BigPdfView
+GenericName=Visualizador de PDF
+GenericName[en]=PDF Viewer
+GenericName[pt_BR]=Visualizador de PDF
+Comment=Visualize e imprima documentos PDF com rapidez
+Comment[en]=View and print PDF documents quickly
+Comment[pt_BR]=Visualize e imprima documentos PDF com rapidez
+Exec=bigpdfview %F
+TryExec=bigpdfview
+Icon=io.github.eltonfabricio10.BigPdfView
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.github.eltonfabricio10.BigPdfView
+Categories=Office;Viewer;
+MimeType=application/pdf;
+Keywords=PDF;documento;imprimir;visualizador;leitura;
+Keywords[en]=PDF;document;print;viewer;reading;
+Keywords[pt_BR]=PDF;documento;imprimir;visualizador;leitura;

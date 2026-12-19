@@ -56,10 +56,6 @@ impl LayoutMode {
         }
     }
 
-    pub fn next(self) -> Self {
-        self.toggle()
-    }
-
     pub fn as_str(self) -> &'static str {
         match self {
             Self::SinglePage => "single",

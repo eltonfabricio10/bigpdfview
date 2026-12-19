@@ -42,7 +42,7 @@ use std::fs;
 #[cfg(test)]
 use crate::keyboard::resolve_key_action;
 #[cfg(test)]
-use crate::viewer_state::{apply_render_request, normalize_rotation};
+use crate::viewer_state::apply_render_request;
 
 pub(crate) const CACHE_LIMIT_BYTES: usize = 128 * 1024 * 1024;
 
@@ -67,14 +67,6 @@ pub(crate) struct SearchResponse {
     pub(crate) query: String,
     pub(crate) pivot_page: i32,
     pub(crate) result: Result<crate::engine::DocumentSearchResult, String>,
-}
-
-#[cfg(test)]
-fn rotated_page_dimensions(width_points: f64, height_points: f64, rotation: i32) -> (f64, f64) {
-    match normalize_rotation(rotation) {
-        90 | 270 => (height_points, width_points),
-        _ => (width_points, height_points),
-    }
 }
 
 #[derive(Clone, Debug)]
@@ -113,26 +105,36 @@ fn print_sending_status(options: &PrintOptions) -> String {
     }
 }
 
-#[derive(Clone)]
-pub(crate) struct ViewerController {
+/// Chrome compartilhado da janela: os mesmos widgets para
+/// todas as abas (título, botão de imprimir, hosts, toasts).
+pub(crate) struct WindowChrome {
     pub(crate) app: adw::Application,
+    pub(crate) window: adw::ApplicationWindow,
+    pub(crate) title: gtk::Label,
+    pub(crate) print_button: gtk::Button,
+    pub(crate) toolbar_host: gtk::Box,
+    pub(crate) search_host: gtk::Box,
+    /// Toasts da janela (compartilhado): feedback visível mesmo
+    /// sem documento, onde a barra de status não aparece.
+    pub(crate) toast_overlay: adw::ToastOverlay,
+}
+
+/// Serviços compartilhados da janela (Poppler, impressão,
+/// gerenciador de abas): fechar uma aba não os encerra.
+pub(crate) struct SharedServices {
     pub(crate) tab_manager: Weak<RefCell<crate::document_tabs::DocumentTabManager>>,
     pub(crate) poppler: Arc<PopplerService>,
     pub(crate) printer: Rc<PrintService>,
-    pub(crate) state: Rc<RefCell<ViewerState>>,
-    /// Texturas das páginas já renderizadas (orçamento global de
-    /// memória em `cache.rs`; fechar a aba libera tudo).
-    pub(crate) cache: Rc<RefCell<LruCache<RenderKey, CachedPage>>>,
-    pub(crate) page_metadata: Rc<RefCell<HashMap<RenderKey, CachedPageMetadata>>>,
-    /// Textura da página atual, mesmo fora do cache (prévia de zoom
-    /// e página ainda carregando a escala nova).
-    pub(crate) page_image: Rc<RefCell<Option<CachedPage>>>,
+}
+
+/// Widgets próprios desta aba (página, barra, busca, status,
+/// banner de OCR): nascem e morrem com a aba.
+pub(crate) struct TabWidgets {
     pub(crate) area: PageView,
     pub(crate) scrolled: gtk::ScrolledWindow,
     pub(crate) previous_button: gtk::Button,
     pub(crate) page_spin: gtk::SpinButton,
     pub(crate) page_indicator: gtk::Stack,
-    pub(crate) suppress_spin_events: Rc<Cell<bool>>,
     pub(crate) page_total: gtk::Label,
     pub(crate) next_button: gtk::Button,
     pub(crate) layout_toggle: gtk::Button,
@@ -149,25 +151,45 @@ pub(crate) struct ViewerController {
     /// Spinner discreto enquanto a página pedida não chega: espera
     /// sem sinal parece clique ignorado.
     pub(crate) status_spinner: gtk::Spinner,
+    pub(crate) toolbar: gtk::Box,
+    pub(crate) search_bar: gtk::Box,
+    pub(crate) root: gtk::Box,
+    /// Banner de oferta/progresso de OCR (acima da barra de
+    /// status, sem bloquear a leitura).
+    pub(crate) ocr_banner: gtk::Box,
+    pub(crate) ocr_banner_label: gtk::Label,
+    pub(crate) ocr_banner_button: gtk::Button,
+    pub(crate) ocr_banner_dismiss: gtk::Button,
+    /// Botão de cancelar a abertura, na barra de status.
+    pub(crate) opening_cancel_button: gtk::Button,
+}
+
+/// Estado e canais desta aba: documento, caches, gerações,
+/// hooks e trabalhos em andamento. Tudo em Rc/Cell/Arc: o
+/// controlador em si NÃO é clonável — quem precisa dele
+/// segura o Rc<ViewerController>.
+pub(crate) struct TabRuntime {
+    pub(crate) state: Rc<RefCell<ViewerState>>,
+    /// Texturas das páginas já renderizadas (orçamento global de
+    /// memória em `cache.rs`; fechar a aba libera tudo).
+    pub(crate) cache: Rc<RefCell<LruCache<RenderKey, CachedPage>>>,
+    pub(crate) page_metadata: Rc<RefCell<HashMap<RenderKey, CachedPageMetadata>>>,
+    /// Textura da página atual, mesmo fora do cache (prévia de zoom
+    /// e página ainda carregando a escala nova).
+    pub(crate) page_image: Rc<RefCell<Option<CachedPage>>>,
+    /// Cobrança da página atual no orçamento global quando ela
+    /// vive fora do cache (inserção recusada pelo teto): sem isto
+    /// ela era memória não contada por aba.
+    pub(crate) page_image_charge: Rc<RefCell<Option<crate::cache::BudgetCharge>>>,
+    pub(crate) suppress_spin_events: Rc<Cell<bool>>,
     /// Donos do spinner: render e impressão esperam separados —
     /// terminar um não apaga o sinal do outro.
     pub(crate) spinner_render_wait: Rc<Cell<bool>>,
     pub(crate) spinner_print_wait: Rc<Cell<bool>>,
-    /// Toasts da janela (compartilhado): feedback visível mesmo
-    /// sem documento, onde a barra de status não aparece.
-    pub(crate) toast_overlay: adw::ToastOverlay,
     /// Página à qual a mensagem útil atual pertence (ocorrência de
     /// busca, impressão). A rotina de apresentação da página não a
     /// sobrescreve enquanto o usuário estiver nessa página.
     pub(crate) sticky_status_page: Rc<Cell<Option<i32>>>,
-    pub(crate) print_button: gtk::Button,
-    pub(crate) title: gtk::Label,
-    pub(crate) toolbar: gtk::Box,
-    pub(crate) toolbar_host: gtk::Box,
-    pub(crate) search_host: gtk::Box,
-    pub(crate) search_bar: gtk::Box,
-    pub(crate) window: adw::ApplicationWindow,
-    pub(crate) root: gtk::Box,
     pub(crate) state_change_hooks: Rc<RefCell<Vec<StateChangeHook>>>,
     pub(crate) shortcut_settings_hooks: Rc<RefCell<Vec<ShortcutSettingsHook>>>,
     pub(crate) search_generation: Arc<AtomicU64>,
@@ -237,21 +259,18 @@ pub(crate) struct ViewerController {
     pub(crate) print_expectations: Rc<RefCell<std::collections::VecDeque<PrintExpectation>>>,
     /// Uso diário desta aba: seleção, links, OCR em memória.
     pub(crate) daily: Rc<RefCell<crate::daily_state::DailyState>>,
-    /// Banner de oferta/progresso de OCR (acima da barra de
-    /// status, sem bloquear a leitura).
-    pub(crate) ocr_banner: gtk::Box,
-    pub(crate) ocr_banner_label: gtk::Label,
-    pub(crate) ocr_banner_button: gtk::Button,
-    pub(crate) ocr_banner_dismiss: gtk::Button,
     /// Abertura assíncrona em andamento nesta aba (estado visível
     /// "abrindo…" com cancelar), se houver.
     pub(crate) opening: Rc<RefCell<Option<crate::open_flow::Opening>>>,
-    /// Botão de cancelar a abertura, na barra de status.
-    pub(crate) opening_cancel_button: gtk::Button,
-    /// Cobrança da página atual no orçamento global quando ela
-    /// vive fora do cache (inserção recusada pelo teto): sem isto
-    /// ela era memória não contada por aba.
-    pub(crate) page_image_charge: Rc<RefCell<Option<crate::cache::BudgetCharge>>>,
+}
+
+/// Controlador de uma aba: só agrupa as quatro responsabilidades
+/// acima (antes eram 71 campos soltos e clonáveis num objeto só).
+pub(crate) struct ViewerController {
+    pub(crate) chrome: WindowChrome,
+    pub(crate) services: SharedServices,
+    pub(crate) widgets: TabWidgets,
+    pub(crate) runtime: TabRuntime,
 }
 
 impl ViewerController {
@@ -259,38 +278,40 @@ impl ViewerController {
     /// printer. The shared workers keep running for the other tabs;
     /// they only stop when the application window closes.
     pub(crate) fn shutdown(&self) {
-        self.search_generation
+        self.runtime
+            .search_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.search_in_flight.set(0);
-        *self.page_sizes_in_flight.borrow_mut() = None;
+        self.runtime.search_in_flight.set(0);
+        *self.runtime.page_sizes_in_flight.borrow_mut() = None;
         self.cancel_pending_zoom();
-        self.prefetch_generation
+        self.runtime
+            .prefetch_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.prefetch_scheduled.set(false);
+        self.runtime.prefetch_scheduled.set(false);
         // Fechar a aba cancela os pedidos dela no serviço sem afetar
         // as outras abas.
         // Fechar a aba libera as texturas dela (devolve o
         // orçamento global para as outras abas).
-        self.cache.borrow_mut().clear();
-        *self.page_image.borrow_mut() = None;
-        *self.page_image_charge.borrow_mut() = None;
-        *self.geometry.borrow_mut() = None;
+        self.runtime.cache.borrow_mut().clear();
+        *self.runtime.page_image.borrow_mut() = None;
+        *self.runtime.page_image_charge.borrow_mut() = None;
+        *self.runtime.geometry.borrow_mut() = None;
         // Fechar a aba cancela OCR em andamento e descarta seleção.
-        if let Some(cancel) = &self.daily.borrow().ocr_cancel {
+        if let Some(cancel) = &self.runtime.daily.borrow().ocr_cancel {
             cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         }
-        self.daily.borrow_mut().clear_document();
-        self.ocr_banner.set_visible(false);
-        self.poppler.unregister_owner(self.id);
-        self.printer.unregister_owner(self.id);
-        crate::ui_dispatch::unregister(self.dispatch_token.replace(0));
+        self.runtime.daily.borrow_mut().clear_document();
+        self.widgets.ocr_banner.set_visible(false);
+        self.services.poppler.unregister_owner(self.runtime.id);
+        self.services.printer.unregister_owner(self.runtime.id);
+        crate::ui_dispatch::unregister(self.runtime.dispatch_token.replace(0));
     }
 
     /// Registra esta aba como dona no serviço Poppler e na impressão,
     /// com o acorde que drena as respostas por evento (sem poll).
     pub(crate) fn register_as_owner(&self) {
-        if self.dispatch_token.get() == 0 {
-            let weak = self.weak_self.borrow().clone();
+        if self.runtime.dispatch_token.get() == 0 {
+            let weak = self.runtime.weak_self.borrow().clone();
             let token = crate::ui_dispatch::register(Rc::new(move || match weak.upgrade() {
                 Some(controller) => {
                     controller.drain_events();
@@ -298,28 +319,30 @@ impl ViewerController {
                 }
                 None => false,
             }));
-            self.dispatch_token.set(token);
+            self.runtime.dispatch_token.set(token);
         }
-        let token = self.dispatch_token.get();
+        let token = self.runtime.dispatch_token.get();
         let wake = if token != 0 {
             Some(crate::ui_dispatch::wake_fn(token))
         } else {
             None
         };
-        self.poppler.register_owner(self.id, wake.clone());
-        if let Some(receiver) = self.poppler.take_receiver(self.id) {
-            *self.event_receiver.borrow_mut() = Some(receiver);
+        self.services
+            .poppler
+            .register_owner(self.runtime.id, wake.clone());
+        if let Some(receiver) = self.services.poppler.take_receiver(self.runtime.id) {
+            *self.runtime.event_receiver.borrow_mut() = Some(receiver);
         }
-        self.printer.register_owner(self.id, wake);
+        self.services.printer.register_owner(self.runtime.id, wake);
     }
 
     /// Positions the continuous scroll from code (explicit navigation,
     /// fit, layout switch, search match) without the scroll handler
     /// reading it back as user scrolling.
     pub(crate) fn set_scroll_value_programmatic(&self, value: f64) {
-        self.suppress_scroll_sync.set(true);
-        self.scrolled.vadjustment().set_value(value);
-        self.suppress_scroll_sync.set(false);
+        self.runtime.suppress_scroll_sync.set(true);
+        self.widgets.scrolled.vadjustment().set_value(value);
+        self.runtime.suppress_scroll_sync.set(false);
     }
 
     /// Coalesced Ctrl+wheel zoom: accumulate the target scale during
@@ -328,7 +351,7 @@ impl ViewerController {
     /// intermediate step.
     pub(crate) fn queue_wheel_zoom(&self, direction: f64) {
         let (page_count, current_scale) = {
-            let state = self.state.borrow();
+            let state = self.runtime.state.borrow();
             (state.page_count, state.scale)
         };
         if page_count <= 0 || direction == 0.0 {
@@ -338,28 +361,34 @@ impl ViewerController {
         let step = crate::session::current_zoom_step();
         {
             // Zoom pela roda é zoom manual: sai do modo fit.
-            let mut state = self.state.borrow_mut();
+            let mut state = self.runtime.state.borrow_mut();
             state.zoom_mode = ZoomMode::Manual;
             state.fit_target_scale = None;
         }
-        let base = self.zoom_pending_target.borrow().unwrap_or(current_scale);
+        let base = self
+            .runtime
+            .zoom_pending_target
+            .borrow()
+            .unwrap_or(current_scale);
         let target = crate::viewer_state::sanitize_scale(base + direction.signum() * step);
-        *self.zoom_pending_target.borrow_mut() = Some(target);
-        self.zoom_button
+        *self.runtime.zoom_pending_target.borrow_mut() = Some(target);
+        self.widgets
+            .zoom_button
             .set_label(&format!("{:.0}%", target * 100.0));
         // Prévia na hora: a textura atual escala na tela neste
         // zoom (canvas e pintura seguem o zoom de exibição); o
         // render novo só é pedido quando a roda assenta, e troca
         // sem piscar porque o retângulo de destino é o mesmo.
-        self.preview_scale.set(Some(target));
+        self.runtime.preview_scale.set(Some(target));
         crate::rendering::update_canvas_size(self);
-        self.area.queue_draw();
+        self.widgets.area.queue_draw();
         let generation = self
+            .runtime
             .zoom_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             + 1;
-        let weak = self.weak_self.borrow().clone();
-        let zoom_generation = self.zoom_generation.clone();
+        let weak = self.runtime.weak_self.borrow().clone();
+        let zoom_generation = self.runtime.zoom_generation.clone();
         gtk::glib::timeout_add_local(Duration::from_millis(120), move || {
             if zoom_generation.load(std::sync::atomic::Ordering::Relaxed) != generation {
                 return gtk::glib::ControlFlow::Break;
@@ -368,7 +397,7 @@ impl ViewerController {
                 // Sem segurar o empréstimo durante o set_zoom: ele
                 // mexe no canvas/rolagem na hora e pode cancelar o
                 // zoom pendente de volta (pânico de RefCell).
-                let target = controller.zoom_pending_target.borrow_mut().take();
+                let target = controller.runtime.zoom_pending_target.borrow_mut().take();
                 if let Some(target) = target {
                     controller.set_zoom(target);
                 }
@@ -378,34 +407,36 @@ impl ViewerController {
     }
 
     pub(crate) fn cancel_pending_zoom(&self) {
-        self.zoom_generation
+        self.runtime
+            .zoom_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        *self.zoom_pending_target.borrow_mut() = None;
-        if self.preview_scale.replace(None).is_some() {
+        *self.runtime.zoom_pending_target.borrow_mut() = None;
+        if self.runtime.preview_scale.replace(None).is_some() {
             crate::rendering::update_canvas_size(self);
-            self.area.queue_draw();
+            self.widgets.area.queue_draw();
         }
     }
 
     /// Resolução do monitor para renderizar a textura, quantizada
     /// (1,0 no monitor comum; ver `page_texture`).
     pub(crate) fn device_scale(&self) -> f64 {
-        crate::page_texture::quantize_device_scale(self.device_scale.get())
+        crate::page_texture::quantize_device_scale(self.runtime.device_scale.get())
     }
 
     /// Zoom que a tela mostra agora: o da prévia durante o gesto
     /// da roda, senão o zoom assentado do estado.
     pub(crate) fn display_scale(&self) -> f64 {
-        self.preview_scale
+        self.runtime
+            .preview_scale
             .get()
-            .unwrap_or_else(|| self.state.borrow().scale)
+            .unwrap_or_else(|| self.runtime.state.borrow().scale)
     }
 
     /// Geometria do contínuo neste zoom, do cache quando o layout
     /// não mudou (rolagem e pintura não recalculam por quadro).
     pub(crate) fn continuous_geometry(&self, scale: f64) -> Rc<ContinuousGeometry> {
         let key = {
-            let state = self.state.borrow();
+            let state = self.runtime.state.borrow();
             GeometryKey::new(
                 state.page_sizes_generation,
                 state.page_count,
@@ -415,13 +446,13 @@ impl ViewerController {
                 state.page_height_points,
             )
         };
-        if let Some((cached_key, geometry)) = self.geometry.borrow().as_ref() {
+        if let Some((cached_key, geometry)) = self.runtime.geometry.borrow().as_ref() {
             if *cached_key == key {
                 return Rc::clone(geometry);
             }
         }
         let (sizes, fallback_width, fallback_height, page_count, rotation) = {
-            let state = self.state.borrow();
+            let state = self.runtime.state.borrow();
             (
                 state.page_sizes.clone(),
                 state.page_width_points,
@@ -438,18 +469,18 @@ impl ViewerController {
             scale,
             rotation,
         ));
-        *self.geometry.borrow_mut() = Some((key, Rc::clone(&geometry)));
+        *self.runtime.geometry.borrow_mut() = Some((key, Rc::clone(&geometry)));
         geometry
     }
 
     /// The first page of a freshly opened document was presented (or
     /// failed): release the deferred sidebar work and page-sizes load.
     pub(crate) fn release_first_page(&self) {
-        if !self.first_page_pending.replace(false) {
+        if !self.runtime.first_page_pending.replace(false) {
             return;
         }
-        if let Some(path) = self.state.borrow().path.clone() {
-            if self.state.borrow().page_sizes.is_empty() {
+        if let Some(path) = self.runtime.state.borrow().path.clone() {
+            if self.runtime.state.borrow().page_sizes.is_empty() {
                 self.start_page_sizes_load(path);
             }
         }
@@ -457,13 +488,13 @@ impl ViewerController {
     }
 
     fn start_page_sizes_load(&self, path: PathBuf) {
-        if self.page_sizes_in_flight.borrow().is_some() {
+        if self.runtime.page_sizes_in_flight.borrow().is_some() {
             return;
         }
-        *self.page_sizes_in_flight.borrow_mut() = Some(path.clone());
+        *self.runtime.page_sizes_in_flight.borrow_mut() = Some(path.clone());
         // Fatiado e cacheado no serviço; o resultado volta como evento
         // desta aba (tabela vazia em erro, como antes).
-        self.poppler.page_sizes(self.id, path);
+        self.services.poppler.page_sizes(self.runtime.id, path);
     }
 
     /// Agenda uma drenagem das caixas de resposta na thread da
@@ -471,7 +502,7 @@ impl ViewerController {
     /// (serviço Poppler e impressão chamam o acorde do dono); isto é
     /// só para os pontos que antes ligavam o poll ao começar trabalho.
     pub(crate) fn ensure_drain_scheduled(&self) {
-        crate::ui_dispatch::wake(self.dispatch_token.get());
+        crate::ui_dispatch::wake(self.runtime.dispatch_token.get());
     }
 
     /// Queues the current view for persistence (B24): the write itself
@@ -486,7 +517,7 @@ impl ViewerController {
         layout_mode: &str,
         zoom_mode: &str,
     ) {
-        *self.pending_view.borrow_mut() = Some((
+        *self.runtime.pending_view.borrow_mut() = Some((
             Instant::now(),
             path,
             page_index,
@@ -502,27 +533,28 @@ impl ViewerController {
     /// mudança (B24), sem poll: um timer único que se reagenda se a
     /// navegação continuou no meio.
     fn schedule_pending_view_flush(&self) {
-        if self.pending_view_flush_scheduled.replace(true) {
+        if self.runtime.pending_view_flush_scheduled.replace(true) {
             return;
         }
-        let weak = self.weak_self.borrow().clone();
+        let weak = self.runtime.weak_self.borrow().clone();
         gtk::glib::timeout_add_local(Duration::from_millis(500), move || {
             let Some(controller) = weak.upgrade() else {
                 return gtk::glib::ControlFlow::Break;
             };
             let due = controller
+                .runtime
                 .pending_view
                 .borrow()
                 .as_ref()
                 .is_some_and(|(queued_at, ..)| queued_at.elapsed() > Duration::from_millis(500));
             if due {
-                controller.pending_view_flush_scheduled.set(false);
+                controller.runtime.pending_view_flush_scheduled.set(false);
                 controller.flush_pending_document_view();
                 gtk::glib::ControlFlow::Break
-            } else if controller.pending_view.borrow().is_some() {
+            } else if controller.runtime.pending_view.borrow().is_some() {
                 gtk::glib::ControlFlow::Continue
             } else {
-                controller.pending_view_flush_scheduled.set(false);
+                controller.runtime.pending_view_flush_scheduled.set(false);
                 gtk::glib::ControlFlow::Break
             }
         });
@@ -531,7 +563,7 @@ impl ViewerController {
     /// Writes the queued view to the session file now, if any (B24).
     pub(crate) fn flush_pending_document_view(&self) {
         if let Some((_, path, page_index, scale, rotation, layout_mode, zoom_mode)) =
-            self.pending_view.borrow_mut().take()
+            self.runtime.pending_view.borrow_mut().take()
         {
             crate::session::remember_document_view(
                 &path,
@@ -566,32 +598,36 @@ impl ViewerController {
         // dele — reabrir pede a senha de novo, mesmo na mesma
         // sessão. Com outra aba do mesmo documento aberta, a
         // senha continua enquanto ele estiver aberto.
-        if let Some(path) = self.state.borrow().path.clone() {
+        if let Some(path) = self.runtime.state.borrow().path.clone() {
             let still_open_elsewhere = self
+                .services
                 .tab_manager
                 .upgrade()
                 .map(|manager| manager.borrow().all_controllers())
                 .unwrap_or_default()
                 .iter()
                 .any(|other| {
-                    other.id != self.id && other.state.borrow().path.as_ref() == Some(&path)
+                    other.runtime.id != self.runtime.id
+                        && other.runtime.state.borrow().path.as_ref() == Some(&path)
                 });
             if !still_open_elsewhere {
-                self.poppler.forget_document(path);
+                self.services.poppler.forget_document(path);
             }
         }
         // Cancel any search/render in flight for this document.
-        self.search_generation
+        self.runtime
+            .search_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.cancel_pending_zoom();
-        self.prefetch_generation
+        self.runtime
+            .prefetch_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.prefetch_scheduled.set(false);
-        self.first_page_pending.set(false);
-        self.search_in_flight.set(0);
-        *self.page_sizes_in_flight.borrow_mut() = None;
-        self.poppler.invalidate(self.id);
-        let mut state = self.state.borrow_mut();
+        self.runtime.prefetch_scheduled.set(false);
+        self.runtime.first_page_pending.set(false);
+        self.runtime.search_in_flight.set(0);
+        *self.runtime.page_sizes_in_flight.borrow_mut() = None;
+        self.services.poppler.invalidate(self.runtime.id);
+        let mut state = self.runtime.state.borrow_mut();
         state.path = None;
         state.page_index = 0;
         state.page_count = 0;
@@ -616,55 +652,58 @@ impl ViewerController {
         drop(state);
         // The render cache belongs to the closed document: drop every
         // surface so a reopened file cannot show stale pages (B16).
-        self.cache.borrow_mut().clear();
-        self.page_metadata.borrow_mut().clear();
-        *self.page_image.borrow_mut() = None;
-        *self.page_image_charge.borrow_mut() = None;
-        *self.geometry.borrow_mut() = None;
-        self.daily.borrow_mut().clear_document();
-        self.ocr_banner.set_visible(false);
+        self.runtime.cache.borrow_mut().clear();
+        self.runtime.page_metadata.borrow_mut().clear();
+        *self.runtime.page_image.borrow_mut() = None;
+        *self.runtime.page_image_charge.borrow_mut() = None;
+        *self.runtime.geometry.borrow_mut() = None;
+        self.runtime.daily.borrow_mut().clear_document();
+        self.widgets.ocr_banner.set_visible(false);
         self.set_render_spinner(false);
         self.set_print_spinner(false);
-        self.print_button.set_icon_name("gpdfview-printer-symbolic");
-        self.print_button
+        self.chrome
+            .print_button
+            .set_icon_name("gpdfview-printer-symbolic");
+        self.chrome
+            .print_button
             .set_tooltip_text(Some("Enviar o PDF atual para a impressora"));
-        self.toolbar_host.set_sensitive(false);
-        self.sticky_status_page.set(None);
-        self.search_previous_button.set_sensitive(false);
-        self.search_next_button.set_sensitive(false);
-        self.page_spin.set_sensitive(false);
-        self.page_indicator.set_visible_child_name("empty");
-        self.previous_button.set_sensitive(false);
-        self.next_button.set_sensitive(false);
-        self.zoom_button.set_sensitive(false);
-        self.print_button.set_sensitive(false);
-        self.page_total.set_text("/ 0");
-        self.title.set_text("gpdfview");
+        self.chrome.toolbar_host.set_sensitive(false);
+        self.runtime.sticky_status_page.set(None);
+        self.widgets.search_previous_button.set_sensitive(false);
+        self.widgets.search_next_button.set_sensitive(false);
+        self.widgets.page_spin.set_sensitive(false);
+        self.widgets.page_indicator.set_visible_child_name("empty");
+        self.widgets.previous_button.set_sensitive(false);
+        self.widgets.next_button.set_sensitive(false);
+        self.widgets.zoom_button.set_sensitive(false);
+        self.chrome.print_button.set_sensitive(false);
+        self.widgets.page_total.set_text("/ 0");
+        self.chrome.title.set_text("BigPdfView");
         self.sync_layout_toggle_label();
         crate::rendering::update_canvas_size(self);
-        self.area.queue_draw();
+        self.widgets.area.queue_draw();
     }
 
     pub(crate) fn reset_after_close(&self) {
         // The removed controller has already been cleared and its workers stopped.
-        self.print_button.set_sensitive(false);
-        self.title.set_text("gpdfview");
+        self.chrome.print_button.set_sensitive(false);
+        self.chrome.title.set_text("BigPdfView");
         self.show_status("Abra um PDF para começar");
     }
 
     pub(crate) fn set_page_spin_value(&self, value: f64) {
-        self.suppress_spin_events.set(true);
-        self.page_spin.set_value(value);
-        self.suppress_spin_events.set(false);
+        self.runtime.suppress_spin_events.set(true);
+        self.widgets.page_spin.set_value(value);
+        self.runtime.suppress_spin_events.set(false);
     }
 
     pub(crate) fn sync_layout_toggle_label(&self) {
-        let label = match self.state.borrow().layout_mode {
+        let label = match self.runtime.state.borrow().layout_mode {
             crate::viewer_state::LayoutMode::SinglePage => "Página única",
             crate::viewer_state::LayoutMode::Continuous => "Contínuo",
             crate::viewer_state::LayoutMode::TwoPage => "Duas páginas",
         };
-        self.layout_toggle.set_label(label);
+        self.widgets.layout_toggle.set_label(label);
     }
 
     pub(crate) fn handle_key_action(&self, action: KeyAction) {
@@ -673,40 +712,41 @@ impl ViewerController {
     }
 
     pub(crate) fn show_search(&self) {
-        self.search_bar.set_visible(true);
-        self.search_host.set_visible(true);
-        self.search_entry.grab_focus();
-        self.search_entry.select_region(0, -1);
+        self.widgets.search_bar.set_visible(true);
+        self.chrome.search_host.set_visible(true);
+        self.widgets.search_entry.grab_focus();
+        self.widgets.search_entry.select_region(0, -1);
     }
 
     pub(crate) fn hide_search(&self) {
-        self.search_bar.set_visible(false);
-        self.search_host.set_visible(false);
+        self.widgets.search_bar.set_visible(false);
+        self.chrome.search_host.set_visible(false);
         // Fechar limpa destaques/resultados e devolve o foco à
         // página: destaque órfão sem barra confundia a leitura.
         {
-            let mut state = self.state.borrow_mut();
+            let mut state = self.runtime.state.borrow_mut();
             state.search_results.clear();
             state.search_highlights.clear();
             state.search_global_index = 0;
             state.pending_search_rect = None;
         }
-        self.search_generation
+        self.runtime
+            .search_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.search_previous_button.set_sensitive(false);
-        self.search_next_button.set_sensitive(false);
-        self.search_count_label.set_text("");
-        self.area.queue_draw();
-        self.area.grab_focus();
+        self.widgets.search_previous_button.set_sensitive(false);
+        self.widgets.search_next_button.set_sensitive(false);
+        self.widgets.search_count_label.set_text("");
+        self.widgets.area.queue_draw();
+        self.widgets.area.grab_focus();
     }
 
     pub(crate) fn set_search_count_label(&self, text: &str) {
-        self.search_count_label.set_text(text);
+        self.widgets.search_count_label.set_text(text);
     }
 
     pub(crate) fn refresh_search_highlights(&self) {
         let index = {
-            let state = self.state.borrow();
+            let state = self.runtime.state.borrow();
             if state.search_results.is_empty() {
                 return;
             }
@@ -719,14 +759,18 @@ impl ViewerController {
     where
         F: Fn() + 'static,
     {
-        self.state_change_hooks.borrow_mut().push(Rc::new(hook));
+        self.runtime
+            .state_change_hooks
+            .borrow_mut()
+            .push(Rc::new(hook));
     }
 
     pub(crate) fn subscribe_shortcut_settings_changes<F>(&self, hook: F)
     where
         F: Fn(&HashMap<String, String>) + 'static,
     {
-        self.shortcut_settings_hooks
+        self.runtime
+            .shortcut_settings_hooks
             .borrow_mut()
             .push(Rc::new(hook));
     }
@@ -734,7 +778,7 @@ impl ViewerController {
     pub(crate) fn notify_shortcut_settings_changed(&self, shortcuts: &HashMap<String, String>) {
         // B18: snapshot the hooks before calling them — a hook may
         // subscribe another hook, which would panic on the borrow.
-        let hooks = self.shortcut_settings_hooks.borrow().clone();
+        let hooks = self.runtime.shortcut_settings_hooks.borrow().clone();
         for hook in &hooks {
             hook(shortcuts);
         }
@@ -745,6 +789,7 @@ impl ViewerController {
         // Todas as abas, não só a ativa: as outras ficavam com
         // atalhos velhos (A12).
         let controllers = self
+            .services
             .tab_manager
             .upgrade()
             .map(|manager| manager.borrow().all_controllers())
@@ -766,78 +811,86 @@ impl ViewerController {
     /// Mensagem útil na barra de status: fica até o usuário sair da
     /// página (a rotina de apresentação não a apaga).
     pub(crate) fn show_status(&self, message: &str) {
-        self.sticky_status_page
-            .set(Some(self.state.borrow().page_index));
-        self.status.set_text(message);
+        self.runtime
+            .sticky_status_page
+            .set(Some(self.runtime.state.borrow().page_index));
+        self.widgets.status.set_text(message);
     }
 
     /// Mensagem de rotina (página apresentada, carregando): só
     /// aparece se não houver mensagem útil da página atual.
     pub(crate) fn show_routine_status(&self, message: &str) {
-        if self.sticky_status_page.get() == Some(self.state.borrow().page_index) {
+        if self.runtime.sticky_status_page.get() == Some(self.runtime.state.borrow().page_index) {
             return;
         }
-        self.status.set_text(message);
+        self.widgets.status.set_text(message);
     }
 
     /// Feedback passageiro visível mesmo sem documento (a barra
     /// de status não aparece nesse caso).
     pub(crate) fn show_toast(&self, message: &str) {
-        self.toast_overlay.add_toast(adw::Toast::new(message));
+        self.chrome
+            .toast_overlay
+            .add_toast(adw::Toast::new(message));
     }
 
     /// Erro sério em diálogo, em português: abrir/imprimir que falha
     /// nunca é só uma linha de status que pode estar invisível.
     pub(crate) fn show_error_dialog(&self, heading: &str, body: &str) {
-        crate::dialogs::show_error_dialog(&self.window, heading, body);
+        crate::dialogs::show_error_dialog(&self.chrome.window, heading, body);
     }
 
     pub(crate) fn set_render_spinner(&self, waiting: bool) {
-        self.spinner_render_wait.set(waiting);
+        self.runtime.spinner_render_wait.set(waiting);
         self.sync_spinner();
     }
 
     pub(crate) fn set_print_spinner(&self, waiting: bool) {
-        self.spinner_print_wait.set(waiting);
+        self.runtime.spinner_print_wait.set(waiting);
         self.sync_spinner();
     }
 
     fn sync_spinner(&self) {
-        if self.spinner_render_wait.get() || self.spinner_print_wait.get() {
-            self.status_spinner.set_visible(true);
-            self.status_spinner.start();
+        if self.runtime.spinner_render_wait.get() || self.runtime.spinner_print_wait.get() {
+            self.widgets.status_spinner.set_visible(true);
+            self.widgets.status_spinner.start();
         } else {
-            self.status_spinner.stop();
-            self.status_spinner.set_visible(false);
+            self.widgets.status_spinner.stop();
+            self.widgets.status_spinner.set_visible(false);
         }
     }
 
     /// Ícone/tooltip do botão de imprimir para a aba ativa: só a
     /// dona do trabalho vê "cancelar"; outra aba imprime o dela.
     pub(crate) fn sync_print_button(&self) {
-        if self.printer.has_active_job_for(self.id) {
-            self.print_button
+        if self.services.printer.has_active_job_for(self.runtime.id) {
+            self.chrome
+                .print_button
                 .set_icon_name("gpdfview-player-stop-symbolic");
-            self.print_button
+            self.chrome
+                .print_button
                 .set_tooltip_text(Some("Cancelar a impressão em andamento"));
-            self.print_button.set_sensitive(true);
+            self.chrome.print_button.set_sensitive(true);
         } else {
-            self.print_button.set_icon_name("gpdfview-printer-symbolic");
-            let tooltip = if self.printer.has_active_job() {
+            self.chrome
+                .print_button
+                .set_icon_name("gpdfview-printer-symbolic");
+            let tooltip = if self.services.printer.has_active_job() {
                 "Imprimir este documento (outra aba está imprimindo; entra na fila)"
             } else {
                 "Enviar o PDF atual para a impressora"
             };
-            self.print_button.set_tooltip_text(Some(tooltip));
-            self.print_button
-                .set_sensitive(self.state.borrow().path.is_some());
+            self.chrome.print_button.set_tooltip_text(Some(tooltip));
+            self.chrome
+                .print_button
+                .set_sensitive(self.runtime.state.borrow().path.is_some());
         }
     }
 
     pub(crate) fn notify_state_changed(&self) {
         // B18: snapshot the hooks before calling them — a hook may
         // subscribe another hook, which would panic on the borrow.
-        let hooks = self.state_change_hooks.borrow().clone();
+        let hooks = self.runtime.state_change_hooks.borrow().clone();
         for hook in &hooks {
             hook();
         }
@@ -850,7 +903,7 @@ impl ViewerController {
     /// erro/cancelamento, sem aba fantasma); sem ele, é a aba
     /// inicial retomando o último documento.
     pub(crate) fn open_document(&self, path: PathBuf) {
-        if let Some(controller) = self.weak_self.borrow().upgrade() {
+        if let Some(controller) = self.runtime.weak_self.borrow().upgrade() {
             crate::open_flow::begin_open(&controller, path, false);
         }
     }
@@ -859,7 +912,7 @@ impl ViewerController {
     /// erro/cancelamento fecha a aba e mostra o estado vazio —
     /// nunca a aba fantasma com título de documento que não abriu.
     pub(crate) fn open_document_resume(&self, path: PathBuf) {
-        if let Some(controller) = self.weak_self.borrow().upgrade() {
+        if let Some(controller) = self.runtime.weak_self.borrow().upgrade() {
             crate::open_flow::begin_open(&controller, path, true);
         }
     }
@@ -869,32 +922,37 @@ impl ViewerController {
     /// tab so a bad file leaves no empty tab behind).
     pub(crate) fn open_document_validated(&self, path: PathBuf) {
         remember_last_document(&path);
-        self.search_generation
+        self.runtime
+            .search_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         remember_recent_document(&path);
-        self.page_spin.set_sensitive(false);
-        self.previous_button.set_sensitive(false);
-        self.next_button.set_sensitive(false);
-        self.zoom_button.set_sensitive(false);
-        self.page_indicator.set_visible_child_name("page");
-        self.page_total.set_text("/ …");
-        self.zoom_button.set_label("—");
-        self.print_button.set_sensitive(true);
+        self.widgets.page_spin.set_sensitive(false);
+        self.widgets.previous_button.set_sensitive(false);
+        self.widgets.next_button.set_sensitive(false);
+        self.widgets.zoom_button.set_sensitive(false);
+        self.widgets.page_indicator.set_visible_child_name("page");
+        self.widgets.page_total.set_text("/ …");
+        self.widgets.zoom_button.set_label("—");
+        self.chrome.print_button.set_sensitive(true);
         // A aba é criada antes de o documento abrir: o hook de aba
         // ativa viu "sem documento" e desabilitou a toolbar.
-        self.toolbar_host.set_sensitive(true);
+        self.chrome.toolbar_host.set_sensitive(true);
         let filename = path
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or("Documento PDF");
-        self.title.set_text(filename);
+        self.chrome.title.set_text(filename);
 
         {
             // Configurações em memória, sem reler o disco.
-            let default_layout = crate::session::with_current_app_settings(|settings| {
-                settings.default_layout.clone()
-            });
-            let mut state = self.state.borrow_mut();
+            let (default_layout, default_zoom_mode) =
+                crate::session::with_current_app_settings(|settings| {
+                    (
+                        settings.default_layout.clone(),
+                        settings.default_zoom_mode.clone(),
+                    )
+                });
+            let mut state = self.runtime.state.borrow_mut();
             state.path = Some(path.clone());
             state.page_index = 0;
             state.page_count = 0;
@@ -905,7 +963,7 @@ impl ViewerController {
             // A escala exata é calculada quando a primeira página é
             // apresentada (dimensões + área visível conhecidas) e o
             // reajuste acontece antes de liberar as barras laterais.
-            state.zoom_mode = ZoomMode::FitPage;
+            state.zoom_mode = ZoomMode::from_str(&default_zoom_mode);
             state.fit_target_scale = None;
             state.rotation = 0;
             state.layout_mode = crate::viewer_state::LayoutMode::from_str(&default_layout);
@@ -913,8 +971,8 @@ impl ViewerController {
             state.search_results.clear();
             state.search_global_index = 0;
             state.search_highlights.clear();
-            self.search_previous_button.set_sensitive(false);
-            self.search_next_button.set_sensitive(false);
+            self.widgets.search_previous_button.set_sensitive(false);
+            self.widgets.search_next_button.set_sensitive(false);
             state.search_index = 0;
             state.pending_search_rect = None;
             if let Some(saved) = load_document_view(&path) {
@@ -924,36 +982,39 @@ impl ViewerController {
                 // tamanho atual da janela.
                 state.page_index = saved.page_index.max(0);
                 state.scale = crate::viewer_state::sanitize_scale(saved.scale);
-                state.zoom_mode = ZoomMode::from_str(&saved.zoom_mode);
+                // Modo de visualização configurado nas Preferências
+                // manda: layout e ajuste não voltam ao que o
+                // documento tinha da última vez. Página, escala e
+                // rotação lembradas continuam valendo.
                 state.rotation = crate::viewer_state::normalize_rotation(saved.rotation);
-                state.layout_mode = crate::viewer_state::LayoutMode::from_str(&saved.layout_mode);
             }
         }
         self.sync_layout_toggle_label();
-        self.sticky_status_page.set(None);
+        self.runtime.sticky_status_page.set(None);
         self.show_routine_status("Carregando a primeira página…");
         self.set_render_spinner(true);
         self.cancel_pending_zoom();
-        self.prefetch_generation
+        self.runtime
+            .prefetch_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.prefetch_scheduled.set(false);
+        self.runtime.prefetch_scheduled.set(false);
         // A fresh document means fresh geometry and a fresh cache identity.
         {
-            let mut state = self.state.borrow_mut();
+            let mut state = self.runtime.state.borrow_mut();
             state.page_sizes.clear();
             state.page_sizes_generation += 1;
         }
-        self.state.borrow_mut().cache_fingerprint = None;
-        self.state.borrow_mut().request_timeout_notified = false;
+        self.runtime.state.borrow_mut().cache_fingerprint = None;
+        self.runtime.state.borrow_mut().request_timeout_notified = false;
         // Serviço compartilhado, respostas roteadas a esta aba.
         self.register_as_owner();
         // First page first: enqueue it before notifying the sidebars,
         // and hold outline/properties/thumbnails/page-sizes until it
         // is presented (`release_first_page`). Opening, checking and
         // printing must not wait behind sidebar parses.
-        self.first_page_pending.set(true);
+        self.runtime.first_page_pending.set(true);
         let (page_index, scale, rotation) = {
-            let state = self.state.borrow();
+            let state = self.runtime.state.borrow();
             (state.page_index, state.scale, state.rotation)
         };
         self.set_page_spin_value(f64::from(page_index.saturating_add(1)));
@@ -961,7 +1022,7 @@ impl ViewerController {
         self.notify_state_changed();
         // Keyboard shortcuts live on the drawing area: give it focus so
         // PageDown, +/- and the other keys work right after opening.
-        self.area.grab_focus();
+        self.widgets.area.grab_focus();
     }
 
     pub(crate) fn navigate_to(&self, page_index: i32) {
@@ -997,6 +1058,54 @@ impl ViewerController {
         // (duas páginas dividem a largura).
         crate::navigation::refit_if_needed(self);
         self.notify_state_changed();
+    }
+
+    /// Preferência de layout padrão mudou: vale já para as abas
+    /// abertas (e a vista lembrada delas é regravada pelo fluxo
+    /// normal), não só para o próximo documento. Sem isto, mudar
+    /// nas Preferências parecia não fazer nada.
+    pub(crate) fn apply_layout_to_all_tabs(&self, mode: crate::viewer_state::LayoutMode) {
+        let controllers = self
+            .services
+            .tab_manager
+            .upgrade()
+            .map(|manager| manager.borrow().all_controllers())
+            .filter(|controllers| !controllers.is_empty());
+        match controllers {
+            Some(controllers) => {
+                for controller in controllers {
+                    if controller.runtime.state.borrow().path.is_some() {
+                        controller.set_layout_mode(mode);
+                    }
+                }
+            }
+            None => self.set_layout_mode(mode),
+        }
+    }
+
+    /// Ajuste padrão mudou nas Preferências: aplica já nas abas
+    /// abertas (manual = tamanho real, 100%).
+    pub(crate) fn apply_zoom_mode_to_all_tabs(&self, mode: ZoomMode) {
+        let controllers = self
+            .services
+            .tab_manager
+            .upgrade()
+            .map(|manager| manager.borrow().all_controllers())
+            .filter(|controllers| !controllers.is_empty());
+        let apply = |controller: &ViewerController| {
+            if controller.runtime.state.borrow().path.is_none() {
+                return;
+            }
+            match mode {
+                ZoomMode::FitWidth => controller.fit_width(),
+                ZoomMode::FitPage => controller.fit_page(),
+                ZoomMode::Manual => controller.set_zoom(1.0),
+            }
+        };
+        match controllers {
+            Some(controllers) => controllers.iter().for_each(|c| apply(c)),
+            None => apply(self),
+        }
     }
 
     pub(crate) fn fit_width(&self) {
@@ -1035,7 +1144,7 @@ impl ViewerController {
     }
 
     pub(crate) fn show_document_properties(&self) {
-        let Some(path) = self.state.borrow().path.clone() else {
+        let Some(path) = self.runtime.state.borrow().path.clone() else {
             self.show_toast("Abra um PDF antes de consultar suas propriedades.");
             return;
         };
@@ -1047,8 +1156,8 @@ impl ViewerController {
         let receiver: crate::ui_dispatch::ReplyReceiver<Vec<(String, String)>> =
             Rc::new(RefCell::new(None));
         let receiver_slot = receiver.clone();
-        let weak_window = self.window.downgrade();
-        let poppler = self.poppler.clone();
+        let weak_window = self.chrome.window.downgrade();
+        let poppler = self.services.poppler.clone();
         let token = crate::ui_dispatch::register(Rc::new(move || {
             let result = receiver_slot.borrow().as_ref().map(|rx| rx.try_recv());
             match result {
@@ -1087,22 +1196,23 @@ impl ViewerController {
                 _ => true,
             }
         }));
-        let rx = self
-            .poppler
-            .properties(owner, 1, path, crate::ui_dispatch::wake_fn(token));
+        let rx =
+            self.services
+                .poppler
+                .properties(owner, 1, path, crate::ui_dispatch::wake_fn(token));
         *receiver.borrow_mut() = Some(rx);
     }
 
     pub(crate) fn submit_print(&self) {
         // Sem documento aberto não há o que imprimir.
-        if self.state.borrow().path.is_none() {
+        if self.runtime.state.borrow().path.is_none() {
             // Sem documento: feedback claro e visível (Ctrl+P no
             // estado vazio não pode ser um nada silencioso).
             self.show_toast("Abra um PDF antes de imprimir.");
             self.show_status("Abra um PDF antes de imprimir.");
             return;
         }
-        if let Some(controller) = self.weak_self.borrow().upgrade() {
+        if let Some(controller) = self.runtime.weak_self.borrow().upgrade() {
             crate::print_dialog::show_print_options_dialog(&controller);
         }
     }
@@ -1116,15 +1226,20 @@ impl ViewerController {
         options: PrintOptions,
         expectation: PrintExpectation,
     ) -> Result<(), String> {
-        let Some(path) = self.state.borrow().path.clone() else {
+        let Some(path) = self.runtime.state.borrow().path.clone() else {
             return Err("Abra um PDF antes de imprimir.".to_string());
         };
         let status = print_sending_status(&options);
-        self.printer.submit_for_owner(self.id, path, options)?;
+        self.services
+            .printer
+            .submit_for_owner(self.runtime.id, path, options)?;
         // O resultado só é coletado na drenagem na thread da
         // interface, então registrar depois do envio é seguro:
         // nenhum resultado pode ser tratado antes desta linha.
-        self.print_expectations.borrow_mut().push_back(expectation);
+        self.runtime
+            .print_expectations
+            .borrow_mut()
+            .push_back(expectation);
         self.sync_print_button();
         self.set_print_spinner(true);
         self.show_status(&status);
@@ -1137,7 +1252,7 @@ impl ViewerController {
     /// para a renderização/envio local e, se o trabalho já entrou
     /// na fila do CUPS, cancela lá também pelo identificador.
     pub(crate) fn cancel_print(&self) {
-        if self.printer.cancel_current() {
+        if self.services.printer.cancel_current() {
             self.show_status("Cancelando a impressão…");
         } else {
             self.show_toast("Nenhuma impressão em andamento.");
@@ -1148,7 +1263,7 @@ impl ViewerController {
     /// ativo. Com outro trabalho ainda na fila, o botão continua
     /// sendo o de cancelar — o ícone não mente sobre o estado.
     pub(crate) fn finish_print_job(&self) {
-        if self.printer.has_active_job_for(self.id) {
+        if self.services.printer.has_active_job_for(self.runtime.id) {
             return;
         }
         self.set_print_spinner(false);
@@ -1156,21 +1271,21 @@ impl ViewerController {
     }
 
     pub(crate) fn show_error(&self, error: RenderError) {
-        if error.generation == self.state.borrow().generation {
+        if error.generation == self.runtime.state.borrow().generation {
             {
-                let mut state = self.state.borrow_mut();
+                let mut state = self.runtime.state.borrow_mut();
                 state.request_started = None;
                 state.request_timeout_notified = false;
             }
             self.release_first_page();
-            if self.state.borrow().page_count <= 0 {
-                self.page_indicator.set_visible_child_name("empty");
-                self.page_spin.set_sensitive(false);
-                self.page_total.set_text("/ 0");
+            if self.runtime.state.borrow().page_count <= 0 {
+                self.widgets.page_indicator.set_visible_child_name("empty");
+                self.widgets.page_spin.set_sensitive(false);
+                self.widgets.page_total.set_text("/ 0");
             }
             self.set_render_spinner(false);
             let message = format!("Não foi possível exibir a página: {}", error.message);
-            if self.state.borrow().page_count <= 0 {
+            if self.runtime.state.borrow().page_count <= 0 {
                 // Nem a primeira página abriu: erro sério, em diálogo.
                 self.show_error_dialog("Não foi possível abrir o PDF", &message);
             } else {
@@ -1191,11 +1306,12 @@ impl ViewerController {
 
     pub(crate) fn search_current_page_debounced(&self) {
         let generation = self
+            .runtime
             .search_debounce_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             + 1;
-        let weak = self.weak_self.borrow().clone();
-        let debounce_generation = self.search_debounce_generation.clone();
+        let weak = self.runtime.weak_self.borrow().clone();
+        let debounce_generation = self.runtime.search_debounce_generation.clone();
         gtk::glib::timeout_add_local(Duration::from_millis(250), move || {
             if debounce_generation.load(std::sync::atomic::Ordering::Relaxed) != generation {
                 return gtk::glib::ControlFlow::Break;
@@ -1209,17 +1325,18 @@ impl ViewerController {
 
     pub(crate) fn navigate_to_page_debounced(&self, target_page: i32) {
         let generation = self
+            .runtime
             .spin_debounce_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             + 1;
-        let weak = self.weak_self.borrow().clone();
-        let debounce_generation = self.spin_debounce_generation.clone();
+        let weak = self.runtime.weak_self.borrow().clone();
+        let debounce_generation = self.runtime.spin_debounce_generation.clone();
         gtk::glib::timeout_add_local(Duration::from_millis(300), move || {
             if debounce_generation.load(std::sync::atomic::Ordering::Relaxed) != generation {
                 return gtk::glib::ControlFlow::Break;
             }
             if let Some(controller) = weak.upgrade() {
-                if target_page != controller.state.borrow().page_index {
+                if target_page != controller.runtime.state.borrow().page_index {
                     controller.navigate_to(target_page);
                 }
                 controller.notify_state_changed();
@@ -1238,7 +1355,7 @@ impl ViewerController {
             current_page,
             scale,
         ) = {
-            let state = self.state.borrow();
+            let state = self.runtime.state.borrow();
             let total = state.search_results.len();
             if total == 0 {
                 self.show_status("Nenhuma ocorrência encontrada neste documento.");
@@ -1281,9 +1398,9 @@ impl ViewerController {
         // ocorrência acontece agora. Só fica pendente quando uma
         // renderização está de fato em andamento.
         let render_in_flight =
-            current_page != target_page && self.state.borrow().request_started.is_some();
+            current_page != target_page && self.runtime.state.borrow().request_started.is_some();
         {
-            let mut state = self.state.borrow_mut();
+            let mut state = self.runtime.state.borrow_mut();
             state.search_global_index = index % total;
             state.search_highlights = page_highlights;
             state.search_index = page_match_index;
@@ -1295,12 +1412,12 @@ impl ViewerController {
             let scale = if current_page == target_page {
                 scale
             } else {
-                self.state.borrow().scale
+                self.runtime.state.borrow().scale
             };
             self.scroll_to_search_match(target_page, target_rect, scale);
         }
 
-        let state = self.state.borrow();
+        let state = self.runtime.state.borrow();
         self.set_search_count_label(&format!("{} de {}", state.search_global_index + 1, total));
         self.show_status(&format!(
             "Ocorrência {} de {} no documento (página {}).",
@@ -1308,7 +1425,7 @@ impl ViewerController {
             total,
             target_page + 1,
         ));
-        self.area.queue_draw();
+        self.widgets.area.queue_draw();
         self.notify_state_changed();
     }
 
@@ -1323,19 +1440,20 @@ impl ViewerController {
         // deslocamento dentro da página. Sem o topo, a rolagem ia
         // para perto do início do documento (página 1 em branco no
         // canvas, indicador e miniatura na página da ocorrência).
-        let page_top =
-            if self.state.borrow().layout_mode == crate::viewer_state::LayoutMode::Continuous {
-                self.continuous_geometry(scale).page_top(page_index)
-            } else {
-                0.0
-            };
+        let page_top = if self.runtime.state.borrow().layout_mode
+            == crate::viewer_state::LayoutMode::Continuous
+        {
+            self.continuous_geometry(scale).page_top(page_index)
+        } else {
+            0.0
+        };
         // Tamanho na orientação do PDF + rotação do usuário: a
         // rolagem mira a ocorrência girada, igual ao destaque.
         let page_size =
             crate::page_paint::unrotated_page_size(self, page_index).unwrap_or((612.0, 792.0));
-        let rotation = self.state.borrow().rotation;
+        let rotation = self.runtime.state.borrow().rotation;
         let target = search_scroll_target(rect, page_size, rotation, scale, page_top);
-        let adjustment = self.scrolled.vadjustment();
+        let adjustment = self.widgets.scrolled.vadjustment();
         let lower = adjustment.lower();
         let max_value = (adjustment.upper() - adjustment.page_size()).max(lower);
         self.set_scroll_value_programmatic((target - 64.0).clamp(lower, max_value));
@@ -1346,11 +1464,11 @@ impl ViewerController {
     }
 
     pub(crate) fn search_next_match(&self) {
-        let total = self.state.borrow().search_results.len();
+        let total = self.runtime.state.borrow().search_results.len();
         if total == 0 {
             // F3 sem busca feita: abre a barra (ou busca o texto
             // já digitado) em vez de só dizer que não há ocorrência.
-            if self.search_entry.text().trim().is_empty() {
+            if self.widgets.search_entry.text().trim().is_empty() {
                 self.show_search();
             } else {
                 self.show_search();
@@ -1359,16 +1477,16 @@ impl ViewerController {
             return;
         }
         let next_index = {
-            let state = self.state.borrow();
+            let state = self.runtime.state.borrow();
             crate::viewer_state::next_search_index(state.search_global_index, total, 1)
         };
         self.focus_global_search_result(next_index);
     }
 
     pub(crate) fn search_previous_match(&self) {
-        let total = self.state.borrow().search_results.len();
+        let total = self.runtime.state.borrow().search_results.len();
         if total == 0 {
-            if self.search_entry.text().trim().is_empty() {
+            if self.widgets.search_entry.text().trim().is_empty() {
                 self.show_search();
             } else {
                 self.show_search();
@@ -1377,7 +1495,7 @@ impl ViewerController {
             return;
         }
         let previous_index = {
-            let state = self.state.borrow();
+            let state = self.runtime.state.borrow();
             crate::viewer_state::next_search_index(state.search_global_index, total, -1)
         };
         self.focus_global_search_result(previous_index);
@@ -1516,7 +1634,7 @@ mod tests {
         files.append(&gio::File::for_path("/tmp/beta.txt"));
         files.append(&gio::File::for_path("/tmp/gamma.pdf"));
         assert_eq!(
-            selected_pdf_paths_from_store(&files),
+            crate::document_actions::selected_pdf_paths(files.upcast_ref::<gio::ListModel>()),
             vec![
                 PathBuf::from("/tmp/alpha.pdf"),
                 PathBuf::from("/tmp/gamma.pdf")
@@ -1526,9 +1644,18 @@ mod tests {
 
     #[test]
     fn page_dimensions_swap_for_90_degree_rotation() {
-        assert_eq!(rotated_page_dimensions(612.0, 792.0, 90), (792.0, 612.0));
-        assert_eq!(rotated_page_dimensions(612.0, 792.0, 270), (792.0, 612.0));
-        assert_eq!(rotated_page_dimensions(612.0, 792.0, 180), (612.0, 792.0));
+        assert_eq!(
+            crate::engine::rotated_page_dimensions(612.0, 792.0, 90),
+            (792.0, 612.0)
+        );
+        assert_eq!(
+            crate::engine::rotated_page_dimensions(612.0, 792.0, 270),
+            (792.0, 612.0)
+        );
+        assert_eq!(
+            crate::engine::rotated_page_dimensions(612.0, 792.0, 180),
+            (612.0, 792.0)
+        );
     }
 
     #[test]
@@ -1606,7 +1733,7 @@ pub(crate) fn create_document_controller(
 
 pub fn run() {
     let app = adw::Application::builder()
-        .application_id("io.github.eltonfabricio10.gpdfview")
+        .application_id("io.github.eltonfabricio10.BigPdfView")
         .build();
     // Ícones Tabler embutidos: registrados antes de qualquer janela,
     // para o tema nunca mostrar ícone quebrado ou de outro tema.
@@ -1614,7 +1741,7 @@ pub fn run() {
     app.connect_startup(|_| {
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&display)
-                .add_resource_path("/io/github/eltonfabricio10/gpdfview/icons");
+                .add_resource_path("/io/github/eltonfabricio10/BigPdfView/icons");
         }
         crate::session::with_current_app_settings(|settings| apply_theme(&settings.theme))
     });
@@ -1639,7 +1766,7 @@ pub fn run() {
         let Some(controller) = controller_slot.borrow().clone() else {
             return;
         };
-        let Some(tab_manager) = controller.tab_manager.upgrade() else {
+        let Some(tab_manager) = controller.services.tab_manager.upgrade() else {
             controller.show_error_dialog(
                 "Não foi possível abrir o PDF",
                 "O gerenciador de abas não está disponível.",
@@ -1671,16 +1798,16 @@ pub fn run() {
             }
             if let Err(error) = crate::document_actions::open_document_in_new_tab(
                 &OpenDocumentContext {
-                    poppler: controller.poppler.clone(),
-                    printer: controller.printer.clone(),
-                    app: controller.app.clone(),
-                    window: controller.window.clone(),
+                    poppler: controller.services.poppler.clone(),
+                    printer: controller.services.printer.clone(),
+                    app: controller.chrome.app.clone(),
+                    window: controller.chrome.window.clone(),
                     tab_manager: tab_manager.clone(),
-                    title_label: controller.title.clone(),
-                    print_button: controller.print_button.clone(),
-                    toolbar_host: controller.toolbar_host.clone(),
-                    search_host: controller.search_host.clone(),
-                    toast_overlay: controller.toast_overlay.clone(),
+                    title_label: controller.chrome.title.clone(),
+                    print_button: controller.chrome.print_button.clone(),
+                    toolbar_host: controller.chrome.toolbar_host.clone(),
+                    search_host: controller.chrome.search_host.clone(),
+                    toast_overlay: controller.chrome.toast_overlay.clone(),
                 },
                 path.clone(),
             ) {
@@ -1719,27 +1846,4 @@ pub(crate) fn new_worker_pair() -> Result<(Arc<PopplerService>, Rc<PrintService>
         .map(Rc::new)
         .map_err(|error| format!("Não foi possível iniciar o serviço de impressão: {error}"))?;
     Ok((poppler, printer))
-}
-
-#[cfg(test)]
-fn selected_pdf_paths_from_store(store: &gio::ListStore) -> Vec<PathBuf> {
-    let mut selected = Vec::new();
-    for index in 0..store.n_items() {
-        let Some(item) = store.item(index) else {
-            continue;
-        };
-        let Ok(file) = item.downcast::<gio::File>() else {
-            continue;
-        };
-        let Some(path) = file.path() else {
-            continue;
-        };
-        let Some(ext) = path.extension().and_then(|value| value.to_str()) else {
-            continue;
-        };
-        if ext.eq_ignore_ascii_case("pdf") {
-            selected.push(path);
-        }
-    }
-    selected
 }

@@ -47,20 +47,24 @@ pub(crate) fn dispatch_ui_command(controller: Rc<ViewerController>, command: UiC
 }
 
 fn close_active_document(controller: &ViewerController) {
-    if controller.state.borrow().path.is_none() {
+    if controller.runtime.state.borrow().path.is_none() {
         return;
     }
     // Fechar pelo menu fecha a aba (A4): antes só limpava o estado
     // do controlador e os metadados da aba continuavam dizendo que
     // o documento estava aberto — ele reabria na sessão seguinte e
     // bloqueava reabrir pela linha de comando.
-    let closed_tab = controller.tab_manager.upgrade().is_some_and(|manager| {
-        let manager = manager.borrow();
-        manager
-            .active_controller()
-            .is_some_and(|active| active.id == controller.id)
-            && manager.close_current_tab()
-    });
+    let closed_tab = controller
+        .services
+        .tab_manager
+        .upgrade()
+        .is_some_and(|manager| {
+            let manager = manager.borrow();
+            manager
+                .active_controller()
+                .is_some_and(|active| active.runtime.id == controller.runtime.id)
+                && manager.close_current_tab()
+        });
     if !closed_tab {
         // Sem aba correspondente (não deveria acontecer): limpa o
         // estado como antes, sem deixar documento fantasma.
@@ -70,14 +74,14 @@ fn close_active_document(controller: &ViewerController) {
 }
 
 fn show_jump_to_page_dialog(controller: Rc<ViewerController>) {
-    let page_count = controller.state.borrow().page_count;
+    let page_count = controller.runtime.state.borrow().page_count;
     if page_count <= 0 {
         controller.show_toast("Abra um documento para navegar para uma página.");
         return;
     }
-    let current = controller.state.borrow().page_index + 1;
+    let current = controller.runtime.state.borrow().page_index + 1;
     let dialog = gtk::Window::new();
-    dialog.set_transient_for(Some(&controller.window));
+    dialog.set_transient_for(Some(&controller.chrome.window));
     dialog.set_modal(true);
     dialog.set_title(Some("Pular para página"));
     dialog.set_default_size(320, -1);
@@ -113,6 +117,7 @@ fn show_jump_to_page_dialog(controller: Rc<ViewerController>) {
     go_button.connect_clicked(move |_| {
         let page = spin.value() as i32 - 1;
         controller
+            .runtime
             .search_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         controller.navigate_to(page);

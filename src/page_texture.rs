@@ -46,8 +46,11 @@ pub(crate) fn render_scale_for(zoom: f64, device_scale: f64) -> f64 {
 
 fn texture_disabled_by_environment() -> bool {
     static DISABLED: OnceLock<bool> = OnceLock::new();
-    *DISABLED
-        .get_or_init(|| std::env::var_os("GPDFVIEW_NO_TEXTURE").is_some_and(|value| value != "0"))
+    *DISABLED.get_or_init(|| {
+        std::env::var_os("BIGPDFVIEW_NO_TEXTURE")
+            .or_else(|| std::env::var_os("GPDFVIEW_NO_TEXTURE"))
+            .is_some_and(|value| value != "0")
+    })
 }
 
 #[derive(Clone)]

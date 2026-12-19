@@ -75,7 +75,7 @@ pub fn orientation_requested_value(orientation: PrintOrientation, rotation: i32)
 }
 
 /// Argumentos do `lp` para enviar o PDF com as opções pedidas.
-#[allow(dead_code)] // API para a interface (Frente 2)
+#[cfg(test)]
 pub fn lp_arguments(options: &PrintOptions, path: &Path, job_title: &str) -> Vec<String> {
     lp_arguments_with(options, path, job_title, None, false)
 }

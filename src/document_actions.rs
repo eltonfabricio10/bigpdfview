@@ -128,14 +128,14 @@ pub(crate) fn open_document_in_new_tab(
         toast_overlay: context.toast_overlay.clone(),
     });
     context.tab_manager.borrow().add_tab_with_path(
-        &new_controller.root,
+        &new_controller.widgets.root,
         &filename,
         Some(path.clone()),
     );
     context
         .tab_manager
         .borrow()
-        .register_controller(&new_controller.root, new_controller.clone());
+        .register_controller(&new_controller.widgets.root, new_controller.clone());
     crate::open_flow::begin_open(&new_controller, path, true);
     Ok(new_controller)
 }

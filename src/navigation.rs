@@ -37,16 +37,16 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
     let zoom_step = zoom_step_from_settings();
     match action {
         KeyAction::NextPage => {
-            let page = controller.state.borrow().page_index + 1;
+            let page = controller.runtime.state.borrow().page_index + 1;
             navigate_to(controller, page);
         }
         KeyAction::PreviousPage => {
-            let page = controller.state.borrow().page_index - 1;
+            let page = controller.runtime.state.borrow().page_index - 1;
             navigate_to(controller, page);
         }
         KeyAction::FirstPage => navigate_to(controller, 0),
         KeyAction::LastPage => {
-            let page_count = controller.state.borrow().page_count;
+            let page_count = controller.runtime.state.borrow().page_count;
             if page_count > 0 {
                 navigate_to(controller, page_count - 1);
             }
@@ -65,27 +65,27 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
             controller.show_search();
         }
         KeyAction::CopySelection => {
-            if let Some(controller) = controller.weak_self.borrow().upgrade() {
+            if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
                 crate::page_interaction::copy_selection(&controller);
             }
         }
         KeyAction::SelectAll => {
-            if let Some(controller) = controller.weak_self.borrow().upgrade() {
+            if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
                 crate::page_interaction::select_all(&controller);
             }
         }
         KeyAction::CloseTab => {
-            if let Some(manager) = controller.tab_manager.upgrade() {
+            if let Some(manager) = controller.services.tab_manager.upgrade() {
                 manager.borrow().close_tab_of_controller(controller);
             }
         }
         KeyAction::NextTab => {
-            if let Some(manager) = controller.tab_manager.upgrade() {
+            if let Some(manager) = controller.services.tab_manager.upgrade() {
                 manager.borrow().switch_tab(1);
             }
         }
         KeyAction::PreviousTab => {
-            if let Some(manager) = controller.tab_manager.upgrade() {
+            if let Some(manager) = controller.services.tab_manager.upgrade() {
                 manager.borrow().switch_tab(-1);
             }
         }
@@ -104,7 +104,7 @@ fn continuous_scroll_target(
     scale: f64,
 ) -> Option<f64> {
     {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         if state.page_height_points <= 0.0 && state.page_sizes.is_empty() {
             return None;
         }
@@ -114,7 +114,7 @@ fn continuous_scroll_target(
 
 pub(crate) fn navigate_to(controller: &ViewerController, page_index: i32) {
     let (path, page_index, scale, rotation) = {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         if state.page_count == 0 {
             return;
         }
@@ -129,11 +129,11 @@ pub(crate) fn navigate_to(controller: &ViewerController, page_index: i32) {
             None => return,
         }
     };
-    let layout_mode = controller.state.borrow().layout_mode;
+    let layout_mode = controller.runtime.state.borrow().layout_mode;
     controller.request_render(path, page_index, scale, rotation);
     if layout_mode == crate::viewer_state::LayoutMode::Continuous {
         if let Some(target) = continuous_scroll_target(controller, page_index, scale) {
-            let adjustment = controller.scrolled.vadjustment();
+            let adjustment = controller.widgets.scrolled.vadjustment();
             let lower = adjustment.lower();
             let upper = adjustment.upper();
             let page_size = adjustment.page_size();
@@ -145,7 +145,7 @@ pub(crate) fn navigate_to(controller: &ViewerController, page_index: i32) {
 
 pub(crate) fn change_zoom(controller: &ViewerController, delta: f64) {
     let (path, page_index, scale, rotation) = {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         if state.page_count == 0 {
             return;
         }
@@ -168,7 +168,7 @@ pub(crate) fn change_zoom(controller: &ViewerController, delta: f64) {
 
 pub(crate) fn set_zoom(controller: &ViewerController, scale: f64) {
     let (path, page_index, scale, rotation) = {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         if state.page_count == 0 {
             return;
         }
@@ -195,7 +195,7 @@ pub(crate) fn set_zoom(controller: &ViewerController, scale: f64) {
 
 pub(crate) fn rotate_page(controller: &ViewerController, delta: i32) {
     let (path, page_index, scale, rotation) = {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         let path = match state.path.clone() {
             Some(path) => path,
             None => return,
@@ -217,8 +217,8 @@ pub(crate) fn rotate_page(controller: &ViewerController, delta: i32) {
                 state.zoom_mode,
                 width,
                 height,
-                controller.scrolled.width(),
-                controller.scrolled.height(),
+                controller.widgets.scrolled.width(),
+                controller.widgets.scrolled.height(),
                 state.layout_mode,
             )
             .unwrap_or(state.scale)
@@ -307,7 +307,7 @@ pub(crate) fn fit_scale(
 
 fn set_zoom_mode(controller: &ViewerController, mode: ZoomMode) {
     {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         state.zoom_mode = mode;
         state.fit_target_scale = None;
     }
@@ -317,7 +317,7 @@ fn set_zoom_mode(controller: &ViewerController, mode: ZoomMode) {
         // Já estava na escala certa (ou ainda carregando): em modo
         // contínuo, o botão de ajustar leva ao topo da página atual.
         let (layout_mode, page_index, scale) = {
-            let state = controller.state.borrow();
+            let state = controller.runtime.state.borrow();
             (state.layout_mode, state.page_index, state.scale)
         };
         if layout_mode == LayoutMode::Continuous {
@@ -336,7 +336,7 @@ pub(crate) fn fit_page(controller: &ViewerController) {
 
 fn scroll_continuous_to_page(controller: &ViewerController, page_index: i32, scale: f64) {
     if let Some(target) = continuous_scroll_target(controller, page_index, scale) {
-        let adjustment = controller.scrolled.vadjustment();
+        let adjustment = controller.widgets.scrolled.vadjustment();
         let lower = adjustment.lower();
         let max_value = (adjustment.upper() - adjustment.page_size()).max(lower);
         controller.set_scroll_value_programmatic(target.clamp(lower, max_value));
@@ -351,7 +351,7 @@ fn scroll_continuous_to_page(controller: &ViewerController, page_index: i32, sca
 /// por orçamento de memória (o alvo é o mesmo).
 pub(crate) fn refit_if_needed(controller: &ViewerController) -> bool {
     let (path, page_index, scale, rotation, layout_mode, target) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         let Some(path) = state.path.clone() else {
             return false;
         };
@@ -359,8 +359,8 @@ pub(crate) fn refit_if_needed(controller: &ViewerController) -> bool {
             state.zoom_mode,
             state.page_width_points,
             state.page_height_points,
-            controller.scrolled.width(),
-            controller.scrolled.height(),
+            controller.widgets.scrolled.width(),
+            controller.widgets.scrolled.height(),
             state.layout_mode,
         ) else {
             return false;
@@ -386,13 +386,13 @@ pub(crate) fn refit_if_needed(controller: &ViewerController) -> bool {
             target,
         )
     };
-    controller.state.borrow_mut().fit_target_scale = Some(target);
+    controller.runtime.state.borrow_mut().fit_target_scale = Some(target);
     // No contínuo, manter aproximadamente o mesmo ponto de leitura:
     // as posições das páginas escalam junto com o zoom.
-    let scroll_before = controller.scrolled.vadjustment().value();
+    let scroll_before = controller.widgets.scrolled.vadjustment().value();
     controller.request_render(path, page_index, target, rotation);
     if layout_mode == LayoutMode::Continuous && scale > 0.0 {
-        let adjustment = controller.scrolled.vadjustment();
+        let adjustment = controller.widgets.scrolled.vadjustment();
         let lower = adjustment.lower();
         let max_value = (adjustment.upper() - adjustment.page_size()).max(lower);
         controller.set_scroll_value_programmatic(

@@ -17,7 +17,7 @@ use std::rc::Rc;
 /// Páginas na tela agora (para clique, links e informações).
 pub(crate) fn visible_pages(controller: &ViewerController) -> Vec<i32> {
     let (layout_mode, page_index, page_count) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (state.layout_mode, state.page_index, state.page_count)
     };
     if page_count <= 0 {
@@ -26,14 +26,14 @@ pub(crate) fn visible_pages(controller: &ViewerController) -> Vec<i32> {
     match layout_mode {
         crate::viewer_state::LayoutMode::Continuous => {
             let geometry = controller.continuous_geometry(controller.display_scale());
-            let adjustment = controller.scrolled.vadjustment();
+            let adjustment = controller.widgets.scrolled.vadjustment();
             match geometry.visible_range(adjustment.value(), adjustment.page_size()) {
                 Some((first, last)) => (first..=last).collect(),
                 None => vec![page_index],
             }
         }
         crate::viewer_state::LayoutMode::TwoPage => {
-            controller.state.borrow().two_page_layout_pages()
+            controller.runtime.state.borrow().two_page_layout_pages()
         }
         crate::viewer_state::LayoutMode::SinglePage => vec![page_index],
     }
@@ -45,13 +45,13 @@ pub(crate) fn visible_pages(controller: &ViewerController) -> Vec<i32> {
 /// janela mais larga que a página, o conteúdo é menor que a área
 /// alocada e o clique cairia deslocado do que a pessoa vê.
 fn page_at_canvas(controller: &ViewerController, canvas: (f64, f64)) -> Option<(i32, (f64, f64))> {
-    let rotation = controller.state.borrow().rotation;
+    let rotation = controller.runtime.state.borrow().rotation;
     for page_index in visible_pages(controller) {
         let dest = crate::page_paint::page_dest_rect(
             controller,
             page_index,
-            controller.area.width(),
-            controller.area.height(),
+            controller.widgets.area.width(),
+            controller.widgets.area.height(),
         )?;
         if canvas_point_in_dest(canvas, dest) {
             let page_size = crate::page_paint::unrotated_page_size(controller, page_index)?;
@@ -74,11 +74,11 @@ fn point_on_page(
     let dest = crate::page_paint::page_dest_rect(
         controller,
         page_index,
-        controller.area.width(),
-        controller.area.height(),
+        controller.widgets.area.width(),
+        controller.widgets.area.height(),
     )?;
     let page_size = crate::page_paint::unrotated_page_size(controller, page_index)?;
-    let rotation = controller.state.borrow().rotation;
+    let rotation = controller.runtime.state.borrow().rotation;
     Some(canvas_to_page_point(canvas, dest, page_size, rotation))
 }
 
@@ -95,8 +95,8 @@ fn drag_target(controller: &ViewerController, canvas: (f64, f64)) -> Option<(i32
         let Some(dest) = crate::page_paint::page_dest_rect(
             controller,
             page_index,
-            controller.area.width(),
-            controller.area.height(),
+            controller.widgets.area.width(),
+            controller.widgets.area.height(),
         ) else {
             continue;
         };
@@ -138,14 +138,14 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
         match page_at_canvas(&controller, (x, y)) {
             Some((page_index, point)) => {
                 begin_page.set(Some(page_index));
-                let path = controller.state.borrow().path.clone();
-                let mut daily = controller.daily.borrow_mut();
+                let path = controller.runtime.state.borrow().path.clone();
+                let mut daily = controller.runtime.daily.borrow_mut();
                 daily.selection = Some(TextSelection::new(page_index, point));
                 daily.selection_path = path;
             }
             None => begin_page.set(None),
         }
-        controller.area.queue_draw();
+        controller.widgets.area.queue_draw();
     });
 
     let update_controller = Rc::downgrade(controller);
@@ -162,13 +162,13 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
         let canvas = (start.0 + offset_x, start.1 + offset_y);
         let _ = page_index;
         if let Some((end_page, point)) = drag_target(&controller, canvas) {
-            if let Some(selection) = &mut controller.daily.borrow_mut().selection {
+            if let Some(selection) = &mut controller.runtime.daily.borrow_mut().selection {
                 selection.end_page_index = end_page;
                 selection.end = point;
                 selection.page_rects.clear();
                 selection.text = None;
             }
-            controller.area.queue_draw();
+            controller.widgets.area.queue_draw();
         }
     });
 
@@ -181,12 +181,12 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
         };
         let start = end_start.get();
         let canvas = (start.0 + offset_x, start.1 + offset_y);
-        let selection = controller.daily.borrow().selection.clone();
+        let selection = controller.runtime.daily.borrow().selection.clone();
         match (end_page.get(), selection) {
             (Some(page_index), Some(selection)) if selection.is_click() => {
                 // Clique: link embaixo segue; senão limpa a seleção.
-                controller.daily.borrow_mut().selection = None;
-                controller.area.queue_draw();
+                controller.runtime.daily.borrow_mut().selection = None;
+                controller.widgets.area.queue_draw();
                 if let Some(target) = link_target_at(&controller, page_index, selection.start) {
                     activate_link(&controller, target);
                 }
@@ -209,7 +209,7 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
         }
         end_page.set(None);
     });
-    controller.area.add_controller(drag);
+    controller.widgets.area.add_controller(drag);
 
     let motion = gtk::EventControllerMotion::new();
     let motion_controller = Rc::downgrade(controller);
@@ -222,14 +222,21 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
     let leave_controller = Rc::downgrade(controller);
     motion.connect_leave(move |_| {
         if let Some(controller) = leave_controller.upgrade() {
-            if controller.daily.borrow_mut().hover_link.take().is_some() {
-                controller.area.queue_draw();
+            if controller
+                .runtime
+                .daily
+                .borrow_mut()
+                .hover_link
+                .take()
+                .is_some()
+            {
+                controller.widgets.area.queue_draw();
             }
-            controller.area.set_cursor_from_name(None);
-            controller.area.set_tooltip_text(None);
+            controller.widgets.area.set_cursor_from_name(None);
+            controller.widgets.area.set_tooltip_text(None);
         }
     });
-    controller.area.add_controller(motion);
+    controller.widgets.area.add_controller(motion);
 }
 
 fn link_target_at(
@@ -237,47 +244,64 @@ fn link_target_at(
     page_index: i32,
     point: (f64, f64),
 ) -> Option<LinkTarget> {
-    let path = controller.state.borrow().path.clone()?;
-    let daily = controller.daily.borrow();
+    let path = controller.runtime.state.borrow().path.clone()?;
+    let daily = controller.runtime.daily.borrow();
     let links = daily.links_for(&path, page_index)?;
     link_at(links, point).map(|link| link.target.clone())
 }
 
 fn update_hover(controller: &ViewerController, canvas: (f64, f64)) {
     let Some((page_index, point)) = page_at_canvas(controller, canvas) else {
-        if controller.daily.borrow_mut().hover_link.take().is_some() {
-            controller.area.queue_draw();
+        if controller
+            .runtime
+            .daily
+            .borrow_mut()
+            .hover_link
+            .take()
+            .is_some()
+        {
+            controller.widgets.area.queue_draw();
         }
-        controller.area.set_cursor_from_name(None);
-        controller.area.set_tooltip_text(None);
+        controller.widgets.area.set_cursor_from_name(None);
+        controller.widgets.area.set_tooltip_text(None);
         return;
     };
-    let path = controller.state.borrow().path.clone();
+    let path = controller.runtime.state.borrow().path.clone();
     let hover = path.as_ref().and_then(|path| {
-        let daily = controller.daily.borrow();
+        let daily = controller.runtime.daily.borrow();
         let links = daily.links_for(path, page_index)?;
         link_at(links, point).map(|link| (link.rect, link.target.clone()))
     });
     match hover {
         Some((rect, target)) => {
-            let changed = controller.daily.borrow().hover_link != Some((page_index, rect));
-            controller.daily.borrow_mut().hover_link = Some((page_index, rect));
-            controller.area.set_cursor_from_name(Some("pointer"));
+            let changed = controller.runtime.daily.borrow().hover_link != Some((page_index, rect));
+            controller.runtime.daily.borrow_mut().hover_link = Some((page_index, rect));
+            controller
+                .widgets
+                .area
+                .set_cursor_from_name(Some("pointer"));
             let tooltip = match &target {
                 LinkTarget::External(uri) => format!("Abrir endereço: {uri}"),
                 LinkTarget::Internal(page) => format!("Ir para a página {}", page + 1),
             };
-            controller.area.set_tooltip_text(Some(&tooltip));
+            controller.widgets.area.set_tooltip_text(Some(&tooltip));
             if changed {
-                controller.area.queue_draw();
+                controller.widgets.area.queue_draw();
             }
         }
         None => {
-            if controller.daily.borrow_mut().hover_link.take().is_some() {
-                controller.area.queue_draw();
+            if controller
+                .runtime
+                .daily
+                .borrow_mut()
+                .hover_link
+                .take()
+                .is_some()
+            {
+                controller.widgets.area.queue_draw();
             }
-            controller.area.set_cursor_from_name(Some("text"));
-            controller.area.set_tooltip_text(None);
+            controller.widgets.area.set_cursor_from_name(Some("text"));
+            controller.widgets.area.set_tooltip_text(None);
         }
     }
 }
@@ -316,7 +340,9 @@ fn confirm_external_link(controller: &Rc<ViewerController>, uri: String) {
         }
         // Diagnóstico opt-in (verificação sem abrir navegador de
         // verdade): registra o pedido de abertura num arquivo.
-        if let Ok(log_path) = std::env::var("GPDFVIEW_DEBUG_URI_LOG") {
+        if let Ok(log_path) = std::env::var("BIGPDFVIEW_DEBUG_URI_LOG")
+            .or_else(|_| std::env::var("GPDFVIEW_DEBUG_URI_LOG"))
+        {
             use std::io::Write;
             if let Ok(mut file) = std::fs::OpenOptions::new()
                 .create(true)
@@ -332,7 +358,9 @@ fn confirm_external_link(controller: &Rc<ViewerController>, uri: String) {
         }
         let launcher = gtk::UriLauncher::new(&uri);
         let weak = weak.clone();
-        let parent = weak.upgrade().map(|controller| controller.window.clone());
+        let parent = weak
+            .upgrade()
+            .map(|controller| controller.chrome.window.clone());
         launcher.launch(
             parent.as_ref(),
             None::<&gtk::gio::Cancellable>,
@@ -348,20 +376,20 @@ fn confirm_external_link(controller: &Rc<ViewerController>, uri: String) {
             },
         );
     });
-    dialog.present(Some(&controller.window));
+    dialog.present(Some(&controller.chrome.window));
 }
 
 /// Página apresentada (render novo ou cache): lê texto/perm/
 /// links das páginas visíveis pelo serviço e atualiza o banner
 /// de OCR. Sem repetir pedido já feito ou em andamento.
 pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
-    let Some(path) = controller.state.borrow().path.clone() else {
+    let Some(path) = controller.runtime.state.borrow().path.clone() else {
         return;
     };
     crate::ocr_ui::refresh_banner(controller);
     for page_index in visible_pages(controller) {
         let already = {
-            let daily = controller.daily.borrow();
+            let daily = controller.runtime.daily.borrow();
             daily.info_for(&path, page_index).is_some()
                 || daily.info_requested.contains(&(path.clone(), page_index))
         };
@@ -369,6 +397,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
             continue;
         }
         controller
+            .runtime
             .daily
             .borrow_mut()
             .mark_info_requested(path.clone(), page_index);
@@ -382,9 +411,9 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
             match result {
                 Some(Ok(Ok(info))) => {
                     if let Some(controller) = weak.upgrade() {
-                        let current = controller.state.borrow().path.clone();
+                        let current = controller.runtime.state.borrow().path.clone();
                         {
-                            let mut daily = controller.daily.borrow_mut();
+                            let mut daily = controller.runtime.daily.borrow_mut();
                             daily
                                 .info_requested
                                 .remove(&(request_path.clone(), info.page_index));
@@ -402,13 +431,14 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
                             }
                         }
                         crate::ocr_ui::refresh_banner(&controller);
-                        controller.area.queue_draw();
+                        controller.widgets.area.queue_draw();
                     }
                     false
                 }
                 Some(Ok(Err(_))) | Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                     if let Some(controller) = weak.upgrade() {
                         controller
+                            .runtime
                             .daily
                             .borrow_mut()
                             .info_requested
@@ -419,8 +449,8 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
                 _ => true,
             }
         }));
-        let rx = controller.poppler.page_text_info(
-            controller.id,
+        let rx = controller.services.poppler.page_text_info(
+            controller.runtime.id,
             path.clone(),
             page_index,
             crate::ui_dispatch::wake_fn(token),
@@ -432,7 +462,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
 /// Selecionar tudo da página atual (Ctrl+A / menu).
 pub(crate) fn select_all(controller: &Rc<ViewerController>) {
     let (path, page_index) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (state.path.clone(), state.page_index)
     };
     let Some(path) = path else {
@@ -445,7 +475,7 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
         return;
     };
     {
-        let mut daily = controller.daily.borrow_mut();
+        let mut daily = controller.runtime.daily.borrow_mut();
         daily.selection = Some(TextSelection {
             page_index,
             start: (0.0, 0.0),
@@ -457,7 +487,7 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
         });
         daily.selection_path = Some(path);
     }
-    controller.area.queue_draw();
+    controller.widgets.area.queue_draw();
     fetch_selected_text(controller, false);
     controller.show_status("Página inteira selecionada. Pressione Ctrl+C para copiar.");
 }
@@ -468,7 +498,7 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
 /// cabeçalho + corpo). Permissão negada avisa e não copia.
 pub(crate) fn copy_selection(controller: &Rc<ViewerController>) {
     let (path, selection) = {
-        let daily = controller.daily.borrow();
+        let daily = controller.runtime.daily.borrow();
         (daily.selection_path.clone(), daily.selection.clone())
     };
     let (Some(path), Some(selection)) = (path, selection) else {
@@ -488,7 +518,7 @@ pub(crate) fn copy_selection(controller: &Rc<ViewerController>) {
 }
 
 fn copy_denied_known(controller: &ViewerController, path: &Path) -> bool {
-    controller.daily.borrow().copy_denied(path) == Some(true)
+    controller.runtime.daily.borrow().copy_denied(path) == Some(true)
 }
 
 /// Aviso único de cópia proibida, igual em copiar, OCR, extrair
@@ -514,7 +544,7 @@ pub(crate) fn with_copy_permission(
     action: impl FnOnce(&Rc<ViewerController>) + 'static,
 ) {
     // Empréstimo solto antes de agir: a ação mexe no estado.
-    let denied = controller.daily.borrow().copy_denied(&path);
+    let denied = controller.runtime.daily.borrow().copy_denied(&path);
     match denied {
         Some(true) => {
             show_copy_denied(controller);
@@ -540,7 +570,7 @@ pub(crate) fn with_copy_permission(
                 if let Some(controller) = weak.upgrade() {
                     let allowed = info.copy_allowed;
                     {
-                        let mut daily = controller.daily.borrow_mut();
+                        let mut daily = controller.runtime.daily.borrow_mut();
                         daily.store_links(
                             request_path.clone(),
                             info.page_index,
@@ -581,8 +611,8 @@ pub(crate) fn with_copy_permission(
             _ => true,
         }
     }));
-    let rx = controller.poppler.page_text_info(
-        controller.id,
+    let rx = controller.services.poppler.page_text_info(
+        controller.runtime.id,
         path,
         page_index,
         crate::ui_dispatch::wake_fn(token),
@@ -602,7 +632,7 @@ fn ocr_selection_part(
     start: (f64, f64),
     end: (f64, f64),
 ) -> Option<(String, Vec<crate::page_ops::PageRect>)> {
-    let daily = controller.daily.borrow();
+    let daily = controller.runtime.daily.borrow();
     let ocr = daily.ocr_for(path, page_index)?;
     if ocr.is_empty() {
         return None;
@@ -633,7 +663,7 @@ fn put_on_clipboard(controller: &ViewerController, text: &str) {
         controller.show_toast("Nenhum texto nesse trecho para copiar.");
         return;
     }
-    controller.area.clipboard().set_text(text);
+    controller.widgets.area.clipboard().set_text(text);
     controller.show_status("Texto copiado. Cole onde quiser com Ctrl+V.");
     controller.show_toast("Texto copiado.");
 }
@@ -645,7 +675,7 @@ fn put_on_clipboard(controller: &ViewerController, text: &str) {
 /// mesclados nela (página mista copia cabeçalho + corpo).
 fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
     let (path, selection) = {
-        let daily = controller.daily.borrow();
+        let daily = controller.runtime.daily.borrow();
         (daily.selection_path.clone(), daily.selection.clone())
     };
     let (Some(path), Some(selection)) = (path, selection) else {
@@ -775,8 +805,8 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
             _ => true,
         }
     }));
-    let rx = controller.poppler.selected_text(
-        controller.id,
+    let rx = controller.services.poppler.selected_text(
+        controller.runtime.id,
         path,
         page_index,
         start,
@@ -824,7 +854,7 @@ fn store_selection_text(
     text: String,
     page_rects: Vec<(i32, crate::page_ops::PageRect)>,
 ) {
-    let mut daily = controller.daily.borrow_mut();
+    let mut daily = controller.runtime.daily.borrow_mut();
     if daily.selection_path.as_ref() != Some(path) {
         return;
     }
@@ -839,7 +869,7 @@ fn store_selection_text(
                 selection.page_rects = page_rects;
             }
             drop(daily);
-            controller.area.queue_draw();
+            controller.widgets.area.queue_draw();
         }
     }
 }

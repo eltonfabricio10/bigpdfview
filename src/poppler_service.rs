@@ -463,6 +463,7 @@ impl PopplerService {
         rotation: i32,
         max_edge_px: i32,
         wake: WakeFn,
+        prefetch: bool,
     ) -> mpsc::Receiver<Result<ThumbnailImage, String>> {
         let (sender, receiver) = mpsc::channel();
         let key = self.owner_key(owner);
@@ -473,6 +474,11 @@ impl PopplerService {
             return receiver;
         }
         queue.push(Job::thumbnail(
+            if prefetch {
+                Priority::ThumbnailPrefetch
+            } else {
+                Priority::Thumbnail
+            },
             key,
             generation,
             path,
@@ -498,7 +504,14 @@ impl PopplerService {
             if own.len() <= MAX_PENDING_THUMBNAILS {
                 break;
             }
-            let dropped = queue.jobs.remove(own[0]).expect("position checked");
+            // Sai primeiro a pré-busca mais antiga; visível só sai
+            // se não houver pré-busca para sacrificar.
+            let drop_at = own
+                .iter()
+                .copied()
+                .find(|&position| queue.jobs[position].priority == Priority::ThumbnailPrefetch)
+                .unwrap_or(own[0]);
+            let dropped = queue.jobs.remove(drop_at).expect("position checked");
             crate::service_work::cancel_job(dropped);
         }
         self.shared.wake_worker.notify_one();
@@ -1036,7 +1049,9 @@ impl PopplerService {
         }
     }
 
-    /// Prévia de uma folha da impressão.
+    /// Prévia de uma folha da impressão (só teste; produção usa
+    /// o pedido com dono/geração).
+    #[cfg(test)]
     pub(crate) fn print_preview_blocking(
         &self,
         path: &Path,

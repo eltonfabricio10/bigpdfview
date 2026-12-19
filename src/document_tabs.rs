@@ -47,8 +47,6 @@ pub struct DocumentTabManager {
     tabs: Rc<RefCell<HashMap<usize, TabMetadata>>>,
     controllers: Controllers,
     hooks: TabHooks,
-    #[cfg(test)]
-    model_tabs: Rc<RefCell<Vec<TabMetadata>>>,
 }
 
 pub fn should_show_tabs(page_count: u32) -> bool {
@@ -56,11 +54,12 @@ pub fn should_show_tabs(page_count: u32) -> bool {
 }
 
 fn update_active_header(controller: &ViewerController) {
-    let path = controller.state.borrow().path.clone();
-    controller.print_button.set_sensitive(path.is_some());
+    let path = controller.runtime.state.borrow().path.clone();
+    controller.chrome.print_button.set_sensitive(path.is_some());
     // Aba ainda abrindo (validação assíncrona): o título é o nome
-    // do documento que está abrindo, não "gpdfview".
+    // do documento que está abrindo, não "BigPdfView".
     let opening_path = controller
+        .runtime
         .opening
         .borrow()
         .as_ref()
@@ -71,9 +70,9 @@ fn update_active_header(controller: &ViewerController) {
             .file_name()
             .map(|name| name.to_string_lossy().to_string())
             .unwrap_or_else(|| "PDF document".to_string());
-        controller.title.set_text(&title);
+        controller.chrome.title.set_text(&title);
     } else {
-        controller.title.set_text("gpdfview");
+        controller.chrome.title.set_text("BigPdfView");
     }
 }
 
@@ -156,41 +155,19 @@ impl DocumentTabManager {
             tabs: Rc::new(RefCell::new(HashMap::new())),
             controllers,
             hooks,
-            #[cfg(test)]
-            model_tabs: Rc::new(RefCell::new(Vec::new())),
         }
     }
 
+    /// Sem Notebook, para testes da contagem/metadados reais
+    /// (antes havia um modelo falso paralelo só de teste).
     #[cfg(test)]
-    pub fn new_model() -> Self {
+    pub fn new_without_notebook() -> Self {
         Self {
             notebook: None,
             tabs: Rc::new(RefCell::new(HashMap::new())),
             controllers: Rc::new(RefCell::new(HashMap::new())),
             hooks: TabHooks::default(),
-            model_tabs: Rc::new(RefCell::new(Vec::new())),
         }
-    }
-
-    #[cfg(test)]
-    pub fn record_tab(&self, title: &str) {
-        self.model_tabs.borrow_mut().push(TabMetadata {
-            title: title.to_string(),
-            path: None,
-        });
-    }
-
-    #[cfg(test)]
-    pub fn record_tab_with_path(&self, title: &str, path: PathBuf) {
-        self.model_tabs.borrow_mut().push(TabMetadata {
-            title: title.to_string(),
-            path: Some(path),
-        });
-    }
-
-    #[allow(dead_code)]
-    pub fn add_tab(&self, page: &gtk4::Box, title: &str) {
-        self.add_tab_with_path(page, title, None);
     }
 
     pub fn add_tab_with_path(&self, page: &gtk4::Box, title: &str, path: Option<PathBuf>) {
@@ -231,8 +208,8 @@ impl DocumentTabManager {
             .has_frame(false)
             .focus_on_click(false)
             .build();
-        crate::ui_helpers::set_button_icon_size(&close_button, 18);
-        close_button.set_size_request(20, 20);
+        crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
+        close_button.set_size_request(28, 28);
         close_button.set_margin_start(2);
         close_button.set_margin_end(2);
 
@@ -295,12 +272,14 @@ impl DocumentTabManager {
         // aba com segundo diálogo de senha.
         controllers.values().any(|controller| {
             controller
+                .runtime
                 .state
                 .borrow()
                 .path
                 .as_ref()
                 .is_some_and(|open| matches(open))
                 || controller
+                    .runtime
                     .opening
                     .borrow()
                     .as_ref()
@@ -379,7 +358,7 @@ impl DocumentTabManager {
             .controllers
             .borrow()
             .iter()
-            .find(|(_, candidate)| candidate.id == controller.id)
+            .find(|(_, candidate)| candidate.runtime.id == controller.runtime.id)
             .map(|(key, _)| *key);
         let Some(key) = key else {
             return false;
@@ -453,25 +432,13 @@ impl DocumentTabManager {
             .cloned()
     }
 
-    /// Number of open tabs: the real notebook count in production
-    /// (the old `#[cfg(test)]` model version counted `model_tabs`,
-    /// which the GUI never uses).
+    /// Number of open tabs: the real notebook count; sem Notebook
+    /// (testes), os metadados reais registrados.
     pub fn tab_count(&self) -> usize {
         match self.notebook.as_ref() {
             Some(notebook) => notebook.n_pages() as usize,
-            #[cfg(test)]
-            None => self.model_tabs.borrow().len(),
-            #[cfg(not(test))]
             None => self.tabs.borrow().len(),
         }
-    }
-
-    #[cfg(test)]
-    pub fn current_title(&self) -> Option<String> {
-        self.model_tabs
-            .borrow()
-            .last()
-            .map(|metadata| metadata.title.clone())
     }
 }
 
@@ -481,24 +448,37 @@ mod tests {
 
     #[test]
     fn document_tab_manager_tracks_multiple_documents() {
-        let manager = DocumentTabManager::new_model();
-        manager.record_tab("Alpha");
-        manager.record_tab("Beta");
+        let manager = DocumentTabManager::new_without_notebook();
+        for (key, title) in [(1, "Alpha"), (2, "Beta")] {
+            manager.tabs.borrow_mut().insert(
+                key,
+                TabMetadata {
+                    title: title.to_string(),
+                    path: None,
+                },
+            );
+        }
 
         assert_eq!(manager.tab_count(), 2);
-        assert_eq!(manager.current_title(), Some("Beta".to_string()));
+        assert_eq!(manager.tabs.borrow()[&2].title, "Beta");
     }
 
     #[test]
     fn tab_metadata_keeps_title_and_path_together() {
-        let manager = DocumentTabManager::new_model();
+        let manager = DocumentTabManager::new_without_notebook();
         let expected_path = PathBuf::from("/tmp/alpha.pdf");
-        manager.record_tab_with_path("Alpha", expected_path.clone());
+        manager.tabs.borrow_mut().insert(
+            1,
+            TabMetadata {
+                title: "Alpha".to_string(),
+                path: Some(expected_path.clone()),
+            },
+        );
 
-        let tabs = manager.model_tabs.borrow();
+        let tabs = manager.tabs.borrow();
         assert_eq!(tabs.len(), 1);
-        assert_eq!(tabs[0].title, "Alpha");
-        assert_eq!(tabs[0].path.as_ref(), Some(&expected_path));
+        assert_eq!(tabs[&1].title, "Alpha");
+        assert_eq!(tabs[&1].path.as_ref(), Some(&expected_path));
     }
 
     #[test]
@@ -510,7 +490,7 @@ mod tests {
 
     #[test]
     fn has_open_path_matches_canonical_paths() {
-        let manager = DocumentTabManager::new_model();
+        let manager = DocumentTabManager::new_without_notebook();
         manager.tabs.borrow_mut().insert(
             1,
             TabMetadata {

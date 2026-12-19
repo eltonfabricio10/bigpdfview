@@ -28,25 +28,28 @@ struct OcrOutcome {
 /// seguinte; o menu continua oferecendo quando a pessoa quiser.
 pub(crate) fn refresh_banner(controller: &Rc<ViewerController>) {
     let (path, page_index) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (state.path.clone(), state.page_index)
     };
     let Some(path) = path else {
-        controller.ocr_banner.set_visible(false);
+        controller.widgets.ocr_banner.set_visible(false);
         return;
     };
-    let daily = controller.daily.borrow();
+    let daily = controller.runtime.daily.borrow();
     if daily.ocr_cancel.is_some() {
         // Nomeia a página sendo reconhecida, não a atual: navegar
         // durante o OCR não muda o que está sendo feito.
         let ocr_page = daily.ocr_page.unwrap_or(page_index);
-        controller.ocr_banner_label.set_text(&format!(
+        controller.widgets.ocr_banner_label.set_text(&format!(
             "Reconhecendo o texto da página {}… Você pode continuar lendo; aviso quando terminar.",
             ocr_page + 1
         ));
-        controller.ocr_banner_button.set_label("Cancelar OCR");
-        controller.ocr_banner_dismiss.set_visible(false);
-        controller.ocr_banner.set_visible(true);
+        controller
+            .widgets
+            .ocr_banner_button
+            .set_label("Cancelar OCR");
+        controller.widgets.ocr_banner_dismiss.set_visible(false);
+        controller.widgets.ocr_banner.set_visible(true);
         return;
     }
     let info = daily.info_for(&path, page_index);
@@ -64,16 +67,17 @@ pub(crate) fn refresh_banner(controller: &Rc<ViewerController>) {
     }
     let offer = page_needs_ocr && !dismissed && survey == Some(true) && !already_recognized;
     if offer {
-        controller.ocr_banner_label.set_text(
+        controller.widgets.ocr_banner_label.set_text(
             "Este documento parece escaneado: praticamente nada dele tem texto para copiar ou buscar. O OCR reconhece o texto sem alterar o arquivo.",
         );
         controller
+            .widgets
             .ocr_banner_button
             .set_label("Reconhecer texto (OCR)");
-        controller.ocr_banner_dismiss.set_visible(true);
-        controller.ocr_banner.set_visible(true);
+        controller.widgets.ocr_banner_dismiss.set_visible(true);
+        controller.widgets.ocr_banner.set_visible(true);
     } else {
-        controller.ocr_banner.set_visible(false);
+        controller.widgets.ocr_banner.set_visible(false);
     }
 }
 
@@ -83,6 +87,7 @@ pub(crate) fn refresh_banner(controller: &Rc<ViewerController>) {
 /// não insistir (o OCR manual pelo menu continua disponível).
 fn request_text_survey(controller: &Rc<ViewerController>, path: PathBuf) {
     controller
+        .runtime
         .daily
         .borrow_mut()
         .ocr_survey_requested
@@ -97,7 +102,7 @@ fn request_text_survey(controller: &Rc<ViewerController>, path: PathBuf) {
             Some(Ok(result)) => {
                 if let Some(controller) = weak.upgrade() {
                     {
-                        let mut daily = controller.daily.borrow_mut();
+                        let mut daily = controller.runtime.daily.borrow_mut();
                         daily.ocr_survey_requested.remove(&request_path);
                         daily
                             .ocr_survey
@@ -109,7 +114,7 @@ fn request_text_survey(controller: &Rc<ViewerController>, path: PathBuf) {
             }
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                 if let Some(controller) = weak.upgrade() {
-                    let mut daily = controller.daily.borrow_mut();
+                    let mut daily = controller.runtime.daily.borrow_mut();
                     daily.ocr_survey_requested.remove(&request_path);
                     daily.ocr_survey.insert(request_path.clone(), false);
                 }
@@ -118,8 +123,8 @@ fn request_text_survey(controller: &Rc<ViewerController>, path: PathBuf) {
             _ => true,
         }
     }));
-    let rx = controller.poppler.document_text_survey(
-        controller.id,
+    let rx = controller.services.poppler.document_text_survey(
+        controller.runtime.id,
         path,
         crate::ui_dispatch::wake_fn(token),
     );
@@ -129,7 +134,7 @@ fn request_text_survey(controller: &Rc<ViewerController>, path: PathBuf) {
 /// Botão principal do banner: reconhece, ou cancela se já está
 /// reconhecendo.
 pub(crate) fn banner_button_clicked(controller: &Rc<ViewerController>) {
-    if let Some(cancel) = &controller.daily.borrow().ocr_cancel {
+    if let Some(cancel) = &controller.runtime.daily.borrow().ocr_cancel {
         cancel.store(true, Ordering::Relaxed);
         controller.show_status("Cancelando o OCR…");
         return;
@@ -140,11 +145,11 @@ pub(crate) fn banner_button_clicked(controller: &Rc<ViewerController>) {
 /// "Agora não": dispensa a oferta neste documento, na sessão
 /// inteira (o menu continua oferecendo o OCR quando quiser).
 pub(crate) fn banner_dismiss_clicked(controller: &ViewerController) {
-    let path = controller.state.borrow().path.clone();
+    let path = controller.runtime.state.borrow().path.clone();
     if let Some(path) = path {
-        controller.daily.borrow_mut().dismiss_ocr(path);
+        controller.runtime.daily.borrow_mut().dismiss_ocr(path);
     }
-    controller.ocr_banner.set_visible(false);
+    controller.widgets.ocr_banner.set_visible(false);
     controller.show_status("Tudo bem. O OCR continua no menu, quando quiser.");
 }
 
@@ -153,7 +158,7 @@ pub(crate) fn banner_dismiss_clicked(controller: &ViewerController) {
 /// cópia não é reconhecido por OCR (respeitar sempre).
 pub(crate) fn start_ocr(controller: &Rc<ViewerController>) {
     let (path, page_index) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (state.path.clone(), state.page_index)
     };
     let Some(path) = path else {
@@ -167,18 +172,18 @@ pub(crate) fn start_ocr(controller: &Rc<ViewerController>) {
 
 fn start_ocr_allowed(controller: &Rc<ViewerController>) {
     let (path, page_index, rotation) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (state.path.clone(), state.page_index, state.rotation)
     };
     let Some(path) = path else {
         controller.show_toast("Abra um PDF antes de reconhecer texto (OCR).");
         return;
     };
-    if controller.daily.borrow().ocr_cancel.is_some() {
+    if controller.runtime.daily.borrow().ocr_cancel.is_some() {
         controller.show_toast("Já há um OCR em andamento. Aguarde terminar ou cancele no aviso.");
         return;
     }
-    if let Some(existing) = controller.daily.borrow().ocr_for(&path, page_index) {
+    if let Some(existing) = controller.runtime.daily.borrow().ocr_for(&path, page_index) {
         if !existing.is_empty() {
             controller.show_toast(
                 "Esta página já foi reconhecida. Selecione o texto para copiar ou busque no documento.",
@@ -196,7 +201,7 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
     };
     let cancel = Arc::new(AtomicBool::new(false));
     {
-        let mut daily = controller.daily.borrow_mut();
+        let mut daily = controller.runtime.daily.borrow_mut();
         // Aceitou uma vez: a oferta não volta a cada página.
         daily.dismiss_ocr(path.clone());
         daily.ocr_cancel = Some(cancel.clone());
@@ -250,8 +255,8 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
             _ => true,
         }
     }));
-    let rx = controller.poppler.page_image(
-        controller.id,
+    let rx = controller.services.poppler.page_image(
+        controller.runtime.id,
         path.clone(),
         page_index,
         crate::ocr::OCR_SCALE,
@@ -359,7 +364,7 @@ fn run_tesseract_thread(
 fn finish_ocr(controller: &Rc<ViewerController>, outcome: OcrOutcome) {
     let word_count = outcome.page.words.len();
     {
-        let mut daily = controller.daily.borrow_mut();
+        let mut daily = controller.runtime.daily.borrow_mut();
         daily.ocr_cancel = None;
         daily.ocr_page = None;
         daily.store_ocr(outcome.path.clone(), outcome.page_index, outcome.page);
@@ -392,7 +397,7 @@ fn finish_ocr(controller: &Rc<ViewerController>, outcome: OcrOutcome) {
 
 fn finish_ocr_error(controller: &Rc<ViewerController>, message: &str) {
     {
-        let mut daily = controller.daily.borrow_mut();
+        let mut daily = controller.runtime.daily.borrow_mut();
         daily.ocr_cancel = None;
         daily.ocr_page = None;
     }

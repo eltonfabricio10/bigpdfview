@@ -58,8 +58,10 @@ const GRAYSCALE_MAX_SIDE_PX: i32 = 4096;
 
 // API pura reexportada para a interface usar num lugar só. Nem tudo
 // é usado ainda pelo diálogo atual (a interface nova consome daqui).
+#[cfg(test)]
+pub use crate::print_args::lp_arguments;
 #[allow(unused_imports)]
-pub use crate::print_args::{lp_arguments, orientation_requested_value};
+pub use crate::print_args::orientation_requested_value;
 #[allow(unused_imports)] // is_same_file é usado pelos testes
 pub(crate) use crate::print_file::{is_same_file, print_to_file};
 #[allow(unused_imports)]
@@ -1600,7 +1602,7 @@ impl PrintService {
     }
 
     /// Identificador do último trabalho entregue ao CUPS, se houver.
-    #[allow(dead_code)] // API do serviço; a interface cancela pelo backend clonado
+    #[cfg(test)] // só teste: a interface cancela pelo backend clonado
     pub fn last_cups_job(&self) -> Option<String> {
         lock_string_slot(&self.last_cups_job).clone()
     }
@@ -1609,7 +1611,7 @@ impl PrintService {
     /// (`PrintOutcome::cups_job_id`). Bloqueia até o comando
     /// `cancel` responder (tempo limite curto): chamar fora da
     /// thread da interface. Mensagens em português.
-    #[allow(dead_code)] // API do serviço; a interface cancela pelo backend clonado
+    #[cfg(test)] // só teste: a interface cancela pelo backend clonado
     pub fn cancel_cups_job(&self, job_id: &str) -> Result<String, String> {
         let message = run_cancel_command(&self.backend, job_id)?;
         let mut last = lock_string_slot(&self.last_cups_job);
@@ -1631,7 +1633,7 @@ impl PrintService {
 
     /// Cancela o último trabalho entregue ao CUPS. Como
     /// `cancel_cups_job`, bloqueia pouco; chamar fora da interface.
-    #[allow(dead_code)] // API do serviço; a interface cancela pelo backend clonado
+    #[cfg(test)] // só teste: a interface cancela pelo backend clonado
     pub fn cancel_last_cups_job(&self) -> Result<String, String> {
         let job_id = self
             .last_cups_job()
@@ -1772,7 +1774,7 @@ impl Drop for TemporaryPdf {
 fn job_title_for(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "gpdfview".to_string())
+        .unwrap_or_else(|| "BigPdfView".to_string())
 }
 
 /// Tempo limite do comando `cancel` (responde em milissegundos num
@@ -2613,7 +2615,7 @@ pub struct PreviewImage {
 }
 
 /// Renderiza a primeira folha da impressão numa imagem em memória.
-#[allow(dead_code)] // atalho da primeira folha; o diálogo usa a versão por folha
+#[cfg(test)] // só teste: o diálogo usa a versão por folha
 pub fn render_print_preview(
     source: &Path,
     options: &PrintOptions,
@@ -2631,6 +2633,7 @@ pub fn render_print_preview(
 ///
 /// A imagem volta pronta para virar textura do GTK (`MemoryTexture`
 /// com o formato `B8g8r8a8Premultiplied`).
+#[cfg(test)] // só teste: produção pede a prévia pelo serviço com dono/geração
 pub fn render_print_preview_sheet(
     source: &Path,
     options: &PrintOptions,

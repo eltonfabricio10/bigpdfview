@@ -57,6 +57,12 @@ struct ThumbnailContext {
     /// (path, fingerprint) the thumbnail cache was built from: a file
     /// regenerated on disk must not keep showing old thumbnails.
     last_fingerprint: Rc<RefCell<Option<ThumbnailFingerprint>>>,
+    /// Botões −/+ ao lado do título (ligados depois da construção
+    /// do painel): desabilitam nos extremos Pequenas/Grandes.
+    size_buttons: Rc<RefCell<Option<(gtk4::Button, gtk4::Button)>>>,
+    /// Vizinhas já pedidas em pré-busca (página, tamanho): não
+    /// enfileirar a mesma de novo a cada bind.
+    prefetch_requested: Rc<RefCell<std::collections::HashSet<(i32, i32)>>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -122,6 +128,7 @@ fn draw_thumbnail(
     context: &gtk4::cairo::Context,
     sizing: ThumbnailSizing,
     surface: Option<&gtk4::cairo::ImageSurface>,
+    page_index: i32,
 ) {
     let frame_width = f64::from(sizing.frame_width);
     let frame_height = f64::from(sizing.frame_height);
@@ -132,7 +139,13 @@ fn draw_thumbnail(
     let page_margin = 6.0;
     let page_width = frame_width - (page_margin * 2.0);
     let page_height = frame_height - (page_margin * 2.0);
-    context.set_source_rgb(1.0, 1.0, 1.0);
+    // Sem imagem ainda: folha cinza clara com o número da página,
+    // nunca branco piscando nem imagem de outra página.
+    if surface.is_none() {
+        context.set_source_rgb(0.90, 0.90, 0.91);
+    } else {
+        context.set_source_rgb(1.0, 1.0, 1.0);
+    }
     context.rectangle(page_margin, page_margin, page_width, page_height);
     let _ = context.fill_preserve();
     context.set_source_rgba(0.0, 0.0, 0.0, 0.2);
@@ -140,6 +153,16 @@ fn draw_thumbnail(
     let _ = context.stroke();
 
     let Some(thumbnail) = surface else {
+        context.set_source_rgb(0.35, 0.36, 0.38);
+        context.set_font_size(14.0);
+        let text = format!("{}", page_index + 1);
+        if let Ok(extents) = context.text_extents(&text) {
+            context.move_to(
+                page_margin + (page_width - extents.width()) / 2.0,
+                page_margin + (page_height + extents.height()) / 2.0,
+            );
+            let _ = context.show_text(&text);
+        }
         return;
     };
     let surface_width = f64::from(thumbnail.width());
@@ -193,6 +216,8 @@ struct ThumbnailRenderRequest {
     surface_state: Rc<RefCell<Option<gtk4::cairo::ImageSurface>>>,
     preview: gtk4::DrawingArea,
     label: gtk4::Label,
+    /// Pré-busca de vizinha: só enche o cache, prioridade menor.
+    prefetch: bool,
 }
 
 fn request_thumbnail_render(thumbnail: &ThumbnailContext, request: ThumbnailRenderRequest) {
@@ -213,6 +238,7 @@ fn request_thumbnail_render_retry(
         surface_state,
         preview,
         label,
+        prefetch,
     } = request;
     let generation_id = thumbnail.generation.load(Ordering::Relaxed);
     let scale = f64::from(sizing.max_edge) / 1000.0;
@@ -233,6 +259,34 @@ fn request_thumbnail_render_retry(
     let dispatch = crate::ui_dispatch::register(Rc::new(move || {
         let thumbnail = &thumbnail_for_handler;
         if thumbnail.generation.load(Ordering::Relaxed) != generation_id {
+            // Geração mudou no meio (troca de tamanho, repovoar):
+            // se o item continua visível mostrando esta página,
+            // pedir de novo na geração atual — senão o placeholder
+            // fica preso até rolar para longe e voltar (branco
+            // intermitente ao rolar/trocar tamanho).
+            if prefetch {
+                thumbnail
+                    .prefetch_requested
+                    .borrow_mut()
+                    .remove(&(page_index, sizing.max_edge));
+            } else if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
+                retry_or_give_up(
+                    thumbnail,
+                    ThumbnailRenderRequest {
+                        page_index,
+                        token,
+                        path: retry_path.clone(),
+                        rotation,
+                        sizing,
+                        surface_state: retry_surface_state.clone(),
+                        preview: retry_preview.clone(),
+                        label: retry_label.clone(),
+                        prefetch,
+                    },
+                    attempts,
+                    "A miniatura foi refeita.",
+                );
+            }
             return false;
         }
         let result = receiver_slot.borrow().as_ref().map(|rx| rx.try_recv());
@@ -286,6 +340,7 @@ fn request_thumbnail_render_retry(
                             surface_state: retry_surface_state.clone(),
                             preview: retry_preview.clone(),
                             label: retry_label.clone(),
+                            prefetch,
                         },
                         attempts,
                         &error,
@@ -308,6 +363,7 @@ fn request_thumbnail_render_retry(
                             surface_state: retry_surface_state.clone(),
                             preview: retry_preview.clone(),
                             label: retry_label.clone(),
+                            prefetch,
                         },
                         attempts,
                         "A miniatura não respondeu.",
@@ -326,6 +382,7 @@ fn request_thumbnail_render_retry(
         rotation,
         sizing.max_edge,
         crate::ui_dispatch::wake_fn(dispatch),
+        prefetch,
     );
     *receiver.borrow_mut() = Some(rx);
 }
@@ -361,6 +418,132 @@ fn retry_or_give_up(
 }
 
 /// Monta a lista virtualizada de miniaturas (todas as páginas).
+/// Liga um item da lista à página: tamanho, número, cache e
+/// pedido de render quando a miniatura ainda não existe.
+fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Object) {
+    let Some(item) = item.downcast_ref::<gtk4::ListItem>() else {
+        return;
+    };
+    let page_index = item.position() as i32;
+    let Some(content) = item
+        .child()
+        .and_then(|child| child.downcast::<gtk4::Box>().ok())
+    else {
+        return;
+    };
+    let Some(preview) = content
+        .first_child()
+        .and_then(|child| child.downcast::<gtk4::DrawingArea>().ok())
+    else {
+        return;
+    };
+    let Some(label) = content
+        .last_child()
+        .and_then(|child| child.downcast::<gtk4::Label>().ok())
+    else {
+        return;
+    };
+    let Some((path, rotation, _page_count, sizing)) = bind_thumbnail.shown.borrow().clone() else {
+        return;
+    };
+    let token = bind_thumbnail.next_token.get().wrapping_add(1);
+    bind_thumbnail.next_token.set(token);
+    bind_thumbnail
+        .bound_tokens
+        .borrow_mut()
+        .insert(page_index, token);
+    content.set_size_request(sizing.frame_width + 8, sizing.item_height());
+    preview.set_content_width(sizing.frame_width);
+    preview.set_content_height(sizing.frame_height);
+    preview.set_size_request(sizing.frame_width, sizing.frame_height);
+    label.set_text(&format!("{}", page_index + 1));
+    label.set_tooltip_text(None);
+    content.set_tooltip_text(Some(&format!("Ir para a página {}", page_index + 1)));
+
+    let scale = f64::from(sizing.max_edge) / 1000.0;
+    let cached = path.as_ref().and_then(|path| {
+        let key = RenderKey::new(path.clone(), page_index, scale, rotation);
+        let mut cache = bind_thumbnail.cache.borrow_mut();
+        // Exata ou, enquanto ela não chega, a mesma página em outro
+        // tamanho que já esteja no cache (nunca outra página).
+        cache.get(&key).cloned().or_else(|| {
+            let interim = cache
+                .keys()
+                .find(|candidate| {
+                    candidate.path == *path
+                        && candidate.page_index == page_index
+                        && candidate.rotation == rotation
+                })
+                .cloned();
+            interim.and_then(|candidate| cache.peek(&candidate).cloned())
+        })
+    });
+    let exact_cached = path.as_ref().is_some_and(|path| {
+        let key = RenderKey::new(path.clone(), page_index, scale, rotation);
+        bind_thumbnail.cache.borrow().contains(&key)
+    });
+    let surface_state = Rc::new(RefCell::new(cached));
+    let draw_surface = surface_state.clone();
+    preview.set_draw_func(move |_, context, _, _| {
+        draw_thumbnail(context, sizing, draw_surface.borrow().as_ref(), page_index);
+    });
+    preview.queue_draw();
+    if !exact_cached {
+        if let Some(path) = &path {
+            request_thumbnail_render(
+                bind_thumbnail,
+                ThumbnailRenderRequest {
+                    page_index,
+                    token,
+                    path: path.clone(),
+                    rotation,
+                    sizing,
+                    surface_state,
+                    preview: preview.clone(),
+                    label: label.clone(),
+                    prefetch: false,
+                },
+            );
+        }
+    }
+    // Pré-busca das vizinhas (±1, ±2) em prioridade menor: rolar um
+    // pouco encontra a miniatura pronta, sem competir com a visível.
+    if let Some(path) = &path {
+        for neighbor in [
+            page_index - 2,
+            page_index - 1,
+            page_index + 1,
+            page_index + 2,
+        ] {
+            if neighbor < 0 || neighbor >= _page_count {
+                continue;
+            }
+            let key = RenderKey::new(path.clone(), neighbor, scale, rotation);
+            if bind_thumbnail.cache.borrow().contains(&key)
+                || !bind_thumbnail
+                    .prefetch_requested
+                    .borrow_mut()
+                    .insert((neighbor, sizing.max_edge))
+            {
+                continue;
+            }
+            request_thumbnail_render(
+                bind_thumbnail,
+                ThumbnailRenderRequest {
+                    page_index: neighbor,
+                    token: u64::MAX,
+                    path: path.clone(),
+                    rotation,
+                    sizing,
+                    surface_state: Rc::new(RefCell::new(None)),
+                    preview: preview.clone(),
+                    label: label.clone(),
+                    prefetch: true,
+                },
+            );
+        }
+    }
+}
 fn build_thumbnail_list(
     tab_manager: &Rc<RefCell<DocumentTabManager>>,
     poppler: Arc<crate::poppler_service::PopplerService>,
@@ -405,6 +588,8 @@ fn build_thumbnail_list(
         bound_charges: Rc::new(RefCell::new(HashMap::new())),
         next_token: Rc::new(Cell::new(0)),
         last_fingerprint: Rc::new(RefCell::new(None)),
+        size_buttons: Rc::new(RefCell::new(None)),
+        prefetch_requested: Rc::new(RefCell::new(std::collections::HashSet::new())),
     };
 
     factory.connect_setup(move |_, item| {
@@ -427,74 +612,7 @@ fn build_thumbnail_list(
 
     let bind_thumbnail = thumbnail.clone();
     factory.connect_bind(move |_, item| {
-        let Some(item) = item.downcast_ref::<gtk4::ListItem>() else {
-            return;
-        };
-        let page_index = item.position() as i32;
-        let Some(content) = item
-            .child()
-            .and_then(|child| child.downcast::<gtk4::Box>().ok())
-        else {
-            return;
-        };
-        let Some(preview) = content
-            .first_child()
-            .and_then(|child| child.downcast::<gtk4::DrawingArea>().ok())
-        else {
-            return;
-        };
-        let Some(label) = content
-            .last_child()
-            .and_then(|child| child.downcast::<gtk4::Label>().ok())
-        else {
-            return;
-        };
-        let Some((path, rotation, _page_count, sizing)) = bind_thumbnail.shown.borrow().clone()
-        else {
-            return;
-        };
-        let token = bind_thumbnail.next_token.get().wrapping_add(1);
-        bind_thumbnail.next_token.set(token);
-        bind_thumbnail
-            .bound_tokens
-            .borrow_mut()
-            .insert(page_index, token);
-        content.set_size_request(sizing.frame_width + 8, sizing.item_height());
-        preview.set_content_width(sizing.frame_width);
-        preview.set_content_height(sizing.frame_height);
-        preview.set_size_request(sizing.frame_width, sizing.frame_height);
-        label.set_text(&format!("{}", page_index + 1));
-        label.set_tooltip_text(None);
-        content.set_tooltip_text(Some(&format!("Ir para a página {}", page_index + 1)));
-
-        let scale = f64::from(sizing.max_edge) / 1000.0;
-        let cached = path.as_ref().and_then(|path| {
-            let key = RenderKey::new(path.clone(), page_index, scale, rotation);
-            bind_thumbnail.cache.borrow_mut().get(&key).cloned()
-        });
-        let surface_state = Rc::new(RefCell::new(cached));
-        let draw_surface = surface_state.clone();
-        preview.set_draw_func(move |_, context, _, _| {
-            draw_thumbnail(context, sizing, draw_surface.borrow().as_ref());
-        });
-        preview.queue_draw();
-        if surface_state.borrow().is_none() {
-            if let Some(path) = path {
-                request_thumbnail_render(
-                    &bind_thumbnail,
-                    ThumbnailRenderRequest {
-                        page_index,
-                        token,
-                        path,
-                        rotation,
-                        sizing,
-                        surface_state,
-                        preview,
-                        label,
-                    },
-                );
-            }
-        }
+        bind_thumbnail_item(&bind_thumbnail, item);
     });
 
     let unbind_thumbnail = thumbnail.clone();
@@ -558,12 +676,25 @@ fn build_thumbnail_list(
 /// Sincroniza a barra com o documento/página atuais. Chamado a cada
 /// mudança de estado; no caminho comum (só navegação) mexe apenas na
 /// seleção e, se a página saiu da vista, rola a barra até ela.
+/// − desabilita em Pequenas, + em Grandes (degraus existentes).
+fn refresh_thumbnail_size_buttons(thumbnail: &ThumbnailContext) {
+    if let Some((smaller, larger)) = thumbnail.size_buttons.borrow().as_ref() {
+        let size = crate::session::normalize_thumbnail_size(
+            &crate::session::current_app_settings().thumbnail_size,
+        );
+        smaller.set_sensitive(size != "small");
+        larger.set_sensitive(size != "large");
+    }
+}
+
 fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailContext) {
+    refresh_thumbnail_size_buttons(thumbnail);
     // First page first: thumbnails wait until it is presented
     // instead of competing with it for the Poppler lock.
-    if controller.first_page_pending.get() {
+    if controller.runtime.first_page_pending.get() {
         thumbnail.generation.fetch_add(1, Ordering::Relaxed);
         *thumbnail.shown.borrow_mut() = None;
+        thumbnail.prefetch_requested.borrow_mut().clear();
         thumbnail.bound_tokens.borrow_mut().clear();
         thumbnail.bound_charges.borrow_mut().clear();
         let count = thumbnail.model.n_items();
@@ -576,7 +707,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
         return;
     }
     // File regenerated on disk: cached thumbnails are stale.
-    if let Some(path) = controller.state.borrow().path.clone() {
+    if let Some(path) = controller.runtime.state.borrow().path.clone() {
         if let Some(fingerprint) = crate::cache::file_fingerprint(&path) {
             let mut last = thumbnail.last_fingerprint.borrow_mut();
             let changed = matches!(&*last, Some((last_path, last_fp))
@@ -585,12 +716,14 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
                 thumbnail.cache.borrow_mut().clear();
                 thumbnail.generation.fetch_add(1, Ordering::Relaxed);
                 *thumbnail.shown.borrow_mut() = None;
+                thumbnail.prefetch_requested.borrow_mut().clear();
+                thumbnail.prefetch_requested.borrow_mut().clear();
             }
             *last = Some((path, fingerprint));
         }
     }
     let (path, rotation, page_count, current_page) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (
             state.path.clone(),
             state.rotation,
@@ -706,17 +839,17 @@ fn populate_outline_list(
     while let Some(child) = list.first_child() {
         list.remove(&child);
     }
-    if controller.first_page_pending.get() {
-        append_outline_message(list, "Carregando a estrutura do documento…");
+    if controller.runtime.first_page_pending.get() {
+        append_sidebar_message(list, "Carregando a estrutura do documento…", 4);
         return;
     }
 
-    let Some(path) = controller.state.borrow().path.clone() else {
-        append_outline_message(list, "Abra um documento para carregar o sumário.");
+    let Some(path) = controller.runtime.state.borrow().path.clone() else {
+        append_sidebar_message(list, "Abra um documento para carregar o sumário.", 4);
         return;
     };
 
-    append_outline_message(list, "Carregando a estrutura do documento…");
+    append_sidebar_message(list, "Carregando a estrutura do documento…", 4);
     // Sumário pelo serviço (cacheado no documento aberto); resposta
     // por evento, geração velha descartada na fila.
     let receiver: crate::ui_dispatch::ReplyReceiver<Vec<crate::engine::OutlineEntry>> =
@@ -744,9 +877,10 @@ fn populate_outline_list(
                     while let Some(child) = list.first_child() {
                         list.remove(&child);
                     }
-                    append_outline_message(
+                    append_sidebar_message(
                         &list,
                         "A leitura do sumário foi interrompida antes de terminar.",
+                        4,
                     );
                 }
                 false
@@ -754,26 +888,13 @@ fn populate_outline_list(
             _ => true,
         }
     }));
-    let rx = controller.poppler.outline(
-        controller.id,
+    let rx = controller.services.poppler.outline(
+        controller.runtime.id,
         request_id,
         path,
         crate::ui_dispatch::wake_fn(dispatch),
     );
     *receiver.borrow_mut() = Some(rx);
-}
-
-fn append_outline_message(list: &gtk4::ListBox, message: &str) {
-    let row = gtk4::ListBoxRow::new();
-    let label = gtk4::Label::new(Some(message));
-    label.set_xalign(0.0);
-    label.set_wrap(true);
-    label.set_margin_start(8);
-    label.set_margin_end(8);
-    label.set_margin_top(4);
-    label.set_margin_bottom(4);
-    row.set_child(Some(&label));
-    list.append(&row);
 }
 
 /// Quantas linhas do sumário nascem de uma vez. Sumário enorme
@@ -790,22 +911,27 @@ fn populate_outline_result(
 ) {
     match result {
         Ok(entries) if entries.is_empty() => {
-            append_outline_message(list, "Este PDF não tem um sumário navegável.");
+            append_sidebar_message(list, "Este PDF não tem um sumário navegável.", 4);
         }
         Ok(entries) => {
-            let current_page = controller.state.borrow().page_index;
-            let manager = controller.tab_manager.clone();
+            let current_page = controller.runtime.state.borrow().page_index;
+            let manager = controller.services.tab_manager.clone();
             let total = entries.len();
             let entries = Rc::new(entries);
             append_outline_chunk(list, &entries, 0, current_page, &manager);
             if total >= 10_000 {
-                append_outline_message(list, "Sumário muito grande: mostrando até 10 mil itens.");
+                append_sidebar_message(
+                    list,
+                    "Sumário muito grande: mostrando até 10 mil itens.",
+                    4,
+                );
             }
         }
         Err(error) => {
-            append_outline_message(
+            append_sidebar_message(
                 list,
                 &format!("Não foi possível carregar o sumário: {error}"),
+                4,
             );
         }
     }
@@ -894,7 +1020,7 @@ fn populate_properties_result(list: &gtk4::ListBox, result: Result<Vec<(String, 
 
     match result {
         Ok(properties) if properties.is_empty() => {
-            append_sidebar_message(list, "Nenhuma propriedade disponível.");
+            append_sidebar_message(list, "Nenhuma propriedade disponível.", 6);
         }
         Ok(properties) => {
             for (name, value) in properties {
@@ -924,6 +1050,7 @@ fn populate_properties_result(list: &gtk4::ListBox, result: Result<Vec<(String, 
         Err(error) => append_sidebar_message(
             list,
             &format!("Não foi possível ler as propriedades: {error}"),
+            6,
         ),
     }
 }
@@ -937,17 +1064,17 @@ fn populate_properties_list(
     while let Some(child) = list.first_child() {
         list.remove(&child);
     }
-    if controller.first_page_pending.get() {
-        append_sidebar_message(list, "Carregando propriedades…");
+    if controller.runtime.first_page_pending.get() {
+        append_sidebar_message(list, "Carregando propriedades…", 6);
         return;
     }
 
-    let path = controller.state.borrow().path.clone();
+    let path = controller.runtime.state.borrow().path.clone();
     let Some(path) = path else {
-        append_sidebar_message(list, "Abra um PDF para ver suas propriedades.");
+        append_sidebar_message(list, "Abra um PDF para ver suas propriedades.", 6);
         return;
     };
-    append_sidebar_message(list, "Carregando propriedades…");
+    append_sidebar_message(list, "Carregando propriedades…", 6);
 
     // Propriedades pelo serviço (cacheadas no documento aberto);
     // resposta por evento, geração velha descartada na fila.
@@ -979,8 +1106,8 @@ fn populate_properties_list(
             _ => true,
         }
     }));
-    let rx = controller.poppler.properties(
-        controller.id,
+    let rx = controller.services.poppler.properties(
+        controller.runtime.id,
         generation_id,
         path,
         crate::ui_dispatch::wake_fn(dispatch),
@@ -988,15 +1115,15 @@ fn populate_properties_list(
     *receiver.borrow_mut() = Some(rx);
 }
 
-fn append_sidebar_message(list: &gtk4::ListBox, message: &str) {
+fn append_sidebar_message(list: &gtk4::ListBox, message: &str, vertical_margin: i32) {
     let row = gtk4::ListBoxRow::new();
     let label = gtk4::Label::new(Some(message));
     label.set_xalign(0.0);
     label.set_wrap(true);
     label.set_margin_start(8);
     label.set_margin_end(8);
-    label.set_margin_top(6);
-    label.set_margin_bottom(6);
+    label.set_margin_top(vertical_margin);
+    label.set_margin_bottom(vertical_margin);
     row.set_child(Some(&label));
     list.append(&row);
 }
@@ -1011,7 +1138,36 @@ pub struct SidebarBuildContext {
 pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     let tab_manager = context.tab_manager.clone();
     let controller = context.controller.clone();
+    let (sidebar_root, smaller, larger, thumbnail_context) =
+        build_thumbnail_panel(context, &tab_manager);
+    *thumbnail_context.size_buttons.borrow_mut() = Some((smaller.clone(), larger.clone()));
+    refresh_thumbnail_size_buttons(&thumbnail_context);
+    let (auxiliary_sidebar, auxiliary_stack) = build_auxiliary_shell();
+    populate_thumbnails(&controller, &thumbnail_context);
+    wire_thumbnail_size_buttons(&tab_manager, &smaller, &larger, &thumbnail_context);
+    let (outline_list, properties_list, outline_generation, properties_generation) =
+        build_auxiliary_sections(
+            &controller,
+            &tab_manager,
+            &auxiliary_sidebar,
+            &auxiliary_stack,
+        );
+    subscribe_sidebar_updates(
+        &tab_manager,
+        &thumbnail_context,
+        &outline_list,
+        &properties_list,
+        &outline_generation,
+        &properties_generation,
+    );
+    (sidebar_root, auxiliary_sidebar)
+}
 
+/// Painel de miniaturas: título, tamanho P/M/G, fechar e lista.
+fn build_thumbnail_panel(
+    context: &SidebarBuildContext,
+    tab_manager: &Rc<RefCell<DocumentTabManager>>,
+) -> (gtk4::Box, gtk4::Button, gtk4::Button, ThumbnailContext) {
     // Largura mínima legível: abaixo disso o título do painel e os
     // botões ficam cortados. O divisor não encolhe além daqui.
     let sidebar_root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
@@ -1027,7 +1183,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     panel_title.set_xalign(0.0);
     panel_title.set_hexpand(true);
     panel_header.append(&panel_title);
-    let smaller_thumbnails_button = gtk4::Button::from_icon_name("gpdfview-photo-minus-symbolic");
+    let smaller_thumbnails_button = gtk4::Button::from_icon_name("gpdfview-minus-symbolic");
     crate::ui_helpers::set_button_icon_size(
         &smaller_thumbnails_button,
         crate::ui_helpers::ICON_PIXEL_SIZE,
@@ -1036,7 +1192,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     smaller_thumbnails_button.set_size_request(28, 28);
     smaller_thumbnails_button.set_tooltip_text(Some("Miniaturas menores"));
     panel_header.append(&smaller_thumbnails_button);
-    let larger_thumbnails_button = gtk4::Button::from_icon_name("gpdfview-photo-plus-symbolic");
+    let larger_thumbnails_button = gtk4::Button::from_icon_name("gpdfview-plus-symbolic");
     crate::ui_helpers::set_button_icon_size(
         &larger_thumbnails_button,
         crate::ui_helpers::ICON_PIXEL_SIZE,
@@ -1060,10 +1216,20 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     });
 
     let (sidebar_scrolled, thumbnail_placeholder, thumbnail_context) =
-        build_thumbnail_list(&tab_manager, context.poppler.clone());
+        build_thumbnail_list(tab_manager, context.poppler.clone());
     sidebar_root.append(&thumbnail_placeholder);
     sidebar_root.append(&sidebar_scrolled);
 
+    (
+        sidebar_root,
+        smaller_thumbnails_button,
+        larger_thumbnails_button,
+        thumbnail_context,
+    )
+}
+
+/// Casca do painel auxiliar (sumário/detalhes).
+fn build_auxiliary_shell() -> (gtk4::Box, gtk4::Stack) {
     let auxiliary_sidebar = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     // Largura mínima legível do sumário/detalhes: títulos e valores
     // não ficam cortados ao arrastar o divisor.
@@ -1104,13 +1270,22 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     auxiliary_scrolled.set_child(Some(&auxiliary_stack));
     auxiliary_sidebar.append(&auxiliary_scrolled);
 
-    populate_thumbnails(&controller, &thumbnail_context);
+    (auxiliary_sidebar, auxiliary_stack)
+}
+
+/// Botões de tamanho das miniaturas: salva e repovoa.
+fn wire_thumbnail_size_buttons(
+    tab_manager: &Rc<RefCell<DocumentTabManager>>,
+    smaller_thumbnails_button: &gtk4::Button,
+    larger_thumbnails_button: &gtk4::Button,
+    thumbnail_context: &ThumbnailContext,
+) {
     for (button, direction) in [
         (&smaller_thumbnails_button, -1),
         (&larger_thumbnails_button, 1),
     ] {
         let thumbnail = thumbnail_context.clone();
-        let manager = Rc::downgrade(&tab_manager);
+        let manager = Rc::downgrade(tab_manager);
         button.connect_clicked(move |_| {
             let mut settings = crate::session::current_app_settings();
             let next = stepped_thumbnail_size(&settings.thumbnail_size, direction);
@@ -1138,6 +1313,15 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
             }
         });
     }
+}
+
+/// Seções Sumário e Detalhes dentro do painel auxiliar.
+fn build_auxiliary_sections(
+    controller: &Rc<ViewerController>,
+    tab_manager: &Rc<RefCell<DocumentTabManager>>,
+    auxiliary_sidebar: &gtk4::Box,
+    auxiliary_stack: &gtk4::Stack,
+) -> (gtk4::ListBox, gtk4::ListBox, Arc<AtomicU64>, Arc<AtomicU64>) {
     let outline_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
     outline_header.set_halign(gtk4::Align::Fill);
     outline_header.set_hexpand(true);
@@ -1158,7 +1342,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
         controller.clone(),
         outline_generation.clone(),
     );
-    let outline_manager = Rc::downgrade(&tab_manager);
+    let outline_manager = Rc::downgrade(tab_manager);
     let outline_list_for_refresh = outline_list.clone();
     let outline_generation_for_refresh = outline_generation.clone();
     refresh_outline.connect_clicked(move |_| {
@@ -1181,7 +1365,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     properties_list.set_selection_mode(gtk4::SelectionMode::None);
     properties_list.set_css_classes(&["boxed-list"]);
     let properties_generation = Arc::new(AtomicU64::new(0));
-    populate_properties_list(&properties_list, &controller, properties_generation.clone());
+    populate_properties_list(&properties_list, controller, properties_generation.clone());
     let properties_section = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
     let properties_title = gtk4::Label::new(Some("<b>Detalhes do documento</b>"));
     properties_title.set_use_markup(true);
@@ -1190,16 +1374,39 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     properties_section.append(&properties_list);
     auxiliary_stack.add_titled(&properties_section, Some("properties"), "Detalhes");
     let auxiliary_switcher = gtk4::StackSwitcher::new();
-    auxiliary_switcher.set_stack(Some(&auxiliary_stack));
+    auxiliary_switcher.set_stack(Some(auxiliary_stack));
     auxiliary_switcher.set_halign(gtk4::Align::Center);
     auxiliary_sidebar.append(&auxiliary_switcher);
 
+    (
+        outline_list,
+        properties_list,
+        outline_generation,
+        properties_generation,
+    )
+}
+
+/// Aba ativa e mudanças de estado repovoam miniaturas, sumário e
+/// detalhes (sem reler o documento a cada navegação).
+fn subscribe_sidebar_updates(
+    tab_manager: &Rc<RefCell<DocumentTabManager>>,
+    thumbnail_context: &ThumbnailContext,
+    outline_list: &gtk4::ListBox,
+    properties_list: &gtk4::ListBox,
+    outline_generation: &Arc<AtomicU64>,
+    properties_generation: &Arc<AtomicU64>,
+) {
+    let thumbnail_context = thumbnail_context.clone();
+    let outline_list = outline_list.clone();
+    let properties_list = properties_list.clone();
+    let outline_generation = outline_generation.clone();
+    let properties_generation = properties_generation.clone();
     let active_outline = outline_list.clone();
     let active_properties = properties_list.clone();
     let active_properties_generation = properties_generation.clone();
     let active_thumbnail = thumbnail_context.clone();
     let observed_controllers = Rc::new(RefCell::new(std::collections::HashSet::<u64>::new()));
-    let weak_tab_manager = Rc::downgrade(&tab_manager);
+    let weak_tab_manager = Rc::downgrade(tab_manager);
     tab_manager
         .borrow()
         .subscribe_active_controller(move |active_controller| {
@@ -1218,11 +1425,11 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
             // B30: stable controller id — the old code keyed the
             // "observed" set by the address of `state`, which a
             // reused allocation could collide with.
-            let controller_id = active_controller.id;
+            let controller_id = active_controller.runtime.id;
             if !observed_controllers.borrow_mut().insert(controller_id) {
                 return;
             }
-            let watched_state = active_controller.state.clone();
+            let watched_state = active_controller.runtime.state.clone();
             let outline = active_outline.clone();
             let properties = active_properties.clone();
             let properties_generation = active_properties_generation.clone();
@@ -1233,10 +1440,12 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
             // navigation does not re-parse the document (B8): the
             // outline and the details only reload when the document
             // changes.
-            let observed_path =
-                Rc::new(RefCell::new(active_controller.state.borrow().path.clone()));
-            let observed_first_page_pending =
-                Rc::new(Cell::new(active_controller.first_page_pending.get()));
+            let observed_path = Rc::new(RefCell::new(
+                active_controller.runtime.state.borrow().path.clone(),
+            ));
+            let observed_first_page_pending = Rc::new(Cell::new(
+                active_controller.runtime.first_page_pending.get(),
+            ));
             active_controller.subscribe_state_changes(move || {
                 let Some(manager) = manager.upgrade() else {
                     return;
@@ -1244,7 +1453,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
                 let is_active = manager
                     .borrow()
                     .active_controller()
-                    .is_some_and(|current| Rc::ptr_eq(&current.state, &watched_state));
+                    .is_some_and(|current| Rc::ptr_eq(&current.runtime.state, &watched_state));
                 if !is_active {
                     return;
                 }
@@ -1254,8 +1463,8 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
                 // First page just presented: the deferred outline /
                 // properties / thumbnails load now.
                 let first_page_released = observed_first_page_pending
-                    .replace(controller.first_page_pending.get())
-                    && !controller.first_page_pending.get();
+                    .replace(controller.runtime.first_page_pending.get())
+                    && !controller.runtime.first_page_pending.get();
                 // Thumbnails gate themselves: a navigation inside the
                 // window only moves the highlight.
                 populate_thumbnails(&controller, &thumbnail);
@@ -1268,7 +1477,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
                     );
                 }
                 let (current_path, current_page) = {
-                    let state = controller.state.borrow();
+                    let state = controller.runtime.state.borrow();
                     (state.path.clone(), state.page_index)
                 };
                 if *observed_path.borrow() != current_path {
@@ -1284,8 +1493,6 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
                 }
             });
         });
-
-    (sidebar_root, auxiliary_sidebar)
 }
 
 #[cfg(test)]

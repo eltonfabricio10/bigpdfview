@@ -195,6 +195,10 @@ fn remembered_printer_name_is_storable(name: &str) -> bool {
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppSettings {
     pub default_layout: String,
+    /// Ajuste padrão ao abrir: "fit-page", "fit-width" ou "manual".
+    /// A preferência manda sobre a memória por documento (página,
+    /// escala e rotação continuam lembradas por documento).
+    pub default_zoom_mode: String,
     /// Tamanho das miniaturas da barra lateral: "small", "medium"
     /// ou "large".
     pub thumbnail_size: String,
@@ -211,6 +215,21 @@ pub struct AppSettings {
     pub print_options_by_printer: HashMap<String, RememberedPrintOptions>,
     /// Última impressora usada, para pré-selecionar no diálogo.
     pub last_printer: Option<String>,
+    /// Quantos documentos recentes a tela inicial mostra
+    /// (padrão 50, configurável nas Preferências).
+    pub recent_limit: usize,
+}
+
+/// Recentes mostrados na tela inicial por padrão.
+pub const DEFAULT_RECENT_LIMIT: usize = 50;
+/// Limites sensatos da configuração de recentes.
+pub const MIN_RECENT_LIMIT: usize = 1;
+pub const MAX_RECENT_LIMIT: usize = 200;
+
+/// Quantidade de recentes válida: fora do intervalo, prende no
+/// limite mais próximo (nunca zero, nunca absurdo).
+pub fn normalize_recent_limit(value: usize) -> usize {
+    value.clamp(MIN_RECENT_LIMIT, MAX_RECENT_LIMIT)
 }
 
 pub fn normalize_zoom_step(value: f64) -> f64 {
@@ -251,6 +270,14 @@ pub fn normalize_menu_style(value: &str) -> String {
     }
 }
 
+pub fn normalize_zoom_mode(value: &str) -> String {
+    match value.trim() {
+        "fit-width" => "fit-width".to_string(),
+        "manual" => "manual".to_string(),
+        _ => "fit-page".to_string(),
+    }
+}
+
 pub fn normalize_thumbnail_size(value: &str) -> String {
     match value.trim().to_ascii_lowercase().as_str() {
         "small" => "small".to_string(),
@@ -263,6 +290,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             default_layout: "single".to_string(),
+            default_zoom_mode: "fit-page".to_string(),
             thumbnail_size: "medium".to_string(),
             zoom_step: 0.1,
             theme: "system".to_string(),
@@ -270,6 +298,7 @@ impl Default for AppSettings {
             shortcuts: default_shortcuts(),
             print_options_by_printer: HashMap::new(),
             last_printer: None,
+            recent_limit: DEFAULT_RECENT_LIMIT,
         }
     }
 }
@@ -301,12 +330,20 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
     let mut lines = vec![
         format!("default_layout={}", settings.default_layout),
         format!(
+            "default_zoom_mode={}",
+            normalize_zoom_mode(&settings.default_zoom_mode)
+        ),
+        format!(
             "thumbnail_size={}",
             normalize_thumbnail_size(&settings.thumbnail_size)
         ),
         format!("zoom_step={}", normalize_zoom_step(settings.zoom_step)),
         format!("theme={}", normalize_theme(&settings.theme)),
         format!("menu_style={}", normalize_menu_style(&settings.menu_style)),
+        format!(
+            "recent_limit={}",
+            normalize_recent_limit(settings.recent_limit)
+        ),
     ];
     let mut shortcuts = settings.shortcuts.clone();
     for (action, value) in shortcuts.iter_mut() {
@@ -360,9 +397,15 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
         };
         match key {
             "default_layout" => settings.default_layout = normalize_layout(value),
+            "default_zoom_mode" => settings.default_zoom_mode = normalize_zoom_mode(value),
             "thumbnail_size" => settings.thumbnail_size = normalize_thumbnail_size(value),
             "theme" => settings.theme = normalize_theme(value),
             "menu_style" => settings.menu_style = normalize_menu_style(value),
+            "recent_limit" => {
+                if let Ok(parsed) = value.trim().parse::<usize>() {
+                    settings.recent_limit = normalize_recent_limit(parsed);
+                }
+            }
             "zoom_step" => {
                 if let Ok(parsed) = value.parse::<f64>() {
                     settings.zoom_step = normalize_zoom_step(parsed);
@@ -474,7 +517,23 @@ pub struct PersistedDocumentView {
 }
 
 pub fn session_storage_dir_for(home: &Path) -> PathBuf {
-    let storage = home.join(".local/share/gpdfview");
+    let storage = home.join(".local/share/bigpdfview");
+    if !storage.exists() {
+        // Troca de nome gpdfview -> BigPdfView: copia (sem apagar o
+        // antigo) configurações, sessão, recentes e última aba na
+        // primeira abertura, para nada do usuário se perder.
+        let legacy = home.join(".local/share/gpdfview");
+        if legacy.is_dir() && fs::create_dir_all(&storage).is_ok() {
+            if let Ok(entries) = fs::read_dir(&legacy) {
+                for entry in entries.flatten() {
+                    let target = storage.join(entry.file_name());
+                    if entry.path().is_file() && !target.exists() {
+                        let _ = fs::copy(entry.path(), target);
+                    }
+                }
+            }
+        }
+    }
     let _ = fs::create_dir_all(&storage);
     storage
 }
@@ -716,7 +775,11 @@ pub fn remember_recent_document(path: &Path) {
     let mut docs = read_session_entries(&file);
     docs.insert(0, path.to_path_buf());
     let normalized = normalize_recent_paths(docs);
-    write_session_entries(&file, &normalized[..normalized.len().min(8)]);
+    // Retém até o máximo configurável (não só o exibido): subir o
+    // limite nas Preferências mostra recentes mais antigos sem
+    // precisar reabrir os documentos. Formato antigo (8 linhas)
+    // continua válido — só passa a caber mais.
+    write_session_entries(&file, &normalized[..normalized.len().min(MAX_RECENT_LIMIT)]);
 }
 
 pub fn newest_valid_recent_document(paths: &[PathBuf]) -> Option<PathBuf> {
@@ -954,6 +1017,7 @@ mod tests {
         let home = base.join("home");
         let settings = AppSettings {
             default_layout: "continuous".to_string(),
+            default_zoom_mode: "fit-width".to_string(),
             thumbnail_size: "large".to_string(),
             zoom_step: 0.12,
             theme: "dark".to_string(),
@@ -964,6 +1028,7 @@ mod tests {
         try_save_app_settings_for_home(&home, &settings).expect("save application settings");
         let restored = load_app_settings_for_home(&home);
         assert_eq!(restored.default_layout, "continuous");
+        assert_eq!(restored.default_zoom_mode, "fit-width");
         assert_eq!(restored.thumbnail_size, "large");
         assert_eq!(restored.theme, "dark");
         assert_eq!(
@@ -1003,10 +1068,43 @@ mod tests {
 
         let restored = load_app_settings_for_home(&home);
         assert_eq!(restored.default_layout, "continuous");
+        assert_eq!(restored.default_zoom_mode, "fit-page");
         assert_eq!(restored.thumbnail_size, "medium");
         assert!(restored.print_options_by_printer.is_empty());
         assert_eq!(restored.last_printer, None);
 
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn recent_limit_defaults_clamps_and_roundtrips() {
+        assert_eq!(normalize_recent_limit(0), MIN_RECENT_LIMIT);
+        assert_eq!(normalize_recent_limit(50), 50);
+        assert_eq!(normalize_recent_limit(9999), MAX_RECENT_LIMIT);
+        let (base, home) = settings_test_home("settings-recent-limit");
+        // Arquivo antigo, sem o campo: padrão 50.
+        assert_eq!(
+            load_app_settings_for_home(&home).recent_limit,
+            DEFAULT_RECENT_LIMIT
+        );
+        let settings = AppSettings {
+            recent_limit: 10,
+            ..AppSettings::default()
+        };
+        try_save_app_settings_for_home(&home, &settings).expect("save settings");
+        assert_eq!(load_app_settings_for_home(&home).recent_limit, 10);
+        // Valor absurdo no arquivo prende no máximo, não quebra.
+        let file = settings_file_for_home(&home);
+        fs::write(&file, "recent_limit=99999\n").expect("write settings");
+        assert_eq!(
+            load_app_settings_for_home(&home).recent_limit,
+            MAX_RECENT_LIMIT
+        );
+        fs::write(&file, "recent_limit=abc\n").expect("write settings");
+        assert_eq!(
+            load_app_settings_for_home(&home).recent_limit,
+            DEFAULT_RECENT_LIMIT
+        );
         let _ = fs::remove_dir_all(&base);
     }
 

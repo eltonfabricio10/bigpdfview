@@ -1,0 +1,465 @@
+//! Montagem dos widgets do diálogo de impressão (casca, prévia e
+//! controles). Só construção: quem liga os sinais é
+//! `print_dialog_wire`, quem lê a escolha é `print_dialog`.
+
+// ComboBoxText é o controle aprovado do diálogo (depreciado no GTK).
+#![allow(deprecated)]
+
+use crate::dialogs::close_on_escape;
+use crate::print_choice::DuplexChoice;
+use crate::print_dialog::{
+    attach_label, wrap_label, DestinationControls, DialogControls, DialogShell, PageControls,
+    PreviewWidgets, SheetControls,
+};
+use crate::printing::PAPER_SIZES;
+use adw::prelude::*;
+use gtk4 as gtk;
+use libadwaita as adw;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+/// Casca: janela do diálogo, grade à esquerda, prévia à direita e
+/// ações embaixo (sempre visíveis; o conteúdo rola por dentro).
+#[allow(deprecated)]
+pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
+    let dialog = gtk::Window::new();
+    dialog.set_transient_for(Some(parent));
+    dialog.set_modal(true);
+    dialog.set_title(Some("Imprimir"));
+    // Compacto e cabendo na janela mãe (980×780 estourava tela
+    // baixa): o conteúdo rola por dentro e Imprimir/Cancelar
+    // ficam sempre visíveis embaixo.
+    let parent_width = parent.width();
+    let parent_height = parent.height();
+    let dialog_width = if parent_width > 0 {
+        (parent_width - 40).clamp(560, 840)
+    } else {
+        840
+    };
+    let dialog_height = if parent_height > 0 {
+        (parent_height - 40).clamp(440, 640)
+    } else {
+        640
+    };
+    dialog.set_default_size(dialog_width, dialog_height);
+    close_on_escape(&dialog);
+
+    // Controles à esquerda, prévia à direita; em janela estreita o
+    // conteúdo empilha (prévia embaixo, sem esconder nada) — ver o
+    // ajuste de orientação no laço de 100 ms.
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    content.set_margin_top(12);
+    content.set_margin_bottom(12);
+    content.set_margin_start(12);
+    content.set_margin_end(12);
+    let grid = gtk::Grid::new();
+    grid.set_row_spacing(6);
+    grid.set_column_spacing(10);
+    grid.set_hexpand(true);
+    grid.set_valign(gtk::Align::Start);
+    content.append(&grid);
+
+    let preview_panel = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    preview_panel.set_size_request(240, -1);
+    preview_panel.set_valign(gtk::Align::Start);
+    let preview_title = gtk::Label::new(Some("Pré-visualização da folha"));
+    preview_title.add_css_class("heading");
+    preview_title.set_xalign(0.0);
+    preview_panel.append(&preview_title);
+    let preview_picture = gtk::Picture::new();
+    preview_picture.set_can_shrink(true);
+    preview_picture.set_content_fit(gtk::ContentFit::Contain);
+    preview_picture.set_size_request(180, 235);
+    preview_picture.set_hexpand(false);
+    preview_picture.set_vexpand(false);
+    preview_picture.set_halign(gtk::Align::Center);
+    let preview_frame = gtk::Frame::new(None);
+    preview_frame.set_halign(gtk::Align::Center);
+    preview_frame.set_valign(gtk::Align::Start);
+    preview_frame.set_child(Some(&preview_picture));
+    // A prévia tem tamanho próprio (textura de até 480 px): sem o
+    // clamp, a altura natural do GtkPicture cresce com a largura
+    // oferecida (proporção da folha), e a caixa do diálogo mede
+    // altura natural absurda em janela larga — no GTK novo isso
+    // vira min > natural e warning repetido. O clamp fixa a
+    // largura de medida da prévia no tamanho dela.
+    let preview_clamp = adw::Clamp::new();
+    preview_clamp.set_maximum_size(262);
+    preview_clamp.set_tightening_threshold(262);
+    preview_clamp.set_child(Some(&preview_frame));
+    preview_panel.append(&preview_clamp);
+    let preview_nav = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let previous_sheet_button = gtk::Button::with_label("Folha anterior");
+    let sheet_label = gtk::Label::new(Some("Folha –"));
+    sheet_label.set_hexpand(true);
+    sheet_label.set_halign(gtk::Align::Center);
+    let next_sheet_button = gtk::Button::with_label("Próxima folha");
+    preview_nav.append(&previous_sheet_button);
+    preview_nav.append(&sheet_label);
+    preview_nav.append(&next_sheet_button);
+    preview_panel.append(&preview_nav);
+    let preview_error_label = wrap_label(None);
+    preview_error_label.add_css_class("error");
+    preview_error_label.set_visible(false);
+    preview_panel.append(&preview_error_label);
+    let summary_label = wrap_label(None);
+    summary_label.set_max_width_chars(40);
+    summary_label.add_css_class("heading");
+    preview_panel.append(&summary_label);
+    let path_label = wrap_label(None);
+    path_label.set_max_width_chars(40);
+    preview_panel.append(&path_label);
+    let warning_label = wrap_label(None);
+    warning_label.set_max_width_chars(40);
+    warning_label.add_css_class("warning");
+    warning_label.set_visible(false);
+    preview_panel.append(&warning_label);
+    content.append(&preview_panel);
+
+    let scrolled = gtk::ScrolledWindow::new();
+    scrolled.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+    scrolled.set_vexpand(true);
+    scrolled.set_child(Some(&content));
+
+    let dialog_status = wrap_label(None);
+    dialog_status.set_margin_start(12);
+    dialog_status.set_margin_end(12);
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    actions.set_halign(gtk::Align::End);
+    actions.set_margin_top(4);
+    actions.set_margin_bottom(12);
+    actions.set_margin_start(12);
+    actions.set_margin_end(12);
+    let cancel_button = gtk::Button::with_label("Cancelar");
+    let submit_button = gtk::Button::with_label("Imprimir");
+    submit_button.add_css_class("suggested-action");
+    actions.append(&cancel_button);
+    actions.append(&submit_button);
+
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    root.append(&scrolled);
+    root.append(&dialog_status);
+    root.append(&actions);
+    dialog.set_child(Some(&root));
+    DialogShell {
+        dialog,
+        content,
+        grid,
+        preview: PreviewWidgets {
+            picture: preview_picture,
+            previous_sheet_button,
+            sheet_label,
+            next_sheet_button,
+            error_label: preview_error_label,
+            summary_label,
+            path_label,
+            warning_label,
+        },
+        dialog_status,
+        cancel_button,
+        submit_button,
+    }
+}
+
+/// Controles montados + destino de arquivo padrão.
+pub(crate) struct BuiltControls {
+    pub(crate) controls: DialogControls,
+    pub(crate) file_path: Rc<RefCell<Option<PathBuf>>>,
+    pub(crate) default_file_name: String,
+}
+
+pub(crate) fn build_controls(
+    grid: &gtk::Grid,
+    cups_available: bool,
+    document_path: &Path,
+    page_count: u32,
+    document_rotation: i32,
+) -> BuiltControls {
+    let mut row = 0;
+    let (destination, file_path, default_file_name) =
+        build_destination_controls(grid, &mut row, cups_available, document_path);
+    let pages = build_page_controls(grid, &mut row, page_count);
+    let sheet = build_sheet_controls(grid, &mut row, document_rotation);
+    BuiltControls {
+        controls: DialogControls {
+            destination,
+            pages,
+            sheet,
+        },
+        file_path,
+        default_file_name,
+    }
+}
+
+/// Destino (impressora/arquivo), descoberta e arquivo padrão.
+fn build_destination_controls(
+    grid: &gtk::Grid,
+    next_row: &mut i32,
+    cups_available: bool,
+    document_path: &Path,
+) -> (DestinationControls, Rc<RefCell<Option<PathBuf>>>, String) {
+    let mut row = *next_row;
+    // Aviso quando não há CUPS: só dá para salvar como PDF.
+    let cups_warning_label = wrap_label(Some(
+        "Impressão em impressora indisponível: o comando lp (CUPS) não foi \
+         encontrado. Instale o pacote cups-client para imprimir; ainda é \
+         possível salvar como PDF.",
+    ));
+    cups_warning_label.set_visible(!cups_available);
+    // Rótulo com quebra dentro do grid: largura natural limitada,
+    // senão a altura mínima dele (medida na largura mínima das
+    // colunas) passa da altura natural e o grid mede inconsistente.
+    cups_warning_label.set_max_width_chars(52);
+    grid.attach(&cups_warning_label, 0, row, 2, 1);
+    row += 1;
+
+    attach_label(grid, "Destino", row);
+    let destination_combo = gtk::ComboBoxText::new();
+    if cups_available {
+        destination_combo.append(Some("searching"), "Procurando impressoras…");
+    }
+    destination_combo.append(Some("file"), "Salvar como PDF…");
+    destination_combo.set_active_id(Some(if cups_available { "searching" } else { "file" }));
+    destination_combo.set_hexpand(true);
+    grid.attach(&destination_combo, 1, row, 1, 1);
+    row += 1;
+
+    let discovery_spinner = gtk::Spinner::new();
+    discovery_spinner.set_visible(false);
+    let discovery_label = wrap_label(None);
+    discovery_label.set_max_width_chars(52);
+    discovery_label.set_hexpand(true);
+    discovery_label.set_visible(false);
+    let retry_discovery_button = gtk::Button::with_label("Procurar de novo");
+    retry_discovery_button.set_visible(false);
+    let discovery_box = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    discovery_box.append(&discovery_spinner);
+    discovery_box.append(&discovery_label);
+    discovery_box.append(&retry_discovery_button);
+    grid.attach(&discovery_box, 0, row, 2, 1);
+    row += 1;
+
+    // Linha do arquivo de destino (só visível para "Salvar como PDF…").
+    let default_file_name = document_path
+        .file_stem()
+        .map(|stem| format!("{}-impressao.pdf", stem.to_string_lossy()))
+        .unwrap_or_else(|| "documento-impressao.pdf".to_string());
+    let default_file_path = document_path
+        .parent()
+        .map(|parent| parent.join(&default_file_name))
+        .unwrap_or_else(|| PathBuf::from(&default_file_name));
+    let file_path: Rc<RefCell<Option<PathBuf>>> =
+        Rc::new(RefCell::new(Some(default_file_path.clone())));
+    let file_path_label = gtk::Label::new(Some(&default_file_path.display().to_string()));
+    file_path_label.set_halign(gtk::Align::Start);
+    file_path_label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    file_path_label.set_max_width_chars(30);
+    file_path_label.set_visible(!cups_available);
+    grid.attach(&file_path_label, 0, row, 1, 1);
+    let choose_file_button = gtk::Button::with_label("Escolher…");
+    choose_file_button.set_visible(!cups_available);
+    grid.attach(&choose_file_button, 1, row, 1, 1);
+    row += 1;
+    *next_row = row;
+    (
+        DestinationControls {
+            destination_combo,
+            discovery_spinner,
+            discovery_label,
+            retry_discovery_button,
+            file_path_label,
+            choose_file_button,
+        },
+        file_path,
+        default_file_name,
+    )
+}
+
+/// Intervalo, cópias, papel, orientação, escala e margem.
+fn build_page_controls(grid: &gtk::Grid, next_row: &mut i32, page_count: u32) -> PageControls {
+    let mut row = *next_row;
+    let range_combo = gtk::ComboBoxText::new();
+    range_combo.append(Some("all"), "Todas as páginas");
+    range_combo.append(Some("current"), "Página atual");
+    range_combo.append(Some("range"), "Intervalo personalizado");
+    range_combo.append(Some("even"), "Páginas pares");
+    range_combo.append(Some("odd"), "Páginas ímpares");
+    range_combo.set_active_id(Some("all"));
+    grid.attach(&range_combo, 1, row, 1, 1);
+    row += 1;
+
+    let from_label = attach_label(grid, "Da página", row);
+    from_label.set_visible(false);
+    let from_spin = gtk::SpinButton::with_range(1.0, f64::from(page_count), 1.0);
+    from_spin.set_value(1.0);
+    from_spin.set_sensitive(false);
+    from_spin.set_visible(false);
+    grid.attach(&from_spin, 1, row, 1, 1);
+    row += 1;
+
+    let to_label = attach_label(grid, "Até a página", row);
+    to_label.set_visible(false);
+    let to_spin = gtk::SpinButton::with_range(1.0, f64::from(page_count), 1.0);
+    to_spin.set_value(f64::from(page_count));
+    to_spin.set_sensitive(false);
+    to_spin.set_visible(false);
+    grid.attach(&to_spin, 1, row, 1, 1);
+    row += 1;
+
+    attach_label(grid, "Cópias", row);
+    let copies_spin = gtk::SpinButton::with_range(1.0, 99.0, 1.0);
+    copies_spin.set_value(1.0);
+    grid.attach(&copies_spin, 1, row, 1, 1);
+    row += 1;
+
+    attach_label(grid, "Intercalar cópias", row);
+    let collate_check = gtk::CheckButton::with_label("Intercalar");
+    collate_check.set_active(true);
+    collate_check.set_sensitive(false);
+    collate_check.set_tooltip_text(Some(
+        "Intercalado: sai o documento inteiro, depois a próxima cópia. \
+         Sem intercalar: saem todas as cópias da página 1, depois as da 2…",
+    ));
+    grid.attach(&collate_check, 1, row, 1, 1);
+    row += 1;
+
+    attach_label(grid, "Papel", row);
+    let paper_combo = gtk::ComboBoxText::new();
+    for paper in PAPER_SIZES {
+        paper_combo.append(Some(paper.media), paper.name);
+    }
+    paper_combo.set_active_id(Some("A4"));
+    grid.attach(&paper_combo, 1, row, 1, 1);
+    row += 1;
+
+    attach_label(grid, "Orientação", row);
+    let orientation_combo = gtk::ComboBoxText::new();
+    orientation_combo.append(Some("auto"), "Automática (segue a página)");
+    orientation_combo.append(Some("portrait"), "Retrato");
+    orientation_combo.append(Some("landscape"), "Paisagem");
+    orientation_combo.set_active_id(Some("auto"));
+    grid.attach(&orientation_combo, 1, row, 1, 1);
+    row += 1;
+
+    attach_label(grid, "Escala", row);
+    let scale_combo = gtk::ComboBoxText::new();
+    scale_combo.append(Some("fit"), "Ajustar à página (amplia ou reduz)");
+    scale_combo.append(Some("actual"), "Tamanho real (100%)");
+    scale_combo.append(Some("percent"), "Personalizada");
+    scale_combo.set_active_id(Some("fit"));
+    grid.attach(&scale_combo, 1, row, 1, 1);
+    row += 1;
+
+    let scale_percent_label = attach_label(grid, "Escala (%)", row);
+    scale_percent_label.set_visible(false);
+    let scale_spin = gtk::SpinButton::with_range(10.0, 400.0, 5.0);
+    scale_spin.set_value(100.0);
+    scale_spin.set_sensitive(false);
+    scale_spin.set_visible(false);
+    grid.attach(&scale_spin, 1, row, 1, 1);
+    row += 1;
+
+    attach_label(grid, "Margem (mm)", row);
+    let margin_spin = gtk::SpinButton::with_range(0.0, 25.0, 1.0);
+    margin_spin.set_value(0.0);
+    grid.attach(&margin_spin, 1, row, 1, 1);
+    row += 1;
+    *next_row = row;
+    PageControls {
+        range_combo,
+        from_label,
+        from_spin,
+        to_label,
+        to_spin,
+        copies_spin,
+        collate_check,
+        paper_combo,
+        orientation_combo,
+        scale_combo,
+        scale_percent_label,
+        scale_spin,
+        margin_spin,
+    }
+}
+
+/// Páginas por folha, ordem, cor, frente e verso e rotação.
+fn build_sheet_controls(
+    grid: &gtk::Grid,
+    next_row: &mut i32,
+    document_rotation: i32,
+) -> SheetControls {
+    let mut row = *next_row;
+    let per_sheet_combo = gtk::ComboBoxText::new();
+    for count in ["1", "2", "4", "6", "9", "16"] {
+        per_sheet_combo.append(Some(count), count);
+    }
+    per_sheet_combo.set_active_id(Some("1"));
+    grid.attach(&per_sheet_combo, 1, row, 1, 1);
+    row += 1;
+
+    attach_label(grid, "Ordem das páginas", row);
+    let order_combo = gtk::ComboBoxText::new();
+    order_combo.append(Some("rows"), "Linhas primeiro");
+    order_combo.append(Some("columns"), "Colunas primeiro");
+    order_combo.set_active_id(Some("rows"));
+    order_combo.set_sensitive(false);
+    grid.attach(&order_combo, 1, row, 1, 1);
+    row += 1;
+
+    attach_label(grid, "Cor", row);
+    let color_combo = gtk::ComboBoxText::new();
+    color_combo.append(Some("color"), "Colorido");
+    color_combo.append(Some("gray"), "Escala de cinza");
+    color_combo.set_active_id(Some("color"));
+    grid.attach(&color_combo, 1, row, 1, 1);
+    row += 1;
+
+    attach_label(grid, "Frente e verso", row);
+    let duplex_combo = gtk::ComboBoxText::new();
+    // O manual está sempre na lista; os automáticos entram/saem
+    // conforme o que a impressora anuncia (rebuild_duplex_items).
+    for choice in [
+        DuplexChoice::OneSided,
+        DuplexChoice::AutomaticLongEdge,
+        DuplexChoice::AutomaticShortEdge,
+        DuplexChoice::Manual,
+    ] {
+        duplex_combo.append(Some(choice.id()), choice.label_pt());
+    }
+    duplex_combo.set_active_id(Some("one-sided"));
+    duplex_combo.set_tooltip_text(Some(
+        "Manual funciona em qualquer impressora: imprime a frente, você \
+         vira a pilha inteira e o programa imprime o verso.",
+    ));
+    grid.attach(&duplex_combo, 1, row, 1, 1);
+    row += 1;
+
+    let duplex_note = wrap_label(None);
+    duplex_note.set_max_width_chars(52);
+    duplex_note.set_visible(false);
+    grid.attach(&duplex_note, 0, row, 2, 1);
+    row += 1;
+
+    attach_label(grid, "Rotação", row);
+    let rotation_combo = gtk::ComboBoxText::new();
+    for degrees in ["0", "90", "180", "270"] {
+        rotation_combo.append(Some(degrees), &format!("{degrees}°"));
+    }
+    rotation_combo.set_active_id(Some(match document_rotation.rem_euclid(360) {
+        90 => "90",
+        180 => "180",
+        270 => "270",
+        _ => "0",
+    }));
+    grid.attach(&rotation_combo, 1, row, 1, 1);
+    *next_row = row;
+    SheetControls {
+        per_sheet_combo,
+        order_combo,
+        color_combo,
+        duplex_combo,
+        duplex_note,
+        rotation_combo,
+    }
+}

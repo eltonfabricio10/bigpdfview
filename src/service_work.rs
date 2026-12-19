@@ -10,7 +10,8 @@
 use crate::document_store::DocumentStore;
 use crate::engine::{DocumentSearchResult, RenderError, RenderRequest, RenderResult};
 pub(crate) use crate::service_jobs::{
-    cancel_job, Job, JobKind, OwnerKey, PageSizesJob, PrintSheetsJob, SearchJob, WorkKind,
+    cancel_job, Job, JobKind, MetadataJob, OwnerKey, PageSizesJob, PrintPreviewJob, PrintSheetsJob,
+    SearchJob, WorkKind,
 };
 use crate::service_queue::{Priority, ServiceEvent, Shared};
 use std::sync::atomic::Ordering;
@@ -58,74 +59,15 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             }
         }
         JobKind::Thumbnail(job) => {
-            let owner = owner.expect("thumbnail has owner");
-            let result = if is_current(shared, owner, WorkKind::Thumbnail, job.generation) {
-                store
-                    .get_or_open(shared, &job.path)
-                    .map_err(|error| error.to_string())
-                    .and_then(|entry| {
-                        crate::engine::render_thumbnail(
-                            &entry.document,
-                            job.page_index,
-                            job.rotation,
-                            job.max_edge_px,
-                        )
-                    })
-            } else {
-                Err("Miniatura cancelada.".to_string())
-            };
-            let _ = job.reply.send(result);
-            (job.wake)();
+            execute_thumbnail(shared, store, owner, job);
             None
         }
         JobKind::Outline(job) => {
-            let owner = owner.expect("outline has owner");
-            let result = if is_current(shared, owner, WorkKind::Outline, job.generation) {
-                store
-                    .get_or_open(shared, &job.path)
-                    .map_err(|error| error.to_string())
-                    .map(|entry| match &entry.outline {
-                        Some(cached) => {
-                            shared.note_metadata_hit();
-                            cached.clone()
-                        }
-                        None => {
-                            let entries = crate::engine::document_outline(&entry.document);
-                            entry.outline = Some(entries.clone());
-                            entries
-                        }
-                    })
-            } else {
-                Err("Leitura do sumário cancelada.".to_string())
-            };
-            let _ = job.reply.send(result);
-            (job.wake)();
+            execute_outline(shared, store, owner, job);
             None
         }
         JobKind::Properties(job) => {
-            let owner = owner.expect("properties has owner");
-            let result = if is_current(shared, owner, WorkKind::Properties, job.generation) {
-                let path = job.path.clone();
-                store
-                    .get_or_open(shared, &path)
-                    .map_err(|error| error.to_string())
-                    .map(|entry| match &entry.properties {
-                        Some(cached) => {
-                            shared.note_metadata_hit();
-                            cached.clone()
-                        }
-                        None => {
-                            let properties =
-                                crate::engine::document_properties(&entry.document, &path);
-                            entry.properties = Some(properties.clone());
-                            properties
-                        }
-                    })
-            } else {
-                Err("Leitura das propriedades cancelada.".to_string())
-            };
-            let _ = job.reply.send(result);
-            (job.wake)();
+            execute_properties(shared, store, owner, job);
             None
         }
         JobKind::PageSizes(job) => match execute_sizes_slice(shared, store, owner, job) {
@@ -139,25 +81,9 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             reply,
             wake,
         } => {
-            // Geração velha (cancelou/trocou de arquivo enquanto
-            // esperava na fila): nem abre, responde cancelado. A
-            // abertura já em execução é atômica no Poppler e termina;
-            // quem cancelou ignora a resposta pela geração.
-            let stale = owner.is_some_and(|owner| {
-                generation != 0 && !is_current(shared, owner, WorkKind::Open, generation)
-            });
-            let result = if stale {
-                Err(crate::engine::OpenError::Invalid {
-                    message: "A abertura do documento foi cancelada.".to_string(),
-                    detail: None,
-                })
-            } else {
-                store.open_and_validate(shared, &path, password.as_deref())
-            };
-            let _ = reply.send(result);
-            if let Some(wake) = wake {
-                wake();
-            }
+            execute_open(
+                shared, store, owner, generation, path, password, reply, wake,
+            );
             None
         }
         JobKind::Inspect { path, reply } => {
@@ -172,77 +98,12 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             let _ = reply.send(result);
             None
         }
-        JobKind::PrintSheets(mut job) => {
-            if job.cancel.load(Ordering::Relaxed) {
-                if let Some(reply) = job.reply.take() {
-                    let _ = reply.send(Err("Impressão cancelada pelo usuário.".to_string()));
-                }
-                return None;
-            }
-            if Instant::now() >= job.deadline {
-                if let Some(reply) = job.reply.take() {
-                    let _ = reply.send(Err("Tempo limite da impressão excedido.".to_string()));
-                }
-                return None;
-            }
-            let source = job.source.clone();
-            let result = store
-                .get_or_open(shared, &source)
-                .map_err(|error| crate::printing::print_open_error(&error))
-                .and_then(|entry| crate::printing::print_sheets_slice(&entry.document, &mut job));
-            match result {
-                Ok(true) => continuation(JobKind::PrintSheets(job)),
-                Ok(false) => {
-                    if let Some(reply) = job.reply.take() {
-                        let info = crate::printing::RenderedInfo {
-                            sheets: job.sheets.len() as u32,
-                            uniform_landscape: if job.mixed {
-                                None
-                            } else {
-                                job.uniform_landscape
-                            },
-                        };
-                        let _ = reply.send(Ok(info));
-                    }
-                    None
-                }
-                Err(message) => {
-                    if let Some(reply) = job.reply.take() {
-                        let _ = reply.send(Err(message));
-                    }
-                    None
-                }
-            }
-        }
+        JobKind::PrintSheets(job) => match execute_print_sheets(shared, store, job) {
+            Some(kind) => continuation(kind),
+            None => None,
+        },
         JobKind::PrintPreview(job) => {
-            // Prévia velha (controle mexeu de novo, diálogo fechou,
-            // clicou Imprimir): nem renderiza. É a coalescência na
-            // fila — antes o trabalho rodava inteiro e só o
-            // resultado era descartado na interface.
-            let stale = owner.is_some_and(|owner| {
-                job.generation != 0
-                    && !is_current(shared, owner, WorkKind::PrintPreview, job.generation)
-            });
-            let result = if stale {
-                Err("Prévia cancelada.".to_string())
-            } else {
-                store
-                    .get_or_open(shared, &job.path)
-                    .map_err(|error| crate::printing::print_open_error(&error))
-                    .and_then(|entry| {
-                        crate::printing::preview_sheet(
-                            &entry.document,
-                            entry.page_count,
-                            &job.options,
-                            job.sheet_index,
-                            job.max_dimension_px,
-                        )
-                    })
-            };
-            let _ = job.reply.send(result);
-            if let Some(wake) = job.wake {
-                wake();
-            }
+            execute_print_preview(shared, store, owner, job);
             None
         }
         JobKind::PageInfo(job) => {
@@ -318,6 +179,210 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
     }
 }
 
+/// Sumário com cache por documento.
+fn execute_outline(
+    shared: &Shared,
+    store: &mut DocumentStore,
+    owner: Option<OwnerKey>,
+    job: MetadataJob<Vec<crate::engine::OutlineEntry>>,
+) {
+    let owner = owner.expect("outline has owner");
+    let result = if is_current(shared, owner, WorkKind::Outline, job.generation) {
+        store
+            .get_or_open(shared, &job.path)
+            .map_err(|error| error.to_string())
+            .map(|entry| match &entry.outline {
+                Some(cached) => {
+                    shared.note_metadata_hit();
+                    cached.clone()
+                }
+                None => {
+                    let entries = crate::engine::document_outline(&entry.document);
+                    entry.outline = Some(entries.clone());
+                    entries
+                }
+            })
+    } else {
+        Err("Leitura do sumário cancelada.".to_string())
+    };
+    let _ = job.reply.send(result);
+    (job.wake)();
+}
+
+/// Propriedades com cache por documento.
+fn execute_properties(
+    shared: &Shared,
+    store: &mut DocumentStore,
+    owner: Option<OwnerKey>,
+    job: MetadataJob<Vec<(String, String)>>,
+) {
+    let owner = owner.expect("properties has owner");
+    let result = if is_current(shared, owner, WorkKind::Properties, job.generation) {
+        let path = job.path.clone();
+        store
+            .get_or_open(shared, &path)
+            .map_err(|error| error.to_string())
+            .map(|entry| match &entry.properties {
+                Some(cached) => {
+                    shared.note_metadata_hit();
+                    cached.clone()
+                }
+                None => {
+                    let properties = crate::engine::document_properties(&entry.document, &path);
+                    entry.properties = Some(properties.clone());
+                    properties
+                }
+            })
+    } else {
+        Err("Leitura das propriedades cancelada.".to_string())
+    };
+    let _ = job.reply.send(result);
+    (job.wake)();
+}
+
+/// Fatia de impressão: devolve a continuação quando faltam folhas.
+fn execute_print_sheets(
+    shared: &Shared,
+    store: &mut DocumentStore,
+    mut job: PrintSheetsJob,
+) -> Option<JobKind> {
+    if job.cancel.load(Ordering::Relaxed) {
+        if let Some(reply) = job.reply.take() {
+            let _ = reply.send(Err("Impressão cancelada pelo usuário.".to_string()));
+        }
+        return None;
+    }
+    if Instant::now() >= job.deadline {
+        if let Some(reply) = job.reply.take() {
+            let _ = reply.send(Err("Tempo limite da impressão excedido.".to_string()));
+        }
+        return None;
+    }
+    let source = job.source.clone();
+    let result = store
+        .get_or_open(shared, &source)
+        .map_err(|error| crate::printing::print_open_error(&error))
+        .and_then(|entry| crate::printing::print_sheets_slice(&entry.document, &mut job));
+    match result {
+        Ok(true) => Some(JobKind::PrintSheets(job)),
+        Ok(false) => {
+            if let Some(reply) = job.reply.take() {
+                let info = crate::printing::RenderedInfo {
+                    sheets: job.sheets.len() as u32,
+                    uniform_landscape: if job.mixed {
+                        None
+                    } else {
+                        job.uniform_landscape
+                    },
+                };
+                let _ = reply.send(Ok(info));
+            }
+            None
+        }
+        Err(message) => {
+            if let Some(reply) = job.reply.take() {
+                let _ = reply.send(Err(message));
+            }
+            None
+        }
+    }
+}
+
+/// Prévia de folha do diálogo de impressão.
+fn execute_print_preview(
+    shared: &Shared,
+    store: &mut DocumentStore,
+    owner: Option<OwnerKey>,
+    job: PrintPreviewJob,
+) {
+    // Prévia velha (controle mexeu de novo, diálogo fechou,
+    // clicou Imprimir): nem renderiza. É a coalescência na
+    // fila — antes o trabalho rodava inteiro e só o
+    // resultado era descartado na interface.
+    let stale = owner.is_some_and(|owner| {
+        job.generation != 0 && !is_current(shared, owner, WorkKind::PrintPreview, job.generation)
+    });
+    let result = if stale {
+        Err("Prévia cancelada.".to_string())
+    } else {
+        store
+            .get_or_open(shared, &job.path)
+            .map_err(|error| crate::printing::print_open_error(&error))
+            .and_then(|entry| {
+                crate::printing::preview_sheet(
+                    &entry.document,
+                    entry.page_count,
+                    &job.options,
+                    job.sheet_index,
+                    job.max_dimension_px,
+                )
+            })
+    };
+    let _ = job.reply.send(result);
+    if let Some(wake) = job.wake {
+        wake();
+    }
+}
+
+/// Miniatura de uma página (cancelada se a geração passou).
+fn execute_thumbnail(
+    shared: &Shared,
+    store: &mut DocumentStore,
+    owner: Option<OwnerKey>,
+    job: crate::service_jobs::ThumbnailJob,
+) {
+    let owner = owner.expect("thumbnail has owner");
+    let result = if is_current(shared, owner, WorkKind::Thumbnail, job.generation) {
+        store
+            .get_or_open(shared, &job.path)
+            .map_err(|error| error.to_string())
+            .and_then(|entry| {
+                crate::engine::render_thumbnail(
+                    &entry.document,
+                    job.page_index,
+                    job.rotation,
+                    job.max_edge_px,
+                )
+            })
+    } else {
+        Err("Miniatura cancelada.".to_string())
+    };
+    let _ = job.reply.send(result);
+    (job.wake)();
+}
+
+/// Abertura de documento (com senha quando houver).
+#[allow(clippy::too_many_arguments)]
+fn execute_open(
+    shared: &Shared,
+    store: &mut DocumentStore,
+    owner: Option<OwnerKey>,
+    generation: u64,
+    path: std::path::PathBuf,
+    password: Option<String>,
+    reply: std::sync::mpsc::Sender<Result<i32, crate::engine::OpenError>>,
+    wake: Option<crate::ui_dispatch::WakeFn>,
+) {
+    // Geração velha (cancelou/trocou de arquivo enquanto
+    // esperava na fila): nem abre, responde cancelado. A
+    // abertura já em execução é atômica no Poppler e termina;
+    // quem cancelou ignora a resposta pela geração.
+    let stale = owner.is_some_and(|owner| {
+        generation != 0 && !is_current(shared, owner, WorkKind::Open, generation)
+    });
+    let result = if stale {
+        Err(crate::engine::OpenError::Invalid {
+            message: "A abertura do documento foi cancelada.".to_string(),
+            detail: None,
+        })
+    } else {
+        store.open_and_validate(shared, &path, password.as_deref())
+    };
+    let _ = reply.send(result);
+    if let Some(wake) = wake {
+        wake();
+    }
+}
 fn is_current(shared: &Shared, owner: OwnerKey, kind: WorkKind, generation: u64) -> bool {
     shared
         .lock_queue()
@@ -343,7 +408,10 @@ fn execute_render(
     // Diagnóstico opt-in (contagem de renders): rolar/dar zoom não
     // pode disparar render por quadro; com a variável ligada cada
     // render de verdade aparece no stderr para conferir.
-    if std::env::var_os("GPDFVIEW_DEBUG_RENDERS").is_some() {
+    if std::env::var_os("BIGPDFVIEW_DEBUG_RENDERS")
+        .or_else(|| std::env::var_os("GPDFVIEW_DEBUG_RENDERS"))
+        .is_some()
+    {
         eprintln!(
             "render pagina={} zoom={:.3} monitor={:.3} prefetch={}",
             request.page_index, request.zoom, request.device_scale, request.prefetch

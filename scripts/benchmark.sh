@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_BIN="${APP_BIN:-$ROOT_DIR/target/debug/gpdfview}"
+APP_BIN="${APP_BIN:-$ROOT_DIR/target/debug/bigpdfview}"
 OUTPUT_DIR="${OUTPUT_DIR:-$ROOT_DIR/measurements}"
 SAMPLE_TIMEOUT_MS="${SAMPLE_TIMEOUT_MS:-10000}"
 mkdir -p "$OUTPUT_DIR"
@@ -24,7 +24,7 @@ if [[ ${#pdfs[@]} -eq 0 ]]; then
 fi
 
 if [[ ! -x "$APP_BIN" ]]; then
-  cargo build --quiet --bin gpdfview --manifest-path "$ROOT_DIR/Cargo.toml"
+  cargo build --quiet --bin bigpdfview --manifest-path "$ROOT_DIR/Cargo.toml"
 fi
 
 report="$OUTPUT_DIR/gpdfview_benchmark.tsv"

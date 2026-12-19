@@ -32,6 +32,8 @@ pub(crate) enum Priority {
     Preview,
     Prefetch,
     Thumbnail,
+    /// Pré-busca de miniaturas vizinhas: atrás das visíveis.
+    ThumbnailPrefetch,
     Metadata,
     Search,
 }
@@ -48,6 +50,7 @@ impl Priority {
             Priority::Preview,
             Priority::Prefetch,
             Priority::Thumbnail,
+            Priority::ThumbnailPrefetch,
             Priority::Metadata,
             Priority::Search,
         ];
@@ -319,11 +322,22 @@ impl Queue {
             let levels = now.duration_since(job.enqueued_at).as_secs() / 3;
             job.priority.promoted(levels)
         };
+        // Miniatura visível: a mais nova primeiro. Rolando rápido,
+        // os binds recentes são os que estão na tela; os antigos já
+        // saíram da vista e não podem segurar a fila na frente.
         let position = self
             .jobs
             .iter()
             .enumerate()
-            .min_by_key(|(_, job)| (effective(job), job.seq))
+            .min_by(|(_, a), (_, b)| {
+                effective(a).cmp(&effective(b)).then_with(|| {
+                    if a.priority == Priority::Thumbnail {
+                        b.seq.cmp(&a.seq)
+                    } else {
+                        a.seq.cmp(&b.seq)
+                    }
+                })
+            })
             .map(|(position, _)| position)?;
         self.jobs.remove(position)
     }
@@ -548,8 +562,9 @@ mod tests {
     fn aging_promotes_one_level_at_a_time_and_never_past_prefetch() {
         assert_eq!(Priority::Search.promoted(0), Priority::Search);
         assert_eq!(Priority::Search.promoted(1), Priority::Metadata);
-        assert_eq!(Priority::Search.promoted(2), Priority::Thumbnail);
-        assert_eq!(Priority::Search.promoted(3), Priority::Prefetch);
+        assert_eq!(Priority::Search.promoted(2), Priority::ThumbnailPrefetch);
+        assert_eq!(Priority::Search.promoted(3), Priority::Thumbnail);
+        assert_eq!(Priority::Search.promoted(4), Priority::Prefetch);
         assert_eq!(Priority::Search.promoted(100), Priority::Prefetch);
         assert_eq!(Priority::Thumbnail.promoted(1), Priority::Prefetch);
         // Prioridade alta não é rebaixada pela conta.

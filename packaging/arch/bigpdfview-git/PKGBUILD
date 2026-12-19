@@ -1,0 +1,42 @@
+# Maintainer: Elton Fabricio <eltonfabricio10@users.noreply.github.com>
+# Variante -git: compila do último commit do main. Checksum SKIP é
+# o correto aqui (a fonte muda a cada commit; quem fixa a versão é
+# o pkgver() dinâmico abaixo).
+pkgname=bigpdfview-git
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+pkgdesc="Leitor de PDF rápido para Linux, focado em imprimir com as configurações desejadas (GTK4/libadwaita/Poppler) — versão de desenvolvimento"
+arch=('x86_64' 'aarch64')
+url="https://github.com/eltonfabricio10/gpdfview"
+license=('GPL-2.0-or-later')
+depends=('gtk4' 'libadwaita' 'poppler-glib' 'cairo' 'cups')
+optdepends=('tesseract: OCR de documentos escaneados (só-imagem)'
+            'tesseract-data-por: OCR em português')
+makedepends=('rust' 'pkgconf' 'git')
+provides=('bigpdfview')
+conflicts=('bigpdfview')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  # Sem tag ainda: cai para 0.1.0.r<commits>.g<hash>.
+  git describe --long --tags --abbrev=7 2>/dev/null \
+    | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g' \
+    || printf '0.1.0.r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+  cd "$pkgname"
+  cargo build --release --locked --bin bigpdfview
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 target/release/bigpdfview "$pkgdir/usr/bin/bigpdfview"
+  install -Dm644 data/io.github.eltonfabricio10.BigPdfView.desktop \
+    "$pkgdir/usr/share/applications/io.github.eltonfabricio10.BigPdfView.desktop"
+  install -Dm644 data/icons/hicolor/scalable/apps/io.github.eltonfabricio10.BigPdfView.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.eltonfabricio10.BigPdfView.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

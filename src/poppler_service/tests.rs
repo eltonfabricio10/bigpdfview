@@ -449,11 +449,11 @@ fn thumbnail_stale_generation_is_cancelled_in_the_queue() {
     let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
     let mut receivers = Vec::new();
     for page in 0..24 {
-        receivers.push(service.thumbnail(9, 1, path.clone(), page, 0, 184, wake.clone()));
+        receivers.push(service.thumbnail(9, 1, path.clone(), page, 0, 184, wake.clone(), false));
     }
     // Barra refeita: geração nova cancela as miniaturas velhas
     // ainda na fila (resposta cancelada, sem renderizar).
-    let fresh = service.thumbnail(9, 2, path, 0, 0, 184, wake);
+    let fresh = service.thumbnail(9, 2, path, 0, 0, 184, wake, false);
     let mut cancelled = 0;
     for receiver in receivers {
         if let Ok(Err(_)) = receiver.recv_timeout(Duration::from_secs(15)) {
@@ -704,7 +704,16 @@ fn bench_fase3_documento_grande() {
     for batch in 0..5 {
         let mut receivers = Vec::new();
         for page in batch * 12..batch * 12 + 12 {
-            receivers.push(service.thumbnail(1, 1, path.clone(), page, 0, 184, wake.clone()));
+            receivers.push(service.thumbnail(
+                1,
+                1,
+                path.clone(),
+                page,
+                0,
+                184,
+                wake.clone(),
+                false,
+            ));
         }
         if batch == 0 {
             thread::sleep(Duration::from_millis(30));
@@ -767,7 +776,7 @@ fn prefetch_and_thumbnail_queues_are_bounded_per_owner() {
     let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
     let mut receivers = Vec::new();
     for page in 0..60 {
-        receivers.push(service.thumbnail(4, 1, path.clone(), page, 0, 184, wake.clone()));
+        receivers.push(service.thumbnail(4, 1, path.clone(), page, 0, 184, wake.clone(), false));
     }
     let key = service.owner_key(4);
     let queue = service.shared.lock_queue();

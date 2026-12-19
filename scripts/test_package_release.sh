@@ -20,14 +20,14 @@ set -euo pipefail
 [[ "$PWD" == "$EXPECTED_ROOT" ]] || exit 20
 [[ "$#" == 7 ]] || exit 21
 [[ "$1" == build && "$2" == --locked && "$3" == --release ]] || exit 22
-[[ "$4" == --bin && "$5" == gpdfview && "$6" == --target-dir ]] || exit 23
+[[ "$4" == --bin && "$5" == bigpdfview && "$6" == --target-dir ]] || exit 23
 [[ "$7" == "$EXPECTED_ROOT/target" ]] || exit 24
 printf '%s\n' "$@" > "$CARGO_CALL_LOG"
 # A failed build must not package even a stale executable.
 if [[ "${MOCK_CARGO_FAIL:-0}" == 1 ]]; then exit 42; fi
 mkdir -p "$7/release"
-printf 'mock executable\n' > "$7/release/gpdfview"
-chmod +x "$7/release/gpdfview"
+printf 'mock executable\n' > "$7/release/bigpdfview"
+chmod +x "$7/release/bigpdfview"
 MOCK
 chmod +x "$WORK_DIR/bin/cargo"
 export PATH="$WORK_DIR/bin:$PATH"
@@ -39,13 +39,13 @@ cd "$WORK_DIR/caller"
 
 check_bundle() {
     local destination="$1"
-    local archive="$destination/gpdfview-linux-$(uname -m).tar.gz"
+    local archive="$destination/bigpdfview-linux-$(uname -m).tar.gz"
     [[ -f "$archive" ]] || fail "archive missing: $archive"
-    [[ -x "$destination/gpdfview" ]] || fail "binary not executable"
-    [[ "$(tar -tzf "$archive")" == $'gpdfview\nREADME.md\nLICENSE' ]] || fail "unexpected archive contents"
+    [[ -x "$destination/bigpdfview" ]] || fail "binary not executable"
+    [[ "$(tar -tzf "$archive")" == $'bigpdfview\nREADME.md\nLICENSE' ]] || fail "unexpected archive contents"
     mkdir -p "$WORK_DIR/extracted"
     tar -xzf "$archive" -C "$WORK_DIR/extracted"
-    cmp "$PROJECT/target/release/gpdfview" "$WORK_DIR/extracted/gpdfview"
+    cmp "$PROJECT/target/release/bigpdfview" "$WORK_DIR/extracted/bigpdfview"
     cmp "$PROJECT/README.md" "$WORK_DIR/extracted/README.md"
     cmp "$PROJECT/LICENSE" "$WORK_DIR/extracted/LICENSE"
 }
@@ -68,6 +68,6 @@ echo 'PASS: default destination'
 if MOCK_CARGO_FAIL=1 DIST_DIR="$WORK_DIR/failed output" bash "$PROJECT/scripts/package_release.sh"; then
     fail 'failed Cargo build reported success'
 fi
-[[ ! -e "$WORK_DIR/failed output/gpdfview" ]] || fail 'stale binary copied after failure'
-[[ ! -e "$WORK_DIR/failed output/gpdfview-linux-$(uname -m).tar.gz" ]] || fail 'archive produced after failure'
+[[ ! -e "$WORK_DIR/failed output/bigpdfview" ]] || fail 'stale binary copied after failure'
+[[ ! -e "$WORK_DIR/failed output/bigpdfview-linux-$(uname -m).tar.gz" ]] || fail 'archive produced after failure'
 echo 'PASS: failed build stops packaging (even with a stale binary)'

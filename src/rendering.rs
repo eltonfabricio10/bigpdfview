@@ -16,7 +16,7 @@ use crate::viewer_state::LayoutMode;
 /// textura atual escalada (prévia de zoom). `None` sem documento.
 fn current_logical_size(controller: &ViewerController) -> Option<(i32, i32)> {
     let display_scale = controller.display_scale();
-    let state = controller.state.borrow();
+    let state = controller.runtime.state.borrow();
     if let Some((width, height)) = state.page_sizes.get(state.page_index.max(0) as usize) {
         let (width, height) = crate::layout::rotated_size(*width, *height, state.rotation);
         return Some((
@@ -31,18 +31,23 @@ fn current_logical_size(controller: &ViewerController) -> Option<(i32, i32)> {
         ));
     }
     drop(state);
-    controller.page_image.borrow().as_ref().map(|image| {
-        let ratio = display_scale / image.zoom().max(0.1);
-        (
-            (f64::from(image.logical_width()) * ratio).round().max(1.0) as i32,
-            (f64::from(image.logical_height()) * ratio).round().max(1.0) as i32,
-        )
-    })
+    controller
+        .runtime
+        .page_image
+        .borrow()
+        .as_ref()
+        .map(|image| {
+            let ratio = display_scale / image.zoom().max(0.1);
+            (
+                (f64::from(image.logical_width()) * ratio).round().max(1.0) as i32,
+                (f64::from(image.logical_height()) * ratio).round().max(1.0) as i32,
+            )
+        })
 }
 
 pub(crate) fn update_canvas_size(controller: &ViewerController) {
     let (layout_mode, page_count) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (state.layout_mode, state.page_count)
     };
     let Some((logical_width, logical_height)) = current_logical_size(controller) else {
@@ -54,7 +59,7 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
     // page: giving it a double-wide canvas would center it in the wide
     // canvas and leave empty space on the left of the viewport.
     let displayed_pages = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         if layout_mode == LayoutMode::TwoPage {
             state.two_page_layout_pages().len()
         } else {
@@ -84,11 +89,11 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
             logical_height.saturating_add(32),
         )
     };
-    if controller.area.content_width() != content_width {
-        controller.area.set_content_width(content_width);
+    if controller.widgets.area.content_width() != content_width {
+        controller.widgets.area.set_content_width(content_width);
     }
-    if controller.area.content_height() != content_height {
-        controller.area.set_content_height(content_height);
+    if controller.widgets.area.content_height() != content_height {
+        controller.widgets.area.set_content_height(content_height);
     }
     // The new height only reaches the scrollbar's adjustment on the next
     // frame, but callers position the scroll right now (layout switch,
@@ -96,7 +101,7 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
     // for the current page is not clamped to the old canvas height — a
     // clamped value made the scroll handler read it as "the user scrolled
     // to page 1" and reset the current page.
-    let adjustment = controller.scrolled.vadjustment();
+    let adjustment = controller.widgets.scrolled.vadjustment();
     if adjustment.upper() != f64::from(content_height) {
         adjustment.set_upper(f64::from(content_height));
     }
@@ -121,13 +126,13 @@ pub(crate) fn request_companion_render(
         rotation,
         device_scale,
     );
-    if controller.cache.borrow().contains(&key) {
+    if controller.runtime.cache.borrow().contains(&key) {
         return;
     }
-    let generation = controller.state.borrow().generation;
-    controller.poppler.prefetch(
+    let generation = controller.runtime.state.borrow().generation;
+    controller.services.poppler.prefetch(
         &crate::poppler_service::PrefetchRequest {
-            owner: controller.id,
+            owner: controller.runtime.id,
             path,
             zoom: scale,
             device_scale,
@@ -145,7 +150,7 @@ pub(crate) fn request_companion_render(
 /// screen stays white at low zoom. No-op in other modes.
 pub(crate) fn request_visible_continuous_pages(controller: &ViewerController) {
     let (path, page_index, page_count, scale, rotation) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         if state.layout_mode != LayoutMode::Continuous {
             return;
         }
@@ -163,7 +168,7 @@ pub(crate) fn request_visible_continuous_pages(controller: &ViewerController) {
     if page_count <= 0 {
         return;
     }
-    let adjustment = controller.scrolled.vadjustment();
+    let adjustment = controller.widgets.scrolled.vadjustment();
     let geometry = controller.continuous_geometry(scale);
     let Some((first, last)) = geometry.visible_range(adjustment.value(), adjustment.page_size())
     else {
@@ -184,7 +189,7 @@ pub(crate) fn request_visible_continuous_pages(controller: &ViewerController) {
 /// half a viewport at every page crossing, fighting kinetic scroll.
 pub(crate) fn sync_current_page_from_scroll(controller: &ViewerController, target_page: i32) {
     let (path, current_page, page_count, scale, rotation) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (
             state.path.clone(),
             state.page_index,
@@ -202,12 +207,16 @@ pub(crate) fn sync_current_page_from_scroll(controller: &ViewerController, targe
     let target_page = target_page.clamp(0, page_count - 1);
     if target_page != current_page {
         {
-            let mut state = controller.state.borrow_mut();
+            let mut state = controller.runtime.state.borrow_mut();
             state.page_index = target_page;
         }
         controller.set_page_spin_value(f64::from(target_page + 1));
-        controller.previous_button.set_sensitive(target_page > 0);
         controller
+            .widgets
+            .previous_button
+            .set_sensitive(target_page > 0);
+        controller
+            .widgets
             .next_button
             .set_sensitive(target_page + 1 < page_count);
         // Render/present the new current page (cache hit presents
@@ -228,7 +237,7 @@ pub(crate) fn request_render(
 ) {
     // A resposta acorda a interface por evento quando chegar.
     let (page_index, scale, rotation) = {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         let request_path = path.clone();
         let requested_page = page_index;
         let requested_scale = scale;
@@ -245,11 +254,13 @@ pub(crate) fn request_render(
         };
         (page_index, scale, rotation)
     };
-    let page_count = controller.state.borrow().page_count;
+    let page_count = controller.runtime.state.borrow().page_count;
     controller
+        .widgets
         .previous_button
         .set_sensitive(page_count > 0 && page_index > 0);
     controller
+        .widgets
         .next_button
         .set_sensitive(page_count > 0 && page_index + 1 < page_count);
     // Feedback imediato: o número da página muda no clique, não só
@@ -262,12 +273,12 @@ pub(crate) fn request_render(
     // its open document too, or the re-render would still come from
     // the old file content.
     if let Some(fingerprint) = crate::cache::file_fingerprint(&path) {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         if state.cache_fingerprint != Some(fingerprint) {
             if state.cache_fingerprint.is_some() {
-                controller.cache.borrow_mut().clear();
-                controller.page_metadata.borrow_mut().clear();
-                controller.poppler.reload_document(&path);
+                controller.runtime.cache.borrow_mut().clear();
+                controller.runtime.page_metadata.borrow_mut().clear();
+                controller.services.poppler.reload_document(&path);
             }
             state.cache_fingerprint = Some(fingerprint);
         }
@@ -277,7 +288,7 @@ pub(crate) fn request_render(
     // teto de memória reduziu continua guardado sob o zoom pedido
     // (B57), então a próxima visita encontra em vez de re-renderizar.
     // O zoom assentado substitui a prévia do gesto da roda.
-    controller.preview_scale.set(None);
+    controller.runtime.preview_scale.set(None);
     let device_scale = controller.device_scale();
     let key = crate::viewer_state::RenderKey::with_device(
         path.clone(),
@@ -287,84 +298,18 @@ pub(crate) fn request_render(
         device_scale,
     );
     controller
+        .widgets
         .zoom_button
         .set_label(&format!("{:.0}%", key.scale() * 100.0));
 
-    let cached = { controller.cache.borrow_mut().get(&key).cloned() };
+    let cached = { controller.runtime.cache.borrow_mut().get(&key).cloned() };
     if let Some(cached) = cached {
-        // Cached navigation: cancel only a pending explicit render.
-        // Queued companion/prefetch work stays — it is still useful,
-        // and invalidating it here used to throw away finished work.
-        controller.poppler.cancel_explicit(controller.id);
-        {
-            let mut state = controller.state.borrow_mut();
-            state.request_started = None;
-            state.request_timeout_notified = false;
-        }
-        *controller.page_image_charge.borrow_mut() = None;
-        *controller.page_image.borrow_mut() = Some(cached);
-        if let Some(meta) = controller.page_metadata.borrow().get(&key).cloned() {
-            let mut state = controller.state.borrow_mut();
-            state.page_count = meta.page_count;
-            state.page_width_points = meta.page_width_points;
-            state.page_height_points = meta.page_height_points;
-            state.scale = key.scale();
-            drop(state);
-            controller
-                .page_spin
-                .set_range(1.0, f64::from(meta.page_count.max(1)));
-            controller
-                .page_total
-                .set_text(&format!("/ {}", meta.page_count));
-            controller
-                .zoom_button
-                .set_label(&format!("{:.0}%", key.scale() * 100.0));
-            controller.sync_layout_toggle_label();
-        }
-        update_canvas_size(controller);
-        controller.set_page_spin_value(f64::from(page_index + 1));
-        controller.area.queue_draw();
-        controller.set_render_spinner(false);
-        // Status enxuto, sem jargão de desenvolvedor.
-        let total = controller.state.borrow().page_count;
-        if total > 0 {
-            controller.show_routine_status(&format!("Página {} de {}", page_index + 1, total));
-        } else {
-            controller.show_routine_status(&format!("Página {}", page_index + 1));
-        }
-        // B20: a cached navigation still persists the view, so reopening
-        // the document resumes on this page. Debounced (B24): the write
-        // acontece no flush agendado, 500 ms depois da última navegação.
-        let (layout_mode, zoom_mode) = {
-            let state = controller.state.borrow();
-            (state.layout_mode, state.zoom_mode)
-        };
-        controller.schedule_remember_document_view(
-            path.clone(),
-            page_index,
-            scale,
-            rotation,
-            layout_mode.as_str(),
-            zoom_mode.as_str(),
-        );
-        // Modo fit com escala velha (janela mudou de tamanho):
-        // reajusta antes de prefetch/liberar barras laterais.
-        if crate::navigation::refit_if_needed(controller) {
-            return;
-        }
-        let page_count = controller.state.borrow().page_count;
-        let generation = controller.state.borrow().generation;
-        controller.schedule_prefetch(path, page_index, page_count, scale, generation, rotation);
-        request_visible_continuous_pages(controller);
-        controller.release_first_page();
-        if let Some(controller) = controller.weak_self.borrow().upgrade() {
-            crate::page_interaction::on_page_presented(&controller);
-        }
+        present_cached_page(controller, path, page_index, scale, rotation, &key, cached);
         return;
     }
 
-    let generation = controller.poppler.request(
-        controller.id,
+    let generation = controller.services.poppler.request(
+        controller.runtime.id,
         path.clone(),
         page_index,
         scale,
@@ -375,16 +320,16 @@ pub(crate) fn request_render(
     // aparece escalada no zoom novo enquanto o render não chega —
     // sem piscar, sem pular, e a rolagem continua suave nela.
     update_canvas_size(controller);
-    controller.area.queue_draw();
+    controller.widgets.area.queue_draw();
     {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         state.generation = generation;
         state.request_started = Some(Instant::now());
         state.request_timeout_notified = false;
     }
     schedule_render_timeout_notice(controller, generation);
     controller.set_render_spinner(true);
-    let total = controller.state.borrow().page_count;
+    let total = controller.runtime.state.borrow().page_count;
     if total > 0 {
         controller.show_routine_status(&format!(
             "Carregando página {} de {}…",
@@ -394,23 +339,113 @@ pub(crate) fn request_render(
     } else {
         controller.show_routine_status("Carregando a primeira página…");
     }
-    let count = controller.state.borrow().page_count;
+    let count = controller.runtime.state.borrow().page_count;
     if count > 0 {
-        controller.page_total.set_text(&format!("/ {count}"));
+        controller
+            .widgets
+            .page_total
+            .set_text(&format!("/ {count}"));
     } else {
-        controller.page_total.set_text("/ …");
+        controller.widgets.page_total.set_text("/ …");
     }
 }
 
+/// Página vinda do cache: apresenta sem renderizar, atualiza
+/// metadados/status, lembra a vista e agenda prefetch.
+#[allow(clippy::too_many_arguments)]
+fn present_cached_page(
+    controller: &ViewerController,
+    path: PathBuf,
+    page_index: i32,
+    scale: f64,
+    rotation: i32,
+    key: &crate::viewer_state::RenderKey,
+    cached: CachedPage,
+) {
+    // Cached navigation: cancel only a pending explicit render.
+    // Queued companion/prefetch work stays — it is still useful,
+    // and invalidating it here used to throw away finished work.
+    controller
+        .services
+        .poppler
+        .cancel_explicit(controller.runtime.id);
+    {
+        let mut state = controller.runtime.state.borrow_mut();
+        state.request_started = None;
+        state.request_timeout_notified = false;
+    }
+    *controller.runtime.page_image_charge.borrow_mut() = None;
+    *controller.runtime.page_image.borrow_mut() = Some(cached);
+    if let Some(meta) = controller.runtime.page_metadata.borrow().get(key).cloned() {
+        let mut state = controller.runtime.state.borrow_mut();
+        state.page_count = meta.page_count;
+        state.page_width_points = meta.page_width_points;
+        state.page_height_points = meta.page_height_points;
+        state.scale = key.scale();
+        drop(state);
+        controller
+            .widgets
+            .page_spin
+            .set_range(1.0, f64::from(meta.page_count.max(1)));
+        controller
+            .widgets
+            .page_total
+            .set_text(&format!("/ {}", meta.page_count));
+        controller
+            .widgets
+            .zoom_button
+            .set_label(&format!("{:.0}%", key.scale() * 100.0));
+        controller.sync_layout_toggle_label();
+    }
+    update_canvas_size(controller);
+    controller.set_page_spin_value(f64::from(page_index + 1));
+    controller.widgets.area.queue_draw();
+    controller.set_render_spinner(false);
+    // Status enxuto, sem jargão de desenvolvedor.
+    let total = controller.runtime.state.borrow().page_count;
+    if total > 0 {
+        controller.show_routine_status(&format!("Página {} de {}", page_index + 1, total));
+    } else {
+        controller.show_routine_status(&format!("Página {}", page_index + 1));
+    }
+    // B20: a cached navigation still persists the view, so reopening
+    // the document resumes on this page. Debounced (B24): the write
+    // acontece no flush agendado, 500 ms depois da última navegação.
+    let (layout_mode, zoom_mode) = {
+        let state = controller.runtime.state.borrow();
+        (state.layout_mode, state.zoom_mode)
+    };
+    controller.schedule_remember_document_view(
+        path.clone(),
+        page_index,
+        scale,
+        rotation,
+        layout_mode.as_str(),
+        zoom_mode.as_str(),
+    );
+    // Modo fit com escala velha (janela mudou de tamanho):
+    // reajusta antes de prefetch/liberar barras laterais.
+    if crate::navigation::refit_if_needed(controller) {
+        return;
+    }
+    let page_count = controller.runtime.state.borrow().page_count;
+    let generation = controller.runtime.state.borrow().generation;
+    controller.schedule_prefetch(path, page_index, page_count, scale, generation, rotation);
+    request_visible_continuous_pages(controller);
+    controller.release_first_page();
+    if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
+        crate::page_interaction::on_page_presented(&controller);
+    }
+}
 /// Aviso de página demorando (30 s), um timer único por pedido em vez
 /// de conferir a cada poll: spinner sem explicação parece travamento.
 /// A página tardia continua valendo quando chegar.
 fn schedule_render_timeout_notice(controller: &ViewerController, generation: u64) {
-    let weak = controller.weak_self.borrow().clone();
+    let weak = controller.runtime.weak_self.borrow().clone();
     gtk4::glib::timeout_add_local(Duration::from_secs(30), move || {
         if let Some(controller) = weak.upgrade() {
             let timed_out = {
-                let mut state = controller.state.borrow_mut();
+                let mut state = controller.runtime.state.borrow_mut();
                 if state.generation == generation
                     && state.request_started.is_some()
                     && !state.request_timeout_notified
@@ -442,7 +477,7 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
     // the cache, and presents if it is the page on screen now. The
     // old generation check discarded finished prefetch work wholesale.
     let (is_current_document, is_current_page, current_scale, current_rotation) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (
             state.path.as_ref() == Some(&page.path),
             state.page_index == page.page_index,
@@ -472,14 +507,16 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
         }
     };
     let bytes = page_image.bytes();
-    let in_cache = controller
-        .cache
-        .borrow_mut()
-        .insert(key.clone(), page_image.clone(), bytes);
+    let in_cache =
+        controller
+            .runtime
+            .cache
+            .borrow_mut()
+            .insert(key.clone(), page_image.clone(), bytes);
     {
         // Metadados por chave com teto: navegar/zoom em documento
         // enorme não acumula mapa sem limite na aba.
-        let mut metadata = controller.page_metadata.borrow_mut();
+        let mut metadata = controller.runtime.page_metadata.borrow_mut();
         if metadata.len() >= 256 && !metadata.contains_key(&key) {
             metadata.clear();
         }
@@ -504,7 +541,7 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
         // O usuário já saiu da página da ocorrência pendente: o
         // retângulo não pode ser aplicado depois, em outra página.
         {
-            let mut state = controller.state.borrow_mut();
+            let mut state = controller.runtime.state.borrow_mut();
             if state
                 .pending_search_rect
                 .is_some_and(|(pending_page, _)| pending_page != state.page_index)
@@ -513,33 +550,33 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
             }
         }
         let visible = controller
+            .runtime
             .state
             .borrow()
             .companion_pages()
             .contains(&page.page_index)
-            || controller.state.borrow().layout_mode == LayoutMode::Continuous;
+            || controller.runtime.state.borrow().layout_mode == LayoutMode::Continuous;
         if visible {
-            controller.area.queue_draw();
+            controller.widgets.area.queue_draw();
         }
         return;
     }
 
-    let render_time = controller
+    controller.runtime.state.borrow_mut().request_started.take();
+    controller
+        .runtime
         .state
         .borrow_mut()
-        .request_started
-        .take()
-        .map(|started| started.elapsed());
-    controller.state.borrow_mut().request_timeout_notified = false;
+        .request_timeout_notified = false;
     // Página atual fora do cache (inserção recusada pelo teto
     // somado) continua contada no orçamento global pela cobrança
     // avulsa; dentro do cache, quem conta é o cache.
-    *controller.page_image_charge.borrow_mut() =
+    *controller.runtime.page_image_charge.borrow_mut() =
         (!in_cache).then(|| crate::cache::BudgetCharge::new(bytes));
-    *controller.page_image.borrow_mut() = Some(page_image);
+    *controller.runtime.page_image.borrow_mut() = Some(page_image);
 
     let pending_scroll = {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         state.page_count = page.page_count;
         state.page_index = page.page_index;
         state.page_width_points = page.page_width_points;
@@ -562,46 +599,83 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
     let refit = crate::navigation::refit_if_needed(controller);
     if refit {
         if let Some(pending) = pending_scroll {
-            controller.state.borrow_mut().pending_search_rect = Some(pending);
+            controller.runtime.state.borrow_mut().pending_search_rect = Some(pending);
         }
         return;
     }
+    finish_present_page(controller, &page, pending_scroll);
+}
+
+/// Apresentação final: controles, status, lembrar vista,
+/// companheiras/prefetch e rolagem até a ocorrência pendente.
+fn finish_present_page(
+    controller: &ViewerController,
+    page: &RenderedPage,
+    pending_scroll: Option<(i32, (f64, f64, f64, f64))>,
+) {
     controller.set_render_spinner(false);
-    controller.area.queue_draw();
+    controller.widgets.area.queue_draw();
     controller
+        .widgets
         .page_spin
         .set_range(1.0, f64::from(page.page_count.max(1)));
-    controller.page_indicator.set_visible_child_name("page");
-    controller.set_page_spin_value(f64::from(page.page_index + 1));
-    controller.page_spin.set_sensitive(page.page_count > 0);
-    controller.zoom_button.set_sensitive(page.page_count > 0);
     controller
+        .widgets
+        .page_indicator
+        .set_visible_child_name("page");
+    controller.set_page_spin_value(f64::from(page.page_index + 1));
+    controller
+        .widgets
+        .page_spin
+        .set_sensitive(page.page_count > 0);
+    controller
+        .widgets
+        .zoom_button
+        .set_sensitive(page.page_count > 0);
+    controller
+        .widgets
         .previous_button
         .set_sensitive(page.page_index > 0 && page.page_count > 0);
     controller
+        .widgets
         .next_button
         .set_sensitive(page.page_index + 1 < page.page_count && page.page_count > 0);
     controller
+        .widgets
         .page_total
         .set_text(&format!("/ {}", page.page_count));
     controller.sync_layout_toggle_label();
-    controller
-        .zoom_button
-        .set_label(&format!("{:.0}%", controller.state.borrow().scale * 100.0));
+    controller.widgets.zoom_button.set_label(&format!(
+        "{:.0}%",
+        controller.runtime.state.borrow().scale * 100.0
+    ));
     // Status para o usuário, não telemetria: nada de cache/hits/
     // evictions sobrescrevendo mensagens úteis.
-    let _ = render_time;
     controller.show_routine_status(&format!(
         "Página {} de {}",
         page.page_index + 1,
         page.page_count
     ));
-    let path = controller.state.borrow().path.clone();
-    let scale = controller.state.borrow().scale;
-    let rotation = controller.state.borrow().rotation;
-    let generation = controller.state.borrow().generation;
+    // Abertura/restauração em contínuo: posicionar a rolagem na
+    // página restaurada. Sem isto a rolagem fica no topo, o
+    // sincronizador deriva "página 1" da posição e sobrescreve a
+    // página salva — páginas anteriores somem da vista.
+    if controller.runtime.first_page_pending.get()
+        && controller.runtime.state.borrow().layout_mode
+            == crate::viewer_state::LayoutMode::Continuous
+    {
+        let scale = controller.runtime.state.borrow().scale;
+        let target = controller
+            .continuous_geometry(scale)
+            .page_top(page.page_index);
+        controller.set_scroll_value_programmatic(target);
+    }
+    let path = controller.runtime.state.borrow().path.clone();
+    let scale = controller.runtime.state.borrow().scale;
+    let rotation = controller.runtime.state.borrow().rotation;
+    let generation = controller.runtime.state.borrow().generation;
     if let Some(path) = path {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         // B24: debounced — a escrita acontece no flush agendado, 500 ms
         // after the last navigation.
         controller.schedule_remember_document_view(
@@ -633,15 +707,14 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
     }
 
     if let Some((pending_page, rect)) = pending_scroll {
-        let scale = controller.state.borrow().scale;
+        let scale = controller.runtime.state.borrow().scale;
         controller.scroll_to_search_match(pending_page, rect, scale);
     }
     controller.release_first_page();
-    if let Some(controller) = controller.weak_self.borrow().upgrade() {
+    if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
         crate::page_interaction::on_page_presented(&controller);
     }
 }
-
 /// Prefetch pages still missing from the cache, in neighbour order.
 /// Pure given the cache contents, so the filtering is unit-testable.
 fn prefetch_candidates(
@@ -687,20 +760,21 @@ pub(crate) fn schedule_prefetch(
             rotation,
             device_scale,
         );
-        controller.cache.borrow().contains(&key)
+        controller.runtime.cache.borrow().contains(&key)
     })
     .is_empty();
     if !has_candidates {
         return;
     }
     let schedule_id = controller
+        .runtime
         .prefetch_generation
         .fetch_add(1, Ordering::Relaxed)
         + 1;
-    controller.prefetch_scheduled.set(true);
+    controller.runtime.prefetch_scheduled.set(true);
     controller.ensure_drain_scheduled();
-    let weak = controller.weak_self.borrow().clone();
-    let prefetch_generation = controller.prefetch_generation.clone();
+    let weak = controller.runtime.weak_self.borrow().clone();
+    let prefetch_generation = controller.runtime.prefetch_generation.clone();
     gtk4::glib::timeout_add_local(Duration::from_millis(250), move || {
         if prefetch_generation.load(Ordering::Relaxed) != schedule_id {
             return gtk4::glib::ControlFlow::Break;
@@ -708,11 +782,11 @@ pub(crate) fn schedule_prefetch(
         let Some(controller) = weak.upgrade() else {
             return gtk4::glib::ControlFlow::Break;
         };
-        controller.prefetch_scheduled.set(false);
+        controller.runtime.prefetch_scheduled.set(false);
         // Only prefetch for the view that scheduled it: if the user
         // moved on, the newer schedule (or navigation) owns prefetch.
         let still_current = {
-            let state = controller.state.borrow();
+            let state = controller.runtime.state.borrow();
             state.path.as_ref() == Some(&path)
                 && state.page_index == page_index
                 && state.rotation == rotation
@@ -728,12 +802,12 @@ pub(crate) fn schedule_prefetch(
                     rotation,
                     device_scale,
                 );
-                controller.cache.borrow().contains(&key)
+                controller.runtime.cache.borrow().contains(&key)
             });
             if !pages.is_empty() {
-                controller.poppler.prefetch(
+                controller.services.poppler.prefetch(
                     &crate::poppler_service::PrefetchRequest {
-                        owner: controller.id,
+                        owner: controller.runtime.id,
                         path: path.clone(),
                         zoom: scale,
                         device_scale,
@@ -757,8 +831,8 @@ pub(crate) fn schedule_prefetch(
 /// "reveal" the focused widget, so the scroll position is saved and
 /// restored around the focus grab (same trick as the click handler).
 fn return_focus_to_canvas(controller: &ViewerController) {
-    let value = controller.scrolled.vadjustment().value();
-    controller.area.grab_focus();
+    let value = controller.widgets.scrolled.vadjustment().value();
+    controller.widgets.area.grab_focus();
     controller.set_scroll_value_programmatic(value);
 }
 
@@ -766,7 +840,7 @@ fn return_focus_to_canvas(controller: &ViewerController) {
 /// continuous mode, or back to the top for the other modes.
 fn position_scroll_for_layout(controller: &ViewerController, mode: LayoutMode, page_index: i32) {
     let value = if mode == LayoutMode::Continuous {
-        let scale = controller.state.borrow().scale;
+        let scale = controller.runtime.state.borrow().scale;
         controller.continuous_geometry(scale).page_top(page_index)
     } else {
         0.0
@@ -780,7 +854,7 @@ fn position_scroll_for_layout(controller: &ViewerController, mode: LayoutMode, p
 /// become visible (B7, B49).
 pub(crate) fn apply_layout_mode(controller: &ViewerController, mode: LayoutMode) {
     let (path, page_index, scale, rotation) = {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         state.layout_mode = mode;
         (
             state.path.clone(),
@@ -792,13 +866,13 @@ pub(crate) fn apply_layout_mode(controller: &ViewerController, mode: LayoutMode)
     controller.sync_layout_toggle_label();
     update_canvas_size(controller);
     let Some(path) = path else {
-        controller.area.queue_draw();
+        controller.widgets.area.queue_draw();
         return;
     };
     position_scroll_for_layout(controller, mode, page_index);
     controller.request_render(path.clone(), page_index, scale, rotation);
     let companions = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         state.companion_pages()
     };
     for companion in companions {
@@ -806,7 +880,7 @@ pub(crate) fn apply_layout_mode(controller: &ViewerController, mode: LayoutMode)
             request_companion_render(controller, path.clone(), companion, scale, rotation);
         }
     }
-    controller.area.queue_draw();
+    controller.widgets.area.queue_draw();
     return_focus_to_canvas(controller);
 }
 
@@ -819,20 +893,23 @@ pub(crate) fn drain_events(controller: &ViewerController) {
     // morte acorda todos os donos; aqui detecta, avisa, reinicia e
     // pede a página atual de novo. Reinícios têm trava de 10 s para
     // uma página que mata o serviço não virar laço.
-    if !controller.poppler.worker_alive() && controller.state.borrow().path.is_some() {
+    if !controller.services.poppler.worker_alive()
+        && controller.runtime.state.borrow().path.is_some()
+    {
         let recently_restarted = controller
+            .runtime
             .worker_restarted_at
             .borrow()
             .is_some_and(|at| at.elapsed() < Duration::from_secs(10));
         if !recently_restarted {
-            match controller.poppler.restart_worker() {
+            match controller.services.poppler.restart_worker() {
                 Ok(()) => {
-                    *controller.worker_restarted_at.borrow_mut() = Some(Instant::now());
+                    *controller.runtime.worker_restarted_at.borrow_mut() = Some(Instant::now());
                     controller.show_toast(
                         "O serviço de PDF foi interrompido e reiniciado. Carregando a página novamente…",
                     );
                     let (path, page_index, scale, rotation) = {
-                        let state = controller.state.borrow();
+                        let state = controller.runtime.state.borrow();
                         (
                             state.path.clone(),
                             state.page_index,
@@ -860,7 +937,7 @@ pub(crate) fn drain_events(controller: &ViewerController) {
     // pedidos. A caixa tem teto de bytes no serviço: render
     // obsoleto já foi descartado na entrega, não acumula aqui.
     let events: Vec<crate::poppler_service::ServiceEvent> = {
-        let borrowed = controller.event_receiver.borrow();
+        let borrowed = controller.runtime.event_receiver.borrow();
         match borrowed.as_ref() {
             Some(receiver) => receiver.drain_all(),
             None => Vec::new(),
@@ -880,8 +957,9 @@ pub(crate) fn drain_events(controller: &ViewerController) {
                 current_page,
                 total_pages,
             } => {
-                let current_generation = controller.search_generation.load(Ordering::Relaxed);
-                let current_path = controller.state.borrow().path.clone();
+                let current_generation =
+                    controller.runtime.search_generation.load(Ordering::Relaxed);
+                let current_path = controller.runtime.state.borrow().path.clone();
                 if generation == current_generation && current_path.as_ref() == Some(&path) {
                     controller.show_routine_status(&format!(
                         "Buscando página {current_page} de {total_pages}…"
@@ -895,12 +973,13 @@ pub(crate) fn drain_events(controller: &ViewerController) {
                 pivot_page,
                 result,
             } => {
-                if generation == controller.search_in_flight.get() {
-                    controller.search_in_flight.set(0);
+                if generation == controller.runtime.search_in_flight.get() {
+                    controller.runtime.search_in_flight.set(0);
                 }
-                let current_generation = controller.search_generation.load(Ordering::Relaxed);
-                let current_path = controller.state.borrow().path.clone();
-                let current_query = controller.state.borrow().search_query.clone();
+                let current_generation =
+                    controller.runtime.search_generation.load(Ordering::Relaxed);
+                let current_path = controller.runtime.state.borrow().path.clone();
+                let current_query = controller.runtime.state.borrow().search_query.clone();
                 if is_search_response_current(
                     current_generation,
                     generation,
@@ -925,7 +1004,7 @@ pub(crate) fn drain_events(controller: &ViewerController) {
         }
     }
     loop {
-        match controller.printer.try_recv(controller.id) {
+        match controller.services.printer.try_recv(controller.runtime.id) {
             // O tratamento (frente e verso manual, sobrescrever,
             // cancelar na fila, erro persistente) mora no fluxo
             // guiado, que sabe qual trabalho originou o resultado.
@@ -939,6 +1018,7 @@ pub(crate) fn drain_events(controller: &ViewerController) {
     }
     // B24: flush da vista pendente vencida (o timer único também faz).
     let flush_view = controller
+        .runtime
         .pending_view
         .borrow()
         .as_ref()
@@ -952,11 +1032,11 @@ pub(crate) fn drain_events(controller: &ViewerController) {
 /// fechado/trocado e contagem que não bate com o documento aberto.
 /// Quando bate, o contínuo relayouta com alturas por página (M1).
 fn handle_page_sizes(controller: &ViewerController, path: PathBuf, sizes: Vec<(f64, f64)>) {
-    if controller.page_sizes_in_flight.borrow().as_ref() == Some(&path) {
-        *controller.page_sizes_in_flight.borrow_mut() = None;
+    if controller.runtime.page_sizes_in_flight.borrow().as_ref() == Some(&path) {
+        *controller.runtime.page_sizes_in_flight.borrow_mut() = None;
     }
     let (current_path, page_count) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (state.path.clone(), state.page_count)
     };
     if current_path.as_ref() != Some(&path) {
@@ -966,15 +1046,15 @@ fn handle_page_sizes(controller: &ViewerController, path: PathBuf, sizes: Vec<(f
         return;
     }
     {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         state.page_sizes = sizes;
         state.page_sizes_generation += 1;
     }
     update_canvas_size(controller);
-    controller.area.queue_draw();
-    if controller.state.borrow().layout_mode == LayoutMode::Continuous {
-        let adjustment = controller.scrolled.vadjustment();
-        let scale = controller.state.borrow().scale;
+    controller.widgets.area.queue_draw();
+    if controller.runtime.state.borrow().layout_mode == LayoutMode::Continuous {
+        let adjustment = controller.widgets.scrolled.vadjustment();
+        let scale = controller.runtime.state.borrow().scale;
         let target = controller
             .continuous_geometry(scale)
             .page_at_offset(adjustment.value(), adjustment.page_size());
@@ -983,28 +1063,41 @@ fn handle_page_sizes(controller: &ViewerController, path: PathBuf, sizes: Vec<(f
 }
 
 pub(crate) fn search_current_page(controller: &ViewerController) {
-    let generation = controller.search_generation.fetch_add(1, Ordering::Relaxed) + 1;
-    let state = controller.state.borrow();
+    let generation = controller
+        .runtime
+        .search_generation
+        .fetch_add(1, Ordering::Relaxed)
+        + 1;
+    let state = controller.runtime.state.borrow();
     let Some(path) = state.path.clone() else {
         controller.show_toast("Abra um PDF antes de iniciar a busca.");
         return;
     };
-    let query = controller.search_entry.text().trim().to_string();
+    let query = controller.widgets.search_entry.text().trim().to_string();
     if query.is_empty() {
         drop(state);
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         state.search_query.clear();
         state.search_results.clear();
         state.search_global_index = 0;
         state.search_highlights.clear();
         state.pending_search_rect = None;
         drop(state);
-        controller.search_generation.fetch_add(1, Ordering::Relaxed);
-        controller.search_in_flight.set(0);
-        controller.poppler.cancel_search(controller.id);
-        controller.search_previous_button.set_sensitive(false);
-        controller.search_next_button.set_sensitive(false);
-        controller.area.queue_draw();
+        controller
+            .runtime
+            .search_generation
+            .fetch_add(1, Ordering::Relaxed);
+        controller.runtime.search_in_flight.set(0);
+        controller
+            .services
+            .poppler
+            .cancel_search(controller.runtime.id);
+        controller
+            .widgets
+            .search_previous_button
+            .set_sensitive(false);
+        controller.widgets.search_next_button.set_sensitive(false);
+        controller.widgets.area.queue_draw();
         controller.set_search_count_label("");
         controller.show_status("Digite uma palavra ou frase para buscar no PDF.");
         controller.notify_state_changed();
@@ -1013,35 +1106,43 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
     let page_index = state.page_index;
     drop(state);
     let mut options = poppler::FindFlags::empty();
-    if controller.search_case_sensitive.is_active() {
+    if controller.widgets.search_case_sensitive.is_active() {
         options |= poppler::FindFlags::CASE_SENSITIVE;
     }
-    if controller.search_whole_words.is_active() {
+    if controller.widgets.search_whole_words.is_active() {
         options |= poppler::FindFlags::WHOLE_WORDS_ONLY;
     }
 
     {
-        let mut state = controller.state.borrow_mut();
+        let mut state = controller.runtime.state.borrow_mut();
         state.search_query = query.clone();
-        state.search_highlight_all = controller.search_highlight_all.is_active();
+        state.search_highlight_all = controller.widgets.search_highlight_all.is_active();
         state.search_results.clear();
         state.search_global_index = 0;
         state.search_highlights.clear();
         state.search_index = 0;
         state.pending_search_rect = None;
     }
-    controller.search_previous_button.set_sensitive(false);
-    controller.search_next_button.set_sensitive(false);
+    controller
+        .widgets
+        .search_previous_button
+        .set_sensitive(false);
+    controller.widgets.search_next_button.set_sensitive(false);
     controller.set_search_count_label("buscando…");
     controller.show_routine_status("Buscando no documento…");
-    controller.area.queue_draw();
+    controller.widgets.area.queue_draw();
 
     // Busca fatiada no serviço Poppler, atrás da página principal:
     // virar a página durante a busca não espera a busca terminar.
-    controller.search_in_flight.set(generation);
-    controller
-        .poppler
-        .search(controller.id, generation, path, query, options, page_index);
+    controller.runtime.search_in_flight.set(generation);
+    controller.services.poppler.search(
+        controller.runtime.id,
+        generation,
+        path,
+        query,
+        options,
+        page_index,
+    );
 }
 
 fn complete_document_search(controller: &ViewerController, response: crate::app::SearchResponse) {
@@ -1054,17 +1155,18 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             // Documento com cópia proibida não mescla OCR: o OCR
             // nem roda nele, e resultado antigo não vaza na busca.
             if let Some(path) = controller
+                .runtime
                 .state
                 .borrow()
                 .path
                 .clone()
-                .filter(|path| controller.daily.borrow().copy_denied(path) != Some(true))
+                .filter(|path| controller.runtime.daily.borrow().copy_denied(path) != Some(true))
             {
-                let case_sensitive = controller.search_case_sensitive.is_active();
-                let whole_words = controller.search_whole_words.is_active();
-                let page_sizes = controller.state.borrow().page_sizes.clone();
-                let fallback_height = controller.state.borrow().page_height_points;
-                let daily = controller.daily.borrow();
+                let case_sensitive = controller.widgets.search_case_sensitive.is_active();
+                let whole_words = controller.widgets.search_whole_words.is_active();
+                let page_sizes = controller.runtime.state.borrow().page_sizes.clone();
+                let fallback_height = controller.runtime.state.borrow().page_height_points;
+                let daily = controller.runtime.daily.borrow();
                 let mut ocr_matches: Vec<crate::engine::DocumentTextMatch> = Vec::new();
                 for ((ocr_path, page_index), ocr_page) in daily.ocr.iter() {
                     if *ocr_path != path {
@@ -1096,7 +1198,7 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
                 ordered_matches.rotate_left(pivot);
             }
             {
-                let mut state = controller.state.borrow_mut();
+                let mut state = controller.runtime.state.borrow_mut();
                 state.search_query = response.query.clone();
                 state.search_results = ordered_matches
                     .into_iter()
@@ -1110,22 +1212,29 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
                 state.search_index = 0;
                 state.pending_search_rect = None;
             }
-            let total = controller.state.borrow().search_results.len();
-            controller.search_previous_button.set_sensitive(total > 0);
-            controller.search_next_button.set_sensitive(total > 0);
+            let total = controller.runtime.state.borrow().search_results.len();
+            controller
+                .widgets
+                .search_previous_button
+                .set_sensitive(total > 0);
+            controller
+                .widgets
+                .search_next_button
+                .set_sensitive(total > 0);
             if total == 0 {
                 controller.set_search_count_label("0 de 0");
                 controller.show_status(&format!(
                     "Nenhuma ocorrência encontrada para \"{}\" neste documento.",
                     response.query,
                 ));
-                controller.area.queue_draw();
+                controller.widgets.area.queue_draw();
                 controller.notify_state_changed();
                 return;
             }
             controller.focus_global_search_result(0);
             if was_truncated {
                 let page = controller
+                    .runtime
                     .state
                     .borrow()
                     .search_results
@@ -1138,15 +1247,18 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             }
         }
         Err(error) => {
-            let mut state = controller.state.borrow_mut();
+            let mut state = controller.runtime.state.borrow_mut();
             state.search_results.clear();
             state.search_highlights.clear();
             state.search_query.clear();
             state.pending_search_rect = None;
             drop(state);
-            controller.search_previous_button.set_sensitive(false);
-            controller.search_next_button.set_sensitive(false);
-            controller.area.queue_draw();
+            controller
+                .widgets
+                .search_previous_button
+                .set_sensitive(false);
+            controller.widgets.search_next_button.set_sensitive(false);
+            controller.widgets.area.queue_draw();
             controller.set_search_count_label("");
             controller.show_status(&format!("A busca falhou: {error}"));
             controller.show_toast(&format!("A busca falhou: {error}"));

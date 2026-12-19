@@ -55,7 +55,7 @@ pub struct PageTextInfo {
 /// do PDF): copiar, OCR, extrair páginas e salvar imagem bloqueiam
 /// com este aviso, sem contornar.
 pub const COPY_DENIED_MESSAGE: &str = "Este documento foi protegido pelo autor contra cópia. \
-     Por isso o gpdfview não copia o texto, não reconhece com OCR, não extrai páginas \
+     Por isso o BigPdfView não copia o texto, não reconhece com OCR, não extrai páginas \
      nem salva a página como imagem. Você continua podendo ler e imprimir o documento \
      normalmente.";
 

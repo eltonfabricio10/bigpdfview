@@ -14,7 +14,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 fn current_document(controller: &ViewerController) -> Option<(PathBuf, i32, i32)> {
-    let state = controller.state.borrow();
+    let state = controller.runtime.state.borrow();
     state
         .path
         .clone()
@@ -23,7 +23,7 @@ fn current_document(controller: &ViewerController) -> Option<(PathBuf, i32, i32)
 
 fn dialog_window(controller: &ViewerController, title: &str) -> (gtk::Window, gtk::Box) {
     let dialog = gtk::Window::new();
-    dialog.set_transient_for(Some(&controller.window));
+    dialog.set_transient_for(Some(&controller.chrome.window));
     dialog.set_modal(true);
     dialog.set_title(Some(title));
     dialog.set_default_size(360, -1);
@@ -225,7 +225,7 @@ fn choose_extract_destination(
     }
     let weak = Rc::downgrade(controller);
     dialog.save(
-        Some(&controller.window),
+        Some(&controller.chrome.window),
         None::<&gtk::gio::Cancellable>,
         move |result| {
             let Some(controller) = weak.upgrade() else {
@@ -459,7 +459,7 @@ fn choose_image_destination(
     }
     let weak = Rc::downgrade(controller);
     dialog.save(
-        Some(&controller.window),
+        Some(&controller.chrome.window),
         None::<&gtk::gio::Cancellable>,
         move |result| {
             let Some(controller) = weak.upgrade() else {
@@ -522,7 +522,7 @@ fn run_page_image(
         );
         return;
     }
-    let rotation = controller.state.borrow().rotation;
+    let rotation = controller.runtime.state.borrow().rotation;
     controller.show_status("Gerando a imagem da página…");
     let receiver_slot: crate::ui_dispatch::ReplyReceiver<crate::engine::ThumbnailImage> =
         Rc::new(RefCell::new(None));
@@ -575,8 +575,8 @@ fn run_page_image(
             _ => true,
         }
     }));
-    let rx = controller.poppler.page_image(
-        controller.id,
+    let rx = controller.services.poppler.page_image(
+        controller.runtime.id,
         source,
         page_index,
         dpi / 72.0,
@@ -617,7 +617,7 @@ fn confirm_overwrite(
             }
         }
     });
-    dialog.present(Some(&controller.window));
+    dialog.present(Some(&controller.chrome.window));
 }
 
 /// Escrita atômica: temporário privado no mesmo diretório (nome

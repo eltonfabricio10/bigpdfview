@@ -47,7 +47,7 @@ fn highlights(
     dest: (f64, f64, f64, f64),
 ) {
     let rects = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         if state.search_highlights.is_empty() {
             return;
         }
@@ -65,7 +65,7 @@ fn highlights(
     let Some(page_size) = unrotated_page_size(controller, page_index) else {
         return;
     };
-    let rotation = controller.state.borrow().rotation;
+    let rotation = controller.runtime.state.borrow().rotation;
     let (rotated_width, _) = rotated_size(page_size.0, page_size.1, rotation);
     let scale = dest.2 / rotated_width.max(1.0);
     let color = gdk::RGBA::new(1.0, 0.9, 0.1, 0.45);
@@ -92,7 +92,7 @@ fn page_image(
         rotation,
         device_scale,
     );
-    let cache = controller.cache.borrow();
+    let cache = controller.runtime.cache.borrow();
     if let Some(image) = cache.peek(&key) {
         return Some(image.clone());
     }
@@ -112,7 +112,7 @@ fn draw_page(
     shadow: bool,
 ) -> bool {
     let display_scale = controller.display_scale();
-    let rotation = controller.state.borrow().rotation;
+    let rotation = controller.runtime.state.borrow().rotation;
     let (x, y, width, height) = dest;
     if shadow {
         fill(
@@ -148,7 +148,7 @@ pub(crate) fn unrotated_page_size(
     controller: &ViewerController,
     page_index: i32,
 ) -> Option<(f64, f64)> {
-    let state = controller.state.borrow();
+    let state = controller.runtime.state.borrow();
     if let Some((width, height)) = state.page_sizes.get(page_index.max(0) as usize) {
         return Some((*width, *height));
     }
@@ -174,7 +174,7 @@ fn selection_and_link(
     let Some((page_width, page_height)) = unrotated_page_size(controller, page_index) else {
         return;
     };
-    let rotation = controller.state.borrow().rotation;
+    let rotation = controller.runtime.state.borrow().rotation;
     let (rotated_width, _) = crate::layout::rotated_size(page_width, page_height, rotation);
     let scale = dest.2 / rotated_width.max(1.0);
     let paint_rect = |rect: crate::page_ops::PageRect, color: gdk::RGBA| {
@@ -189,7 +189,7 @@ fn selection_and_link(
             displayed.3 * scale,
         );
     };
-    let daily = controller.daily.borrow();
+    let daily = controller.runtime.daily.borrow();
     if daily.selection_path.as_deref() == Some(path) {
         if let Some(selection) = &daily.selection {
             let color = gdk::RGBA::new(0.20, 0.45, 0.95, 0.35);
@@ -216,10 +216,10 @@ pub(crate) fn page_dest_rect(
     canvas_height: i32,
 ) -> Option<(f64, f64, f64, f64)> {
     let display_scale = controller.display_scale();
-    let layout_mode = controller.state.borrow().layout_mode;
+    let layout_mode = controller.runtime.state.borrow().layout_mode;
     match layout_mode {
         LayoutMode::Continuous => {
-            let page_count = controller.state.borrow().page_count;
+            let page_count = controller.runtime.state.borrow().page_count;
             if page_index < 0 || page_index >= page_count {
                 return None;
             }
@@ -231,14 +231,14 @@ pub(crate) fn page_dest_rect(
         }
         _ => {
             let pages = {
-                let state = controller.state.borrow();
+                let state = controller.runtime.state.borrow();
                 match state.layout_mode {
                     LayoutMode::TwoPage => state.two_page_layout_pages(),
                     _ => vec![state.page_index],
                 }
             };
             let position = pages.iter().position(|page| *page == page_index)?;
-            let rotation = controller.state.borrow().rotation;
+            let rotation = controller.runtime.state.borrow().rotation;
             let sizes: Vec<(f64, f64)> = pages
                 .iter()
                 .map(|page| logical_size(controller, *page, display_scale, rotation))
@@ -285,7 +285,7 @@ fn logical_size(
     display_scale: f64,
     rotation: i32,
 ) -> (f64, f64) {
-    let state = controller.state.borrow();
+    let state = controller.runtime.state.borrow();
     if let Some((width, height)) = state.page_sizes.get(page_index.max(0) as usize) {
         let (width, height) = rotated_size(*width, *height, rotation);
         return (
@@ -300,7 +300,7 @@ fn logical_size(
         );
     }
     drop(state);
-    match controller.page_image.borrow().as_ref() {
+    match controller.runtime.page_image.borrow().as_ref() {
         Some(image) => {
             let ratio = display_scale / image.zoom().max(0.1);
             (
@@ -320,14 +320,14 @@ fn paint_continuous(
     path: &Path,
     display_scale: f64,
 ) {
-    let page_count = controller.state.borrow().page_count.max(0);
+    let page_count = controller.runtime.state.borrow().page_count.max(0);
     if page_count <= 0 {
         placeholder_text(snapshot, width, height, "Carregando documento…");
         return;
     }
     // Geometria em cache: nenhum recálculo por quadro.
     let geometry = controller.continuous_geometry(display_scale);
-    let adjustment = controller.scrolled.vadjustment();
+    let adjustment = controller.widgets.scrolled.vadjustment();
     let Some((first, last)) = geometry.visible_range(adjustment.value(), adjustment.page_size())
     else {
         return;
@@ -349,7 +349,7 @@ fn paint_single_or_two(
     display_scale: f64,
 ) {
     let (layout_mode, pages) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         let pages = match state.layout_mode {
             LayoutMode::TwoPage => state.two_page_layout_pages(),
             _ => vec![state.page_index],
@@ -360,7 +360,7 @@ fn paint_single_or_two(
         placeholder_text(snapshot, width, height, "Carregando documento…");
         return;
     }
-    let rotation = controller.state.borrow().rotation;
+    let rotation = controller.runtime.state.borrow().rotation;
     let sizes: Vec<(f64, f64)> = pages
         .iter()
         .map(|page| logical_size(controller, *page, display_scale, rotation))
@@ -394,7 +394,7 @@ fn paint_single_or_two(
 /// Pintura completa do widget da página.
 pub(crate) fn paint(controller: &ViewerController, snapshot: &Snapshot, width: i32, height: i32) {
     let (path, layout_mode) = {
-        let state = controller.state.borrow();
+        let state = controller.runtime.state.borrow();
         (state.path.clone(), state.layout_mode)
     };
     let background = if path.is_some() {

@@ -541,7 +541,11 @@ pub(crate) fn normalize_rotation(rotation: i32) -> i32 {
     rotation.rem_euclid(360)
 }
 
-fn rotated_page_dimensions(width_points: f64, height_points: f64, rotation: i32) -> (f64, f64) {
+pub(crate) fn rotated_page_dimensions(
+    width_points: f64,
+    height_points: f64,
+    rotation: i32,
+) -> (f64, f64) {
     match normalize_rotation(rotation) {
         90 | 270 => (height_points, width_points),
         _ => (width_points, height_points),

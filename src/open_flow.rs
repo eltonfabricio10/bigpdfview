@@ -49,25 +49,28 @@ fn filename_of(path: &std::path::Path) -> String {
 pub(crate) fn begin_open(controller: &Rc<ViewerController>, path: PathBuf, close_tab: bool) {
     let generation = NEXT_OPENING_GENERATION.fetch_add(1, Ordering::Relaxed);
     // Abertura anterior desta aba ainda esperando: cancela na fila.
-    controller.poppler.cancel_open(controller.id);
-    *controller.opening.borrow_mut() = Some(Opening {
+    controller
+        .services
+        .poppler
+        .cancel_open(controller.runtime.id);
+    *controller.runtime.opening.borrow_mut() = Some(Opening {
         path: path.clone(),
         generation,
         close_tab,
     });
     // Estado visível "abrindo…": título com o nome, spinner, status
     // nomeando o arquivo e botão de cancelar ao lado.
-    controller.title.set_text(&filename_of(&path));
-    controller.toolbar_host.set_sensitive(true);
-    controller.print_button.set_sensitive(false);
-    controller.page_spin.set_sensitive(false);
-    controller.previous_button.set_sensitive(false);
-    controller.next_button.set_sensitive(false);
-    controller.zoom_button.set_sensitive(false);
-    controller.page_total.set_text("/ …");
-    controller.first_page_pending.set(true);
+    controller.chrome.title.set_text(&filename_of(&path));
+    controller.chrome.toolbar_host.set_sensitive(true);
+    controller.chrome.print_button.set_sensitive(false);
+    controller.widgets.page_spin.set_sensitive(false);
+    controller.widgets.previous_button.set_sensitive(false);
+    controller.widgets.next_button.set_sensitive(false);
+    controller.widgets.zoom_button.set_sensitive(false);
+    controller.widgets.page_total.set_text("/ …");
+    controller.runtime.first_page_pending.set(true);
     controller.set_render_spinner(true);
-    controller.opening_cancel_button.set_visible(true);
+    controller.widgets.opening_cancel_button.set_visible(true);
     controller.show_status(&format!("Abrindo {}…", filename_of(&path)));
     controller.register_as_owner();
     controller.notify_state_changed();
@@ -102,8 +105,8 @@ pub(crate) fn begin_open(controller: &Rc<ViewerController>, path: PathBuf, close
             _ => true,
         }
     }));
-    let rx = controller.poppler.open_async(
-        controller.id,
+    let rx = controller.services.poppler.open_async(
+        controller.runtime.id,
         generation,
         path,
         None,
@@ -115,7 +118,7 @@ pub(crate) fn begin_open(controller: &Rc<ViewerController>, path: PathBuf, close
 /// O resultado da validação chegou (ou o canal caiu).
 fn finish_open(controller: &Rc<ViewerController>, generation: u64, result: Result<i32, OpenError>) {
     let opening = {
-        let mut slot = controller.opening.borrow_mut();
+        let mut slot = controller.runtime.opening.borrow_mut();
         match slot.as_ref() {
             Some(opening) if opening.generation == generation => slot.take(),
             // Cancelada ou substituída enquanto esperava: a
@@ -124,7 +127,7 @@ fn finish_open(controller: &Rc<ViewerController>, generation: u64, result: Resul
         }
     };
     let Some(opening) = opening else { return };
-    controller.opening_cancel_button.set_visible(false);
+    controller.widgets.opening_cancel_button.set_visible(false);
     match result {
         Ok(_) => {
             controller.set_render_spinner(false);
@@ -132,7 +135,7 @@ fn finish_open(controller: &Rc<ViewerController>, generation: u64, result: Resul
         }
         Err(OpenError::NeedsPassword) => {
             controller.set_render_spinner(false);
-            controller.first_page_pending.set(false);
+            controller.runtime.first_page_pending.set(false);
             let cancel_controller = controller.clone();
             let close_tab = opening.close_tab;
             crate::password_dialog::show_password_dialog(controller, opening.path, move || {
@@ -141,7 +144,7 @@ fn finish_open(controller: &Rc<ViewerController>, generation: u64, result: Resul
         }
         Err(error) => {
             controller.set_render_spinner(false);
-            controller.first_page_pending.set(false);
+            controller.runtime.first_page_pending.set(false);
             controller.show_error_dialog("Não foi possível abrir o PDF", &error.to_string());
             abandon_open(controller, opening.close_tab);
         }
@@ -150,12 +153,15 @@ fn finish_open(controller: &Rc<ViewerController>, generation: u64, result: Resul
 
 /// Botão Cancelar do estado "abrindo…".
 pub(crate) fn cancel_opening(controller: &Rc<ViewerController>) {
-    let opening = controller.opening.borrow_mut().take();
+    let opening = controller.runtime.opening.borrow_mut().take();
     let Some(opening) = opening else { return };
-    controller.poppler.cancel_open(controller.id);
-    controller.opening_cancel_button.set_visible(false);
+    controller
+        .services
+        .poppler
+        .cancel_open(controller.runtime.id);
+    controller.widgets.opening_cancel_button.set_visible(false);
     controller.set_render_spinner(false);
-    controller.first_page_pending.set(false);
+    controller.runtime.first_page_pending.set(false);
     controller.show_status(&format!(
         "Abertura de {} cancelada.",
         filename_of(&opening.path)
