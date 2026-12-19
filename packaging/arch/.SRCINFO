@@ -16,6 +16,6 @@ pkgbase = bigpdfview
 	optdepends = tesseract: OCR de documentos escaneados (só-imagem)
 	optdepends = tesseract-data-por: OCR em português
 	source = bigpdfview-1.0.1.tar.gz::https://github.com/eltonfabricio10/bigpdfview/archive/refs/tags/v1.0.1.tar.gz
-	sha256sums = SKIP
+	sha256sums = 9939b9f15cef535683a7d53e6b585fffc1b210196a0f7ed59a6afe0d115cfbcc
 
 pkgname = bigpdfview
