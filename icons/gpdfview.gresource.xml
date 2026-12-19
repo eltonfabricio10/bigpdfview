@@ -30,5 +30,10 @@
     <file>scalable/actions/gpdfview-x-symbolic.svg</file>
     <file>scalable/actions/gpdfview-zoom-in-symbolic.svg</file>
     <file>scalable/actions/gpdfview-zoom-out-symbolic.svg</file>
+    <file>scalable/actions/gpdfview-copy-symbolic.svg</file>
+    <file>scalable/actions/gpdfview-file-export-symbolic.svg</file>
+    <file>scalable/actions/gpdfview-photo-symbolic.svg</file>
+    <file>scalable/actions/gpdfview-scan-text-symbolic.svg</file>
+    <file>scalable/actions/gpdfview-text-select-symbolic.svg</file>
   </gresource>
 </gresources>

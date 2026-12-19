@@ -356,6 +356,9 @@ pub(crate) fn request_render(
         controller.schedule_prefetch(path, page_index, page_count, scale, generation, rotation);
         request_visible_continuous_pages(controller);
         controller.release_first_page();
+        if let Some(controller) = controller.weak_self.borrow().upgrade() {
+            crate::page_interaction::on_page_presented(&controller);
+        }
         return;
     }
 
@@ -623,6 +626,9 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
         controller.scroll_to_search_match(pending_page, rect, page_height_points, scale);
     }
     controller.release_first_page();
+    if let Some(controller) = controller.weak_self.borrow().upgrade() {
+        crate::page_interaction::on_page_presented(&controller);
+    }
 }
 
 /// Prefetch pages still missing from the cache, in neighbour order.
@@ -1031,6 +1037,38 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
         Ok(search_result) => {
             let was_truncated = search_result.truncated;
             let mut ordered_matches = search_result.matches;
+            // Texto reconhecido por OCR também é encontrado pela
+            // busca (páginas escaneadas não têm texto do Poppler).
+            if let Some(path) = controller.state.borrow().path.clone() {
+                let case_sensitive = controller.search_case_sensitive.is_active();
+                let whole_words = controller.search_whole_words.is_active();
+                let page_sizes = controller.state.borrow().page_sizes.clone();
+                let fallback_height = controller.state.borrow().page_height_points;
+                let daily = controller.daily.borrow();
+                let mut ocr_matches: Vec<crate::engine::DocumentTextMatch> = Vec::new();
+                for ((ocr_path, page_index), ocr_page) in daily.ocr.iter() {
+                    if *ocr_path != path {
+                        continue;
+                    }
+                    let page_height = page_sizes
+                        .get((*page_index).max(0) as usize)
+                        .map(|(_, height)| *height)
+                        .unwrap_or(fallback_height);
+                    for rect in
+                        ocr_page.search(&response.query, case_sensitive, whole_words, page_height)
+                    {
+                        ocr_matches.push(crate::engine::DocumentTextMatch {
+                            page_index: *page_index,
+                            rect,
+                        });
+                    }
+                }
+                drop(daily);
+                if !ocr_matches.is_empty() {
+                    ordered_matches.extend(ocr_matches);
+                    ordered_matches.sort_by_key(|entry| entry.page_index);
+                }
+            }
             if let Some(pivot) = ordered_matches
                 .iter()
                 .position(|entry| entry.page_index >= response.pivot_page)

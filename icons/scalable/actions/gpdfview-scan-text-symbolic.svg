@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Icon drawn for gpdfview in the Tabler outline style (MIT-style
+     geometry), strokes flattened to fills for GTK symbolic
+     recoloring. No official Tabler SVG was available offline. -->
+<svg height="16px" width="16px" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <g fill="#2e3436">
+        <path fill-rule="evenodd" d="M3,3 h6 v2 h-6 Z"/>
+        <path fill-rule="evenodd" d="M3,3 h2 v6 h-2 Z"/>
+        <path fill-rule="evenodd" d="M15,3 h6 v2 h-6 Z"/>
+        <path fill-rule="evenodd" d="M19,3 h2 v6 h-2 Z"/>
+        <path fill-rule="evenodd" d="M3,19 h6 v2 h-6 Z"/>
+        <path fill-rule="evenodd" d="M3,15 h2 v6 h-2 Z"/>
+        <path fill-rule="evenodd" d="M15,19 h6 v2 h-6 Z"/>
+        <path fill-rule="evenodd" d="M19,15 h2 v6 h-2 Z"/>
+        <path fill-rule="evenodd" d="M7,9 h10 v2 h-10 Z"/>
+        <path fill-rule="evenodd" d="M7,13 h7 v2 h-7 Z"/>
+    </g>
+</svg>

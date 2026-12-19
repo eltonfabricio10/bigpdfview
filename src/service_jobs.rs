@@ -3,6 +3,7 @@
 //! pedido que saiu da fila. A execução fica em `service_work`.
 
 use crate::engine::{DocumentTextMatch, OpenError, OutlineEntry, RenderRequest, ThumbnailImage};
+use crate::page_ops::{PageTextInfo, SelectedText};
 use crate::service_queue::Priority;
 use crate::ui_dispatch::WakeFn;
 use std::path::{Path, PathBuf};
@@ -170,6 +171,9 @@ impl Job {
             JobKind::Inspect { path, .. } => Some(path),
             JobKind::PrintSheets(job) => Some(&job.source),
             JobKind::PrintPreview { path, .. } => Some(path),
+            JobKind::PageInfo(job) => Some(&job.path),
+            JobKind::SelectedText(job) => Some(&job.path),
+            JobKind::PageImage(job) => Some(&job.path),
             #[cfg(test)]
             JobKind::PanicForTest(_) => None,
         }
@@ -200,6 +204,12 @@ pub(crate) enum JobKind {
         max_dimension_px: u32,
         reply: mpsc::Sender<Result<crate::printing::PreviewImage, String>>,
     },
+    /// Texto/perm/links da página visível (uso diário).
+    PageInfo(PageInfoJob),
+    /// Texto de uma seleção (copiar), com permissão conferida.
+    SelectedText(SelectedTextJob),
+    /// Página em pixels numa escala exata (PNG/OCR).
+    PageImage(PageImageJob),
     #[cfg(test)]
     PanicForTest(mpsc::Sender<Result<(), String>>),
 }
@@ -276,6 +286,31 @@ pub(crate) struct PrintSheetsJob {
 // recebe o resultado final pelo canal.
 unsafe impl Send for PrintSheetsJob {}
 
+pub(crate) struct PageInfoJob {
+    pub(crate) path: PathBuf,
+    pub(crate) page_index: i32,
+    pub(crate) reply: mpsc::Sender<Result<PageTextInfo, String>>,
+    pub(crate) wake: WakeFn,
+}
+
+pub(crate) struct SelectedTextJob {
+    pub(crate) path: PathBuf,
+    pub(crate) page_index: i32,
+    pub(crate) start: (f64, f64),
+    pub(crate) end: (f64, f64),
+    pub(crate) reply: mpsc::Sender<Result<SelectedText, String>>,
+    pub(crate) wake: WakeFn,
+}
+
+pub(crate) struct PageImageJob {
+    pub(crate) path: PathBuf,
+    pub(crate) page_index: i32,
+    pub(crate) scale: f64,
+    pub(crate) rotation: i32,
+    pub(crate) reply: mpsc::Sender<Result<ThumbnailImage, String>>,
+    pub(crate) wake: WakeFn,
+}
+
 /// Responde "cancelado" a quem esperava um pedido que saiu da fila sem
 /// executar, para nenhum tratador da interface ficar pendurado.
 pub(crate) fn cancel_job(job: Job) {
@@ -314,6 +349,22 @@ pub(crate) fn cancel_job(job: Job) {
         }
         JobKind::PrintPreview { reply, .. } => {
             let _ = reply.send(Err("Prévia cancelada.".to_string()));
+        }
+        JobKind::PageInfo(job) => {
+            let _ = job
+                .reply
+                .send(Err("Leitura da página cancelada.".to_string()));
+            (job.wake)();
+        }
+        JobKind::SelectedText(job) => {
+            let _ = job.reply.send(Err("Cópia cancelada.".to_string()));
+            (job.wake)();
+        }
+        JobKind::PageImage(job) => {
+            let _ = job
+                .reply
+                .send(Err("Geração da imagem cancelada.".to_string()));
+            (job.wake)();
         }
         JobKind::Render(_) | JobKind::Search(_) => {}
         #[cfg(test)]

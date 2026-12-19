@@ -773,3 +773,385 @@ fn rejects_empty_missing_and_non_pdf_paths_before_poppler() {
     fs::write(&empty.0, b"").expect("empty fixture");
     assert!(service.open_and_validate(&empty.0, None).is_err());
 }
+
+// ---- Frente do uso diário: seleção/cópia, permissão, links,
+// ---- página só-imagem, extrair, imagem e OCR com dublê.
+
+fn raw_pdf(objects: &[Vec<u8>]) -> Vec<u8> {
+    let mut out = b"%PDF-1.4\n".to_vec();
+    let mut offsets = Vec::new();
+    for (index, body) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n", index + 1).as_bytes());
+        out.extend_from_slice(body);
+        out.extend_from_slice(b"\nendobj\n");
+    }
+    let xref = out.len();
+    out.extend_from_slice(
+        format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes(),
+    );
+    for offset in offsets {
+        out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .as_bytes(),
+    );
+    out
+}
+
+fn stream_object(data: &[u8], extra: &str) -> Vec<u8> {
+    let mut object = format!("<< /Length {} {extra} >>\nstream\n", data.len()).into_bytes();
+    object.extend_from_slice(data);
+    object.extend_from_slice(b"\nendstream");
+    object
+}
+
+/// PDF de 3 páginas com texto conhecido e links de todos os
+/// tipos: externo permitido, interno, Launch, JavaScript e
+/// file: (os três últimos nunca podem virar link clicável).
+fn text_and_links_fixture() -> PdfFixture {
+    let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "gpdfview-daily-links-{}-{id}.pdf",
+        std::process::id()
+    ));
+    let annots = "/Annots [\
+        << /Type /Annot /Subtype /Link /Rect [72 560 320 590] /Border [0 0 1] \
+           /A << /S /URI /URI (https://example.org/gpdfview-teste) >> >> \
+        << /Type /Annot /Subtype /Link /Rect [72 520 320 550] /Border [0 0 1] \
+           /Dest [5 0 R /XYZ 0 792 null] >> \
+        << /Type /Annot /Subtype /Link /Rect [72 480 320 510] /Border [0 0 1] \
+           /A << /S /Launch /F (programa-malicioso) >> >> \
+        << /Type /Annot /Subtype /Link /Rect [72 440 320 470] /Border [0 0 1] \
+           /A << /S /JavaScript /JS (app.alert\\('oi'\\)) >> >> \
+        << /Type /Annot /Subtype /Link /Rect [72 400 320 430] /Border [0 0 1] \
+           /A << /S /URI /URI (file:///etc/passwd) >> >> ]";
+    let mut objects: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>".to_vec(),
+    ];
+    for index in 0..3 {
+        let extra = if index == 0 { annots } else { "" };
+        objects.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] \
+                 /Resources << /Font << /F1 6 0 R >> >> /Contents {} 0 R {extra} >>",
+                7 + index
+            )
+            .into_bytes(),
+        );
+    }
+    objects.push(
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+            .to_vec(),
+    );
+    for lines in [
+        "Documento de teste do gpdfview",
+        "Pagina dois do documento",
+        "Pagina tres destino do link",
+    ] {
+        let content = format!(
+            "BT /F1 20 Tf 72 720 Td ({lines}) Tj 0 -32 Td (Segunda linha conhecida aqui) Tj ET"
+        );
+        objects.push(stream_object(content.as_bytes(), ""));
+    }
+    fs::write(&path, raw_pdf(&objects)).expect("write links fixture");
+    PdfFixture(path)
+}
+
+/// Página só-imagem (escaneada): imagem sem camada de texto.
+fn scanned_fixture() -> PdfFixture {
+    let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "gpdfview-daily-scanned-{}-{id}.pdf",
+        std::process::id()
+    ));
+    // Imagem cinza 8x8 sem compressão (DeviceGray).
+    let pixels = vec![200u8; 64];
+    let objects: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] \
+          /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>"
+            .to_vec(),
+        stream_object(
+            &pixels,
+            "/Type /XObject /Subtype /Image /Width 8 /Height 8 \
+             /ColorSpace /DeviceGray /BitsPerComponent 8",
+        ),
+        stream_object(b"q 595 0 0 842 0 0 cm /Im1 Do Q", ""),
+    ];
+    fs::write(&path, raw_pdf(&objects)).expect("write scanned fixture");
+    PdfFixture(path)
+}
+
+fn dummy_wake() -> crate::ui_dispatch::WakeFn {
+    std::sync::Arc::new(|| {})
+}
+
+#[test]
+fn daily_selection_copies_known_text_with_highlight_rects() {
+    let fixture = text_and_links_fixture();
+    let service = PopplerService::new().expect("start service");
+    // Do início da primeira linha ao fim da segunda (pontos,
+    // origem em cima): texto conhecido da fixture.
+    let receiver = service.selected_text(
+        fixture.0.clone(),
+        0,
+        (72.0, 72.0),
+        (612.0, 104.0),
+        dummy_wake(),
+    );
+    let result = receiver
+        .recv_timeout(Duration::from_secs(15))
+        .expect("selected text reply")
+        .expect("selected text");
+    match result {
+        crate::page_ops::SelectedText::Text { text, rects } => {
+            assert!(text.contains("Documento de teste do gpdfview"), "{text}");
+            assert!(text.contains("Segunda linha conhecida aqui"), "{text}");
+            assert_eq!(rects.len(), 2, "um destaque por linha: {rects:?}");
+        }
+        other => panic!("expected text, got {other:?}"),
+    }
+    // Trecho sem texto é vazio claro, não erro.
+    let receiver = service.selected_text(
+        fixture.0.clone(),
+        0,
+        (72.0, 400.0),
+        (300.0, 420.0),
+        dummy_wake(),
+    );
+    let result = receiver
+        .recv_timeout(Duration::from_secs(15))
+        .expect("empty reply")
+        .expect("empty selection");
+    assert_eq!(result, crate::page_ops::SelectedText::Empty);
+    service.shutdown();
+}
+
+#[test]
+fn daily_copy_permission_denied_never_returns_text() {
+    // Fixture gerada com Ghostscript: abre sem senha, imprimir
+    // pode, copiar não (pdfinfo: copy:no).
+    let directory =
+        std::env::temp_dir().join(format!("gpdfview-daily-nocopy-{}", std::process::id()));
+    let _ = fs::create_dir_all(&directory);
+    let encoded =
+        fs::read_to_string("tests/fixtures/copia-proibida.pdf.b64").expect("read b64 fixture");
+    let path = directory.join("copia-proibida.pdf");
+    fs::write(&path, decode_base64(&encoded)).expect("write decoded fixture");
+
+    let service = PopplerService::new().expect("start service");
+    let info = service
+        .page_text_info(path.clone(), 0, dummy_wake())
+        .recv_timeout(Duration::from_secs(15))
+        .expect("info reply")
+        .expect("page info");
+    assert!(info.has_text);
+    assert!(!info.copy_allowed, "cópia deveria estar proibida");
+    let result = service
+        .selected_text(path.clone(), 0, (0.0, 0.0), (612.0, 792.0), dummy_wake())
+        .recv_timeout(Duration::from_secs(15))
+        .expect("selection reply")
+        .expect("selection result");
+    assert_eq!(result, crate::page_ops::SelectedText::CopyDenied);
+    service.shutdown();
+    let _ = fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn daily_links_only_internal_and_allowed_external() {
+    let fixture = text_and_links_fixture();
+    let service = PopplerService::new().expect("start service");
+    let info = service
+        .page_text_info(fixture.0.clone(), 0, dummy_wake())
+        .recv_timeout(Duration::from_secs(15))
+        .expect("info reply")
+        .expect("page info");
+    assert!(info.has_text);
+    assert!(info.copy_allowed);
+    // Launch, JavaScript e file: foram descartados na leitura.
+    assert_eq!(info.links.len(), 2, "links: {:?}", info.links);
+    assert!(info.links.iter().any(|link| matches!(
+        &link.target,
+        crate::page_ops::LinkTarget::External(uri) if uri == "https://example.org/gpdfview-teste"
+    )));
+    assert!(info
+        .links
+        .iter()
+        .any(|link| link.target == crate::page_ops::LinkTarget::Internal(2)));
+    service.shutdown();
+}
+
+#[test]
+fn daily_scanned_page_is_detected_as_image_only() {
+    let fixture = scanned_fixture();
+    let service = PopplerService::new().expect("start service");
+    let info = service
+        .page_text_info(fixture.0.clone(), 0, dummy_wake())
+        .recv_timeout(Duration::from_secs(15))
+        .expect("info reply")
+        .expect("page info");
+    assert!(!info.has_text, "página só-imagem não tem texto");
+    service.shutdown();
+}
+
+#[test]
+fn daily_page_image_has_exact_dimensions() {
+    let fixture = text_and_links_fixture();
+    let service = PopplerService::new().expect("start service");
+    // 612x792 pt a 150 dpi (escala 150/72): 1275x1650 px.
+    let image = service
+        .page_image(fixture.0.clone(), 0, 150.0 / 72.0, 0, dummy_wake())
+        .recv_timeout(Duration::from_secs(15))
+        .expect("image reply")
+        .expect("page image");
+    assert_eq!((image.width, image.height), (1275, 1650));
+    let png = crate::ocr::encode_png(&image).expect("encode png");
+    assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    service.shutdown();
+}
+
+#[test]
+fn daily_extract_pages_keeps_count_content_and_original() {
+    let fixture = text_and_links_fixture();
+    let original = fs::read(&fixture.0).expect("read original");
+    let directory =
+        std::env::temp_dir().join(format!("gpdfview-daily-extract-{}", std::process::id()));
+    let _ = fs::create_dir_all(&directory);
+    let destination = directory.join("extraidas.pdf");
+    let options = crate::printing::PrintOptions {
+        page_range: Some((2, 3)),
+        orientation: crate::printing::PrintOrientation::Auto,
+        scale: crate::printing::PrintScale::ActualSize,
+        paper: crate::printing::PaperSize {
+            name: "Página",
+            media: "Custom",
+            width_points: 612.0,
+            height_points: 792.0,
+        },
+        ..crate::printing::PrintOptions::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    // Sobrescrever sem confirmar é recusado (nada silencioso).
+    fs::write(&destination, b"ocupado").expect("occupy destination");
+    let failure = crate::print_file::print_to_file(
+        &fixture.0,
+        &destination,
+        &options,
+        &cancel,
+        Instant::now() + Duration::from_secs(60),
+    )
+    .expect_err("overwrite without confirmation");
+    assert_eq!(
+        failure.kind,
+        crate::printing::PrintErrorKind::DestinationExists
+    );
+    assert_eq!(fs::read(&destination).unwrap(), b"ocupado");
+
+    let mut confirmed = options.clone();
+    confirmed.overwrite_existing = true;
+    crate::print_file::print_to_file(
+        &fixture.0,
+        &destination,
+        &confirmed,
+        &cancel,
+        Instant::now() + Duration::from_secs(60),
+    )
+    .expect("extract pages");
+    // Original intacto, byte a byte.
+    assert_eq!(fs::read(&fixture.0).unwrap(), original);
+    // PDF novo: 2 páginas, conteúdo das páginas 2 e 3.
+    let service = PopplerService::new().expect("start service");
+    assert_eq!(
+        service
+            .open_and_validate(&destination, None)
+            .expect("open extracted"),
+        2
+    );
+    let result = service
+        .selected_text(
+            destination.clone(),
+            0,
+            (0.0, 0.0),
+            (612.0, 792.0),
+            dummy_wake(),
+        )
+        .recv_timeout(Duration::from_secs(15))
+        .expect("selection reply")
+        .expect("selection");
+    match result {
+        crate::page_ops::SelectedText::Text { text, .. } => {
+            assert!(text.contains("Pagina dois do documento"), "{text}");
+            assert!(!text.contains("Documento de teste"), "{text}");
+        }
+        other => panic!("expected text, got {other:?}"),
+    }
+    service.shutdown();
+    let _ = fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn daily_ocr_with_faithful_tesseract_double() {
+    // Dublê fiel: mesmo nome e interface de linha de comando que
+    // o código usa (--list-langs; imagem stdout -l por --psm 3
+    // tsv), saída TSV no formato real do Tesseract.
+    let directory = std::env::temp_dir().join(format!("gpdfview-daily-ocr-{}", std::process::id()));
+    let _ = fs::create_dir_all(&directory);
+    let double = directory.join("tesseract");
+    fs::write(
+        &double,
+        "#!/bin/sh\n\
+         if [ \"$1\" = \"--list-langs\" ]; then\n\
+         echo 'List of available languages (2):' >&2\n\
+         echo 'eng' >&2\n\
+         echo 'por' >&2\n\
+         exit 0\n\
+         fi\n\
+         printf 'level\\tpage_num\\tblock_num\\tpar_num\\tline_num\\tword_num\\tleft\\ttop\\twidth\\theight\\tconf\\ttext\\n'\n\
+         printf '5\\t1\\t1\\t1\\t1\\t1\\t500\\t800\\t900\\t120\\t96\\tDocumento\\n'\n\
+         printf '5\\t1\\t1\\t1\\t1\\t2\\t1500\\t800\\t900\\t120\\t95\\tescaneado\\n'\n\
+         printf '5\\t1\\t1\\t1\\t2\\t1\\t500\\t1100\\t700\\t120\\t94\\tNeftai\\n'\n",
+    )
+    .expect("write double");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&double, fs::Permissions::from_mode(0o755)).expect("chmod double");
+    }
+    let languages = crate::ocr::available_languages(&double);
+    assert_eq!(
+        crate::ocr::choose_language(&languages).as_deref(),
+        Some("por")
+    );
+
+    let png_path = directory.join("pagina.png");
+    fs::write(&png_path, b"png de mentira").expect("write png");
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let tsv = crate::ocr::run_tesseract(&double, &png_path, "por", &cancel).expect("run ocr");
+    let page = crate::ocr::parse_tsv(&tsv, crate::ocr::OCR_SCALE, (595.0, 842.0), 0);
+    assert_eq!(page.text, "Documento escaneado\nNeftai");
+    assert_eq!(page.search("neftai", false, false, 842.0).len(), 1);
+    assert!(page
+        .text_in_rect((0.0, 0.0, 595.0, 842.0))
+        .contains("escaneado"));
+
+    // Cancelamento mata o processo e avisa em português.
+    let slow = directory.join("tesseract-lento");
+    fs::write(&slow, "#!/bin/sh\nsleep 30\n").expect("write slow double");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&slow, fs::Permissions::from_mode(0o755)).expect("chmod slow");
+    }
+    let cancel = std::sync::atomic::AtomicBool::new(true);
+    let error =
+        crate::ocr::run_tesseract(&slow, &png_path, "por", &cancel).expect_err("cancelled ocr");
+    assert_eq!(error, "OCR cancelado.");
+    let _ = fs::remove_dir_all(&directory);
+}

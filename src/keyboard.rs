@@ -17,6 +17,8 @@ pub(crate) enum KeyAction {
     OpenFile,
     FocusSearch,
     Print,
+    CopySelection,
+    SelectAll,
 }
 
 fn normalize_shortcut_fragment(value: &str) -> String {
@@ -112,6 +114,12 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     if has_only_ctrl && lowered == "p" {
         return Some(KeyAction::Print);
     }
+    if has_only_ctrl && lowered == "c" {
+        return Some(KeyAction::CopySelection);
+    }
+    if has_only_ctrl && lowered == "a" {
+        return Some(KeyAction::SelectAll);
+    }
 
     if has_plain_modifiers {
         match lowered.as_str() {
@@ -151,6 +159,10 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         // keys nothing read.
         KeyAction::FirstPage => "first_page",
         KeyAction::LastPage => "last_page",
+        // Copiar/selecionar tudo são atalhos fixos do sistema,
+        // fora das configurações de atalhos.
+        KeyAction::CopySelection => "copy_selection",
+        KeyAction::SelectAll => "select_all",
     }
 }
 
@@ -231,6 +243,17 @@ mod tests {
         assert_eq!(resolve_key_action("P", CTRL), Some(KeyAction::Print));
         assert_eq!(resolve_key_action("p", 0), None);
         assert_eq!(resolve_key_action("p", CTRL | SHIFT), None);
+    }
+
+    #[test]
+    fn ctrl_c_copies_and_ctrl_a_selects_all() {
+        assert_eq!(
+            resolve_key_action("c", CTRL),
+            Some(KeyAction::CopySelection)
+        );
+        assert_eq!(resolve_key_action("a", CTRL), Some(KeyAction::SelectAll));
+        assert_eq!(resolve_key_action("c", 0), None);
+        assert_eq!(resolve_key_action("a", CTRL | SHIFT), None);
     }
 
     #[test]

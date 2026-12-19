@@ -231,6 +231,14 @@ pub(crate) struct ViewerController {
     /// ordem do envio: é assim que o resultado da frente do manual
     /// (ou do salvar como PDF) é reconhecido quando volta.
     pub(crate) print_expectations: Rc<RefCell<std::collections::VecDeque<PrintExpectation>>>,
+    /// Uso diário desta aba: seleção, links, OCR em memória.
+    pub(crate) daily: Rc<RefCell<crate::daily_state::DailyState>>,
+    /// Banner de oferta/progresso de OCR (acima da barra de
+    /// status, sem bloquear a leitura).
+    pub(crate) ocr_banner: gtk::Box,
+    pub(crate) ocr_banner_label: gtk::Label,
+    pub(crate) ocr_banner_button: gtk::Button,
+    pub(crate) ocr_banner_dismiss: gtk::Button,
 }
 
 impl ViewerController {
@@ -253,6 +261,12 @@ impl ViewerController {
         self.cache.borrow_mut().clear();
         *self.page_image.borrow_mut() = None;
         *self.geometry.borrow_mut() = None;
+        // Fechar a aba cancela OCR em andamento e descarta seleção.
+        if let Some(cancel) = &self.daily.borrow().ocr_cancel {
+            cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        self.daily.borrow_mut().clear_document();
+        self.ocr_banner.set_visible(false);
         self.poppler.unregister_owner(self.id);
         self.printer.unregister_owner(self.id);
         crate::ui_dispatch::unregister(self.dispatch_token.replace(0));
@@ -573,6 +587,8 @@ impl ViewerController {
         self.page_metadata.borrow_mut().clear();
         *self.page_image.borrow_mut() = None;
         *self.geometry.borrow_mut() = None;
+        self.daily.borrow_mut().clear_document();
+        self.ocr_banner.set_visible(false);
         self.set_render_spinner(false);
         self.toolbar_host.set_sensitive(false);
         self.sticky_status_page.set(None);
@@ -741,16 +757,25 @@ impl ViewerController {
         // B10: validate the content before recording anything — the
         // old code wrote the recents/last-document entries first and
         // only failed later, in the render worker, with a generic
-        // message. Encrypted PDFs get a clear message instead of a
-        // cryptic render error (B2/F1 proper support is separate work).
-        if let Err(error) = crate::poppler_service::validate_pdf_content(&path) {
-            // Erro de abertura é diálogo, nunca status invisível:
-            // sem aba, a barra de status deste controlador nem está
-            // na janela.
-            self.show_error_dialog("Não foi possível abrir o PDF", &error);
-            return;
+        // message. PDF protegido pede a senha na tela própria;
+        // cancelar fecha a aba sem erro feio.
+        match self.poppler.open_and_validate(&path, None) {
+            Ok(_) => self.open_document_validated(path),
+            Err(crate::engine::OpenError::NeedsPassword) => {
+                if let Some(controller) = self.weak_self.borrow().upgrade() {
+                    let cancel_controller = controller.clone();
+                    crate::password_dialog::show_password_dialog(&controller, path, move || {
+                        crate::password_dialog::close_tab_of(&cancel_controller);
+                    });
+                }
+            }
+            Err(error) => {
+                // Erro de abertura é diálogo, nunca status invisível:
+                // sem aba, a barra de status deste controlador nem está
+                // na janela.
+                self.show_error_dialog("Não foi possível abrir o PDF", &error.to_string());
+            }
         }
-        self.open_document_validated(path);
     }
 
     /// Opens a document that was already validated (by

@@ -137,12 +137,14 @@ pub enum OpenError {
 impl std::fmt::Display for OpenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            OpenError::NeedsPassword => write!(
-                f,
-                "Este PDF está protegido por senha. A abertura de PDFs com senha ainda não é suportada."
-            ),
+            OpenError::NeedsPassword => {
+                write!(f, "Este PDF está protegido por senha.")
+            }
             OpenError::WrongPassword => {
-                write!(f, "A senha informada não abre este PDF. Confira e tente de novo.")
+                write!(
+                    f,
+                    "A senha informada não abre este PDF. Confira e tente de novo."
+                )
             }
             OpenError::Invalid { message, .. } => write!(f, "{message}"),
         }

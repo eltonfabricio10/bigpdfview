@@ -105,8 +105,13 @@ pub(crate) fn open_document_in_new_tab(
     path: PathBuf,
 ) -> Result<Rc<ViewerController>, String> {
     // B10: validate before creating the tab, so a bad file does not
-    // leave an empty tab behind.
-    crate::poppler_service::validate_pdf_content(&path)?;
+    // leave an empty tab behind. PDF protegido cria a aba e pede a
+    // senha: cancelar fecha a aba, sem erro feio nem aba vazia.
+    let needs_password = match context.poppler.open_and_validate(&path, None) {
+        Ok(_) => false,
+        Err(crate::engine::OpenError::NeedsPassword) => true,
+        Err(error) => return Err(error.to_string()),
+    };
     let filename = path
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
@@ -138,8 +143,17 @@ pub(crate) fn open_document_in_new_tab(
         .register_controller(&new_controller.root, new_controller.clone());
     // `open_document` records the recents entry and validates again
     // (the resume path calls it directly); here the validation above
-    // already ran, so open the pre-validated document.
-    new_controller.open_document_validated(path);
+    // already ran, so open the pre-validated document. Com senha, a
+    // abertura espera o diálogo (e nada é lembrado antes da senha
+    // certa: cancelar não deixa o documento nos recentes).
+    if needs_password {
+        let cancel_controller = new_controller.clone();
+        crate::password_dialog::show_password_dialog(&new_controller, path, move || {
+            crate::password_dialog::close_tab_of(&cancel_controller);
+        });
+    } else {
+        new_controller.open_document_validated(path);
+    }
     Ok(new_controller)
 }
 

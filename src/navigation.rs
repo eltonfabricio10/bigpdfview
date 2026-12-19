@@ -64,6 +64,16 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
         KeyAction::FocusSearch => {
             controller.show_search();
         }
+        KeyAction::CopySelection => {
+            if let Some(controller) = controller.weak_self.borrow().upgrade() {
+                crate::page_interaction::copy_selection(&controller);
+            }
+        }
+        KeyAction::SelectAll => {
+            if let Some(controller) = controller.weak_self.borrow().upgrade() {
+                crate::page_interaction::select_all(&controller);
+            }
+        }
     }
 }
 

@@ -146,7 +146,131 @@ fn draw_page(
     }
     border(snapshot, x, y, width, height);
     highlights(snapshot, controller, page_index, x, y, display_scale);
+    selection_and_link(snapshot, controller, path, page_index, dest);
     image.is_some()
+}
+
+/// Tamanho da página sem rotação em pontos: da tabela de
+/// tamanhos, ou derivado das dimensões giradas conhecidas.
+pub(crate) fn unrotated_page_size(
+    controller: &ViewerController,
+    page_index: i32,
+) -> Option<(f64, f64)> {
+    let state = controller.state.borrow();
+    if let Some((width, height)) = state.page_sizes.get(page_index.max(0) as usize) {
+        return Some((*width, *height));
+    }
+    if state.page_width_points > 0.0 && state.page_height_points > 0.0 {
+        return Some(match state.rotation.rem_euclid(360) {
+            90 | 270 => (state.page_height_points, state.page_width_points),
+            _ => (state.page_width_points, state.page_height_points),
+        });
+    }
+    None
+}
+
+/// Destaque da seleção de texto e do link sob o mouse, sobre a
+/// textura. Retângulos em pontos sem rotação viram pixels do
+/// retângulo de destino, com a rotação de exibição aplicada.
+fn selection_and_link(
+    snapshot: &Snapshot,
+    controller: &ViewerController,
+    path: &Path,
+    page_index: i32,
+    dest: (f64, f64, f64, f64),
+) {
+    let Some((page_width, page_height)) = unrotated_page_size(controller, page_index) else {
+        return;
+    };
+    let rotation = controller.state.borrow().rotation;
+    let (rotated_width, _) = crate::layout::rotated_size(page_width, page_height, rotation);
+    let scale = dest.2 / rotated_width.max(1.0);
+    let paint_rect = |rect: crate::page_ops::PageRect, color: gdk::RGBA| {
+        let displayed =
+            crate::selection::page_rect_to_displayed(rect, page_width, page_height, rotation);
+        fill(
+            snapshot,
+            color,
+            dest.0 + displayed.0 * scale,
+            dest.1 + displayed.1 * scale,
+            displayed.2 * scale,
+            displayed.3 * scale,
+        );
+    };
+    let daily = controller.daily.borrow();
+    if daily.selection_path.as_deref() == Some(path) {
+        if let Some(selection) = &daily.selection {
+            if selection.page_index == page_index {
+                let color = gdk::RGBA::new(0.20, 0.45, 0.95, 0.35);
+                for rect in selection.highlight_rects() {
+                    paint_rect(rect, color);
+                }
+            }
+        }
+    }
+    if let Some((hover_page, rect)) = daily.hover_link {
+        if hover_page == page_index {
+            paint_rect(rect, gdk::RGBA::new(0.20, 0.45, 0.95, 0.18));
+        }
+    }
+}
+
+/// Retângulo lógico onde uma página é desenhada no canvas
+/// (pixels), nos três modos — a mesma conta da pintura, para o
+/// clique/arrasto acertar exatamente o que a pessoa vê.
+/// `None` quando a página não está na tela neste modo.
+pub(crate) fn page_dest_rect(
+    controller: &ViewerController,
+    page_index: i32,
+    canvas_width: i32,
+    canvas_height: i32,
+) -> Option<(f64, f64, f64, f64)> {
+    let display_scale = controller.display_scale();
+    let layout_mode = controller.state.borrow().layout_mode;
+    match layout_mode {
+        LayoutMode::Continuous => {
+            let page_count = controller.state.borrow().page_count;
+            if page_index < 0 || page_index >= page_count {
+                return None;
+            }
+            Some(
+                controller
+                    .continuous_geometry(display_scale)
+                    .page_rect(page_index, canvas_width),
+            )
+        }
+        _ => {
+            let pages = {
+                let state = controller.state.borrow();
+                match state.layout_mode {
+                    LayoutMode::TwoPage => state.two_page_layout_pages(),
+                    _ => vec![state.page_index],
+                }
+            };
+            let position = pages.iter().position(|page| *page == page_index)?;
+            let rotation = controller.state.borrow().rotation;
+            let sizes: Vec<(f64, f64)> = pages
+                .iter()
+                .map(|page| logical_size(controller, *page, display_scale, rotation))
+                .collect();
+            let gutter = if layout_mode == LayoutMode::TwoPage && pages.len() > 1 {
+                24.0
+            } else {
+                0.0
+            };
+            let total_width: f64 = sizes.iter().map(|(width, _)| *width).sum::<f64>()
+                + gutter * (pages.len() - 1) as f64;
+            let mut x = snap_pixel((f64::from(canvas_width) - total_width) / 2.0);
+            for (index, (page_width, page_height)) in sizes.iter().enumerate() {
+                if index == position {
+                    let y = snap_pixel((f64::from(canvas_height) - page_height) / 2.0);
+                    return Some((x, y, *page_width, *page_height));
+                }
+                x += page_width + gutter;
+            }
+            None
+        }
+    }
 }
 
 fn placeholder_text(snapshot: &Snapshot, width: i32, height: i32, text: &str) {

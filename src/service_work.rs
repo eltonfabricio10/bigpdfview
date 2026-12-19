@@ -212,6 +212,47 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             let _ = reply.send(result);
             None
         }
+        JobKind::PageInfo(job) => {
+            let result = store
+                .get_or_open(shared, &job.path)
+                .map_err(|error| error.to_string())
+                .and_then(|entry| crate::page_ops::page_text_info(&entry.document, job.page_index));
+            let _ = job.reply.send(result);
+            (job.wake)();
+            None
+        }
+        JobKind::SelectedText(job) => {
+            let result = store
+                .get_or_open(shared, &job.path)
+                .map_err(|error| error.to_string())
+                .and_then(|entry| {
+                    crate::page_ops::selected_text(
+                        &entry.document,
+                        job.page_index,
+                        job.start,
+                        job.end,
+                    )
+                });
+            let _ = job.reply.send(result);
+            (job.wake)();
+            None
+        }
+        JobKind::PageImage(job) => {
+            let result = store
+                .get_or_open(shared, &job.path)
+                .map_err(|error| error.to_string())
+                .and_then(|entry| {
+                    crate::page_ops::render_page_image(
+                        &entry.document,
+                        job.page_index,
+                        job.scale,
+                        job.rotation,
+                    )
+                });
+            let _ = job.reply.send(result);
+            (job.wake)();
+            None
+        }
         #[cfg(test)]
         JobKind::PanicForTest(reply) => {
             // O pânico é capturado pelo laço do serviço, que responde

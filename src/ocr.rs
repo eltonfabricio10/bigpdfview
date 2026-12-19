@@ -1,0 +1,473 @@
+//! OCR sob demanda com o Tesseract do sistema (processo externo
+//! opcional, nunca embutido): descoberta do programa e do idioma,
+//! execução com cancelamento e leitura da saída TSV (texto +
+//! caixa de cada palavra).
+//!
+//! O resultado vive só em memória, por documento/página, sem
+//! alterar o arquivo. As caixas são guardadas em pontos da página
+//! sem rotação (origem em cima), a mesma convenção da seleção.
+
+use crate::engine::ThumbnailImage;
+use crate::page_ops::PageRect;
+use crate::selection::displayed_to_page;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+/// Resolução do render para OCR: 300 dpi é o ponto em que o
+/// Tesseract lê documento escaneado comum sem pesar demais.
+pub const OCR_DPI: f64 = 300.0;
+pub const OCR_SCALE: f64 = OCR_DPI / 72.0;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct OcrWord {
+    pub text: String,
+    /// Caixa em pontos da página sem rotação, origem em cima.
+    pub rect: PageRect,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct OcrPage {
+    pub words: Vec<OcrWord>,
+    /// Texto corrido reconstruído por linhas.
+    pub text: String,
+}
+
+impl OcrPage {
+    pub fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
+
+    /// Palavras cujo centro cai no retângulo da seleção (pontos),
+    /// em ordem de leitura, com quebra quando muda de linha.
+    pub fn text_in_rect(&self, rect: PageRect) -> String {
+        let (x, y, width, height) = rect;
+        let mut lines: Vec<String> = Vec::new();
+        let mut current_y: Option<f64> = None;
+        for word in &self.words {
+            let (wx, wy, ww, wh) = word.rect;
+            let (cx, cy) = (wx + ww / 2.0, wy + wh / 2.0);
+            if cx < x || cx > x + width || cy < y || cy > y + height {
+                continue;
+            }
+            let new_line = current_y.is_none_or(|line_y| (cy - line_y).abs() > wh.max(1.0));
+            if new_line {
+                lines.push(word.text.clone());
+                current_y = Some(cy);
+            } else if let Some(line) = lines.last_mut() {
+                line.push(' ');
+                line.push_str(&word.text);
+            }
+        }
+        lines.join("\n")
+    }
+
+    /// Ocorrências da busca no texto reconhecido, como retângulos
+    /// na convenção da busca do Poppler (pontos, origem embaixo:
+    /// x1, y1, x2, y2), para o destaque existente funcionar igual.
+    pub fn search(
+        &self,
+        query: &str,
+        case_sensitive: bool,
+        whole_words: bool,
+        page_height: f64,
+    ) -> Vec<(f64, f64, f64, f64)> {
+        let query = query.trim();
+        if query.is_empty() || self.words.is_empty() {
+            return Vec::new();
+        }
+        // Texto das palavras unidas por espaço, com o intervalo de
+        // caracteres de cada palavra para voltar às caixas.
+        let mut joined = String::new();
+        let mut spans: Vec<(usize, usize)> = Vec::new();
+        for (index, word) in self.words.iter().enumerate() {
+            if index > 0 {
+                joined.push(' ');
+            }
+            let start = joined.chars().count();
+            joined.push_str(&word.text);
+            spans.push((start, joined.chars().count()));
+        }
+        let haystack: Vec<char> = if case_sensitive {
+            joined.chars().collect()
+        } else {
+            joined.to_lowercase().chars().collect()
+        };
+        let needle: Vec<char> = if case_sensitive {
+            query.chars().collect()
+        } else {
+            query.to_lowercase().chars().collect()
+        };
+        if needle.is_empty() || needle.len() > haystack.len() {
+            return Vec::new();
+        }
+        let mut rects = Vec::new();
+        let mut at = 0;
+        while at + needle.len() <= haystack.len() {
+            if haystack[at..at + needle.len()] == needle[..] {
+                let end = at + needle.len();
+                let boundary_ok = !whole_words
+                    || ((at == 0 || !haystack[at - 1].is_alphanumeric())
+                        && (end >= haystack.len() || !haystack[end].is_alphanumeric()));
+                if boundary_ok {
+                    let covered: Vec<&OcrWord> = self
+                        .words
+                        .iter()
+                        .zip(&spans)
+                        .filter(|(_, (start, stop))| *start < end && *stop > at)
+                        .map(|(word, _)| word)
+                        .collect();
+                    if let Some(rect) = union_rects(&covered) {
+                        let (x, y, width, height) = rect;
+                        rects.push((x, page_height - (y + height), x + width, page_height - y));
+                    }
+                    at = end;
+                    continue;
+                }
+            }
+            at += 1;
+        }
+        rects
+    }
+}
+
+fn union_rects(words: &[&OcrWord]) -> Option<PageRect> {
+    let first = words.first()?;
+    let (mut x1, mut y1, mut x2, mut y2) = (
+        first.rect.0,
+        first.rect.1,
+        first.rect.0 + first.rect.2,
+        first.rect.1 + first.rect.3,
+    );
+    for word in &words[1..] {
+        x1 = x1.min(word.rect.0);
+        y1 = y1.min(word.rect.1);
+        x2 = x2.max(word.rect.0 + word.rect.2);
+        y2 = y2.max(word.rect.1 + word.rect.3);
+    }
+    Some((x1, y1, x2 - x1, y2 - y1))
+}
+
+/// Lê a saída TSV do Tesseract (`tesseract imagem stdout tsv`):
+/// uma linha por elemento, palavra é nível 5 com texto e caixa
+/// em pixels da imagem renderizada. Linhas malformadas são
+/// ignoradas, nunca derrubam o OCR inteiro.
+pub fn parse_tsv(tsv: &str, image_scale: f64, page_size: (f64, f64), rotation: i32) -> OcrPage {
+    let mut words = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    let mut current_line: Option<(String, String, String)> = None;
+    for row in tsv.lines().skip(1) {
+        let fields: Vec<&str> = row.split('\t').collect();
+        if fields.len() < 12 || fields[0] != "5" {
+            continue;
+        }
+        let text = fields[11].trim();
+        if text.is_empty() {
+            continue;
+        }
+        let number = |index: usize| fields[index].trim().parse::<f64>().unwrap_or(0.0);
+        let (left, top, width, height) = (number(6), number(7), number(8), number(9));
+        if width <= 0.0 || height <= 0.0 || image_scale <= 0.0 {
+            continue;
+        }
+        // Caixa em pixels da imagem (com a rotação de exibição)
+        // → pontos girados → pontos da página sem rotação.
+        let displayed = (
+            left / image_scale,
+            top / image_scale,
+            width / image_scale,
+            height / image_scale,
+        );
+        let a = displayed_to_page(
+            (displayed.0, displayed.1),
+            page_size.0,
+            page_size.1,
+            rotation,
+        );
+        let b = displayed_to_page(
+            (displayed.0 + displayed.2, displayed.1 + displayed.3),
+            page_size.0,
+            page_size.1,
+            rotation,
+        );
+        let rect = (
+            a.0.min(b.0),
+            a.1.min(b.1),
+            (b.0 - a.0).abs(),
+            (b.1 - a.1).abs(),
+        );
+        let line_key = (
+            fields[2].to_string(),
+            fields[3].to_string(),
+            fields[4].to_string(),
+        );
+        if current_line.as_ref() != Some(&line_key) {
+            lines.push(text.to_string());
+            current_line = Some(line_key);
+        } else if let Some(line) = lines.last_mut() {
+            line.push(' ');
+            line.push_str(text);
+        }
+        words.push(OcrWord {
+            text: text.to_string(),
+            rect,
+        });
+    }
+    OcrPage {
+        text: lines.join("\n"),
+        words,
+    }
+}
+
+/// O Tesseract do sistema, se estiver instalado (procura no PATH,
+/// como o programa da pessoa enxerga).
+pub fn find_tesseract() -> Option<PathBuf> {
+    let path_var = std::env::var_os("PATH")?;
+    std::env::split_paths(&path_var)
+        .map(|dir| dir.join("tesseract"))
+        .find(|candidate| is_executable(candidate))
+}
+
+fn is_executable(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(path)
+            .map(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        path.is_file()
+    }
+}
+
+/// Idiomas instalados (`tesseract --list-langs`): a primeira
+/// linha é o cabeçalho, o resto é um idioma por linha.
+pub fn parse_languages(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .skip(1)
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+pub fn available_languages(tesseract: &Path) -> Vec<String> {
+    // O Tesseract escreve a lista no stderr nas versões atuais e
+    // no stdout nas antigas: junta os dois.
+    match std::process::Command::new(tesseract)
+        .arg("--list-langs")
+        .output()
+    {
+        Ok(output) => {
+            let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+            text.push_str(&String::from_utf8_lossy(&output.stderr));
+            // Sem cabeçalho duplicado atrapalhar: parse_languages
+            // pula a primeira linha; se a lista veio no stderr, o
+            // cabeçalho está lá também.
+            let languages = parse_languages(&text);
+            if languages.is_empty() && !text.trim().is_empty() {
+                text.lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty() && !line.to_lowercase().starts_with("list of"))
+                    .map(str::to_string)
+                    .collect()
+            } else {
+                languages
+            }
+        }
+        Err(_) => Vec::new(),
+    }
+}
+
+/// Português quando instalado; senão inglês; senão o primeiro
+/// idioma de verdade (osd é orientação, não idioma). `None`
+/// quando não há idioma nenhum — aí o OCR avisa, não finge.
+pub fn choose_language(languages: &[String]) -> Option<String> {
+    for preferred in ["por", "eng"] {
+        if languages.iter().any(|lang| lang == preferred) {
+            return Some(preferred.to_string());
+        }
+    }
+    languages
+        .iter()
+        .find(|lang| lang.as_str() != "osd")
+        .cloned()
+}
+
+/// Mensagem honesta quando o Tesseract não está instalado.
+pub const TESSERACT_MISSING_MESSAGE: &str = "O reconhecimento de texto (OCR) usa o programa \
+Tesseract, que não está instalado neste computador. Para instalar no Ubuntu/Debian, \
+rode no terminal: sudo apt install tesseract-ocr tesseract-ocr-por — depois volte aqui \
+e tente de novo. O documento continua aberto normalmente.";
+
+/// Roda o Tesseract sobre o PNG da página e devolve o TSV.
+/// Processo externo com teto de tempo e cancelamento: cancelar
+/// mata o processo, nunca trava a tela nem deixa órfão.
+pub fn run_tesseract(
+    tesseract: &Path,
+    png_path: &Path,
+    language: &str,
+    cancel: &AtomicBool,
+) -> Result<String, String> {
+    let output_path = png_path.with_extension("tsv.tmp");
+    let error_path = png_path.with_extension("err.tmp");
+    let output_file = std::fs::File::create(&output_path)
+        .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
+    let error_file = std::fs::File::create(&error_path)
+        .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
+    let mut child = std::process::Command::new(tesseract)
+        .arg(png_path)
+        .arg("stdout")
+        .arg("-l")
+        .arg(language)
+        .arg("--psm")
+        .arg("3")
+        .arg("tsv")
+        .stdout(output_file)
+        .stderr(error_file)
+        .spawn()
+        .map_err(|error| {
+            format!("Não foi possível iniciar o Tesseract: {error}. {TESSERACT_MISSING_MESSAGE}")
+        })?;
+    let deadline = Instant::now() + Duration::from_secs(180);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {
+                if cancel.load(Ordering::Relaxed) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    cleanup(&output_path, &error_path);
+                    return Err("OCR cancelado.".to_string());
+                }
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    cleanup(&output_path, &error_path);
+                    return Err(
+                        "O OCR demorou demais e foi interrompido. Tente de novo; se continuar, a página pode estar pesada demais."
+                            .to_string(),
+                    );
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            Err(error) => {
+                cleanup(&output_path, &error_path);
+                return Err(format!("O OCR foi interrompido: {error}"));
+            }
+        }
+    };
+    let tsv = std::fs::read_to_string(&output_path).unwrap_or_default();
+    let stderr = std::fs::read_to_string(&error_path).unwrap_or_default();
+    cleanup(&output_path, &error_path);
+    if !status.success() {
+        let detail = stderr.trim().lines().last().unwrap_or("sem detalhe");
+        return Err(format!(
+            "O Tesseract não conseguiu reconhecer o texto desta página: {detail}"
+        ));
+    }
+    Ok(tsv)
+}
+
+fn cleanup(first: &Path, second: &Path) {
+    let _ = std::fs::remove_file(first);
+    let _ = std::fs::remove_file(second);
+}
+
+/// Pixels da página (ARGB32 do Cairo) como PNG em memória:
+/// serve ao OCR (arquivo temporário) e a exportar a página.
+pub fn encode_png(image: &ThumbnailImage) -> Result<Vec<u8>, String> {
+    let surface = gtk4::cairo::ImageSurface::create_for_data(
+        image.pixels.clone(),
+        gtk4::cairo::Format::ARgb32,
+        image.width,
+        image.height,
+        image.stride,
+    )
+    .map_err(|error| error.to_string())?;
+    let mut png = Vec::new();
+    surface
+        .write_to_png(&mut png)
+        .map_err(|error| error.to_string())?;
+    Ok(png)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{choose_language, parse_languages, parse_tsv, OcrPage, OcrWord};
+
+    const TSV: &str = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
+        1\t1\t0\t0\t0\t0\t0\t0\t2480\t3508\t-1\t\n\
+        5\t1\t1\t1\t1\t1\t300\t300\t600\t80\t96\tDocumento\n\
+        5\t1\t1\t1\t1\t2\t950\t300\t700\t80\t95\tescaneado\n\
+        5\t1\t1\t1\t2\t1\t300\t500\t500\t80\t94\tTexto\n\
+        5\t1\t1\t1\t2\t2\t850\t500\t800\t80\t93\treconhecido\n\
+        linha quebrada\n\
+        5\t1\t1\t1\t2\t3\t0\t0\t0\t0\t10\t\n";
+
+    #[test]
+    fn tsv_words_lines_and_boxes_are_parsed() {
+        // Escala 300/72: 300 px = 72 pt.
+        let page = parse_tsv(TSV, 300.0 / 72.0, (595.0, 842.0), 0);
+        assert_eq!(page.words.len(), 4);
+        assert_eq!(page.text, "Documento escaneado\nTexto reconhecido");
+        let first = &page.words[0];
+        assert!((first.rect.0 - 72.0).abs() < 0.01);
+        assert!((first.rect.1 - 72.0).abs() < 0.01);
+        assert!((first.rect.2 - 144.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn ocr_search_finds_phrase_and_converts_to_search_rect() {
+        let page = parse_tsv(TSV, 300.0 / 72.0, (595.0, 842.0), 0);
+        let rects = page.search("texto reconhecido", false, false, 842.0);
+        assert_eq!(rects.len(), 1);
+        let (x1, y1, x2, y2) = rects[0];
+        assert!(x1 < x2 && y1 < y2);
+        // Origem embaixo: a linha está perto do topo (y alto).
+        assert!(y2 > 700.0, "y2={y2}");
+        assert!(page.search("inexistente", false, false, 842.0).is_empty());
+        assert!(page.search("Texto", true, true, 842.0).len() == 1);
+        assert!(page.search("texto", true, true, 842.0).is_empty());
+    }
+
+    #[test]
+    fn ocr_text_in_rect_copies_only_covered_words() {
+        let page = OcrPage {
+            words: vec![
+                OcrWord {
+                    text: "Um".into(),
+                    rect: (0.0, 0.0, 20.0, 10.0),
+                },
+                OcrWord {
+                    text: "dois".into(),
+                    rect: (30.0, 0.0, 30.0, 10.0),
+                },
+                OcrWord {
+                    text: "três".into(),
+                    rect: (0.0, 30.0, 30.0, 10.0),
+                },
+            ],
+            text: "Um dois\ntrês".into(),
+        };
+        assert_eq!(page.text_in_rect((0.0, 0.0, 100.0, 20.0)), "Um dois");
+        assert_eq!(page.text_in_rect((0.0, 0.0, 100.0, 100.0)), "Um dois\ntrês");
+        assert_eq!(page.text_in_rect((200.0, 200.0, 10.0, 10.0)), "");
+    }
+
+    #[test]
+    fn language_choice_prefers_portuguese() {
+        let langs = parse_languages("List of available languages (3):\neng\nosd\npor\n");
+        assert_eq!(langs, vec!["eng", "osd", "por"]);
+        assert_eq!(choose_language(&langs).as_deref(), Some("por"));
+        assert_eq!(
+            choose_language(&["eng".to_string(), "osd".to_string()]).as_deref(),
+            Some("eng")
+        );
+        assert_eq!(choose_language(&["osd".to_string()]), None);
+        assert_eq!(choose_language(&[]), None);
+    }
+}

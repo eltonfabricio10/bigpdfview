@@ -528,6 +528,86 @@ impl PopplerService {
         receiver
     }
 
+    /// Texto/perm/links da página visível (uso diário): prioridade
+    /// de companheira — atrás da página principal, na frente do
+    /// resto. A resposta acorda quem pediu pelo acorde.
+    pub fn page_text_info(
+        &self,
+        path: PathBuf,
+        page_index: i32,
+        wake: WakeFn,
+    ) -> mpsc::Receiver<Result<crate::page_ops::PageTextInfo, String>> {
+        let (sender, receiver) = mpsc::channel();
+        let job = Job::new(
+            Priority::Companion,
+            None,
+            JobKind::PageInfo(crate::service_jobs::PageInfoJob {
+                path,
+                page_index,
+                reply: sender,
+                wake,
+            }),
+        );
+        // Serviço encerrado: o pedido cai, o canal fecha e quem
+        // pediu vê o desligamento em vez de esperar para sempre.
+        let _ = self.shared.submit(job);
+        receiver
+    }
+
+    /// Texto de uma seleção para copiar (prioridade máxima: a
+    /// pessoa está esperando o Ctrl+C responder).
+    pub fn selected_text(
+        &self,
+        path: PathBuf,
+        page_index: i32,
+        start: (f64, f64),
+        end: (f64, f64),
+        wake: WakeFn,
+    ) -> mpsc::Receiver<Result<crate::page_ops::SelectedText, String>> {
+        let (sender, receiver) = mpsc::channel();
+        let job = Job::new(
+            Priority::Visible,
+            None,
+            JobKind::SelectedText(crate::service_jobs::SelectedTextJob {
+                path,
+                page_index,
+                start,
+                end,
+                reply: sender,
+                wake,
+            }),
+        );
+        let _ = self.shared.submit(job);
+        receiver
+    }
+
+    /// Página em pixels numa escala exata (exportar PNG, OCR):
+    /// prioridade de impressão, atrás da página na tela.
+    pub fn page_image(
+        &self,
+        path: PathBuf,
+        page_index: i32,
+        scale: f64,
+        rotation: i32,
+        wake: WakeFn,
+    ) -> mpsc::Receiver<Result<ThumbnailImage, String>> {
+        let (sender, receiver) = mpsc::channel();
+        let job = Job::new(
+            Priority::Print,
+            None,
+            JobKind::PageImage(crate::service_jobs::PageImageJob {
+                path,
+                page_index,
+                scale,
+                rotation,
+                reply: sender,
+                wake,
+            }),
+        );
+        let _ = self.shared.submit(job);
+        receiver
+    }
+
     /// Drena um evento do dono, se houver. Os receptores vivem com a
     /// interface através de `take_receiver`; aqui é o caminho dos
     /// testes e de quem prefere puxar.
@@ -724,6 +804,9 @@ impl PopplerService {
 
 /// Valida o PDF abrindo-o no serviço (uma parse só, documento fica no
 /// cache para a primeira página). Mensagem pronta em português.
+/// A abertura usa `open_and_validate` direto (precisa distinguir
+/// senha); esta forma fica para os testes do caminho interno.
+#[cfg(test)]
 pub fn validate_pdf_content(path: &Path) -> Result<(), String> {
     PopplerService::global()
         .open_and_validate(path, None)

@@ -11,7 +11,7 @@ glib-build-tools = "0.20"
 [dependencies]
 gtk4 = { version = "0.11", features = ["v4_10", "v4_12"] }
 libadwaita = { version = "0.9", features = ["v1_5"] }
-cairo = { package = "cairo-rs", version = "0.22", features = ["pdf"] }
+cairo = { package = "cairo-rs", version = "0.22", features = ["pdf", "png"] }
 poppler-rs = "0.26"
 anyhow = "1"
 

@@ -567,6 +567,27 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
                     gtk::glib::Propagation::Proceed
                 }
             }
+            // Ctrl+C/Ctrl+A da página valem com qualquer foco,
+            // menos dentro de campo de texto (busca, senha), onde
+            // copiar/selecionar é do campo.
+            Some(KeyAction::CopySelection) | Some(KeyAction::SelectAll) => {
+                let editing = gtk::prelude::GtkWindowExt::focus(&keys_context.window)
+                    .is_some_and(|widget| widget.downcast::<gtk::Editable>().is_ok());
+                if editing {
+                    return gtk::glib::Propagation::Proceed;
+                }
+                if let Some(controller) = active_controller(&keys_tab_manager) {
+                    match action {
+                        Some(KeyAction::CopySelection) => {
+                            crate::page_interaction::copy_selection(&controller)
+                        }
+                        _ => crate::page_interaction::select_all(&controller),
+                    }
+                    gtk::glib::Propagation::Stop
+                } else {
+                    gtk::glib::Propagation::Proceed
+                }
+            }
             _ => gtk::glib::Propagation::Proceed,
         }
     });
@@ -674,10 +695,75 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
             }
         },
     );
+    // Uso diário: copiar, selecionar, OCR e exportações.
+    let copy_manager = tab_manager.clone();
+    let copy_item = append_menu_item_full(
+        &menu_box,
+        Some("gpdfview-copy-symbolic"),
+        "Copiar texto selecionado",
+        Some("Ctrl+C"),
+        move || {
+            if let Some(controller) = active_controller(&copy_manager) {
+                crate::page_interaction::copy_selection(&controller);
+            }
+        },
+    );
+    let select_all_manager = tab_manager.clone();
+    let select_all_item = append_menu_item_full(
+        &menu_box,
+        Some("gpdfview-text-select-symbolic"),
+        "Selecionar tudo da página",
+        Some("Ctrl+A"),
+        move || {
+            if let Some(controller) = active_controller(&select_all_manager) {
+                crate::page_interaction::select_all(&controller);
+            }
+        },
+    );
+    let ocr_manager = tab_manager.clone();
+    let ocr_item = append_menu_item_with_icon(
+        &menu_box,
+        "gpdfview-scan-text-symbolic",
+        "Reconhecer texto da página (OCR)",
+        move || {
+            if let Some(controller) = active_controller(&ocr_manager) {
+                crate::ocr_ui::start_ocr(&controller);
+            }
+        },
+    );
+    let extract_manager = tab_manager.clone();
+    let extract_item = append_menu_item_with_icon(
+        &menu_box,
+        "gpdfview-file-export-symbolic",
+        "Extrair páginas...",
+        move || {
+            if let Some(controller) = active_controller(&extract_manager) {
+                crate::export_ui::show_extract_dialog(&controller);
+            }
+        },
+    );
+    let image_manager = tab_manager.clone();
+    let image_item = append_menu_item_with_icon(
+        &menu_box,
+        "gpdfview-photo-symbolic",
+        "Salvar página como imagem...",
+        move || {
+            if let Some(controller) = active_controller(&image_manager) {
+                crate::export_ui::show_page_image_dialog(&controller);
+            }
+        },
+    );
     append_menu_separator(&menu_box);
     append_menu_section_label(&menu_box, "Exibição");
-    let mut doc_sensitive_items: Vec<gtk::Button> =
-        vec![file_print_item.clone(), jump_page_item.clone()];
+    let mut doc_sensitive_items: Vec<gtk::Button> = vec![
+        file_print_item.clone(),
+        jump_page_item.clone(),
+        copy_item,
+        select_all_item,
+        ocr_item,
+        extract_item,
+        image_item,
+    ];
     for (icon, label, mode) in [
         (
             "gpdfview-file-symbolic",
@@ -1142,6 +1228,26 @@ pub(crate) fn create_document_controller(
         .build();
     root.append(&scrolled);
 
+    // Banner do OCR: oferta/progresso sem bloquear a leitura,
+    // escondido até uma página só-imagem aparecer.
+    let ocr_banner = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    ocr_banner.set_margin_start(12);
+    ocr_banner.set_margin_end(12);
+    ocr_banner.set_margin_top(6);
+    ocr_banner.set_margin_bottom(2);
+    let ocr_banner_label = gtk::Label::new(None);
+    ocr_banner_label.set_xalign(0.0);
+    ocr_banner_label.set_hexpand(true);
+    ocr_banner_label.set_wrap(true);
+    let ocr_banner_button = gtk::Button::with_label("Reconhecer texto (OCR)");
+    ocr_banner_button.add_css_class("suggested-action");
+    let ocr_banner_dismiss = gtk::Button::with_label("Agora não");
+    ocr_banner.append(&ocr_banner_label);
+    ocr_banner.append(&ocr_banner_button);
+    ocr_banner.append(&ocr_banner_dismiss);
+    ocr_banner.set_visible(false);
+    root.append(&ocr_banner);
+
     let status = gtk::Label::new(Some("Abra um PDF para começar"));
     status.set_xalign(0.0);
     status.set_ellipsize(gtk::pango::EllipsizeMode::End);
@@ -1221,6 +1327,11 @@ pub(crate) fn create_document_controller(
         geometry: Rc::new(RefCell::new(None)),
         zoom_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
         print_expectations: Rc::new(RefCell::new(std::collections::VecDeque::new())),
+        daily: Rc::new(RefCell::new(crate::daily_state::DailyState::default())),
+        ocr_banner: ocr_banner.clone(),
+        ocr_banner_label,
+        ocr_banner_button: ocr_banner_button.clone(),
+        ocr_banner_dismiss: ocr_banner_dismiss.clone(),
     });
     *controller.weak_self.borrow_mut() = Rc::downgrade(&controller);
     // Acorde por evento: serviço Poppler e impressão chamam este
@@ -1238,6 +1349,23 @@ pub(crate) fn create_document_controller(
         controller.dispatch_token.set(token);
     }
     controller.register_as_owner();
+    // Uso diário: arrastar seleciona texto, clique segue link,
+    // banner de OCR reconhece/cancela/dispensa.
+    crate::page_interaction::install(&controller);
+    {
+        let weak = Rc::downgrade(&controller);
+        ocr_banner_button.connect_clicked(move |_| {
+            if let Some(controller) = weak.upgrade() {
+                crate::ocr_ui::banner_button_clicked(&controller);
+            }
+        });
+        let weak = Rc::downgrade(&controller);
+        ocr_banner_dismiss.connect_clicked(move |_| {
+            if let Some(controller) = weak.upgrade() {
+                crate::ocr_ui::banner_dismiss_clicked(&controller);
+            }
+        });
+    }
 
     // Clicking the page must give the canvas keyboard focus: a focusable
     // DrawingArea only takes focus on click while nothing else has it, so
