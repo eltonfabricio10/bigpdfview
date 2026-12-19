@@ -1,0 +1,90 @@
+# Lançamento manual: sobe a versão sozinho, tagueia, grava o
+# sha256 no PKGBUILD, compila e cria o GitHub Release.
+# Disparo: Actions -> Lançamento -> Run workflow -> patch/minor/major.
+name: Lançamento
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Tipo de versão"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+        required: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Dependências de sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev libadwaita-1-dev libpoppler-glib-dev \
+            libcairo2-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache do Cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Subir a versão, commitar e taguear
+        id: bump
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash scripts/bump-version.sh "${{ inputs.bump }}" --check
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          git commit -am "Lançamento v$version"
+          git tag "v$version"
+          git push origin HEAD "v$version"
+
+      - name: Gravar sha256 do tarball da tag no PKGBUILD
+        run: |
+          version="${{ steps.bump.outputs.version }}"
+          url="https://github.com/${{ github.repository }}/archive/refs/tags/v$version.tar.gz"
+          for attempt in 1 2 3 4 5; do
+            curl -fsSL "$url" -o /tmp/source.tar.gz && break
+            sleep 5
+          done
+          sha="$(sha256sum /tmp/source.tar.gz | cut -d' ' -f1)"
+          sed -i "s/^sha256sums=.*/sha256sums=('$sha')/" packaging/arch/PKGBUILD
+          sed -i "s/^\tsha256sums = .*/\tsha256sums = $sha/" packaging/arch/.SRCINFO
+          git commit -am "PKGBUILD: sha256 da v$version"
+          git push origin HEAD
+
+      - name: Compilar e empacotar o binário
+        run: bash scripts/package_release.sh
+
+      - name: Criar o GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ steps.bump.outputs.version }}"
+          gh release create "v$version" \
+            dist/bigpdfview-linux-*.tar.gz \
+            --title "BigPdfView v$version" \
+            --generate-notes
