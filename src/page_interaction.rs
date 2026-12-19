@@ -11,7 +11,7 @@ use crate::selection::{canvas_point_in_dest, canvas_to_page_point, link_at, Text
 use gtk4 as gtk;
 use gtk4::prelude::*;
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 /// Páginas na tela agora (para clique, links e informações).
@@ -316,7 +316,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
     for page_index in visible_pages(controller) {
         let already = {
             let daily = controller.daily.borrow();
-            daily.links_for(&path, page_index).is_some()
+            daily.info_for(&path, page_index).is_some()
                 || daily.info_requested.contains(&(path.clone(), page_index))
         };
         if already {
@@ -344,14 +344,16 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
                                 .info_requested
                                 .remove(&(request_path.clone(), info.page_index));
                             if current.as_ref() == Some(&request_path) {
+                                // Guardada por página, seja ela a
+                                // atual ou a vizinha do contínuo:
+                                // quando virar a atual, banner de
+                                // OCR e permissão já estão aqui.
                                 daily.store_links(
                                     request_path.clone(),
                                     info.page_index,
                                     info.links.clone(),
                                 );
-                                if info.page_index == controller.state.borrow().page_index {
-                                    daily.info = Some((request_path.clone(), info));
-                                }
+                                daily.store_info(request_path.clone(), info);
                             }
                         }
                         crate::ocr_ui::refresh_banner(&controller);
@@ -404,6 +406,7 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
             end: (width, height),
             rects: Vec::new(),
             text: None,
+            whole_page: true,
         });
         daily.selection_path = Some(path);
     }
@@ -413,8 +416,9 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
 }
 
 /// Copiar a seleção (Ctrl+C / menu): texto já extraído vai direto;
-/// senão busca pelo serviço e copia quando chegar. Página de OCR
-/// copia do texto reconhecido. Permissão negada avisa e não copia.
+/// senão busca pelo serviço e copia quando chegar. Página com OCR
+/// copia o reconhecido mesclado ao texto próprio (página mista:
+/// cabeçalho + corpo). Permissão negada avisa e não copia.
 pub(crate) fn copy_selection(controller: &Rc<ViewerController>) {
     let (path, selection) = {
         let daily = controller.daily.borrow();
@@ -433,73 +437,154 @@ pub(crate) fn copy_selection(controller: &Rc<ViewerController>) {
         put_on_clipboard(controller, text);
         return;
     }
-    if let Some(text) = ocr_selection_text(controller, &path, &selection) {
-        if text.trim().is_empty() {
-            controller.show_toast("Nenhum texto reconhecido nesse trecho da página.");
-        } else {
-            put_on_clipboard(controller, &text);
-        }
-        return;
-    }
     fetch_selected_text(controller, true);
 }
 
-fn copy_denied_known(controller: &ViewerController, path: &PathBuf) -> bool {
-    let daily = controller.daily.borrow();
-    matches!(&daily.info, Some((info_path, info)) if info_path == path && !info.copy_allowed)
+fn copy_denied_known(controller: &ViewerController, path: &Path) -> bool {
+    controller.daily.borrow().copy_denied(path) == Some(true)
 }
 
+/// Aviso único de cópia proibida, igual em copiar, OCR, extrair
+/// páginas e salvar imagem (respeitar sempre a permissão do PDF).
 pub(crate) fn show_copy_denied(controller: &ViewerController) {
     controller.show_error_dialog(
         "Cópia não permitida neste PDF",
-        "Este documento foi protegido pelo autor contra cópia de texto. \
-         Por isso o gpdfview não copia o trecho selecionado. \
-         Você continua podendo ler e imprimir o documento normalmente.",
+        crate::page_ops::COPY_DENIED_MESSAGE,
     );
     controller.show_status("Cópia não permitida neste PDF (proteção do autor).");
 }
 
-fn ocr_selection_text(
+/// Portão de permissão para OCR, extrair páginas e salvar imagem:
+/// só roda `action` com a permissão de cópia conferida no serviço.
+/// Informação já lida responde na hora; sem ela, pede ao serviço e
+/// espera a resposta — nunca presume permitido (a janela entre
+/// apresentar a página e a resposta não pode virar desvio), e
+/// falha ao conferir bloqueia com aviso, sem fingir.
+pub(crate) fn with_copy_permission(
+    controller: &Rc<ViewerController>,
+    path: PathBuf,
+    page_index: i32,
+    action: impl FnOnce(&Rc<ViewerController>) + 'static,
+) {
+    // Empréstimo solto antes de agir: a ação mexe no estado.
+    let denied = controller.daily.borrow().copy_denied(&path);
+    match denied {
+        Some(true) => {
+            show_copy_denied(controller);
+            return;
+        }
+        Some(false) => {
+            action(controller);
+            return;
+        }
+        None => {}
+    }
+    controller.show_status("Conferindo a permissão do documento…");
+    let action = RefCell::new(Some(action));
+    let receiver_slot: crate::ui_dispatch::ReplyReceiver<crate::page_ops::PageTextInfo> =
+        Rc::new(RefCell::new(None));
+    let slot = receiver_slot.clone();
+    let weak = Rc::downgrade(controller);
+    let request_path = path.clone();
+    let token = crate::ui_dispatch::register(Rc::new(move || {
+        let result = slot.borrow().as_ref().map(|rx| rx.try_recv());
+        match result {
+            Some(Ok(Ok(info))) => {
+                if let Some(controller) = weak.upgrade() {
+                    let allowed = info.copy_allowed;
+                    {
+                        let mut daily = controller.daily.borrow_mut();
+                        daily.store_links(
+                            request_path.clone(),
+                            info.page_index,
+                            info.links.clone(),
+                        );
+                        daily.store_info(request_path.clone(), info);
+                    }
+                    if allowed {
+                        if let Some(action) = action.borrow_mut().take() {
+                            action(&controller);
+                        }
+                    } else {
+                        show_copy_denied(&controller);
+                    }
+                }
+                false
+            }
+            Some(Ok(Err(error))) => {
+                if let Some(controller) = weak.upgrade() {
+                    controller.show_error_dialog(
+                        "Não foi possível conferir a permissão",
+                        &format!(
+                            "Não foi possível conferir se este PDF permite cópia, então nada foi feito: {error}. Tente de novo em seguida."
+                        ),
+                    );
+                }
+                false
+            }
+            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                if let Some(controller) = weak.upgrade() {
+                    controller.show_error_dialog(
+                        "Não foi possível conferir a permissão",
+                        "Não foi possível conferir se este PDF permite cópia, então nada foi feito. Tente de novo em seguida.",
+                    );
+                }
+                false
+            }
+            _ => true,
+        }
+    }));
+    let rx =
+        controller
+            .poppler
+            .page_text_info(path, page_index, crate::ui_dispatch::wake_fn(token));
+    *receiver_slot.borrow_mut() = Some(rx);
+}
+
+/// Texto reconhecido que entra nesta seleção, quando a página tem
+/// OCR e o texto próprio não basta (só-imagem ou mista). Página
+/// digital com texto de verdade copia só do Poppler, como antes.
+/// Devolve texto e caixas das palavras cobertas pelo trecho.
+fn ocr_selection_part(
     controller: &ViewerController,
-    path: &PathBuf,
+    path: &Path,
     selection: &TextSelection,
-) -> Option<String> {
+) -> Option<(String, Vec<crate::page_ops::PageRect>)> {
     let daily = controller.daily.borrow();
-    // Só usa o OCR quando a página não tem texto próprio: com
-    // texto do PDF, quem manda é a extração do Poppler.
-    let has_own_text = matches!(
-        &daily.info,
-        Some((info_path, info)) if info_path == path
-            && info.page_index == selection.page_index && info.has_text
-    );
-    if has_own_text {
+    let ocr = daily.ocr_for(path, selection.page_index)?;
+    if ocr.is_empty() {
         return None;
     }
-    let ocr = daily.ocr_for(path, selection.page_index)?;
-    // Selecionar tudo: o texto corrido reconstruído, com as
-    // quebras de linha do reconhecimento.
-    if selection.start == (0.0, 0.0) {
-        return Some(ocr.text.clone());
+    let own_text_suffices = daily
+        .info_for(path, selection.page_index)
+        .is_some_and(|info| info.has_text && !info.needs_ocr);
+    if own_text_suffices {
+        return None;
     }
-    let x = selection.start.0.min(selection.end.0);
-    let y = selection.start.1.min(selection.end.1);
-    let rect = (
-        x,
-        y,
-        (selection.end.0 - selection.start.0).abs(),
-        (selection.end.1 - selection.start.1).abs(),
-    );
-    Some(ocr.text_in_rect(rect))
+    if selection.whole_page {
+        let rects = ocr.words.iter().map(|word| word.rect).collect();
+        return Some((ocr.text.clone(), rects));
+    }
+    let rect = selection.rect();
+    Some((ocr.text_in_rect(rect), ocr.word_rects_in_rect(rect)))
 }
 
 fn put_on_clipboard(controller: &ViewerController, text: &str) {
+    if text.trim().is_empty() {
+        // Cópia vazia nunca apaga o que estava na área de
+        // transferência dizendo que copiou.
+        controller.show_toast("Nenhum texto nesse trecho para copiar.");
+        return;
+    }
     controller.area.clipboard().set_text(text);
     controller.show_status("Texto copiado. Cole onde quiser com Ctrl+V.");
     controller.show_toast("Texto copiado.");
 }
 
 /// Busca o texto da seleção pelo serviço; guarda texto/destaques
-/// e, se pedido, copia ao chegar.
+/// e, se pedido, copia ao chegar. Havendo OCR da página, o texto
+/// próprio e o reconhecido são mesclados (página mista copia
+/// cabeçalho + corpo, sem duplicar o cabeçalho).
 fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
     let (path, selection) = {
         let daily = controller.daily.borrow();
@@ -514,56 +599,56 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
         }
         return;
     }
-    if let Some(text) = ocr_selection_text(controller, &path, &selection) {
-        // Página escaneada já reconhecida: destaque pelas palavras.
-        let rects = {
-            let daily = controller.daily.borrow();
-            daily
-                .ocr_for(&path, selection.page_index)
-                .map(|ocr| ocr.words.iter().map(|word| word.rect).collect::<Vec<_>>())
-                .unwrap_or_default()
-        };
-        store_selection_text(controller, &path, &selection, text, rects);
-        if then_copy {
-            copy_selection(controller);
-        }
-        return;
-    }
+    let ocr_part = ocr_selection_part(controller, &path, &selection);
     let receiver_slot: crate::ui_dispatch::ReplyReceiver<SelectedText> =
         Rc::new(RefCell::new(None));
     let slot = receiver_slot.clone();
     let weak = Rc::downgrade(controller);
     let request_path = path.clone();
     let request_selection = selection.clone();
+    let ocr_part = RefCell::new(ocr_part);
     let token = crate::ui_dispatch::register(Rc::new(move || {
         let result = slot.borrow().as_ref().map(|rx| rx.try_recv());
+        // Mescla o que o serviço devolveu com o OCR guardado e
+        // entrega; devolve se tratou a resposta.
+        let finish = |controller: &Rc<ViewerController>,
+                      own_text: &str,
+                      own_rects: Vec<crate::page_ops::PageRect>| {
+            let (text, rects) = match ocr_part.borrow_mut().take() {
+                Some((ocr_text, ocr_rects)) => {
+                    let mut rects = own_rects;
+                    rects.extend(ocr_rects);
+                    (crate::ocr::merge_copy_text(own_text, &ocr_text), rects)
+                }
+                None => (own_text.to_string(), own_rects),
+            };
+            if text.trim().is_empty() {
+                if then_copy {
+                    controller.show_toast(
+                        "Nenhum texto nesse trecho. Arraste sobre as palavras que quer copiar.",
+                    );
+                } else {
+                    controller.show_status(
+                        "Nenhum texto nesse trecho. Se a página é escaneada, use o reconhecimento de texto (OCR).",
+                    );
+                }
+                return;
+            }
+            store_selection_text(controller, &request_path, &request_selection, text, rects);
+            if then_copy {
+                copy_selection(controller);
+            }
+        };
         match result {
             Some(Ok(Ok(SelectedText::Text { text, rects }))) => {
                 if let Some(controller) = weak.upgrade() {
-                    store_selection_text(
-                        &controller,
-                        &request_path,
-                        &request_selection,
-                        text,
-                        rects,
-                    );
-                    if then_copy {
-                        copy_selection(&controller);
-                    }
+                    finish(&controller, &text, rects);
                 }
                 false
             }
             Some(Ok(Ok(SelectedText::Empty))) => {
                 if let Some(controller) = weak.upgrade() {
-                    if then_copy {
-                        controller.show_toast(
-                            "Nenhum texto nesse trecho. Arraste sobre as palavras que quer copiar.",
-                        );
-                    } else {
-                        controller.show_status(
-                            "Nenhum texto nesse trecho. Se a página é escaneada, use o reconhecimento de texto (OCR).",
-                        );
-                    }
+                    finish(&controller, "", Vec::new());
                 }
                 false
             }
@@ -575,11 +660,28 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
             }
             Some(Ok(Err(error))) => {
                 if let Some(controller) = weak.upgrade() {
-                    controller.show_toast(&format!("Não foi possível copiar o texto: {error}"));
+                    // Com OCR guardado, copiar o reconhecido ainda
+                    // serve; sem ele, o erro aparece, nunca calado.
+                    if ocr_part.borrow().is_some() {
+                        finish(&controller, "", Vec::new());
+                    } else {
+                        controller.show_toast(&format!("Não foi possível copiar o texto: {error}"));
+                    }
                 }
                 false
             }
-            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => false,
+            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                if let Some(controller) = weak.upgrade() {
+                    if ocr_part.borrow().is_some() {
+                        finish(&controller, "", Vec::new());
+                    } else if then_copy {
+                        controller.show_toast(
+                            "Não foi possível copiar o texto agora. Tente de novo em seguida.",
+                        );
+                    }
+                }
+                false
+            }
             _ => true,
         }
     }));

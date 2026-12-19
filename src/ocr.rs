@@ -62,6 +62,21 @@ impl OcrPage {
         lines.join("\n")
     }
 
+    /// Caixas das palavras cobertas pelo retângulo da seleção —
+    /// só as do trecho arrastado, não as da página inteira.
+    pub fn word_rects_in_rect(&self, rect: PageRect) -> Vec<PageRect> {
+        let (x, y, width, height) = rect;
+        self.words
+            .iter()
+            .filter(|word| {
+                let (wx, wy, ww, wh) = word.rect;
+                let (cx, cy) = (wx + ww / 2.0, wy + wh / 2.0);
+                cx >= x && cx <= x + width && cy >= y && cy <= y + height
+            })
+            .map(|word| word.rect)
+            .collect()
+    }
+
     /// Ocorrências da busca no texto reconhecido, como retângulos
     /// na convenção da busca do Poppler (pontos, origem embaixo:
     /// x1, y1, x2, y2), para o destaque existente funcionar igual.
@@ -129,6 +144,41 @@ impl OcrPage {
         }
         rects
     }
+}
+
+/// Junta o texto próprio do PDF com o reconhecido, para copiar
+/// página mista inteira (cabeçalho digital + corpo escaneado). O
+/// OCR já lê o cabeçalho na imagem, então linha própria que já
+/// está no reconhecido não entra de novo; linha própria que o OCR
+/// não leu (carimbo pequeno, logo com texto) entra antes do corpo.
+pub fn merge_copy_text(own_text: &str, ocr_text: &str) -> String {
+    let own = own_text.trim();
+    let ocr = ocr_text.trim();
+    if own.is_empty() {
+        return ocr.to_string();
+    }
+    if ocr.is_empty() {
+        return own.to_string();
+    }
+    let normalized_ocr = normalize_for_merge(ocr);
+    let missing: Vec<&str> = own
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .filter(|line| !normalized_ocr.contains(&normalize_for_merge(line)))
+        .collect();
+    if missing.is_empty() {
+        ocr.to_string()
+    } else {
+        format!("{}\n{}", missing.join("\n"), ocr)
+    }
+}
+
+fn normalize_for_merge(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 fn union_rects(words: &[&OcrWord]) -> Option<PageRect> {
@@ -256,27 +306,36 @@ pub fn parse_languages(output: &str) -> Vec<String> {
 
 pub fn available_languages(tesseract: &Path) -> Vec<String> {
     // O Tesseract escreve a lista no stderr nas versões atuais e
-    // no stdout nas antigas: junta os dois.
+    // no stdout nas antigas. Cada fluxo é lido separado: juntar
+    // os dois comia o primeiro idioma quando o cabeçalho vinha
+    // num fluxo e a lista no outro.
     match std::process::Command::new(tesseract)
         .arg("--list-langs")
         .output()
     {
         Ok(output) => {
-            let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
-            text.push_str(&String::from_utf8_lossy(&output.stderr));
-            // Sem cabeçalho duplicado atrapalhar: parse_languages
-            // pula a primeira linha; se a lista veio no stderr, o
-            // cabeçalho está lá também.
-            let languages = parse_languages(&text);
-            if languages.is_empty() && !text.trim().is_empty() {
-                text.lines()
-                    .map(str::trim)
-                    .filter(|line| !line.is_empty() && !line.to_lowercase().starts_with("list of"))
-                    .map(str::to_string)
-                    .collect()
-            } else {
-                languages
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let from_stdout = parse_languages(&stdout);
+            if !from_stdout.is_empty() {
+                return from_stdout;
             }
+            let from_stderr = parse_languages(&stderr);
+            if !from_stderr.is_empty() {
+                return from_stderr;
+            }
+            // Sem cabeçalho reconhecível: linhas que parecem
+            // código de idioma, dos dois fluxos.
+            format!("{stdout}\n{stderr}")
+                .lines()
+                .map(str::trim)
+                .filter(|line| {
+                    !line.is_empty()
+                        && line.len() <= 12
+                        && line.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                })
+                .map(str::to_string)
+                .collect()
         }
         Err(_) => Vec::new(),
     }
@@ -312,11 +371,14 @@ pub fn run_tesseract(
     language: &str,
     cancel: &AtomicBool,
 ) -> Result<String, String> {
-    let output_path = png_path.with_extension("tsv.tmp");
-    let error_path = png_path.with_extension("err.tmp");
-    let output_file = std::fs::File::create(&output_path)
-        .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
-    let error_file = std::fs::File::create(&error_path)
+    // Saídas em temporários privados na mesma pasta do PNG (que já
+    // é pasta privada desta execução): nome imprevisível, criação
+    // exclusiva, sem seguir link plantado, sem misturar abas.
+    let temp_dir = png_path.parent().unwrap_or_else(|| Path::new("."));
+    let (output_path, output_file) =
+        crate::temp_file::create_private_temp(temp_dir, "saida-", ".tsv")
+            .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
+    let (error_path, error_file) = crate::temp_file::create_private_temp(temp_dir, "erro-", ".txt")
         .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
     let mut child = std::process::Command::new(tesseract)
         .arg(png_path)
@@ -330,6 +392,7 @@ pub fn run_tesseract(
         .stderr(error_file)
         .spawn()
         .map_err(|error| {
+            cleanup(&output_path, &error_path);
             format!("Não foi possível iniciar o Tesseract: {error}. {TESSERACT_MISSING_MESSAGE}")
         })?;
     let deadline = Instant::now() + Duration::from_secs(180);
@@ -397,7 +460,7 @@ pub fn encode_png(image: &ThumbnailImage) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{choose_language, parse_languages, parse_tsv, OcrPage, OcrWord};
+    use super::{choose_language, merge_copy_text, parse_languages, parse_tsv, OcrPage, OcrWord};
 
     const TSV: &str = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
         1\t1\t0\t0\t0\t0\t0\t0\t2480\t3508\t-1\t\n\
@@ -456,6 +519,57 @@ mod tests {
         assert_eq!(page.text_in_rect((0.0, 0.0, 100.0, 20.0)), "Um dois");
         assert_eq!(page.text_in_rect((0.0, 0.0, 100.0, 100.0)), "Um dois\ntrês");
         assert_eq!(page.text_in_rect((200.0, 200.0, 10.0, 10.0)), "");
+    }
+
+    #[test]
+    fn mixed_page_copy_merges_header_and_body_without_duplicating() {
+        // Cabeçalho digital que o OCR também leu: entra uma vez.
+        let merged = merge_copy_text(
+            "Cabecalho digital pagina 1",
+            "Cabecalho digital pagina 1\nCorpo escaneado reconhecido",
+        );
+        assert_eq!(
+            merged,
+            "Cabecalho digital pagina 1\nCorpo escaneado reconhecido"
+        );
+        // Cabeçalho que o OCR não leu: entra antes do corpo.
+        let merged = merge_copy_text(
+            "Protocolo 12345",
+            "Corpo escaneado reconhecido\nSegunda linha",
+        );
+        assert_eq!(
+            merged,
+            "Protocolo 12345\nCorpo escaneado reconhecido\nSegunda linha"
+        );
+        assert_eq!(merge_copy_text("", "só OCR"), "só OCR");
+        assert_eq!(merge_copy_text("só próprio", ""), "só próprio");
+        assert_eq!(merge_copy_text("  ", " "), "");
+    }
+
+    #[test]
+    fn ocr_word_rects_cover_only_the_dragged_part() {
+        let page = OcrPage {
+            words: vec![
+                OcrWord {
+                    text: "Um".into(),
+                    rect: (0.0, 0.0, 20.0, 10.0),
+                },
+                OcrWord {
+                    text: "dois".into(),
+                    rect: (30.0, 0.0, 30.0, 10.0),
+                },
+                OcrWord {
+                    text: "três".into(),
+                    rect: (0.0, 30.0, 30.0, 10.0),
+                },
+            ],
+            text: "Um dois\ntrês".into(),
+        };
+        assert_eq!(page.word_rects_in_rect((0.0, 0.0, 25.0, 20.0)).len(), 1);
+        assert_eq!(page.word_rects_in_rect((0.0, 0.0, 100.0, 100.0)).len(), 3);
+        assert!(page
+            .word_rects_in_rect((200.0, 200.0, 10.0, 10.0))
+            .is_empty());
     }
 
     #[test]

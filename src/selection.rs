@@ -22,6 +22,9 @@ pub struct TextSelection {
     pub rects: Vec<PageRect>,
     /// Texto já extraído desta seleção (para o Ctrl+C imediato).
     pub text: Option<String>,
+    /// Selecionar tudo (Ctrl+A): marca própria, para arrasto que
+    /// começa exatamente no canto (0,0) não copiar a página toda.
+    pub whole_page: bool,
 }
 
 impl TextSelection {
@@ -32,7 +35,18 @@ impl TextSelection {
             end: start,
             rects: Vec::new(),
             text: None,
+            whole_page: false,
         }
+    }
+
+    /// Retângulo arrastado (pontos, origem em cima).
+    pub fn rect(&self) -> PageRect {
+        (
+            self.start.0.min(self.end.0),
+            self.start.1.min(self.end.1),
+            (self.end.0 - self.start.0).abs(),
+            (self.end.1 - self.start.1).abs(),
+        )
     }
 
     /// Arrastar quase nada é clique, não seleção.

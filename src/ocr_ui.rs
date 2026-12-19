@@ -33,27 +33,37 @@ pub(crate) fn refresh_banner(controller: &ViewerController) {
     };
     let daily = controller.daily.borrow();
     if daily.ocr_cancel.is_some() {
+        // Nomeia a página sendo reconhecida, não a atual: navegar
+        // durante o OCR não muda o que está sendo feito.
+        let ocr_page = daily.ocr_page.unwrap_or(page_index);
         controller.ocr_banner_label.set_text(&format!(
             "Reconhecendo o texto da página {}… Você pode continuar lendo; aviso quando terminar.",
-            page_index + 1
+            ocr_page + 1
         ));
         controller.ocr_banner_button.set_label("Cancelar OCR");
         controller.ocr_banner_dismiss.set_visible(false);
         controller.ocr_banner.set_visible(true);
         return;
     }
-    let offer = matches!(
-        &daily.info,
-        Some((info_path, info)) if info_path == &path
-            && info.page_index == page_index && !info.has_text
-    ) && daily.ocr_for(&path, page_index).is_none()
+    // Informação guardada por página: no contínuo ela chegou
+    // quando a página ainda era vizinha, e a oferta aparece
+    // quando ela vira a atual. Página mista (cabeçalho digital +
+    // corpo escaneado) também recebe a oferta.
+    let info = daily.info_for(&path, page_index);
+    let offer = info.is_some_and(|info| info.needs_ocr)
+        && daily.ocr_for(&path, page_index).is_none()
         && !daily.ocr_dismissed.contains(&(path.clone(), page_index));
+    let mixed = info.is_some_and(|info| info.has_text);
     drop(daily);
     if offer {
-        controller.ocr_banner_label.set_text(
+        controller.ocr_banner_label.set_text(if mixed {
+            "Esta página tem pouco texto copiável e uma imagem grande — pode ser \
+             escaneada com cabeçalho digital, e copiar traria só o cabeçalho. \
+             Reconhecer o texto com OCR resolve isso, sem alterar o arquivo."
+        } else {
             "Esta página parece escaneada (não tem texto para copiar ou buscar). \
-             Reconhecer o texto com OCR resolve isso, sem alterar o arquivo.",
-        );
+             Reconhecer o texto com OCR resolve isso, sem alterar o arquivo."
+        });
         controller
             .ocr_banner_button
             .set_label("Reconhecer texto (OCR)");
@@ -94,7 +104,23 @@ pub(crate) fn banner_dismiss_clicked(controller: &ViewerController) {
 }
 
 /// Reconhecer o texto da página atual (banner ou menu).
+/// Permissão de cópia conferida antes de começar: PDF que proíbe
+/// cópia não é reconhecido por OCR (respeitar sempre).
 pub(crate) fn start_ocr(controller: &Rc<ViewerController>) {
+    let (path, page_index) = {
+        let state = controller.state.borrow();
+        (state.path.clone(), state.page_index)
+    };
+    let Some(path) = path else {
+        controller.show_toast("Abra um PDF antes de reconhecer texto (OCR).");
+        return;
+    };
+    crate::page_interaction::with_copy_permission(controller, path, page_index, |controller| {
+        start_ocr_allowed(controller);
+    });
+}
+
+fn start_ocr_allowed(controller: &Rc<ViewerController>) {
     let (path, page_index, rotation) = {
         let state = controller.state.borrow();
         (state.path.clone(), state.page_index, state.rotation)
@@ -124,7 +150,11 @@ pub(crate) fn start_ocr(controller: &Rc<ViewerController>) {
         return;
     };
     let cancel = Arc::new(AtomicBool::new(false));
-    controller.daily.borrow_mut().ocr_cancel = Some(cancel.clone());
+    {
+        let mut daily = controller.daily.borrow_mut();
+        daily.ocr_cancel = Some(cancel.clone());
+        daily.ocr_page = Some(page_index);
+    }
     refresh_banner(controller);
     controller.show_status(&format!(
         "Preparando a página {} para o OCR…",
@@ -227,7 +257,7 @@ fn run_tesseract_thread(
         }
     }));
     let wake = crate::ui_dispatch::wake_fn(token);
-    std::thread::Builder::new()
+    let spawned = std::thread::Builder::new()
         .name("gpdfview-ocr".into())
         .spawn(move || {
             let result = (|| -> Result<OcrOutcome, String> {
@@ -238,16 +268,24 @@ fn run_tesseract_thread(
                         .to_string()
                 })?;
                 let png = crate::ocr::encode_png(&image)?;
-                let png_path = std::env::temp_dir().join(format!(
-                    "gpdfview-ocr-{}-{}.png",
-                    std::process::id(),
-                    page_index
-                ));
-                std::fs::write(&png_path, &png)
+                // Pasta privada desta execução (nome imprevisível,
+                // 0700, PNG 0600, criação exclusiva): outra aba não
+                // mistura, outro usuário local não lê a página
+                // escaneada, link plantado não é seguido. Some ao
+                // terminar ou cancelar, com tudo dentro.
+                let temp_dir = crate::temp_file::PrivateTempDir::create("gpdfview-ocr-")
                     .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
-                let tsv = crate::ocr::run_tesseract(&tesseract, &png_path, &language, &cancel);
-                let _ = std::fs::remove_file(&png_path);
-                let tsv = tsv?;
+                let (png_path, mut png_file) =
+                    crate::temp_file::create_private_temp(temp_dir.path(), "pagina-", ".png")
+                        .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
+                {
+                    use std::io::Write;
+                    png_file
+                        .write_all(&png)
+                        .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
+                }
+                drop(png_file);
+                let tsv = crate::ocr::run_tesseract(&tesseract, &png_path, &language, &cancel)?;
                 Ok(OcrOutcome {
                     path,
                     page_index,
@@ -257,8 +295,17 @@ fn run_tesseract_thread(
             })();
             let _ = sender.send(result);
             wake();
-        })
-        .ok();
+        });
+    if spawned.is_err() {
+        // Thread que não nasce não deixa "Reconhecendo…" eterno:
+        // erro visível em português e estado limpo.
+        crate::ui_dispatch::unregister(token);
+        finish_ocr_error(
+            controller,
+            "Não foi possível iniciar o reconhecimento de texto neste computador. \
+             Feche programas pesados e tente de novo.",
+        );
+    }
 }
 
 fn finish_ocr(controller: &Rc<ViewerController>, outcome: OcrOutcome) {
@@ -266,6 +313,7 @@ fn finish_ocr(controller: &Rc<ViewerController>, outcome: OcrOutcome) {
     {
         let mut daily = controller.daily.borrow_mut();
         daily.ocr_cancel = None;
+        daily.ocr_page = None;
         daily
             .ocr
             .insert((outcome.path.clone(), outcome.page_index), outcome.page);
@@ -297,7 +345,11 @@ fn finish_ocr(controller: &Rc<ViewerController>, outcome: OcrOutcome) {
 }
 
 fn finish_ocr_error(controller: &Rc<ViewerController>, message: &str) {
-    controller.daily.borrow_mut().ocr_cancel = None;
+    {
+        let mut daily = controller.daily.borrow_mut();
+        daily.ocr_cancel = None;
+        daily.ocr_page = None;
+    }
     refresh_banner(controller);
     if message == "OCR cancelado." {
         controller.show_status("OCR cancelado. A página continua como estava.");

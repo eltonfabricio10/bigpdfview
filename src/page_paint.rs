@@ -17,7 +17,7 @@ use gtk4::prelude::*;
 use gtk4::Snapshot;
 
 use crate::app::ViewerController;
-use crate::layout::{cairo_search_highlight_rects, rotated_size, snap_pixel};
+use crate::layout::{rotated_size, search_highlight_rects, snap_pixel};
 use crate::page_texture::{preview_key, render_scale_for, CachedPage};
 use crate::viewer_state::{LayoutMode, RenderKey};
 
@@ -44,11 +44,9 @@ fn highlights(
     snapshot: &Snapshot,
     controller: &ViewerController,
     page_index: i32,
-    x: f64,
-    y: f64,
-    display_scale: f64,
+    dest: (f64, f64, f64, f64),
 ) {
-    let (rects, page_height_points) = {
+    let rects = {
         let state = controller.state.borrow();
         if state.search_highlights.is_empty() {
             return;
@@ -60,25 +58,19 @@ fn highlights(
         if highlight_page != Some(page_index) {
             return;
         }
-        let height = state
-            .page_sizes
-            .get(page_index.max(0) as usize)
-            .map(|(_, height)| *height)
-            .unwrap_or(state.page_height_points);
-        (state.search_highlights.clone(), height)
+        state.search_highlights.clone()
     };
+    // Tamanho na orientação do PDF e rotação do usuário: girar
+    // pelo botão gira o destaque junto com a palavra.
+    let Some(page_size) = unrotated_page_size(controller, page_index) else {
+        return;
+    };
+    let rotation = controller.state.borrow().rotation;
+    let (rotated_width, _) = rotated_size(page_size.0, page_size.1, rotation);
+    let scale = dest.2 / rotated_width.max(1.0);
     let color = gdk::RGBA::new(1.0, 0.9, 0.1, 0.45);
-    for (left, top, right, bottom) in
-        cairo_search_highlight_rects(page_height_points, display_scale, &rects)
-    {
-        fill(
-            snapshot,
-            color,
-            x + left,
-            y + top,
-            right - left,
-            bottom - top,
-        );
+    for (left, top, width, height) in search_highlight_rects(page_size, rotation, scale, &rects) {
+        fill(snapshot, color, dest.0 + left, dest.1 + top, width, height);
     }
 }
 
@@ -145,7 +137,7 @@ fn draw_page(
         ),
     }
     border(snapshot, x, y, width, height);
-    highlights(snapshot, controller, page_index, x, y, display_scale);
+    highlights(snapshot, controller, page_index, dest);
     selection_and_link(snapshot, controller, path, page_index, dest);
     image.is_some()
 }

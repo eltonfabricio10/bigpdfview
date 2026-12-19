@@ -35,6 +35,7 @@ mod service_queue;
 mod service_work;
 mod session;
 mod sidebar;
+mod temp_file;
 mod ui_commands;
 mod ui_dispatch;
 mod ui_helpers;

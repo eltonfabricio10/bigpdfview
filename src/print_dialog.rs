@@ -560,6 +560,10 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                     overwrite_existing: false,
                     preserve_page_sizes: false,
                     document_encrypted: document_encrypted.get(),
+                    // Imprimir/salvar pelo diálogo é o uso
+                    // permitido; quem respeita cópia proibida é
+                    // extrair páginas.
+                    respect_copy_permission: false,
                 },
                 duplex,
             }

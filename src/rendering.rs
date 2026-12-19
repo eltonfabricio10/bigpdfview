@@ -619,11 +619,8 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
     }
 
     if let Some((pending_page, rect)) = pending_scroll {
-        let (page_height_points, scale) = {
-            let state = controller.state.borrow();
-            (state.page_height_points, state.scale)
-        };
-        controller.scroll_to_search_match(pending_page, rect, page_height_points, scale);
+        let scale = controller.state.borrow().scale;
+        controller.scroll_to_search_match(pending_page, rect, scale);
     }
     controller.release_first_page();
     if let Some(controller) = controller.weak_self.borrow().upgrade() {
@@ -1039,7 +1036,15 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             let mut ordered_matches = search_result.matches;
             // Texto reconhecido por OCR também é encontrado pela
             // busca (páginas escaneadas não têm texto do Poppler).
-            if let Some(path) = controller.state.borrow().path.clone() {
+            // Documento com cópia proibida não mescla OCR: o OCR
+            // nem roda nele, e resultado antigo não vaza na busca.
+            if let Some(path) = controller
+                .state
+                .borrow()
+                .path
+                .clone()
+                .filter(|path| controller.daily.borrow().copy_denied(path) != Some(true))
+            {
                 let case_sensitive = controller.search_case_sensitive.is_active();
                 let whole_words = controller.search_whole_words.is_active();
                 let page_sizes = controller.state.borrow().page_sizes.clone();

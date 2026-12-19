@@ -28,12 +28,17 @@ pub(crate) struct OpenDocument {
 }
 
 /// Os documentos abertos (no máximo 2, o menos usado sai) e as senhas
-/// já informadas — só em memória, nunca em disco, para reabrir um
-/// documento protegido que saiu do cache.
+/// já informadas — só em memória, nunca em disco/log/argv, para
+/// reabrir um documento protegido que saiu do cache enquanto ele
+/// continua aberto em alguma aba. Fechar a última aba daquele
+/// caminho esquece a senha e fecha o documento: fechar é trancar,
+/// reabrir pede a senha de novo. A senha é vinculada à impressão
+/// digital do arquivo (mtime/tamanho): arquivo trocado no disco
+/// não recebe a senha velha — pede a nova.
 #[derive(Default)]
 pub(crate) struct DocumentStore {
     pub(crate) documents: VecDeque<OpenDocument>,
-    pub(crate) passwords: HashMap<PathBuf, String>,
+    pub(crate) passwords: HashMap<PathBuf, (Option<(u128, u64)>, String)>,
 }
 
 const MAX_OPEN_DOCUMENTS: usize = 2;
@@ -67,9 +72,33 @@ impl DocumentStore {
         }
         // Fora do cache ou arquivo mudou: descarta a cópia velha e abre.
         self.documents.retain(|entry| entry.path != path);
-        let password = self.passwords.get(path).cloned();
+        // Senha só vale para o arquivo exato em que foi informada:
+        // impressão digital diferente, senha esquecida e a abertura
+        // pede a senha nova em vez de tentar a velha.
+        let password = match self.passwords.get(path) {
+            Some((stored_fingerprint, password))
+                if *stored_fingerprint == fingerprint && fingerprint.is_some() =>
+            {
+                Some(password.clone())
+            }
+            Some(_) => {
+                self.passwords.remove(path);
+                None
+            }
+            None => None,
+        };
         let opened_with_password = password.is_some();
-        let document = crate::engine::open_document(path, password.as_deref())?;
+        let document = match crate::engine::open_document(path, password.as_deref()) {
+            Ok(document) => document,
+            Err(error) => {
+                // Senha guardada que não abre mais não fica para
+                // tentar de novo: a próxima abertura pede a senha.
+                if password.is_some() {
+                    self.passwords.remove(path);
+                }
+                return Err(error);
+            }
+        };
         shared.note_open(path);
         let page_count = document.n_pages();
         let encrypted = document_is_encrypted(&document, opened_with_password);
@@ -107,8 +136,13 @@ impl DocumentStore {
         shared.note_open(path);
         let page_count = document.n_pages();
         let encrypted = document_is_encrypted(&document, true);
-        self.passwords
-            .insert(path.to_path_buf(), password.expect("checked").to_string());
+        self.passwords.insert(
+            path.to_path_buf(),
+            (
+                crate::cache::file_fingerprint(path),
+                password.expect("checked").to_string(),
+            ),
+        );
         self.documents.retain(|entry| entry.path != path);
         self.documents.push_front(OpenDocument {
             path: path.to_path_buf(),
@@ -130,7 +164,15 @@ impl DocumentStore {
         self.documents.retain(|entry| entry.path != path);
     }
 
+    /// Última aba deste caminho fechou: fecha o documento e
+    /// esquece a senha. Reabrir pede a senha de novo.
+    pub(crate) fn forget(&mut self, path: &Path) {
+        self.evict(path);
+        self.passwords.remove(path);
+    }
+
     pub(crate) fn clear(&mut self) {
         self.documents.clear();
+        self.passwords.clear();
     }
 }

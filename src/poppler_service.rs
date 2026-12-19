@@ -212,6 +212,16 @@ impl PopplerService {
         self.shared.wake_worker.notify_one();
     }
 
+    /// Última aba deste caminho fechou: o serviço fecha o
+    /// documento e esquece a senha dele (fechar é trancar;
+    /// reabrir pede a senha de novo). Prioridade da página
+    /// visível e ordem da fila garantem que roda antes de uma
+    /// reabertura pedida depois.
+    pub fn forget_document(&self, path: PathBuf) {
+        let job = Job::new(Priority::Visible, None, JobKind::ForgetDocument { path });
+        let _ = self.shared.submit(job);
+    }
+
     /// Descarta o trabalho enfileirado de um dono (documento fechado ou
     /// trocado na aba) e devolve uma geração nova.
     pub fn invalidate(&self, owner: u64) -> u64 {

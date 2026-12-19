@@ -42,8 +42,6 @@ use std::fs;
 #[cfg(test)]
 use crate::keyboard::resolve_key_action;
 #[cfg(test)]
-use crate::layout::cairo_search_highlight_rects;
-#[cfg(test)]
 use crate::viewer_state::{apply_render_request, normalize_rotation};
 
 pub(crate) const CACHE_LIMIT_BYTES: usize = 128 * 1024 * 1024;
@@ -547,6 +545,25 @@ impl ViewerController {
     pub(crate) fn clear_document_state(&self) {
         // B24: persist the last view now, sem esperar o flush agendado.
         self.flush_pending_document_view();
+        // Fechar é trancar: se nenhuma outra aba mostra este
+        // caminho, o serviço fecha o documento e esquece a senha
+        // dele — reabrir pede a senha de novo, mesmo na mesma
+        // sessão. Com outra aba do mesmo documento aberta, a
+        // senha continua enquanto ele estiver aberto.
+        if let Some(path) = self.state.borrow().path.clone() {
+            let still_open_elsewhere = self
+                .tab_manager
+                .upgrade()
+                .map(|manager| manager.borrow().all_controllers())
+                .unwrap_or_default()
+                .iter()
+                .any(|other| {
+                    other.id != self.id && other.state.borrow().path.as_ref() == Some(&path)
+                });
+            if !still_open_elsewhere {
+                self.poppler.forget_document(path);
+            }
+        }
         // Cancel any search/render in flight for this document.
         self.search_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -1152,7 +1169,6 @@ impl ViewerController {
             page_match_index,
             total,
             current_page,
-            page_height_points,
             scale,
         ) = {
             let state = self.state.borrow();
@@ -1185,7 +1201,6 @@ impl ViewerController {
                 page_match_index,
                 total,
                 state.page_index,
-                state.page_height_points,
                 state.scale,
             )
         };
@@ -1210,13 +1225,12 @@ impl ViewerController {
         if !render_in_flight {
             // Altura/escala frescas: a navegação pelo cache pode ter
             // atualizado as duas (metadados da página alvo, reajuste).
-            let (page_height_points, scale) = if current_page == target_page {
-                (page_height_points, scale)
+            let scale = if current_page == target_page {
+                scale
             } else {
-                let state = self.state.borrow();
-                (state.page_height_points, state.scale)
+                self.state.borrow().scale
             };
-            self.scroll_to_search_match(target_page, target_rect, page_height_points, scale);
+            self.scroll_to_search_match(target_page, target_rect, scale);
         }
 
         let state = self.state.borrow();
@@ -1234,7 +1248,6 @@ impl ViewerController {
         &self,
         page_index: i32,
         rect: (f64, f64, f64, f64),
-        page_height_points: f64,
         scale: f64,
     ) {
         // No modo contínuo o canvas empilha todas as páginas: a
@@ -1248,7 +1261,12 @@ impl ViewerController {
             } else {
                 0.0
             };
-        let target = search_scroll_target(rect, page_height_points, scale, page_top);
+        // Tamanho na orientação do PDF + rotação do usuário: a
+        // rolagem mira a ocorrência girada, igual ao destaque.
+        let page_size =
+            crate::page_paint::unrotated_page_size(self, page_index).unwrap_or((612.0, 792.0));
+        let rotation = self.state.borrow().rotation;
+        let target = search_scroll_target(rect, page_size, rotation, scale, page_top);
         let adjustment = self.scrolled.vadjustment();
         let lower = adjustment.lower();
         let max_value = (adjustment.upper() - adjustment.page_size()).max(lower);
@@ -1291,12 +1309,14 @@ impl ViewerController {
 /// (0 nos demais modos, onde o canvas mostra uma página por vez).
 fn search_scroll_target(
     rect: (f64, f64, f64, f64),
-    page_height_points: f64,
+    page_size: (f64, f64),
+    rotation: i32,
     scale: f64,
     page_top: f64,
 ) -> f64 {
-    let y_top_points = page_height_points - rect.1.max(rect.3);
-    page_top + (y_top_points * scale).max(0.0)
+    let displayed = crate::layout::search_highlight_rects(page_size, rotation, scale, &[rect]);
+    let y_top = displayed.first().map(|rect| rect.1).unwrap_or(0.0);
+    page_top + y_top.max(0.0)
 }
 
 #[cfg(test)]
@@ -1425,14 +1445,6 @@ mod tests {
     }
 
     #[test]
-    fn cairo_search_highlights_invert_y_coordinates() {
-        assert_eq!(
-            cairo_search_highlight_rects(100.0, 1.0, &[(10.0, 20.0, 50.0, 30.0)]),
-            vec![(10.0, 70.0, 50.0, 80.0)]
-        );
-    }
-
-    #[test]
     fn page_dimensions_swap_for_90_degree_rotation() {
         assert_eq!(rotated_page_dimensions(612.0, 792.0, 90), (792.0, 612.0));
         assert_eq!(rotated_page_dimensions(612.0, 792.0, 270), (792.0, 612.0));
@@ -1442,7 +1454,7 @@ mod tests {
     #[test]
     fn search_scroll_target_converts_from_pdf_to_cairo_space() {
         assert_eq!(
-            super::search_scroll_target((10.0, 20.0, 50.0, 30.0), 100.0, 1.0, 0.0),
+            super::search_scroll_target((10.0, 20.0, 50.0, 30.0), (200.0, 100.0), 0, 1.0, 0.0),
             70.0
         );
     }
@@ -1456,7 +1468,13 @@ mod tests {
         let sizes = [(612.0, 792.0); 10];
         let page_top = crate::layout::continuous_page_top_for_sizes(5, &sizes, 792.0, 10, 0.5, 0);
         // Ocorrência no cabeçalho da página 6 (topo dela, em pontos).
-        let target = super::search_scroll_target((60.0, 750.0, 120.0, 760.0), 792.0, 0.5, page_top);
+        let target = super::search_scroll_target(
+            (60.0, 750.0, 120.0, 760.0),
+            (612.0, 792.0),
+            0,
+            0.5,
+            page_top,
+        );
         assert_eq!(target, page_top + 16.0);
         assert!(target > page_top);
     }

@@ -148,6 +148,7 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
                     .map(|entry| crate::printing::PdfPrintInfo {
                         page_count: entry.page_count,
                         encrypted: entry.encrypted,
+                        copy_allowed: crate::page_ops::copy_allowed(&entry.document),
                     });
             let _ = reply.send(result);
             None
@@ -242,10 +243,16 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             None
         }
         JobKind::PageImage(job) => {
+            // Página em pixels só serve a OCR e salvar imagem:
+            // cópia proibida bloqueia aqui também, mesmo se o
+            // arquivo foi trocado depois da conferência da tela.
             let result = store
                 .get_or_open(shared, &job.path)
                 .map_err(|error| error.to_string())
                 .and_then(|entry| {
+                    if !crate::page_ops::copy_allowed(&entry.document) {
+                        return Err(crate::page_ops::COPY_DENIED_MESSAGE.to_string());
+                    }
                     crate::page_ops::render_page_image(
                         &entry.document,
                         job.page_index,
@@ -255,6 +262,10 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
                 });
             let _ = job.reply.send(result);
             (job.wake)();
+            None
+        }
+        JobKind::ForgetDocument { path } => {
+            store.forget(&path);
             None
         }
         #[cfg(test)]

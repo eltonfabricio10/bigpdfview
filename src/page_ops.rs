@@ -38,15 +38,27 @@ pub struct PageLink {
 }
 
 /// O que a interface precisa saber da página visível: se há texto
-/// extraível (senão é página só-imagem, candidata a OCR), se o
+/// extraível, se ela parece escaneada (só-imagem ou mista, com
+/// cabeçalho digital e corpo em imagem — candidata a OCR), se o
 /// PDF permite copiar e quais links clicáveis ela tem.
 #[derive(Clone, Debug)]
 pub struct PageTextInfo {
     pub page_index: i32,
     pub has_text: bool,
+    /// Vale oferecer OCR: página só-imagem ou mista (pouco texto
+    /// extraível com imagem grande — ver `page_needs_ocr`).
+    pub needs_ocr: bool,
     pub copy_allowed: bool,
     pub links: Vec<PageLink>,
 }
+
+/// Mensagem única de cópia proibida (respeitar sempre a permissão
+/// do PDF): copiar, OCR, extrair páginas e salvar imagem bloqueiam
+/// com este aviso, sem contornar.
+pub const COPY_DENIED_MESSAGE: &str = "Este documento foi protegido pelo autor contra cópia. \
+     Por isso o gpdfview não copia o texto, não reconhece com OCR, não extrai páginas \
+     nem salva a página como imagem. Você continua podendo ler e imprimir o documento \
+     normalmente.";
 
 /// Resultado de pedir o texto de uma seleção.
 #[derive(Clone, Debug, PartialEq)]
@@ -77,6 +89,37 @@ pub fn text_is_meaningful(text: &str) -> bool {
     text.chars().filter(|c| !c.is_whitespace()).count() >= 3
 }
 
+/// Vale oferecer OCR nesta página? Só-imagem (quase nenhum texto
+/// extraível) sempre. Mista — cabeçalho/carimbo digital com o
+/// corpo escaneado — quando uma imagem grande cobre boa parte da
+/// página e o texto extraível é pouco para ser o corpo: copiar
+/// traria só o cabeçalho. Página digital com figura grande e texto
+/// de verdade (centenas de caracteres) não recebe a oferta, e
+/// escaneado que já tem camada de texto do OCR de origem também
+/// não. A oferta é dispensável e o menu continua oferecendo.
+pub fn page_needs_ocr(text_chars: usize, image_coverage: f64) -> bool {
+    if text_chars < 3 {
+        return true;
+    }
+    (image_coverage >= 0.40 && text_chars < 160) || (image_coverage >= 0.75 && text_chars < 400)
+}
+
+/// Fração da página coberta por imagens: soma das áreas das
+/// imagens (escaneado em tiras soma as tiras), presa a 1. Áreas
+/// são (x1, y1, x2, y2) em pontos, em qualquer convenção de
+/// origem — só o tamanho importa aqui.
+pub fn image_coverage(page_size: (f64, f64), areas: &[(f64, f64, f64, f64)]) -> f64 {
+    let page_area = page_size.0 * page_size.1;
+    if page_area <= 0.0 {
+        return 0.0;
+    }
+    let covered: f64 = areas
+        .iter()
+        .map(|(x1, y1, x2, y2)| (x2 - x1).abs() * (y2 - y1).abs())
+        .sum();
+    (covered / page_area).clamp(0.0, 1.0)
+}
+
 fn page_or_error(document: &Document, page_index: i32) -> Result<poppler::Page, String> {
     let page_count = document.n_pages();
     if page_index < 0 || page_index >= page_count {
@@ -94,15 +137,29 @@ pub(crate) fn copy_allowed(document: &Document) -> bool {
 /// Texto/perm/links da página (thread do serviço).
 pub(crate) fn page_text_info(document: &Document, page_index: i32) -> Result<PageTextInfo, String> {
     let page = page_or_error(document, page_index)?;
-    let has_text = page
-        .text()
-        .map(|text| text_is_meaningful(&text))
-        .unwrap_or(false);
-    let (_, page_height) = page.size();
-    let links = page_links(document, &page, page_height);
+    let text = page.text().map(|text| text.to_string()).unwrap_or_default();
+    let text_chars = text.chars().filter(|c| !c.is_whitespace()).count();
+    let page_size = page.size();
+    let image_areas: Vec<(f64, f64, f64, f64)> = page
+        .image_mapping()
+        .iter()
+        .filter_map(|mapping| {
+            let ptr: *mut poppler::ffi::PopplerImageMapping = mapping.to_glib_none().0;
+            if ptr.is_null() {
+                return None;
+            }
+            // SAFETY: o mapeamento vive enquanto `mapping` viver;
+            // só lemos a área, sem guardar ponteiro nenhum.
+            let area = unsafe { (*ptr).area };
+            Some((area.x1, area.y1, area.x2, area.y2))
+        })
+        .collect();
+    let coverage = image_coverage(page_size, &image_areas);
+    let links = page_links(document, &page, page_size.1);
     Ok(PageTextInfo {
         page_index,
-        has_text,
+        has_text: text_is_meaningful(&text),
+        needs_ocr: page_needs_ocr(text_chars, coverage),
         copy_allowed: copy_allowed(document),
         links,
     })
@@ -310,7 +367,7 @@ pub(crate) fn render_page_image(
 
 #[cfg(test)]
 mod tests {
-    use super::{external_uri_allowed, text_is_meaningful};
+    use super::{external_uri_allowed, image_coverage, page_needs_ocr, text_is_meaningful};
 
     #[test]
     fn external_uri_only_allows_web_and_mail() {
@@ -330,5 +387,45 @@ mod tests {
         assert!(!text_is_meaningful(""));
         assert!(!text_is_meaningful("  \n \t "));
         assert!(!text_is_meaningful("ab"));
+    }
+
+    #[test]
+    fn ocr_offer_covers_scanned_and_mixed_but_not_digital() {
+        // Só-imagem: sem texto extraível, oferece.
+        assert!(page_needs_ocr(0, 1.0));
+        assert!(page_needs_ocr(2, 0.9));
+        // Mista: cabeçalho digital (~25 caracteres) + corpo
+        // escaneado cobrindo a página — o caso que não oferecia.
+        assert!(page_needs_ocr(25, 0.85));
+        assert!(page_needs_ocr(120, 0.5));
+        // Escaneado com camada de texto pobre sobre imagem cheia.
+        assert!(page_needs_ocr(300, 0.9));
+        // Digital com figura grande e texto de verdade: não oferece.
+        assert!(!page_needs_ocr(900, 0.6));
+        assert!(!page_needs_ocr(200, 0.5));
+        // Digital comum, sem imagem grande: não oferece.
+        assert!(!page_needs_ocr(50, 0.05));
+        assert!(!page_needs_ocr(2000, 0.0));
+        // Escaneado que já veio com OCR de origem (texto cheio).
+        assert!(!page_needs_ocr(1500, 1.0));
+    }
+
+    #[test]
+    fn image_coverage_sums_strips_and_clamps() {
+        let page = (595.0, 842.0);
+        assert_eq!(image_coverage(page, &[]), 0.0);
+        let full = image_coverage(page, &[(0.0, 0.0, 595.0, 842.0)]);
+        assert!((full - 1.0).abs() < 0.001);
+        // Tiras de escaneado somam; origem embaixo ou em cima
+        // não muda a área.
+        let strips = image_coverage(
+            page,
+            &[(0.0, 842.0, 595.0, 421.0), (0.0, 421.0, 595.0, 0.0)],
+        );
+        assert!((strips - 1.0).abs() < 0.001);
+        // Sobreposição não passa de 1.
+        let overlap = image_coverage(page, &[(0.0, 0.0, 595.0, 842.0), (0.0, 0.0, 595.0, 842.0)]);
+        assert_eq!(overlap, 1.0);
+        assert_eq!(image_coverage((0.0, 0.0), &[(0.0, 0.0, 10.0, 10.0)]), 0.0);
     }
 }

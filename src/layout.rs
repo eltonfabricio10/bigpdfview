@@ -3,23 +3,75 @@ pub const CONTINUOUS_BOTTOM_MARGIN: f64 = 24.0;
 pub const CONTINUOUS_SIDE_MARGIN: f64 = 36.0;
 pub const CONTINUOUS_PAGE_GAP: f64 = 30.0;
 
-pub(crate) fn cairo_search_highlight_rects(
-    page_height_points: f64,
+/// Retângulos de destaque da busca no retângulo de destino da
+/// página (pixels, x/y/largura/altura). A busca devolve
+/// (x1, y1, x2, y2) em pontos com origem embaixo, já na
+/// orientação do PDF (`/Rotate` incluído, tamanho `page_size`).
+/// Aqui vira origem em cima e gira junto com a página quando a
+/// pessoa gira pelo botão — sem isto o destaque sumia da palavra
+/// ao girar. Mesma conversão da seleção
+/// (`selection::page_rect_to_displayed`).
+pub(crate) fn search_highlight_rects(
+    page_size: (f64, f64),
+    rotation: i32,
     scale: f64,
     rectangles: &[(f64, f64, f64, f64)],
 ) -> Vec<(f64, f64, f64, f64)> {
     rectangles
         .iter()
         .map(|(x1, y1, x2, y2)| {
-            let x_left = (*x1 * scale).min(*x2 * scale);
-            let x_right = (*x1 * scale).max(*x2 * scale);
-            let y_top = (page_height_points - *y2) * scale;
-            let y_bottom = (page_height_points - *y1) * scale;
-            let top = y_top.min(y_bottom);
-            let bottom = y_top.max(y_bottom);
-            (x_left, top, x_right, bottom)
+            let (page_width, page_height) = page_size;
+            let rect = (
+                x1.min(*x2),
+                page_height - y1.max(*y2),
+                (x2 - x1).abs(),
+                (y2 - y1).abs(),
+            );
+            let displayed =
+                crate::selection::page_rect_to_displayed(rect, page_width, page_height, rotation);
+            (
+                displayed.0 * scale,
+                displayed.1 * scale,
+                displayed.2 * scale,
+                displayed.3 * scale,
+            )
         })
         .collect()
+}
+
+#[cfg(test)]
+mod search_highlight_tests {
+    use super::search_highlight_rects;
+
+    #[test]
+    fn highlights_invert_y_and_follow_user_rotation() {
+        // Página 200x100, ocorrência perto do topo (y alto na
+        // origem embaixo): sem girar, destaque perto do topo.
+        let rects = [(10.0, 70.0, 50.0, 80.0)];
+        assert_eq!(
+            search_highlight_rects((200.0, 100.0), 0, 1.0, &rects),
+            vec![(10.0, 20.0, 40.0, 10.0)]
+        );
+        // Girando 90° no sentido horário, o topo da página vai
+        // para a direita: o destaque acompanha a palavra.
+        assert_eq!(
+            search_highlight_rects((200.0, 100.0), 90, 1.0, &rects),
+            vec![(70.0, 10.0, 10.0, 40.0)]
+        );
+        assert_eq!(
+            search_highlight_rects((200.0, 100.0), 180, 1.0, &rects),
+            vec![(150.0, 70.0, 40.0, 10.0)]
+        );
+        assert_eq!(
+            search_highlight_rects((200.0, 100.0), 270, 1.0, &rects),
+            vec![(20.0, 150.0, 10.0, 40.0)]
+        );
+        // Escala multiplica tudo.
+        assert_eq!(
+            search_highlight_rects((200.0, 100.0), 0, 2.0, &rects),
+            vec![(20.0, 40.0, 80.0, 20.0)]
+        );
+    }
 }
 
 #[cfg(test)]

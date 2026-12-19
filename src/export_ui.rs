@@ -45,8 +45,20 @@ fn label(text: &str) -> gtk::Label {
 }
 
 /// Extrair páginas: intervalo escolhido vira PDF novo no mesmo
-/// tamanho de página, pelo caminho fiel de salvar.
+/// tamanho de página, pelo caminho fiel de salvar. Permissão de
+/// cópia conferida antes: PDF que proíbe cópia não é extraído
+/// (respeitar sempre), com aviso claro em vez do diálogo.
 pub(crate) fn show_extract_dialog(controller: &Rc<ViewerController>) {
+    let Some((path, page_index, _)) = current_document(controller) else {
+        controller.show_toast("Abra um PDF antes de extrair páginas.");
+        return;
+    };
+    crate::page_interaction::with_copy_permission(controller, path, page_index, |controller| {
+        show_extract_dialog_allowed(controller);
+    });
+}
+
+fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
     let Some((path, page_index, page_count)) = current_document(controller) else {
         controller.show_toast("Abra um PDF antes de extrair páginas.");
         return;
@@ -107,7 +119,7 @@ pub(crate) fn show_extract_dialog(controller: &Rc<ViewerController>) {
         }));
         let wake = crate::ui_dispatch::wake_fn(token);
         let path_for_inspect = path.clone();
-        let _ = std::thread::Builder::new()
+        let spawned = std::thread::Builder::new()
             .name("gpdfview-extract-inspect".into())
             .spawn(move || {
                 let encrypted = crate::printing::inspect_pdf(&path_for_inspect)
@@ -116,6 +128,14 @@ pub(crate) fn show_extract_dialog(controller: &Rc<ViewerController>) {
                 let _ = sender.send(encrypted);
                 wake();
             });
+        if spawned.is_err() {
+            crate::ui_dispatch::unregister(token);
+            encrypted_note.set_text(
+                "Não foi possível conferir se este documento está protegido por senha. \
+                 Se ele estiver, o PDF extraído não terá essa proteção.",
+            );
+            encrypted_note.set_visible(true);
+        }
     }
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
@@ -218,6 +238,10 @@ fn extract_options(from: u32, to: u32, overwrite: bool, encrypted: bool) -> Prin
         orientation: PrintOrientation::Auto,
         scale: PrintScale::ActualSize,
         preserve_page_sizes: true,
+        // Rede de segurança na execução: mesmo se o arquivo for
+        // trocado entre o diálogo e a gravação, cópia proibida
+        // não sai extraída.
+        respect_copy_permission: true,
         document_encrypted: encrypted,
         overwrite_existing: overwrite,
         ..PrintOptions::default()
@@ -282,14 +306,23 @@ fn run_extract(
                 }
                 false
             }
-            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => false,
+            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                if let Some(controller) = weak.upgrade() {
+                    controller.show_error_dialog(
+                        "Não foi possível extrair as páginas",
+                        "A extração foi interrompida antes de terminar. Tente de novo.",
+                    );
+                    controller.show_status("A extração de páginas não foi concluída.");
+                }
+                false
+            }
             _ => true,
         }
     }));
     let wake = crate::ui_dispatch::wake_fn(token);
     // Fora da thread da interface: compor as folhas passa pelo
     // serviço Poppler e pode demorar em documento grande.
-    std::thread::Builder::new()
+    let spawned = std::thread::Builder::new()
         .name("gpdfview-extract".into())
         .spawn(move || {
             let cancel = AtomicBool::new(false);
@@ -303,12 +336,34 @@ fn run_extract(
             .map(|outcome| outcome.message);
             let _ = sender.send(result);
             wake();
-        })
-        .ok();
+        });
+    if spawned.is_err() {
+        // Thread que não nasce não deixa "Extraindo páginas…"
+        // eterno: erro visível em português.
+        crate::ui_dispatch::unregister(token);
+        controller.show_error_dialog(
+            "Não foi possível extrair as páginas",
+            "Não foi possível iniciar a extração neste computador. \
+             Feche programas pesados e tente de novo.",
+        );
+        controller.show_status("A extração de páginas não foi concluída.");
+    }
 }
 
 /// Página atual como imagem PNG, com escolha simples de tamanho.
+/// Permissão de cópia conferida antes: PDF que proíbe cópia não
+/// sai como imagem (respeitar sempre), com aviso claro.
 pub(crate) fn show_page_image_dialog(controller: &Rc<ViewerController>) {
+    let Some((path, page_index, _)) = current_document(controller) else {
+        controller.show_toast("Abra um PDF antes de salvar a página como imagem.");
+        return;
+    };
+    crate::page_interaction::with_copy_permission(controller, path, page_index, |controller| {
+        show_page_image_dialog_allowed(controller);
+    });
+}
+
+fn show_page_image_dialog_allowed(controller: &Rc<ViewerController>) {
     let Some((path, page_index, _)) = current_document(controller) else {
         controller.show_toast("Abra um PDF antes de salvar a página como imagem.");
         return;
@@ -473,7 +528,16 @@ fn run_page_image(
                 }
                 false
             }
-            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => false,
+            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                if let Some(controller) = weak.upgrade() {
+                    controller.show_error_dialog(
+                        "Não foi possível salvar a imagem",
+                        "A geração da imagem foi interrompida antes de terminar. Tente de novo.",
+                    );
+                    controller.show_status("A imagem da página não foi salva.");
+                }
+                false
+            }
             _ => true,
         }
     }));
@@ -521,9 +585,12 @@ fn confirm_overwrite(
     dialog.present(Some(&controller.window));
 }
 
-/// Escrita atômica: temporário no mesmo diretório, renomeia no
-/// fim. Falhar no meio não deixa PNG parcial com nome bom.
+/// Escrita atômica: temporário privado no mesmo diretório (nome
+/// imprevisível, criação exclusiva — link plantado não é seguido,
+/// duas exportações não colidem), renomeia no fim. Falhar no meio
+/// não deixa PNG parcial com nome bom.
 fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
     let parent = destination
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -539,10 +606,31 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| "pagina.png".to_string());
-    let temp = parent.join(format!(".{name}.gpdfview-tmp-{}", std::process::id()));
-    std::fs::write(&temp, bytes).map_err(|error| {
-        format!("Não foi possível gravar a imagem na pasta de destino: {error}")
-    })?;
+    let (temp, mut file) =
+        crate::temp_file::create_private_temp(&parent, &format!(".{name}.gpdfview-tmp-"), "")
+            .map_err(|error| {
+                format!("Não foi possível gravar a imagem na pasta de destino: {error}")
+            })?;
+    let write_result = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    if let Err(error) = write_result {
+        let _ = std::fs::remove_file(&temp);
+        return Err(format!(
+            "Não foi possível gravar a imagem na pasta de destino: {error}"
+        ));
+    }
+    // O temporário nasce 0600; o arquivo final fica com a
+    // permissão do arquivo substituído, ou leitura normal.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::symlink_metadata(destination)
+            .ok()
+            .filter(|metadata| metadata.file_type().is_file())
+            .map(|metadata| metadata.permissions().mode())
+            .unwrap_or(0o644);
+        let _ = std::fs::set_permissions(&temp, std::fs::Permissions::from_mode(mode));
+    }
     std::fs::rename(&temp, destination).map_err(|error| {
         let _ = std::fs::remove_file(&temp);
         format!("Não foi possível concluir a gravação da imagem: {error}")

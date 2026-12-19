@@ -975,6 +975,7 @@ fn daily_links_only_internal_and_allowed_external() {
         .expect("page info");
     assert!(info.has_text);
     assert!(info.copy_allowed);
+    assert!(!info.needs_ocr, "página digital não oferece OCR");
     // Launch, JavaScript e file: foram descartados na leitura.
     assert_eq!(info.links.len(), 2, "links: {:?}", info.links);
     assert!(info.links.iter().any(|link| matches!(
@@ -998,7 +999,161 @@ fn daily_scanned_page_is_detected_as_image_only() {
         .expect("info reply")
         .expect("page info");
     assert!(!info.has_text, "página só-imagem não tem texto");
+    assert!(info.needs_ocr, "página só-imagem oferece OCR");
     service.shutdown();
+}
+
+/// Página mista: cabeçalho digital + corpo escaneado (imagem de
+/// página inteira). Tem texto próprio, mas copiar traria só o
+/// cabeçalho — tem que oferecer OCR.
+fn mixed_fixture() -> PdfFixture {
+    let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "gpdfview-daily-mixed-{}-{id}.pdf",
+        std::process::id()
+    ));
+    let pixels = vec![200u8; 64];
+    let objects: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] \
+          /Resources << /Font << /F1 6 0 R >> /XObject << /Im1 4 0 R >> >> \
+          /Contents 5 0 R >>"
+            .to_vec(),
+        stream_object(
+            &pixels,
+            "/Type /XObject /Subtype /Image /Width 8 /Height 8 \
+             /ColorSpace /DeviceGray /BitsPerComponent 8",
+        ),
+        stream_object(
+            b"q 595 0 0 700 0 0 cm /Im1 Do Q \
+              BT /F1 14 Tf 72 790 Td (Cabecalho digital pagina 1) Tj ET",
+            "",
+        ),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica \
+           /Encoding /WinAnsiEncoding >>"
+            .to_vec(),
+    ];
+    fs::write(&path, raw_pdf(&objects)).expect("write mixed fixture");
+    PdfFixture(path)
+}
+
+#[test]
+fn daily_mixed_page_offers_ocr_despite_header_text() {
+    let fixture = mixed_fixture();
+    let service = PopplerService::new().expect("start service");
+    let info = service
+        .page_text_info(fixture.0.clone(), 0, dummy_wake())
+        .recv_timeout(Duration::from_secs(15))
+        .expect("info reply")
+        .expect("page info");
+    assert!(info.has_text, "cabeçalho digital é texto próprio");
+    assert!(
+        info.needs_ocr,
+        "página mista tem que oferecer OCR (corpo escaneado)"
+    );
+    service.shutdown();
+}
+
+#[test]
+fn daily_copy_denied_blocks_page_image_and_extract() {
+    // Respeitar sempre: cópia proibida bloqueia salvar imagem
+    // (e OCR, que usa o mesmo render) e extrair páginas, com
+    // aviso em português e sem gerar arquivo.
+    let directory = std::env::temp_dir().join(format!(
+        "gpdfview-daily-nocopy-export-{}",
+        std::process::id()
+    ));
+    let _ = fs::create_dir_all(&directory);
+    let encoded =
+        fs::read_to_string("tests/fixtures/copia-proibida.pdf.b64").expect("read b64 fixture");
+    let path = directory.join("copia-proibida.pdf");
+    fs::write(&path, decode_base64(&encoded)).expect("write decoded fixture");
+
+    let service = PopplerService::new().expect("start service");
+    let image_error = service
+        .page_image(path.clone(), 0, 150.0 / 72.0, 0, dummy_wake())
+        .recv_timeout(Duration::from_secs(15))
+        .expect("image reply")
+        .expect_err("imagem de cópia proibida tem que bloquear");
+    assert!(
+        image_error.contains("protegido pelo autor contra cópia"),
+        "{image_error}"
+    );
+    service.shutdown();
+
+    let destination = directory.join("extraida.pdf");
+    let options = crate::printing::PrintOptions {
+        page_range: Some((1, 1)),
+        preserve_page_sizes: true,
+        respect_copy_permission: true,
+        overwrite_existing: true,
+        ..crate::printing::PrintOptions::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let failure = crate::print_file::print_to_file(
+        &path,
+        &destination,
+        &options,
+        &cancel,
+        Instant::now() + Duration::from_secs(60),
+    )
+    .expect_err("extrair cópia proibida tem que bloquear");
+    assert_eq!(failure.kind, crate::printing::PrintErrorKind::CopyDenied);
+    assert!(
+        failure
+            .message
+            .contains("protegido pelo autor contra cópia"),
+        "{}",
+        failure.message
+    );
+    assert!(!destination.exists(), "nada é gerado ao bloquear");
+    let _ = fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn password_is_forgotten_when_document_closes_and_file_changes() {
+    // Fechar é trancar: esquecer o documento faz a reabertura
+    // pedir a senha de novo. Arquivo trocado também não recebe a
+    // senha velha.
+    let directory =
+        std::env::temp_dir().join(format!("gpdfview-service-forget-{}", std::process::id()));
+    let _ = fs::create_dir_all(&directory);
+    let encoded = fs::read_to_string("tests/fixtures/encrypted.pdf.b64").expect("read b64 fixture");
+    let bytes = decode_base64(&encoded);
+    let path = directory.join("encrypted.pdf");
+    fs::write(&path, &bytes).expect("write decoded fixture");
+
+    let service = service_with_owner(1);
+    service
+        .open_and_validate(&path, Some("senha123"))
+        .expect("right password opens");
+    // Ainda aberto: revalidar sem senha usa a guardada.
+    service
+        .open_and_validate(&path, None)
+        .expect("open document keeps password while open");
+    // Fechou a última aba: esquece documento e senha.
+    service.forget_document(path.clone());
+    assert_eq!(
+        service.open_and_validate(&path, None),
+        Err(OpenError::NeedsPassword),
+        "reabrir depois de fechar pede a senha de novo"
+    );
+    // Abre de novo e o arquivo é trocado no disco (mesmo conteúdo
+    // cifrado, tamanho diferente): a senha velha não é tentada.
+    service
+        .open_and_validate(&path, Some("senha123"))
+        .expect("right password opens again");
+    let mut changed = bytes.clone();
+    changed.push(b'\n');
+    fs::write(&path, &changed).expect("replace file");
+    assert_eq!(
+        service.open_and_validate(&path, None),
+        Err(OpenError::NeedsPassword),
+        "arquivo trocado pede a senha nova, sem tentar a velha"
+    );
+    service.shutdown();
+    let _ = fs::remove_dir_all(&directory);
 }
 
 #[test]

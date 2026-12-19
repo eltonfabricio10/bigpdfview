@@ -214,8 +214,14 @@ pub(crate) fn print_to_file(
     // A inspeção manda no "está cifrado" (a interface pode ainda
     // não saber): cópia pura preserva a proteção e diz isso;
     // arquivo gerado desprotege e avisa — nunca em silêncio.
-    let encrypted =
-        options.document_encrypted || inspect_pdf(source).map_err(PrintFailure::from)?.encrypted;
+    let inspection = inspect_pdf(source).map_err(PrintFailure::from)?;
+    if options.respect_copy_permission && !inspection.copy_allowed {
+        return Err(PrintFailure::new(
+            PrintErrorKind::CopyDenied,
+            crate::page_ops::COPY_DENIED_MESSAGE.to_string(),
+        ));
+    }
+    let encrypted = options.document_encrypted || inspection.encrypted;
     let plain_copy = print_to_file_is_plain_copy(options, Some(&page_sizes));
     let mut atomic = AtomicDestination::create(destination)?;
     let (message, path_kind) = if plain_copy {

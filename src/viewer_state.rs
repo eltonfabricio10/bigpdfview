@@ -239,7 +239,10 @@ pub fn apply_render_request(
     state.page_index = normalized_page_index;
     state.scale = normalized_scale;
     state.rotation = normalized_rotation;
-    state.search_highlights.clear();
+    // Destaque de busca NÃO é limpo aqui: girar/zoom/navegar
+    // pede render novo, e o destaque tem que acompanhar a palavra
+    // (a pintura só mostra na página da ocorrência). Limpar aqui
+    // era o destaque sumindo ao girar pelo botão.
 
     Some((
         path,
@@ -282,6 +285,25 @@ mod tests {
         )
         .unwrap();
         assert_eq!(request.1, 2);
+    }
+
+    #[test]
+    fn render_request_keeps_search_highlights_when_rotating() {
+        let mut state = ViewerState {
+            page_count: 3,
+            search_highlights: vec![(10.0, 20.0, 50.0, 30.0)],
+            ..ViewerState::default()
+        };
+        super::apply_render_request(
+            &mut state,
+            Some(std::path::PathBuf::from("busca.pdf")),
+            0,
+            1.0,
+            90,
+        )
+        .unwrap();
+        assert_eq!(state.rotation, 90);
+        assert_eq!(state.search_highlights, vec![(10.0, 20.0, 50.0, 30.0)]);
     }
 
     #[test]

@@ -174,6 +174,7 @@ impl Job {
             JobKind::PageInfo(job) => Some(&job.path),
             JobKind::SelectedText(job) => Some(&job.path),
             JobKind::PageImage(job) => Some(&job.path),
+            JobKind::ForgetDocument { path } => Some(path),
             #[cfg(test)]
             JobKind::PanicForTest(_) => None,
         }
@@ -210,6 +211,11 @@ pub(crate) enum JobKind {
     SelectedText(SelectedTextJob),
     /// Página em pixels numa escala exata (PNG/OCR).
     PageImage(PageImageJob),
+    /// Última aba do caminho fechou: fechar o documento e
+    /// esquecer a senha (fechar é trancar).
+    ForgetDocument {
+        path: PathBuf,
+    },
     #[cfg(test)]
     PanicForTest(mpsc::Sender<Result<(), String>>),
 }
@@ -372,7 +378,7 @@ pub(crate) fn cancel_job(job: Job) {
                 .send(Err("Geração da imagem cancelada.".to_string()));
             (job.wake)();
         }
-        JobKind::Render(_) | JobKind::Search(_) => {}
+        JobKind::Render(_) | JobKind::Search(_) | JobKind::ForgetDocument { .. } => {}
         #[cfg(test)]
         JobKind::PanicForTest(reply) => {
             let _ = reply.send(Err("cancelado".to_string()));

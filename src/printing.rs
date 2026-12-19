@@ -221,6 +221,12 @@ pub struct PrintOptions {
     /// execução confere de novo na inspeção, então um `false`
     /// velho aqui nunca manda o arquivo cifrado direto.
     pub document_encrypted: bool,
+    /// Respeitar a permissão de cópia do PDF ao gerar arquivo:
+    /// só o "extrair páginas" marca isto. Com cópia proibida, a
+    /// geração é recusada com aviso claro (decisão do dono:
+    /// respeitar sempre). Imprimir e salvar como PDF pelo diálogo
+    /// de impressão não marcam — imprimir é o uso permitido.
+    pub respect_copy_permission: bool,
 }
 
 impl PrintOptions {
@@ -280,6 +286,7 @@ impl Default for PrintOptions {
             overwrite_existing: false,
             preserve_page_sizes: false,
             document_encrypted: false,
+            respect_copy_permission: false,
         }
     }
 }
@@ -932,6 +939,9 @@ pub struct PdfPrintInfo {
     /// nenhuma restrição não é detectável pela interface do
     /// Poppler; esse caso raro ainda iria direto ao CUPS.
     pub encrypted: bool,
+    /// O PDF permite copiar (permissão do autor). Extrair páginas
+    /// confere isto na execução, não só no diálogo.
+    pub copy_allowed: bool,
 }
 
 /// Abre o PDF só para validar e contar as páginas (sem renderizar).
@@ -1168,6 +1178,8 @@ pub enum PrintErrorKind {
     DestinationExists,
     /// Destino é o próprio documento (ou atalho para ele).
     SameFile,
+    /// O PDF proíbe cópia e a operação respeita a permissão.
+    CopyDenied,
     /// Cancelado pela pessoa.
     Cancelled,
     /// Opções inválidas para o documento/destino.
