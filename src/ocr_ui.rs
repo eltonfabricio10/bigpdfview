@@ -93,11 +93,7 @@ pub(crate) fn banner_dismiss_clicked(controller: &ViewerController) {
         (state.path.clone(), state.page_index)
     };
     if let Some(path) = path {
-        controller
-            .daily
-            .borrow_mut()
-            .ocr_dismissed
-            .insert((path, page_index));
+        controller.daily.borrow_mut().dismiss_ocr(path, page_index);
     }
     controller.ocr_banner.set_visible(false);
     controller.show_status("Tudo bem. O OCR continua no menu, quando quiser.");
@@ -204,6 +200,7 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
         }
     }));
     let rx = controller.poppler.page_image(
+        controller.id,
         path.clone(),
         page_index,
         crate::ocr::OCR_SCALE,
@@ -267,7 +264,7 @@ fn run_tesseract_thread(
                      Instale o português com: sudo apt install tesseract-ocr-por"
                         .to_string()
                 })?;
-                let png = crate::ocr::encode_png(&image)?;
+                let png = crate::ocr::encode_png(image)?;
                 // Pasta privada desta execução (nome imprevisível,
                 // 0700, PNG 0600, criação exclusiva): outra aba não
                 // mistura, outro usuário local não lê a página
@@ -314,9 +311,7 @@ fn finish_ocr(controller: &Rc<ViewerController>, outcome: OcrOutcome) {
         let mut daily = controller.daily.borrow_mut();
         daily.ocr_cancel = None;
         daily.ocr_page = None;
-        daily
-            .ocr
-            .insert((outcome.path.clone(), outcome.page_index), outcome.page);
+        daily.store_ocr(outcome.path.clone(), outcome.page_index, outcome.page);
     }
     refresh_banner(controller);
     if word_count == 0 {

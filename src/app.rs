@@ -9,7 +9,7 @@ use crate::navigation::{
 use crate::page_geometry::{ContinuousGeometry, GeometryKey};
 use crate::page_texture::CachedPage;
 use crate::page_view::PageView;
-use crate::poppler_service::{PopplerService, ServiceEvent};
+use crate::poppler_service::{EventReceiver, PopplerService};
 use crate::print_flow::PrintExpectation;
 use crate::printing::{needs_raster, ManualPassKind, PrintOptions, PrintService};
 use crate::rendering::{
@@ -167,7 +167,7 @@ pub(crate) struct ViewerController {
     pub(crate) search_generation: Arc<AtomicU64>,
     /// Caixa de eventos do serviço Poppler para esta aba (página,
     /// busca, tamanhos): drenada quando o serviço acorda a interface.
-    pub(crate) event_receiver: Rc<RefCell<Option<mpsc::Receiver<ServiceEvent>>>>,
+    pub(crate) event_receiver: Rc<RefCell<Option<EventReceiver>>>,
     /// Número do tratador de acorde desta aba (`ui_dispatch`).
     pub(crate) dispatch_token: Rc<Cell<u64>>,
     /// Monotonic id, stable for the controller's lifetime (B30).
@@ -237,6 +237,15 @@ pub(crate) struct ViewerController {
     pub(crate) ocr_banner_label: gtk::Label,
     pub(crate) ocr_banner_button: gtk::Button,
     pub(crate) ocr_banner_dismiss: gtk::Button,
+    /// Abertura assíncrona em andamento nesta aba (estado visível
+    /// "abrindo…" com cancelar), se houver.
+    pub(crate) opening: Rc<RefCell<Option<crate::open_flow::Opening>>>,
+    /// Botão de cancelar a abertura, na barra de status.
+    pub(crate) opening_cancel_button: gtk::Button,
+    /// Cobrança da página atual no orçamento global quando ela
+    /// vive fora do cache (inserção recusada pelo teto): sem isto
+    /// ela era memória não contada por aba.
+    pub(crate) page_image_charge: Rc<RefCell<Option<crate::cache::BudgetCharge>>>,
 }
 
 impl ViewerController {
@@ -258,6 +267,7 @@ impl ViewerController {
         // orçamento global para as outras abas).
         self.cache.borrow_mut().clear();
         *self.page_image.borrow_mut() = None;
+        *self.page_image_charge.borrow_mut() = None;
         *self.geometry.borrow_mut() = None;
         // Fechar a aba cancela OCR em andamento e descarta seleção.
         if let Some(cancel) = &self.daily.borrow().ocr_cancel {
@@ -603,6 +613,7 @@ impl ViewerController {
         self.cache.borrow_mut().clear();
         self.page_metadata.borrow_mut().clear();
         *self.page_image.borrow_mut() = None;
+        *self.page_image_charge.borrow_mut() = None;
         *self.geometry.borrow_mut() = None;
         self.daily.borrow_mut().clear_document();
         self.ocr_banner.set_visible(false);
@@ -770,28 +781,15 @@ impl ViewerController {
         }
     }
 
+    /// Abre um documento nesta aba sem congelar a janela: a
+    /// validação roda no serviço, a aba mostra "abrindo…" com
+    /// cancelar, e senha/erro chegam por evento (ver `open_flow`).
+    /// `close_tab` = aba nasceu para este documento (fechar no
+    /// erro/cancelamento, sem aba fantasma); sem ele, é a aba
+    /// inicial retomando o último documento.
     pub(crate) fn open_document(&self, path: PathBuf) {
-        // B10: validate the content before recording anything — the
-        // old code wrote the recents/last-document entries first and
-        // only failed later, in the render worker, with a generic
-        // message. PDF protegido pede a senha na tela própria;
-        // cancelar fecha a aba sem erro feio.
-        match self.poppler.open_and_validate(&path, None) {
-            Ok(_) => self.open_document_validated(path),
-            Err(crate::engine::OpenError::NeedsPassword) => {
-                if let Some(controller) = self.weak_self.borrow().upgrade() {
-                    let cancel_controller = controller.clone();
-                    crate::password_dialog::show_password_dialog(&controller, path, move || {
-                        crate::password_dialog::close_tab_of(&cancel_controller);
-                    });
-                }
-            }
-            Err(error) => {
-                // Erro de abertura é diálogo, nunca status invisível:
-                // sem aba, a barra de status deste controlador nem está
-                // na janela.
-                self.show_error_dialog("Não foi possível abrir o PDF", &error.to_string());
-            }
+        if let Some(controller) = self.weak_self.borrow().upgrade() {
+            crate::open_flow::begin_open(&controller, path, false);
         }
     }
 
@@ -979,10 +977,14 @@ impl ViewerController {
             Rc::new(RefCell::new(None));
         let receiver_slot = receiver.clone();
         let weak_window = self.window.downgrade();
+        let poppler = self.poppler.clone();
         let token = crate::ui_dispatch::register(Rc::new(move || {
             let result = receiver_slot.borrow().as_ref().map(|rx| rx.try_recv());
             match result {
                 Some(Ok(Ok(properties))) => {
+                    // Dono de uso único: desregistra ao terminar,
+                    // senão cada clique vazava um dono no serviço.
+                    poppler.unregister_owner(owner);
                     if let Some(window) = weak_window.upgrade() {
                         let dialog = build_document_properties_dialog(&window, &properties);
                         dialog.present();
@@ -990,6 +992,7 @@ impl ViewerController {
                     false
                 }
                 Some(Ok(Err(error))) => {
+                    poppler.unregister_owner(owner);
                     if let Some(window) = weak_window.upgrade() {
                         crate::dialogs::show_error_dialog(
                             &window,
@@ -1000,6 +1003,7 @@ impl ViewerController {
                     false
                 }
                 Some(Err(mpsc::TryRecvError::Disconnected)) => {
+                    poppler.unregister_owner(owner);
                     if let Some(window) = weak_window.upgrade() {
                         crate::dialogs::show_error_dialog(
                             &window,

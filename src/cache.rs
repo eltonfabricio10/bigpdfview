@@ -37,7 +37,7 @@ impl MemoryBudget {
         *self.used.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    fn adjust(&self, delta: isize) {
+    pub(crate) fn adjust(&self, delta: isize) {
         let mut used = self.used.lock().unwrap_or_else(|p| p.into_inner());
         *used = used.saturating_add_signed(delta);
     }
@@ -47,6 +47,33 @@ impl MemoryBudget {
     fn allowance(&self, own_bytes: usize) -> usize {
         let others = self.used().saturating_sub(own_bytes);
         self.limit.saturating_sub(others)
+    }
+}
+
+/// Cobrança avulsa no orçamento global, para imagem que vive fora
+/// de um cache (página atual cuja inserção foi recusada, miniatura
+/// visível idem): sem ela, cada aba segurava até uma página inteira
+/// não contada e o teto somado era ficção. Soltar a cobrança
+/// devolve os bytes.
+pub struct BudgetCharge {
+    budget: Arc<MemoryBudget>,
+    bytes: usize,
+}
+
+impl BudgetCharge {
+    pub fn new(bytes: usize) -> Self {
+        Self::with_budget(MemoryBudget::global(), bytes)
+    }
+
+    pub fn with_budget(budget: Arc<MemoryBudget>, bytes: usize) -> Self {
+        budget.adjust(bytes as isize);
+        Self { budget, bytes }
+    }
+}
+
+impl Drop for BudgetCharge {
+    fn drop(&mut self) {
+        self.budget.adjust(-(self.bytes as isize));
     }
 }
 
@@ -144,10 +171,15 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
         self.entries.keys()
     }
 
-    pub fn insert(&mut self, key: K, value: V, bytes: usize) {
+    /// Insere despejando o menos usado até caber. Devolve `false`
+    /// quando a entrada foi recusada pelo teto (próprio ou somado):
+    /// quem guarda a imagem fora do cache mesmo assim precisa
+    /// cobrá-la do orçamento (`BudgetCharge`), senão ela some da
+    /// contabilidade.
+    pub fn insert(&mut self, key: K, value: V, bytes: usize) -> bool {
         if bytes > self.byte_limit {
             self.rejected = self.rejected.saturating_add(1);
-            return;
+            return false;
         }
 
         if let Some(old) = self.entries.remove(&key) {
@@ -163,7 +195,7 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
         let effective_limit = self.byte_limit.min(self.budget.allowance(self.bytes_used));
         if bytes > effective_limit {
             self.rejected = self.rejected.saturating_add(1);
-            return;
+            return false;
         }
         while bytes > effective_limit - self.bytes_used {
             let Some(oldest_key) = self
@@ -193,6 +225,7 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
                 last_used: self.clock,
             },
         );
+        true
     }
 
     #[cfg(test)]
@@ -356,6 +389,26 @@ mod tests {
         // Limpar também devolve.
         second.clear();
         assert_eq!(budget.used(), 0);
+    }
+
+    #[test]
+    fn insert_reports_rejection_and_charge_counts_outside_the_cache() {
+        let budget = MemoryBudget::new(100);
+        let mut cache = LruCache::with_budget(100, budget.clone());
+        // Imagem fora do cache (página atual recusada, miniatura
+        // visível) cobra do mesmo orçamento e devolve ao soltar.
+        let charge = super::BudgetCharge::with_budget(budget.clone(), 30);
+        assert_eq!(budget.used(), 30);
+        // Com 30 cobrados fora, 80 não cabe no teto somado mesmo
+        // com o cache vazio: recusa dita, não silenciosa.
+        assert!(!cache.insert("a", 1, 80));
+        assert!(cache.insert("a", 1, 60));
+        assert_eq!(budget.used(), 90);
+        // Nem despejando o próprio cache o "b" cabe (30 + 80 > 100).
+        assert!(!cache.insert("b", 2, 80));
+        assert!(budget.used() <= 100);
+        drop(charge);
+        assert_eq!(budget.used(), 60);
     }
 
     #[test]

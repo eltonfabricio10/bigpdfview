@@ -19,10 +19,11 @@ use crate::print_choice::{
 };
 use crate::print_flow::PrintExpectation;
 use crate::printing::{
-    cached_printers, discover_printers_async, inspect_pdf, inspect_pdf_page_sizes,
-    paper_size_by_name, print_path, print_path_for_file, print_summary, printer_duplex_options,
-    render_print_preview_sheet, Duplex, ManualDuplexPlan, ManualPassKind, PreviewImage, PrintColor,
-    PrintOptions, PrintOrientation, PrintScale, PrinterDiscoveryResult, SheetOrder, PAPER_SIZES,
+    cached_printers, cancel_print_previews, discover_printers_async, inspect_pdf,
+    inspect_pdf_page_sizes, paper_size_by_name, print_path, print_path_for_file, print_summary,
+    printer_duplex_options, request_print_preview, Duplex, ManualDuplexPlan, ManualPassKind,
+    PreviewImage, PrintColor, PrintOptions, PrintOrientation, PrintScale, PrinterDiscoveryResult,
+    SheetOrder, PAPER_SIZES,
 };
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -36,6 +37,9 @@ use std::thread;
 
 /// Tamanhos (largura, altura em pt) das páginas do documento.
 type PageSizes = Vec<(f64, f64)>;
+
+/// Prévia em andamento: geração + canal da resposta do serviço.
+type PreviewReceiver = Rc<RefCell<Option<(u64, mpsc::Receiver<Result<PreviewImage, String>>)>>>;
 
 fn attach_label(grid: &gtk::Grid, text: &str, row: i32) -> gtk::Label {
     let label = gtk::Label::new(Some(text));
@@ -417,8 +421,12 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     };
     let preview_dirty = Rc::new(Cell::new(true));
     let preview_generation = Rc::new(Cell::new(0u64));
-    let (preview_tx, preview_rx) = mpsc::channel::<(u64, Result<PreviewImage, String>)>();
-    let preview_rx = Rc::new(RefCell::new(preview_rx));
+    // Dono da prévia na fila do serviço: mudança de controle
+    // coalesce cancelando a prévia velha enfileirada, fechar o
+    // diálogo ou clicar Imprimir cancela o que restar — o envio
+    // nunca espera prévia que ninguém mais quer.
+    let preview_owner = crate::app::next_controller_id();
+    let preview_rx: PreviewReceiver = Rc::new(RefCell::new(None));
     let sheet_index = Rc::new(Cell::new(0u32));
     let total_sheets = Rc::new(Cell::new(0u32));
     // Erro que bloqueia a prévia (escolha inválida): a prévia some
@@ -1257,7 +1265,6 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         let picture_weak = preview_picture.downgrade();
         let error_weak = preview_error_label.downgrade();
         let preview_rx = preview_rx.clone();
-        let preview_tx = preview_tx.clone();
         let preview_generation = preview_generation.clone();
         let preview_blocked = preview_blocked.clone();
         let sheet_index = sheet_index.clone();
@@ -1314,41 +1321,54 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                     }
                 }
             }
-            // Prévia da folha pedida, em segundo plano (pelo serviço
-            // Poppler). Erro de prévia aparece e a imagem some: nunca
-            // fica prévia velha fingindo ser a atual.
-            if let Ok(rx) = preview_rx.try_borrow_mut() {
-                while let Ok((generation, result)) = rx.try_recv() {
-                    if generation != preview_generation.get() {
-                        continue;
-                    }
-                    match result {
-                        Ok(image) => {
-                            if let Some(picture) = picture_weak.upgrade() {
-                                let bytes = gtk::glib::Bytes::from_owned(image.pixels);
-                                let texture = gtk::gdk::MemoryTexture::new(
-                                    image.width,
-                                    image.height,
-                                    gtk::gdk::MemoryFormat::B8g8r8a8Premultiplied,
-                                    &bytes,
-                                    image.stride,
-                                );
-                                picture.set_paintable(Some(&texture));
-                            }
-                            if let Some(error_label) = error_weak.upgrade() {
-                                error_label.set_visible(false);
+            // Prévia da folha pedida, pelo serviço com dono e
+            // geração (coalescida na fila). Erro de prévia aparece
+            // e a imagem some: nunca fica prévia velha fingindo ser
+            // a atual. Prévia cancelada (controle mexeu, diálogo
+            // fechou, clicou Imprimir) não é erro: a nova já vem
+            // ou ninguém mais quer ver.
+            {
+                let pending = preview_rx.borrow_mut().take();
+                if let Some((generation, rx)) = pending {
+                    match rx.try_recv() {
+                        Ok(result) => {
+                            if generation == preview_generation.get() {
+                                match result {
+                                    Ok(image) => {
+                                        if let Some(picture) = picture_weak.upgrade() {
+                                            let bytes = gtk::glib::Bytes::from_owned(image.pixels);
+                                            let texture = gtk::gdk::MemoryTexture::new(
+                                                image.width,
+                                                image.height,
+                                                gtk::gdk::MemoryFormat::B8g8r8a8Premultiplied,
+                                                &bytes,
+                                                image.stride,
+                                            );
+                                            picture.set_paintable(Some(&texture));
+                                        }
+                                        if let Some(error_label) = error_weak.upgrade() {
+                                            error_label.set_visible(false);
+                                        }
+                                    }
+                                    Err(error) if error.contains("cancelada") => {}
+                                    Err(error) => {
+                                        if let Some(picture) = picture_weak.upgrade() {
+                                            picture.set_paintable(gtk::gdk::Paintable::NONE);
+                                        }
+                                        if let Some(error_label) = error_weak.upgrade() {
+                                            error_label.set_text(&format!(
+                                                "Não foi possível gerar a prévia: {error}"
+                                            ));
+                                            error_label.set_visible(true);
+                                        }
+                                    }
+                                }
                             }
                         }
-                        Err(error) => {
-                            if let Some(picture) = picture_weak.upgrade() {
-                                picture.set_paintable(gtk::gdk::Paintable::NONE);
-                            }
-                            if let Some(error_label) = error_weak.upgrade() {
-                                error_label
-                                    .set_text(&format!("Não foi possível gerar a prévia: {error}"));
-                                error_label.set_visible(true);
-                            }
+                        Err(mpsc::TryRecvError::Empty) => {
+                            *preview_rx.borrow_mut() = Some((generation, rx));
                         }
+                        Err(mpsc::TryRecvError::Disconnected) => {}
                     }
                 }
             }
@@ -1367,26 +1387,16 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
                 } else {
                     let options = collect_choice().options;
                     let sheet = sheet_index.get();
-                    let tx = preview_tx.clone();
-                    let path_for_preview = path.clone();
-                    let wake = dialog_wake.clone();
-                    let spawned = thread::Builder::new()
-                        .name("gpdfview-print-preview".into())
-                        .spawn(move || {
-                            let result =
-                                render_print_preview_sheet(&path_for_preview, &options, sheet, 480);
-                            let _ = tx.send((generation, result));
-                            wake();
-                        });
-                    if spawned.is_err() {
-                        if let Some(error_label) = error_weak.upgrade() {
-                            error_label.set_text(
-                                "Não foi possível gerar a prévia: falha ao iniciar \
-                                 a renderização.",
-                            );
-                            error_label.set_visible(true);
-                        }
-                    }
+                    let rx = request_print_preview(
+                        preview_owner,
+                        generation,
+                        &path,
+                        &options,
+                        sheet,
+                        480,
+                        dialog_wake.clone(),
+                    );
+                    *preview_rx.borrow_mut() = Some((generation, rx));
                 }
             }
             true
@@ -1415,6 +1425,9 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         let dialog_status = dialog_status.clone();
         Rc::new(
             move |choice: DialogChoice, manual_plan: Option<ManualDuplexPlan>| {
+                // Clicou Imprimir: prévia enfileirada que ninguém
+                // mais quer não segura o envio.
+                cancel_print_previews(preview_owner);
                 // Lembra as opções desta impressora para a próxima vez
                 // (intervalo/cópias/arquivo nunca entram na memória).
                 if let Some(printer) = &choice.options.printer {
@@ -1455,6 +1468,12 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         let dialog = dialog.clone();
         cancel_button.connect_clicked(move |_| dialog.close());
     }
+    // Fechar o diálogo (botão, Esc, janela) cancela a prévia
+    // enfileirada: ela não tem mais para onde ir.
+    dialog.connect_close_request(move |_| {
+        cancel_print_previews(preview_owner);
+        gtk::glib::Propagation::Proceed
+    });
     {
         let destination_combo = destination_combo.clone();
         let collect_choice = collect_choice.clone();

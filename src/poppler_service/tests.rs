@@ -145,35 +145,63 @@ fn password_path_needs_wrong_and_right_password() {
     // O caminho interno da senha (a tela é da frente seguinte):
     // sem senha pede senha, senha errada é erro claro em
     // português, senha certa abre e a página renderiza. A senha
-    // fica só na memória do serviço.
-    let directory =
-        std::env::temp_dir().join(format!("gpdfview-service-encrypted-{}", std::process::id()));
-    let _ = fs::create_dir_all(&directory);
+    // fica só na memória do serviço. Cache global de 2 documentos:
+    // teste paralelo pode despejar este entre abrir e renderizar;
+    // repete com cópia nova até uma rodada sem despejo.
     let encoded = fs::read_to_string("tests/fixtures/encrypted.pdf.b64").expect("read b64 fixture");
-    let path = directory.join("encrypted.pdf");
-    fs::write(&path, decode_base64(&encoded)).expect("write decoded fixture");
+    let bytes = decode_base64(&encoded);
+    for _attempt in 0..12 {
+        let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+        let directory = std::env::temp_dir().join(format!(
+            "gpdfview-service-encrypted-{}-{id}",
+            std::process::id()
+        ));
+        let _ = fs::create_dir_all(&directory);
+        let path = directory.join("encrypted.pdf");
+        fs::write(&path, &bytes).expect("write decoded fixture");
 
-    let error = validate_pdf_content(&path).expect_err("encrypted accepted");
-    assert!(error.contains("protegido por senha"), "unexpected: {error}");
+        let error = validate_pdf_content(&path).expect_err("encrypted accepted");
+        assert!(error.contains("protegido por senha"), "unexpected: {error}");
 
-    let service = service_with_owner(1);
-    assert_eq!(
-        service.open_and_validate(&path, None),
-        Err(OpenError::NeedsPassword)
-    );
-    assert_eq!(
-        service.open_and_validate(&path, Some("errada")),
-        Err(OpenError::WrongPassword)
-    );
-    let page_count = service
-        .open_and_validate(&path, Some("senha123"))
-        .expect("right password opens");
-    assert!(page_count > 0);
-    service.request(1, path.clone(), 0, 0.5, 1.0, 0);
-    let page = wait_page(&service, 1);
-    assert_eq!(page.page_count, page_count);
-    service.shutdown();
-    let _ = fs::remove_dir_all(&directory);
+        let service = service_with_owner(1);
+        assert_eq!(
+            service.open_and_validate(&path, None),
+            Err(OpenError::NeedsPassword)
+        );
+        assert_eq!(
+            service.open_and_validate(&path, Some("errada")),
+            Err(OpenError::WrongPassword)
+        );
+        let page_count = service
+            .open_and_validate(&path, Some("senha123"))
+            .expect("right password opens");
+        assert!(page_count > 0);
+        service.request(1, path.clone(), 0, 0.5, 1.0, 0);
+        let mut rendered = None;
+        let mut evicted = false;
+        while rendered.is_none() && !evicted {
+            match wait_event(&service, 1) {
+                ServiceEvent::Render(RenderResult::Page(page)) => rendered = Some(page),
+                ServiceEvent::Render(RenderResult::Error(error)) => {
+                    assert!(
+                        error.message.contains("protegido por senha"),
+                        "render failed: {}",
+                        error.message
+                    );
+                    evicted = true;
+                }
+                _ => {}
+            }
+        }
+        service.shutdown();
+        let _ = fs::remove_dir_all(&directory);
+        if let Some(page) = rendered {
+            assert_eq!(page.page_count, page_count);
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(60));
+    }
+    panic!("documento despejado do cache em todas as tentativas");
 }
 
 #[test]
@@ -278,7 +306,7 @@ fn auto_scales_a_page_that_exceeds_the_render_memory_limit() {
     let page = wait_page(&service, 1);
     assert!(page.scale < 4.0);
     assert!(page.width > 0 && page.height > 0);
-    assert!((page.stride as usize) * (page.height as usize) <= 128 * 1024 * 1024);
+    assert!((page.stride as usize) * (page.height as usize) <= 64 * 1024 * 1024);
     service.shutdown();
 }
 
@@ -449,7 +477,7 @@ fn metadata_and_navigation_do_not_reparse_the_document() {
     // documentos é global (2 documentos) e outros testes em
     // paralelo podem despejar este; tenta com cópias novas até
     // uma rodada sem despejo provar o mecanismo.
-    for _attempt in 0..5 {
+    for _attempt in 0..12 {
         let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
             "gpdfview-service-noreparse-{}-{id}.pdf",
@@ -485,6 +513,8 @@ fn metadata_and_navigation_do_not_reparse_the_document() {
         if opens == 1 {
             return;
         }
+        // Espera a janela de despejo dos testes paralelos passar.
+        std::thread::sleep(Duration::from_millis(60));
     }
     panic!("documento reparseado em todas as tentativas");
 }
@@ -900,6 +930,7 @@ fn daily_selection_copies_known_text_with_highlight_rects() {
     // Do início da primeira linha ao fim da segunda (pontos,
     // origem em cima): texto conhecido da fixture.
     let receiver = service.selected_text(
+        1,
         fixture.0.clone(),
         0,
         (72.0, 72.0),
@@ -920,6 +951,7 @@ fn daily_selection_copies_known_text_with_highlight_rects() {
     }
     // Trecho sem texto é vazio claro, não erro.
     let receiver = service.selected_text(
+        1,
         fixture.0.clone(),
         0,
         (72.0, 400.0),
@@ -948,14 +980,14 @@ fn daily_copy_permission_denied_never_returns_text() {
 
     let service = PopplerService::new().expect("start service");
     let info = service
-        .page_text_info(path.clone(), 0, dummy_wake())
+        .page_text_info(1, path.clone(), 0, dummy_wake())
         .recv_timeout(Duration::from_secs(15))
         .expect("info reply")
         .expect("page info");
     assert!(info.has_text);
     assert!(!info.copy_allowed, "cópia deveria estar proibida");
     let result = service
-        .selected_text(path.clone(), 0, (0.0, 0.0), (612.0, 792.0), dummy_wake())
+        .selected_text(1, path.clone(), 0, (0.0, 0.0), (612.0, 792.0), dummy_wake())
         .recv_timeout(Duration::from_secs(15))
         .expect("selection reply")
         .expect("selection result");
@@ -969,7 +1001,7 @@ fn daily_links_only_internal_and_allowed_external() {
     let fixture = text_and_links_fixture();
     let service = PopplerService::new().expect("start service");
     let info = service
-        .page_text_info(fixture.0.clone(), 0, dummy_wake())
+        .page_text_info(1, fixture.0.clone(), 0, dummy_wake())
         .recv_timeout(Duration::from_secs(15))
         .expect("info reply")
         .expect("page info");
@@ -994,7 +1026,7 @@ fn daily_scanned_page_is_detected_as_image_only() {
     let fixture = scanned_fixture();
     let service = PopplerService::new().expect("start service");
     let info = service
-        .page_text_info(fixture.0.clone(), 0, dummy_wake())
+        .page_text_info(1, fixture.0.clone(), 0, dummy_wake())
         .recv_timeout(Duration::from_secs(15))
         .expect("info reply")
         .expect("page info");
@@ -1043,7 +1075,7 @@ fn daily_mixed_page_offers_ocr_despite_header_text() {
     let fixture = mixed_fixture();
     let service = PopplerService::new().expect("start service");
     let info = service
-        .page_text_info(fixture.0.clone(), 0, dummy_wake())
+        .page_text_info(1, fixture.0.clone(), 0, dummy_wake())
         .recv_timeout(Duration::from_secs(15))
         .expect("info reply")
         .expect("page info");
@@ -1072,7 +1104,7 @@ fn daily_copy_denied_blocks_page_image_and_extract() {
 
     let service = PopplerService::new().expect("start service");
     let image_error = service
-        .page_image(path.clone(), 0, 150.0 / 72.0, 0, dummy_wake())
+        .page_image(1, path.clone(), 0, 150.0 / 72.0, 0, dummy_wake())
         .recv_timeout(Duration::from_secs(15))
         .expect("image reply")
         .expect_err("imagem de cópia proibida tem que bloquear");
@@ -1115,45 +1147,61 @@ fn daily_copy_denied_blocks_page_image_and_extract() {
 fn password_is_forgotten_when_document_closes_and_file_changes() {
     // Fechar é trancar: esquecer o documento faz a reabertura
     // pedir a senha de novo. Arquivo trocado também não recebe a
-    // senha velha.
-    let directory =
-        std::env::temp_dir().join(format!("gpdfview-service-forget-{}", std::process::id()));
-    let _ = fs::create_dir_all(&directory);
+    // senha velha. O cache de documentos é global (2 documentos)
+    // e testes em paralelo podem despejar este entre uma abertura
+    // e outra; repete com cópia nova até uma rodada sem despejo
+    // provar o mecanismo (mesmo padrão do teste de metadados).
     let encoded = fs::read_to_string("tests/fixtures/encrypted.pdf.b64").expect("read b64 fixture");
     let bytes = decode_base64(&encoded);
-    let path = directory.join("encrypted.pdf");
-    fs::write(&path, &bytes).expect("write decoded fixture");
+    for _attempt in 0..12 {
+        let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+        let directory = std::env::temp_dir().join(format!(
+            "gpdfview-service-forget-{}-{id}",
+            std::process::id()
+        ));
+        let _ = fs::create_dir_all(&directory);
+        let path = directory.join("encrypted.pdf");
+        fs::write(&path, &bytes).expect("write decoded fixture");
 
-    let service = service_with_owner(1);
-    service
-        .open_and_validate(&path, Some("senha123"))
-        .expect("right password opens");
-    // Ainda aberto: revalidar sem senha usa a guardada.
-    service
-        .open_and_validate(&path, None)
-        .expect("open document keeps password while open");
-    // Fechou a última aba: esquece documento e senha.
-    service.forget_document(path.clone());
-    assert_eq!(
-        service.open_and_validate(&path, None),
-        Err(OpenError::NeedsPassword),
-        "reabrir depois de fechar pede a senha de novo"
-    );
-    // Abre de novo e o arquivo é trocado no disco (mesmo conteúdo
-    // cifrado, tamanho diferente): a senha velha não é tentada.
-    service
-        .open_and_validate(&path, Some("senha123"))
-        .expect("right password opens again");
-    let mut changed = bytes.clone();
-    changed.push(b'\n');
-    fs::write(&path, &changed).expect("replace file");
-    assert_eq!(
-        service.open_and_validate(&path, None),
-        Err(OpenError::NeedsPassword),
-        "arquivo trocado pede a senha nova, sem tentar a velha"
-    );
-    service.shutdown();
-    let _ = fs::remove_dir_all(&directory);
+        let service = service_with_owner(1);
+        service
+            .open_and_validate(&path, Some("senha123"))
+            .expect("right password opens");
+        // Ainda aberto: revalidar sem senha usa a guardada. Se um
+        // teste paralelo despejou o documento do cache global, a
+        // rodada não prova nada: tenta outra cópia.
+        if service.open_and_validate(&path, None) == Err(OpenError::NeedsPassword) {
+            service.shutdown();
+            let _ = fs::remove_dir_all(&directory);
+            std::thread::sleep(Duration::from_millis(60));
+            continue;
+        }
+        // Fechou a última aba: esquece documento e senha.
+        service.forget_document(path.clone());
+        assert_eq!(
+            service.open_and_validate(&path, None),
+            Err(OpenError::NeedsPassword),
+            "reabrir depois de fechar pede a senha de novo"
+        );
+        // Abre de novo e o arquivo é trocado no disco (mesmo
+        // conteúdo cifrado, tamanho diferente): a senha velha não
+        // é tentada.
+        service
+            .open_and_validate(&path, Some("senha123"))
+            .expect("right password opens again");
+        let mut changed = bytes.clone();
+        changed.push(b'\n');
+        fs::write(&path, &changed).expect("replace file");
+        assert_eq!(
+            service.open_and_validate(&path, None),
+            Err(OpenError::NeedsPassword),
+            "arquivo trocado pede a senha nova, sem tentar a velha"
+        );
+        service.shutdown();
+        let _ = fs::remove_dir_all(&directory);
+        return;
+    }
+    panic!("documento despejado do cache em todas as tentativas");
 }
 
 #[test]
@@ -1162,12 +1210,12 @@ fn daily_page_image_has_exact_dimensions() {
     let service = PopplerService::new().expect("start service");
     // 612x792 pt a 150 dpi (escala 150/72): 1275x1650 px.
     let image = service
-        .page_image(fixture.0.clone(), 0, 150.0 / 72.0, 0, dummy_wake())
+        .page_image(1, fixture.0.clone(), 0, 150.0 / 72.0, 0, dummy_wake())
         .recv_timeout(Duration::from_secs(15))
         .expect("image reply")
         .expect("page image");
     assert_eq!((image.width, image.height), (1275, 1650));
-    let png = crate::ocr::encode_png(&image).expect("encode png");
+    let png = crate::ocr::encode_png(image).expect("encode png");
     assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
     service.shutdown();
 }
@@ -1231,6 +1279,7 @@ fn daily_extract_pages_keeps_count_content_and_original() {
     );
     let result = service
         .selected_text(
+            1,
             destination.clone(),
             0,
             (0.0, 0.0),
@@ -1309,4 +1358,165 @@ fn daily_ocr_with_faithful_tesseract_double() {
         crate::ocr::run_tesseract(&slow, &png_path, "por", &cancel).expect_err("cancelled ocr");
     assert_eq!(error, "OCR cancelado.");
     let _ = fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn open_async_opens_and_reports_errors_without_blocking() {
+    // Abertura assíncrona (lote 3): validar fora da thread de quem
+    // chama, com resposta por canal — sucesso, senha e arquivo
+    // inválido chegam como resultado, nunca como espera eterna.
+    let service = service_with_owner(3);
+    let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
+    let opened = service
+        .open_async(
+            3,
+            1,
+            PathBuf::from("tests/fixtures/medium.pdf"),
+            None,
+            wake.clone(),
+        )
+        .recv_timeout(Duration::from_secs(15))
+        .expect("open reply")
+        .expect("open medium");
+    assert_eq!(opened, 26);
+    let missing = service
+        .open_async(
+            3,
+            2,
+            PathBuf::from("tests/fixtures/nao-existe.pdf"),
+            None,
+            wake,
+        )
+        .recv_timeout(Duration::from_secs(15))
+        .expect("open error reply");
+    assert!(missing.is_err(), "arquivo inexistente é erro claro");
+    service.shutdown();
+}
+
+#[test]
+fn print_preview_coalesces_and_last_generation_wins() {
+    // Mudança de controle no diálogo coalesce a prévia: pedidos
+    // seguidos do mesmo dono respondem todos (cancelado ou
+    // pronto), e o último — o que a pessoa está vendo — vem
+    // pronto, sem travar quem pediu.
+    let service = service_with_owner(4);
+    let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
+    let options = crate::printing::PrintOptions {
+        color: crate::printing::PrintColor::Grayscale,
+        pages_per_sheet: 16,
+        ..crate::printing::PrintOptions::default()
+    };
+    let path = PathBuf::from("tests/fixtures/medium.pdf");
+    let mut receivers = Vec::new();
+    for generation in 1..=4 {
+        receivers.push(service.print_preview_async(
+            4,
+            generation,
+            &path,
+            options.clone(),
+            0,
+            480,
+            wake.clone(),
+        ));
+    }
+    let mut cancelled = 0;
+    for receiver in &receivers[..3] {
+        match receiver.recv_timeout(Duration::from_secs(30)) {
+            Ok(Err(error)) if error.contains("cancelada") => cancelled += 1,
+            Ok(Ok(_)) => {}
+            other => panic!("prévia antiga respondeu estranho: {other:?}"),
+        }
+    }
+    let image = receivers[3]
+        .recv_timeout(Duration::from_secs(30))
+        .expect("last preview reply")
+        .expect("last preview");
+    assert!(image.width > 0 && image.height > 0);
+    assert!(
+        image.width.max(image.height) <= 480,
+        "prévia no tamanho exibido, não em 300 dpi: {}x{}",
+        image.width,
+        image.height
+    );
+    // Cinza de verdade: canais iguais nos pixels opacos amostrados.
+    let mut checked = 0;
+    for pixel in image.pixels.as_chunks::<4>().0.iter().step_by(997) {
+        if pixel[3] > 200 {
+            assert_eq!(pixel[0], pixel[1], "prévia em cinza");
+            assert_eq!(pixel[1], pixel[2], "prévia em cinza");
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "amostrou pixel opaco da prévia");
+    let _ = cancelled;
+    service.shutdown();
+}
+
+#[test]
+fn page_info_dedup_answers_every_requester_and_caps_queue() {
+    // PageInfo com dono: pedido repetido da mesma página funde e
+    // responde a todos (o portão de permissão de cópia não pode
+    // ficar sem resposta); pedidos demais respondem cancelado em
+    // vez de acumular sem teto atrás da página principal.
+    let service = service_with_owner(6);
+    let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
+    let path = PathBuf::from("tests/fixtures/medium.pdf");
+    let first = service.page_text_info(6, path.clone(), 0, wake.clone());
+    let second = service.page_text_info(6, path.clone(), 0, wake.clone());
+    for receiver in [first, second] {
+        let info = receiver
+            .recv_timeout(Duration::from_secs(15))
+            .expect("page info reply")
+            .expect("page info");
+        assert_eq!(info.page_index, 0);
+    }
+    let mut receivers = Vec::new();
+    for page in 0..24 {
+        receivers.push(service.page_text_info(6, path.clone(), page, wake.clone()));
+    }
+    let mut answered = 0;
+    for receiver in receivers {
+        if receiver.recv_timeout(Duration::from_secs(30)).is_ok() {
+            answered += 1;
+        }
+    }
+    assert_eq!(answered, 24, "todo pedido responde, nem que cancelado");
+    service.shutdown();
+}
+
+#[test]
+fn search_works_again_after_cancelling() {
+    // Cancelar marcava a geração com u64::MAX e o `max` da fila
+    // envenenava as buscas seguintes da aba: cancelar e buscar de
+    // novo precisa funcionar.
+    let service = service_with_owner(7);
+    let path = PathBuf::from("tests/fixtures/large-long.pdf");
+    service.search(
+        7,
+        1,
+        path.clone(),
+        "zzzzqqxx".to_string(),
+        poppler::FindFlags::empty(),
+        0,
+    );
+    service.cancel_search(7);
+    service.search(
+        7,
+        2,
+        path,
+        "Ghostscript".to_string(),
+        poppler::FindFlags::empty(),
+        0,
+    );
+    loop {
+        if let ServiceEvent::SearchDone {
+            generation, result, ..
+        } = wait_event(&service, 7)
+        {
+            assert_eq!(generation, 2, "só a busca nova termina");
+            assert!(!result.expect("search").matches.is_empty());
+            break;
+        }
+    }
+    service.shutdown();
 }

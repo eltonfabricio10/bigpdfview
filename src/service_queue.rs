@@ -2,9 +2,14 @@
 //! estado compartilhado entre os identificadores e a thread dona.
 //!
 //! Quem pede não espera segurando nada: o pedido entra na fila e a
-//! resposta volta ao dono pelo canal dele, acordando a interface por
+//! resposta volta ao dono pela caixa dele, acordando a interface por
 //! evento. A fila sempre entrega primeiro o pedido de maior
 //! prioridade (página que a pessoa está olhando antes de busca).
+//!
+//! A caixa de eventos de cada dono tem teto de bytes: render pronto
+//! que a interface ainda não drenou não acumula sem limite atrás de
+//! uma interface ocupada — pré-busca e render obsoleto são
+//! descartados na entrega, a página explícita atual nunca.
 
 use crate::engine::{DocumentSearchResult, RenderRequest, RenderResult};
 use crate::service_jobs::{Job, OwnerKey, WorkKind};
@@ -12,8 +17,8 @@ use crate::ui_dispatch::WakeFn;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{mpsc, Condvar, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Instant;
 
 /// Prioridade de um pedido na fila (menor = antes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -21,10 +26,38 @@ pub(crate) enum Priority {
     Visible,
     Companion,
     Print,
+    /// Prévia da folha no diálogo de impressão: atrás do envio e da
+    /// inspeção (clicar Imprimir nunca espera prévia), na frente do
+    /// trabalho de fundo da leitura.
+    Preview,
     Prefetch,
     Thumbnail,
     Metadata,
     Search,
+}
+
+impl Priority {
+    /// Sobe `levels` níveis, sem passar da pré-busca: página
+    /// visível, companheira, impressão e prévia nunca são
+    /// ultrapassadas por trabalho de fundo envelhecido.
+    fn promoted(self, levels: u64) -> Self {
+        let order = [
+            Priority::Visible,
+            Priority::Companion,
+            Priority::Print,
+            Priority::Preview,
+            Priority::Prefetch,
+            Priority::Thumbnail,
+            Priority::Metadata,
+            Priority::Search,
+        ];
+        let index = order.iter().position(|p| *p == self).unwrap_or(7);
+        let floor = order
+            .iter()
+            .position(|p| *p == Priority::Prefetch)
+            .unwrap_or(4);
+        order[index.saturating_sub(levels as usize).max(floor.min(index))]
+    }
 }
 
 /// Evento entregue ao dono (aba) que pediu: página pronta, progresso e
@@ -52,6 +85,33 @@ pub enum ServiceEvent {
     },
 }
 
+impl ServiceEvent {
+    /// Bytes aproximados que o evento segura na caixa do dono.
+    fn bytes(&self) -> usize {
+        match self {
+            ServiceEvent::Render(RenderResult::Page(page)) => page.pixels.len(),
+            ServiceEvent::PageSizes { sizes, .. } => sizes.len() * 16,
+            ServiceEvent::SearchDone { result, .. } => result
+                .as_ref()
+                .map(|result| result.matches.len() * 40)
+                .unwrap_or(0),
+            _ => 0,
+        }
+    }
+
+    /// Render que pode ser descartado na entrega sem deixar a pessoa
+    /// esperando: pré-busca/companheira ou página explícita de uma
+    /// geração que já foi substituída.
+    fn is_droppable_render(&self, latest_render_generation: u64) -> bool {
+        match self {
+            ServiceEvent::Render(RenderResult::Page(page)) => {
+                page.prefetch || page.generation != latest_render_generation
+            }
+            _ => false,
+        }
+    }
+}
+
 /// Pedido de páginas em segundo plano de um dono (aba).
 #[derive(Clone, Debug)]
 pub struct PrefetchRequest {
@@ -67,14 +127,138 @@ pub struct PrefetchRequest {
     pub visible_companion: bool,
 }
 
+/// Teto de bytes de eventos prontos esperando a interface drenar,
+/// por dono. Acima dele, render de pré-busca/obsoleto é descartado
+/// na entrega em vez de acumular páginas inteiras na caixa.
+pub(crate) const MAX_UNDELIVERED_BYTES: usize = 48 * 1024 * 1024;
+
+#[derive(Default)]
+struct EventQueue {
+    deque: VecDeque<ServiceEvent>,
+    bytes: usize,
+}
+
+/// Caixa de eventos de um dono, compartilhada entre a thread do
+/// serviço (quem entrega) e a interface (quem drena).
+pub(crate) struct EventBox {
+    queue: Mutex<EventQueue>,
+    /// Um acorde já foi agendado e a interface ainda não drenou:
+    /// não agenda outro (dezenas de respostas = um acorde só).
+    wake_pending: AtomicBool,
+}
+
+impl EventBox {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            queue: Mutex::new(EventQueue::default()),
+            wake_pending: AtomicBool::new(false),
+        })
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, EventQueue> {
+        self.queue
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(crate) fn bytes(&self) -> usize {
+        self.lock().bytes
+    }
+
+    /// Entrega um evento respeitando o teto da caixa. Progresso de
+    /// busca e tabela de tamanhos substituem o anterior do mesmo
+    /// trabalho (o velho não interessa mais a ninguém).
+    fn push(&self, event: ServiceEvent, latest_render_generation: u64) {
+        let mut queue = self.lock();
+        match &event {
+            ServiceEvent::SearchProgress { generation, .. } => {
+                let generation = *generation;
+                queue.deque.retain(|queued| {
+                    !matches!(queued, ServiceEvent::SearchProgress { generation: old, .. } if *old == generation)
+                });
+            }
+            ServiceEvent::PageSizes { path, .. } => {
+                queue.deque.retain(|queued| {
+                    !matches!(queued, ServiceEvent::PageSizes { path: old, .. } if old == path)
+                });
+            }
+            _ => {}
+        }
+        queue.bytes = queue.deque.iter().map(ServiceEvent::bytes).sum();
+        let incoming = event.bytes();
+        if incoming > 0 {
+            while queue.bytes + incoming > MAX_UNDELIVERED_BYTES {
+                let Some(position) = queue
+                    .deque
+                    .iter()
+                    .position(|queued| queued.is_droppable_render(latest_render_generation))
+                else {
+                    break;
+                };
+                let dropped = queue.deque.remove(position).expect("position checked");
+                queue.bytes -= dropped.bytes();
+            }
+            if queue.bytes + incoming > MAX_UNDELIVERED_BYTES
+                && event.is_droppable_render(latest_render_generation)
+            {
+                // Caixa cheia e este render é descartável: ele cai
+                // aqui, sem segurar memória esperando drenagem.
+                return;
+            }
+        }
+        queue.bytes += incoming;
+        queue.deque.push_back(event);
+    }
+
+    #[cfg(test)]
+    fn try_recv(&self) -> Option<ServiceEvent> {
+        self.wake_pending.store(false, Ordering::Relaxed);
+        let mut queue = self.lock();
+        let event = queue.deque.pop_front()?;
+        queue.bytes -= event.bytes();
+        Some(event)
+    }
+
+    fn drain_all(&self) -> Vec<ServiceEvent> {
+        // Limpa o acorde antes de drenar: evento que chegar durante
+        // a drenagem agenda acorde novo e não se perde.
+        self.wake_pending.store(false, Ordering::Relaxed);
+        let mut queue = self.lock();
+        queue.bytes = 0;
+        queue.deque.drain(..).collect()
+    }
+}
+
+/// Lado da interface da caixa de eventos de um dono.
+#[derive(Clone)]
+pub struct EventReceiver {
+    events: Arc<EventBox>,
+}
+
+impl EventReceiver {
+    #[cfg(test)]
+    pub(crate) fn try_recv(&self) -> Option<ServiceEvent> {
+        self.events.try_recv()
+    }
+
+    /// Drena tudo que estiver na caixa, na ordem da entrega.
+    pub fn drain_all(&self) -> Vec<ServiceEvent> {
+        self.events.drain_all()
+    }
+}
+
 /// Caixa de respostas de um dono + acorde da interface dele.
 pub(crate) struct OwnerRoute {
-    pub(crate) sender: mpsc::Sender<ServiceEvent>,
-    /// Receptor até a interface pegá-lo com `take_receiver` (testes
-    /// drenam por `try_recv` sem pegá-lo).
-    pub(crate) receiver: Option<mpsc::Receiver<ServiceEvent>>,
+    pub(crate) events: Arc<EventBox>,
     pub(crate) wake: Option<WakeFn>,
-    pub(crate) undelivered: usize,
+}
+
+impl OwnerRoute {
+    pub(crate) fn receiver(&self) -> EventReceiver {
+        EventReceiver {
+            events: Arc::clone(&self.events),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -86,6 +270,9 @@ pub(crate) struct Queue {
     /// pedido de geração velha é descartado ao sair da fila
     /// (cancelamento ao trocar de documento/página/termo).
     pub(crate) latest_generation: HashMap<(OwnerKey, WorkKind), u64>,
+    /// Geração do pedido explícito mais recente de cada dono: é ela
+    /// que decide qual render pronto é obsoleto na entrega.
+    pub(crate) latest_render_generation: HashMap<OwnerKey, u64>,
     /// O pedido que a thread está executando agora (para deduplicar).
     pub(crate) in_flight: Option<RenderRequest>,
     pub(crate) reload_paths: HashSet<PathBuf>,
@@ -106,28 +293,31 @@ impl Queue {
         self.jobs.push_back(job);
     }
 
-    /// Reenfileira a continuação de um trabalho fatiado mantendo a
-    /// posição original na ordem da mesma prioridade: fatia nova não
-    /// passa na frente de quem já esperava, mas qualquer prioridade
-    /// maior passa na frente dela.
-    pub(crate) fn push_continuation(&mut self, job: Job) {
+    /// Reenfileira a continuação de um trabalho fatiado com idade e
+    /// sequência NOVAS: a fatia que acabou de rodar volta para o fim
+    /// da prioridade dela. Manter a idade original fazia a busca
+    /// longa, depois de envelhecer, passar na frente de miniatura e
+    /// metadado a cada fatia até terminar (fome inversa: as
+    /// miniaturas congelavam durante a busca). Com a idade renovada,
+    /// trabalho novo de prioridade maior roda entre fatias, e a
+    /// continuação só volta a subir se esperar de verdade.
+    pub(crate) fn push_continuation(&mut self, mut job: Job) {
+        job.seq = self.next_seq();
+        job.enqueued_at = Instant::now();
         self.jobs.push_back(job);
     }
 
     /// Tira da fila o pedido mais prioritário (e o mais antigo dentro
-    /// da prioridade). Pedido esperando há muito tempo sobe um nível
-    /// (sem passar da página companheira), para busca/metadado não
-    /// morrer de fome atrás de miniatura e pré-busca contínuas.
+    /// da prioridade). Pedido esperando há muito tempo sobe UM nível
+    /// a cada 3 s (sem passar da pré-busca), para busca/metadado não
+    /// morrer de fome atrás de miniatura e pré-busca contínuas — e
+    /// sem um salto único colocar trabalho de fundo na frente de
+    /// tudo que chegou depois dele.
     pub(crate) fn pop_next(&mut self) -> Option<Job> {
         let now = Instant::now();
         let effective = |job: &Job| {
-            if now.duration_since(job.enqueued_at) > Duration::from_secs(3)
-                && job.priority > Priority::Prefetch
-            {
-                Priority::Prefetch
-            } else {
-                job.priority
-            }
+            let levels = now.duration_since(job.enqueued_at).as_secs() / 3;
+            job.priority.promoted(levels)
         };
         let position = self
             .jobs
@@ -168,8 +358,13 @@ impl Queue {
     }
 
     pub(crate) fn note_generation(&mut self, owner: OwnerKey, kind: WorkKind, generation: u64) {
-        let entry = self.latest_generation.entry((owner, kind)).or_insert(0);
-        *entry = (*entry).max(generation);
+        // A geração mais recente é a do último pedido submetido
+        // (quem submete é a interface, numa thread só). Não é
+        // `max`: cancelar marca u64::MAX para invalidar o que está
+        // na fila, e o próximo pedido precisa valer por cima disso
+        // — com max, cancelar uma busca envenenava todas as
+        // seguintes da aba.
+        self.latest_generation.insert((owner, kind), generation);
     }
 }
 
@@ -217,21 +412,37 @@ impl Shared {
         self.metadata_hits.fetch_add(1, Ordering::Relaxed);
     }
 
+    /// Bytes de eventos prontos esperando o dono drenar. Pré-busca
+    /// consulta isto antes de renderizar: caixa cheia, não renderiza
+    /// página que seria descartada na entrega.
+    pub(crate) fn owner_backlog_bytes(&self, owner: OwnerKey) -> usize {
+        let queue = self.lock_queue();
+        queue
+            .routes
+            .get(&owner)
+            .map(|route| route.events.bytes())
+            .unwrap_or(0)
+    }
+
     /// Entrega um evento ao dono e acorda a interface dele. Dono que já
     /// fechou: o evento é descartado, sem travar a thread do serviço.
+    /// Acorde já agendado não agenda outro: a drenagem pega tudo.
     pub(crate) fn route_event(&self, owner: OwnerKey, event: ServiceEvent) {
         let wake = {
-            let mut queue = self.lock_queue();
-            match queue.routes.get_mut(&owner) {
-                Some(route) => {
-                    if route.sender.send(event).is_err() {
-                        queue.routes.remove(&owner);
-                        return;
-                    }
-                    route.undelivered += 1;
-                    route.wake.clone()
-                }
-                None => return,
+            let queue = self.lock_queue();
+            let Some(route) = queue.routes.get(&owner) else {
+                return;
+            };
+            let latest = queue
+                .latest_render_generation
+                .get(&owner)
+                .copied()
+                .unwrap_or(0);
+            route.events.push(event, latest);
+            if route.events.wake_pending.swap(true, Ordering::Relaxed) {
+                None
+            } else {
+                route.wake.clone()
             }
         };
         if let Some(wake) = wake {
@@ -261,5 +472,127 @@ impl Shared {
         queue.push(job);
         self.wake_worker.notify_one();
         true
+    }
+}
+
+impl OwnerRoute {
+    pub(crate) fn new(wake: Option<WakeFn>) -> Self {
+        Self {
+            events: EventBox::new(),
+            wake,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EventBox, Priority, Queue, ServiceEvent, MAX_UNDELIVERED_BYTES};
+    use crate::engine::{RenderResult, RenderedPage};
+    use crate::service_jobs::{Job, JobKind};
+    use std::path::PathBuf;
+    use std::time::{Duration, Instant};
+
+    fn dummy_job(priority: Priority) -> Job {
+        Job::new(
+            priority,
+            None,
+            JobKind::ForgetDocument {
+                path: PathBuf::from("/tmp/doc.pdf"),
+            },
+        )
+    }
+
+    fn page(generation: u64, prefetch: bool, bytes: usize) -> ServiceEvent {
+        ServiceEvent::Render(RenderResult::Page(RenderedPage {
+            generation,
+            path: PathBuf::from("/tmp/doc.pdf"),
+            scale: 1.0,
+            zoom: 1.0,
+            device_scale: 1.0,
+            rotation: 0,
+            prefetch,
+            page_index: 0,
+            page_count: 10,
+            page_width_points: 612.0,
+            page_height_points: 792.0,
+            width: 612,
+            height: 792,
+            stride: 612 * 4,
+            pixels: vec![0; bytes],
+        }))
+    }
+
+    #[test]
+    fn event_box_drops_obsolete_renders_instead_of_growing_without_bound() {
+        let events = EventBox::new();
+        let chunk = MAX_UNDELIVERED_BYTES / 2;
+        // Duas pré-buscas enchem a caixa; a terceira despeja a
+        // mais velha em vez de acumular página inteira sem teto.
+        events.push(page(1, true, chunk), 9);
+        events.push(page(1, true, chunk), 9);
+        events.push(page(1, true, chunk), 9);
+        assert!(events.bytes() <= MAX_UNDELIVERED_BYTES);
+        // A página explícita atual entra despejando pré-busca velha:
+        // quem a pessoa está esperando nunca é descartado.
+        events.push(page(9, false, chunk), 9);
+        assert!(events.bytes() <= MAX_UNDELIVERED_BYTES);
+        let drained = events.drain_all();
+        assert!(drained.iter().any(|event| matches!(
+            event,
+            ServiceEvent::Render(RenderResult::Page(page)) if page.generation == 9 && !page.prefetch
+        )));
+        assert_eq!(events.bytes(), 0);
+    }
+
+    #[test]
+    fn aging_promotes_one_level_at_a_time_and_never_past_prefetch() {
+        assert_eq!(Priority::Search.promoted(0), Priority::Search);
+        assert_eq!(Priority::Search.promoted(1), Priority::Metadata);
+        assert_eq!(Priority::Search.promoted(2), Priority::Thumbnail);
+        assert_eq!(Priority::Search.promoted(3), Priority::Prefetch);
+        assert_eq!(Priority::Search.promoted(100), Priority::Prefetch);
+        assert_eq!(Priority::Thumbnail.promoted(1), Priority::Prefetch);
+        // Prioridade alta não é rebaixada pela conta.
+        assert_eq!(Priority::Visible.promoted(5), Priority::Visible);
+        assert_eq!(Priority::Print.promoted(5), Priority::Print);
+    }
+
+    #[test]
+    fn sliced_continuation_renews_age_and_does_not_starve_thumbnails() {
+        // Fome inversa: busca envelhecida sobe e roda uma fatia,
+        // mas a continuação volta com idade nova — a miniatura que
+        // chegou depois roda antes da próxima fatia, em vez de
+        // esperar a busca inteira terminar.
+        let mut queue = Queue::default();
+        queue.push(dummy_job(Priority::Search));
+        queue.push(dummy_job(Priority::Thumbnail));
+        // Busca esperando há 10 s: promovida acima da miniatura.
+        queue.jobs[0].enqueued_at = Instant::now() - Duration::from_secs(10);
+        let first = queue.pop_next().expect("primeiro");
+        assert_eq!(first.priority, Priority::Search);
+        // Fatia rodou; continuação reenfileirada com idade nova.
+        queue.push_continuation(first);
+        let second = queue.pop_next().expect("segundo");
+        assert_eq!(
+            second.priority,
+            Priority::Thumbnail,
+            "miniatura não espera a busca longa terminar"
+        );
+        let third = queue.pop_next().expect("terceiro");
+        assert_eq!(third.priority, Priority::Search);
+    }
+
+    #[test]
+    fn print_and_inspection_pass_ahead_of_queued_preview() {
+        // Clicar Imprimir nunca espera prévia enfileirada: envio e
+        // inspeção (Print) saem antes da prévia (Preview), mesmo
+        // chegando depois dela.
+        let mut queue = Queue::default();
+        queue.push(dummy_job(Priority::Preview));
+        queue.push(dummy_job(Priority::Print));
+        queue.push(dummy_job(Priority::Visible));
+        assert_eq!(queue.pop_next().unwrap().priority, Priority::Visible);
+        assert_eq!(queue.pop_next().unwrap().priority, Priority::Print);
+        assert_eq!(queue.pop_next().unwrap().priority, Priority::Preview);
     }
 }

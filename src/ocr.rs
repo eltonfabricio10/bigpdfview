@@ -442,9 +442,11 @@ fn cleanup(first: &Path, second: &Path) {
 
 /// Pixels da página (ARGB32 do Cairo) como PNG em memória:
 /// serve ao OCR (arquivo temporário) e a exportar a página.
-pub fn encode_png(image: &ThumbnailImage) -> Result<Vec<u8>, String> {
+pub fn encode_png(image: ThumbnailImage) -> Result<Vec<u8>, String> {
+    // Consome a imagem: clonar os pixels só para codificar era um
+    // pico de 2× a página no OCR/exportação.
     let surface = gtk4::cairo::ImageSurface::create_for_data(
-        image.pixels.clone(),
+        image.pixels,
         gtk4::cairo::Format::ARgb32,
         image.width,
         image.height,

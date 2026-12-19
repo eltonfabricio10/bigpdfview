@@ -500,14 +500,15 @@ fn run_page_image(
         match result {
             Some(Ok(Ok(image))) => {
                 if let Some(controller) = weak.upgrade() {
-                    match crate::ocr::encode_png(&image)
+                    let (image_width, image_height) = (image.width, image.height);
+                    match crate::ocr::encode_png(image)
                         .and_then(|png| write_atomic(&destination, &png))
                     {
                         Ok(()) => {
                             controller.show_status(&format!(
                                 "Imagem salva ({} × {} pixels): {}",
-                                image.width,
-                                image.height,
+                                image_width,
+                                image_height,
                                 destination.display()
                             ));
                             controller.show_toast("Imagem da página salva.");
@@ -542,6 +543,7 @@ fn run_page_image(
         }
     }));
     let rx = controller.poppler.page_image(
+        controller.id,
         source,
         page_index,
         dpi / 72.0,

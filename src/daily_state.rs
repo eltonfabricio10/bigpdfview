@@ -30,8 +30,12 @@ pub struct DailyState {
     pub hover_link: Option<(i32, crate::page_ops::PageRect)>,
     /// Texto reconhecido por OCR, por documento/página.
     pub ocr: HashMap<(PathBuf, i32), OcrPage>,
+    /// Ordem de chegada do OCR, para despejar o mais antigo.
+    ocr_order: Vec<(PathBuf, i32)>,
     /// Páginas em que a pessoa dispensou a oferta de OCR.
     pub ocr_dismissed: HashSet<(PathBuf, i32)>,
+    /// Ordem das dispensas, para despejar a mais antiga.
+    ocr_dismissed_order: Vec<(PathBuf, i32)>,
     /// Cancelamento do OCR em andamento, se houver.
     pub ocr_cancel: Option<Arc<AtomicBool>>,
     /// Página do OCR em andamento (o banner nomeia ela, não a
@@ -106,6 +110,44 @@ impl DailyState {
 
     pub fn ocr_for(&self, path: &Path, page_index: i32) -> Option<&OcrPage> {
         self.ocr.get(&(path.to_path_buf(), page_index))
+    }
+
+    /// Guarda o OCR de uma página com teto: documento escaneado
+    /// de milhares de páginas não acumula texto sem limite na aba
+    /// (cada página reconhecida guarda palavras e retângulos).
+    pub fn store_ocr(&mut self, path: PathBuf, page_index: i32, page: OcrPage) {
+        let key = (path, page_index);
+        self.ocr_order.retain(|entry| entry != &key);
+        self.ocr_order.push(key.clone());
+        self.ocr.insert(key, page);
+        while self.ocr_order.len() > 64 {
+            let oldest = self.ocr_order.remove(0);
+            self.ocr.remove(&oldest);
+        }
+    }
+
+    /// Dispensa a oferta de OCR numa página, com teto: rolar um
+    /// documento de 20 mil páginas dispensando não vira conjunto
+    /// sem limite.
+    pub fn dismiss_ocr(&mut self, path: PathBuf, page_index: i32) {
+        let key = (path, page_index);
+        if self.ocr_dismissed.insert(key.clone()) {
+            self.ocr_dismissed_order.push(key);
+            while self.ocr_dismissed_order.len() > 512 {
+                let oldest = self.ocr_dismissed_order.remove(0);
+                self.ocr_dismissed.remove(&oldest);
+            }
+        }
+    }
+
+    /// Marca pedido de informação em andamento, com teto: se o
+    /// conjunto encher (respostas que nunca voltaram), limpa — o
+    /// pior caso é pedir de novo, e o serviço funde duplicados.
+    pub fn mark_info_requested(&mut self, path: PathBuf, page_index: i32) {
+        if self.info_requested.len() >= 64 {
+            self.info_requested.clear();
+        }
+        self.info_requested.insert((path, page_index));
     }
 }
 

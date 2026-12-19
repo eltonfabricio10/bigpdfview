@@ -301,6 +301,7 @@ pub(crate) fn request_render(
             state.request_started = None;
             state.request_timeout_notified = false;
         }
+        *controller.page_image_charge.borrow_mut() = None;
         *controller.page_image.borrow_mut() = Some(cached);
         if let Some(meta) = controller.page_metadata.borrow().get(&key).cloned() {
             let mut state = controller.state.borrow_mut();
@@ -471,18 +472,26 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
         }
     };
     let bytes = page_image.bytes();
-    controller
+    let in_cache = controller
         .cache
         .borrow_mut()
         .insert(key.clone(), page_image.clone(), bytes);
-    controller.page_metadata.borrow_mut().insert(
-        key,
-        CachedPageMetadata {
-            page_count: page.page_count,
-            page_width_points: page.page_width_points,
-            page_height_points: page.page_height_points,
-        },
-    );
+    {
+        // Metadados por chave com teto: navegar/zoom em documento
+        // enorme não acumula mapa sem limite na aba.
+        let mut metadata = controller.page_metadata.borrow_mut();
+        if metadata.len() >= 256 && !metadata.contains_key(&key) {
+            metadata.clear();
+        }
+        metadata.insert(
+            key,
+            CachedPageMetadata {
+                page_count: page.page_count,
+                page_width_points: page.page_width_points,
+                page_height_points: page.page_height_points,
+            },
+        );
+    }
 
     // Present only when this is the page on screen at the current
     // scale/rotation. Anything else just landed in the cache; redraw
@@ -522,6 +531,11 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
         .take()
         .map(|started| started.elapsed());
     controller.state.borrow_mut().request_timeout_notified = false;
+    // Página atual fora do cache (inserção recusada pelo teto
+    // somado) continua contada no orçamento global pela cobrança
+    // avulsa; dentro do cache, quem conta é o cache.
+    *controller.page_image_charge.borrow_mut() =
+        (!in_cache).then(|| crate::cache::BudgetCharge::new(bytes));
     *controller.page_image.borrow_mut() = Some(page_image);
 
     let pending_scroll = {
@@ -842,17 +856,16 @@ pub(crate) fn drain_events(controller: &ViewerController) {
         }
     }
 
-    // Eventos do serviço para esta aba, na ordem em que foram pedidos.
+    // Eventos do serviço para esta aba, na ordem em que foram
+    // pedidos. A caixa tem teto de bytes no serviço: render
+    // obsoleto já foi descartado na entrega, não acumula aqui.
     let events: Vec<crate::poppler_service::ServiceEvent> = {
         let borrowed = controller.event_receiver.borrow();
         match borrowed.as_ref() {
-            Some(receiver) => receiver.try_iter().collect(),
+            Some(receiver) => receiver.drain_all(),
             None => Vec::new(),
         }
     };
-    if !events.is_empty() {
-        controller.poppler.note_drained(controller.id, events.len());
-    }
     for event in events {
         match event {
             crate::poppler_service::ServiceEvent::Render(RenderResult::Page(page)) => {

@@ -104,14 +104,11 @@ pub(crate) fn open_document_in_new_tab(
     context: &OpenDocumentContext,
     path: PathBuf,
 ) -> Result<Rc<ViewerController>, String> {
-    // B10: validate before creating the tab, so a bad file does not
-    // leave an empty tab behind. PDF protegido cria a aba e pede a
-    // senha: cancelar fecha a aba, sem erro feio nem aba vazia.
-    let needs_password = match context.poppler.open_and_validate(&path, None) {
-        Ok(_) => false,
-        Err(crate::engine::OpenError::NeedsPassword) => true,
-        Err(error) => return Err(error.to_string()),
-    };
+    // A aba nasce em estado "abrindo…" e a validação roda no
+    // serviço, sem congelar a janela: senha pede no diálogo
+    // próprio, erro claro fecha a aba que nasceu para ele (sem aba
+    // fantasma), e cancelar funciona durante a espera. Nada é
+    // lembrado (recentes/último) antes de abrir de verdade.
     let filename = path
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
@@ -122,9 +119,6 @@ pub(crate) fn open_document_in_new_tab(
         poppler: context.poppler.clone(),
         printer: context.printer.clone(),
         tab_manager: context.tab_manager.clone(),
-        // B6: the controller used to open the document once for
-        // `initial_path` and again right below — two parses, two
-        // recents entries, two renders of page 1.
         initial_path: None,
         title: context.title_label.clone(),
         print_button: context.print_button.clone(),
@@ -141,19 +135,7 @@ pub(crate) fn open_document_in_new_tab(
         .tab_manager
         .borrow()
         .register_controller(&new_controller.root, new_controller.clone());
-    // `open_document` records the recents entry and validates again
-    // (the resume path calls it directly); here the validation above
-    // already ran, so open the pre-validated document. Com senha, a
-    // abertura espera o diálogo (e nada é lembrado antes da senha
-    // certa: cancelar não deixa o documento nos recentes).
-    if needs_password {
-        let cancel_controller = new_controller.clone();
-        crate::password_dialog::show_password_dialog(&new_controller, path, move || {
-            crate::password_dialog::close_tab_of(&cancel_controller);
-        });
-    } else {
-        new_controller.open_document_validated(path);
-    }
+    crate::open_flow::begin_open(&new_controller, path, true);
     Ok(new_controller)
 }
 

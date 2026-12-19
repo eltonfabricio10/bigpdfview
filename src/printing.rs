@@ -2348,6 +2348,7 @@ pub(crate) fn print_sheets_slice(
         &geometry,
         options,
         &job.cancel,
+        None,
     )?;
     context
         .show_page()
@@ -2371,6 +2372,10 @@ pub(crate) fn print_sheets_slice(
 /// Usado tanto pelo fallback raster (superfície PDF) quanto pela
 /// pré-visualização (superfície de imagem), com a mesma geometria:
 /// a última folha usa a mesma grade das outras, nunca tamanho cheio.
+/// `preview_scale` é a escala da pré-visualização (pontos da folha
+/// para pixels exibidos); `None` é a impressão de verdade. Só muda
+/// a resolução do raster em cinza: geometria e cinza visíveis são
+/// os mesmos, o custo acompanha o tamanho exibido.
 fn draw_sheet(
     context: &Context,
     document: &Document,
@@ -2378,6 +2383,7 @@ fn draw_sheet(
     geometry: &SheetGeometry,
     options: &PrintOptions,
     cancel: &AtomicBool,
+    preview_scale: Option<f64>,
 ) -> Result<(), String> {
     for (index, &page_index) in pages.iter().enumerate() {
         let cell = geometry
@@ -2391,11 +2397,13 @@ fn draw_sheet(
             (cell.x, cell.y, cell.width, cell.height),
             options,
             cancel,
+            preview_scale,
         )?;
     }
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_page_cell(
     context: &Context,
     document: &Document,
@@ -2403,6 +2411,7 @@ fn draw_page_cell(
     rect: (f64, f64, f64, f64),
     options: &PrintOptions,
     cancel: &AtomicBool,
+    preview_scale: Option<f64>,
 ) -> Result<(), String> {
     if cancel.load(Ordering::Relaxed) {
         return Err("Impressão cancelada pelo usuário.".to_string());
@@ -2422,7 +2431,15 @@ fn draw_page_cell(
             page_index + 1
         ));
     }
-    draw_page_into_rect(context, &page, page_width, page_height, rect, options)
+    draw_page_into_rect(
+        context,
+        &page,
+        page_width,
+        page_height,
+        rect,
+        options,
+        preview_scale,
+    )
 }
 
 /// Desenha uma página dentro de um retângulo, com rotação, escala e cor.
@@ -2437,6 +2454,7 @@ fn draw_page_into_rect(
     page_height: f64,
     rect: (f64, f64, f64, f64),
     options: &PrintOptions,
+    preview_scale: Option<f64>,
 ) -> Result<(), String> {
     let (rect_x, rect_y, rect_width, rect_height) = rect;
     let rotation = options.rotation.rem_euclid(360);
@@ -2461,10 +2479,47 @@ fn draw_page_into_rect(
     context.translate(-page_width / 2.0, -page_height / 2.0);
     match options.color {
         PrintColor::Color => page.render_for_printing(context),
-        PrintColor::Grayscale => paint_page_grayscale(context, page, page_width, page_height)?,
+        PrintColor::Grayscale => paint_page_grayscale(
+            context,
+            page,
+            page_width,
+            page_height,
+            // Fator pontos-da-página -> pixels exibidos na prévia;
+            // na impressão, None = raster de 300 dpi de sempre.
+            preview_scale.map(|preview| scale * preview),
+        )?,
     }
     let _ = context.restore();
     Ok(())
+}
+
+/// Tamanho do raster em cinza de uma página. Impressão
+/// (`preview_factor` None): 300 dpi, teto de 4096 px no lado maior
+/// — exatamente como sempre, o papel não muda. Prévia: o tamanho
+/// em que a página aparece na tela (fator pontos -> pixels
+/// exibidos), nunca maior que o raster de impressão: prévia de
+/// 480 px não rasteriza 16 páginas a 300 dpi para mostrar
+/// miniaturas de 80 px.
+fn grayscale_raster_size(
+    page_width: f64,
+    page_height: f64,
+    preview_factor: Option<f64>,
+) -> (i32, i32) {
+    let pixels_per_point = GRAYSCALE_DPI / 72.0;
+    let mut width_px = (page_width * pixels_per_point).ceil() as i32;
+    let mut height_px = (page_height * pixels_per_point).ceil() as i32;
+    if width_px > GRAYSCALE_MAX_SIDE_PX || height_px > GRAYSCALE_MAX_SIDE_PX {
+        let shrink = GRAYSCALE_MAX_SIDE_PX as f64 / width_px.max(height_px) as f64;
+        width_px = (width_px as f64 * shrink).max(1.0) as i32;
+        height_px = (height_px as f64 * shrink).max(1.0) as i32;
+    }
+    if let Some(factor) = preview_factor {
+        if factor.is_finite() && factor > 0.0 {
+            width_px = width_px.min((page_width * factor).ceil().max(1.0) as i32);
+            height_px = height_px.min((page_height * factor).ceil().max(1.0) as i32);
+        }
+    }
+    (width_px.max(1), height_px.max(1))
 }
 
 /// Renderiza a página em cinza: rasteriza num `ImageSurface`, converte
@@ -2480,15 +2535,9 @@ fn paint_page_grayscale(
     page: &poppler::Page,
     page_width: f64,
     page_height: f64,
+    preview_factor: Option<f64>,
 ) -> Result<(), String> {
-    let pixels_per_point = GRAYSCALE_DPI / 72.0;
-    let mut width_px = (page_width * pixels_per_point).ceil() as i32;
-    let mut height_px = (page_height * pixels_per_point).ceil() as i32;
-    if width_px > GRAYSCALE_MAX_SIDE_PX || height_px > GRAYSCALE_MAX_SIDE_PX {
-        let shrink = GRAYSCALE_MAX_SIDE_PX as f64 / width_px.max(height_px) as f64;
-        width_px = (width_px as f64 * shrink).max(1.0) as i32;
-        height_px = (height_px as f64 * shrink).max(1.0) as i32;
-    }
+    let (width_px, height_px) = grayscale_raster_size(page_width, page_height, preview_factor);
     let mut image = ImageSurface::create(Format::ARgb32, width_px.max(1), height_px.max(1))
         .map_err(|error| cairo_error_pt(&error))?;
     {
@@ -2576,6 +2625,37 @@ pub fn render_print_preview_sheet(
     )
 }
 
+/// Pede a prévia de uma folha sem bloquear quem chama (o diálogo):
+/// dono + geração coalescem na fila do serviço — mudança de
+/// controle cancela a prévia velha ainda enfileirada, e o envio/
+/// inspeção (prioridade maior) passa na frente da prévia. A
+/// resposta acorda a interface pelo acorde.
+pub fn request_print_preview(
+    owner: u64,
+    generation: u64,
+    source: &Path,
+    options: &PrintOptions,
+    sheet_index: u32,
+    max_dimension_px: u32,
+    wake: crate::ui_dispatch::WakeFn,
+) -> std::sync::mpsc::Receiver<Result<PreviewImage, String>> {
+    crate::poppler_service::PopplerService::global().print_preview_async(
+        owner,
+        generation,
+        source,
+        options.clone(),
+        sheet_index,
+        max_dimension_px,
+        wake,
+    )
+}
+
+/// Cancela as prévias enfileiradas deste diálogo (fechou o diálogo
+/// ou clicou Imprimir: prévia que ninguém quer não segura o envio).
+pub fn cancel_print_previews(owner: u64) {
+    crate::poppler_service::PopplerService::global().cancel_print_previews(owner);
+}
+
 /// Uma folha da prévia, na thread do serviço, com a mesma geometria
 /// da impressão de verdade — inclusive a última folha do N-up na
 /// mesma grade.
@@ -2612,29 +2692,24 @@ pub(crate) fn preview_sheet(
         (f64::from(max_dimension_px) / geometry.sheet_width.max(geometry.sheet_height)).min(2.0);
     let width_px = (geometry.sheet_width * scale).ceil().max(1.0) as i32;
     let height_px = (geometry.sheet_height * scale).ceil().max(1.0) as i32;
-    let mut surface = ImageSurface::create(Format::ARgb32, width_px, height_px)
-        .map_err(|error| cairo_error_pt(&error))?;
-    {
-        let context = Context::new(&surface).map_err(|error| cairo_error_pt(&error))?;
+    // Direto no vetor entregue, sem cópia da superfície no fim; o
+    // cinza rasteriza no tamanho exibido (preview_scale), não a
+    // 300 dpi por página.
+    let (stride, pixels) = crate::pixel_buffer::render_to_pixels(width_px, height_px, |context| {
         context.set_source_rgb(1.0, 1.0, 1.0);
         context.paint().map_err(|error| cairo_error_pt(&error))?;
         context.scale(scale, scale);
         draw_sheet(
-            &context,
+            context,
             document,
             sheet_pages,
             &geometry,
             &options,
             &AtomicBool::new(false),
-        )?;
-    }
-    let width = surface.width();
-    let height = surface.height();
-    let stride = surface.stride() as usize;
-    let pixels = surface
-        .data()
-        .map_err(|error| cairo_error_pt(&error))?
-        .to_vec();
+            Some(scale),
+        )
+    })?;
+    let (width, height, stride) = (width_px, height_px, stride as usize);
     Ok(PreviewImage {
         width,
         height,
@@ -2660,6 +2735,27 @@ mod tests {
     use std::sync::Arc;
     use std::thread;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn grayscale_preview_raster_follows_the_displayed_size() {
+        // Impressão: A4 a 300 dpi, como sempre.
+        assert_eq!(
+            super::grayscale_raster_size(595.0, 842.0, None),
+            (2480, 3509)
+        );
+        // Prévia 16/folha exibida a ~80 px por página: o raster
+        // acompanha o exibido, não os 300 dpi da impressão.
+        let (width, height) = super::grayscale_raster_size(595.0, 842.0, Some(80.0 / 595.0));
+        assert_eq!((width, height), (80, 114));
+        // Prévia nunca rasteriza maior que a impressão.
+        assert_eq!(
+            super::grayscale_raster_size(595.0, 842.0, Some(100.0)),
+            (2480, 3509)
+        );
+        // Página gigante na impressão continua no teto de 4096.
+        let (width, height) = super::grayscale_raster_size(100_000.0, 100_000.0, None);
+        assert!(width <= 4096 && height <= 4096);
+    }
 
     #[test]
     fn temporary_pdfs_have_unique_private_directories() {
@@ -4412,6 +4508,7 @@ mod tests {
 
     fn captured_text(path: &Path, page_index: i32) -> String {
         let receiver = crate::poppler_service::PopplerService::global().selected_text(
+            1,
             path.to_path_buf(),
             page_index,
             (0.0, 0.0),

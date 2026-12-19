@@ -33,12 +33,12 @@
 
 use crate::document_store::DocumentStore;
 use crate::engine::{
-    normalize_rotation, sanitize_request_scale, OpenError, OutlineEntry, RenderError,
-    RenderRequest, RenderResult, ThumbnailImage,
+    normalize_rotation, sanitize_request_scale, OpenError, OutlineEntry, RenderRequest,
+    ThumbnailImage,
 };
 use crate::service_jobs::{Job, JobKind, OwnerKey, WorkKind};
+pub use crate::service_queue::{EventReceiver, PrefetchRequest, ServiceEvent};
 use crate::service_queue::{OwnerRoute, Priority, Shared};
-pub use crate::service_queue::{PrefetchRequest, ServiceEvent};
 use crate::service_work::execute;
 use crate::ui_dispatch::WakeFn;
 use std::collections::HashSet;
@@ -59,6 +59,19 @@ const MAX_PENDING_PREFETCHES: usize = 4;
 const MAX_PENDING_COMPANIONS: usize = 4;
 const MAX_TOTAL_PREFETCHES: usize = 12;
 const MAX_PENDING_THUMBNAILS: usize = 32;
+/// Tetos dos pedidos de uso diário por aba: sem teto, página
+/// visível atrás de página visível (contínuo com páginas
+/// minúsculas), Ctrl+C repetido e exportação repetida enfileiravam
+/// trabalho atômico sem limite na thread única.
+const MAX_PENDING_PAGE_INFOS: usize = 8;
+const MAX_PENDING_SELECTED_TEXTS: usize = 2;
+const MAX_PENDING_PAGE_IMAGES: usize = 2;
+/// Tempo limite de um pedido síncrono (abertura/validação,
+/// inspeção e tamanhos da impressão): serviço preso num PDF
+/// patológico vira erro claro em português, não espera eterna.
+/// O trabalho enfileirado pode terminar depois; a resposta tardia
+/// cai num canal sem ouvinte e é descartada.
+const BLOCKING_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Identificador do serviço Poppler único. Vários identificadores
 /// apontam para o mesmo serviço (a thread é uma só); cada um tem seu
@@ -157,16 +170,7 @@ impl PopplerService {
                 }
             }
             None => {
-                let (sender, receiver) = mpsc::channel();
-                queue.routes.insert(
-                    key,
-                    OwnerRoute {
-                        sender,
-                        receiver: Some(receiver),
-                        wake,
-                        undelivered: 0,
-                    },
-                );
+                queue.routes.insert(key, OwnerRoute::new(wake));
             }
         }
     }
@@ -185,6 +189,7 @@ impl PopplerService {
         queue
             .latest_generation
             .retain(|(route_owner, _), _| *route_owner != key);
+        queue.latest_render_generation.remove(&key);
         self.shared.wake_worker.notify_one();
     }
 
@@ -206,10 +211,21 @@ impl PopplerService {
     /// Encerra o serviço inteiro (fechar o programa): a thread dona
     /// fecha os documentos e sai.
     pub fn shutdown_service(&self) {
-        let mut queue = self.shared.lock_queue();
-        queue.stopped = true;
-        queue.jobs.clear();
-        self.shared.wake_worker.notify_one();
+        let jobs = {
+            let mut queue = self.shared.lock_queue();
+            queue.stopped = true;
+            let jobs: Vec<Job> = queue.jobs.drain(..).collect();
+            self.shared.wake_worker.notify_one();
+            jobs
+        };
+        // Quem esperava um pedido enfileirado recebe "cancelado",
+        // não um canal que fecha em silêncio. A superfície Cairo de
+        // uma composição pendente morre aqui com o pedido — ela
+        // nunca foi usada fora da thread do serviço (nasce nela),
+        // e sem uso nenhum a destruição é só liberar memória.
+        for job in jobs {
+            crate::service_work::cancel_job(job);
+        }
     }
 
     /// Última aba deste caminho fechou: o serviço fecha o
@@ -296,12 +312,14 @@ impl PopplerService {
             rotation: normalize_rotation(rotation),
             generation,
             prefetch: false,
+            background: false,
         };
         let key = self.owner_key(owner);
         let mut queue = self.shared.lock_queue();
         if queue.stopped {
             return generation;
         }
+        queue.latest_render_generation.insert(key, generation);
         queue.jobs.retain(|job| {
             if job.owner != Some(key) {
                 return true;
@@ -346,6 +364,7 @@ impl PopplerService {
                 rotation: normalize_rotation(request.rotation),
                 generation: request.generation,
                 prefetch: true,
+                background: !request.visible_companion,
             };
             let duplicate = queue
                 .jobs
@@ -538,36 +557,92 @@ impl PopplerService {
         receiver
     }
 
+    /// Enfileira um pedido de uso diário com dono e teto por aba:
+    /// fechar/trocar a aba cancela o que ainda espera (antes esses
+    /// pedidos não tinham dono e rodavam até o fim para ninguém), e
+    /// acima do teto o mais antigo sai respondendo "cancelado" a
+    /// quem esperava — nunca silêncio, nunca fila sem limite.
+    fn submit_limited(&self, owner: u64, job: Job, limit: usize, same_kind: fn(&JobKind) -> bool) {
+        let key = self.owner_key(owner);
+        let mut cancelled = Vec::new();
+        {
+            let mut queue = self.shared.lock_queue();
+            if queue.stopped {
+                cancelled.push(job);
+            } else {
+                queue.push(job);
+                loop {
+                    let own: Vec<usize> = queue
+                        .jobs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, queued)| queued.owner == Some(key) && same_kind(&queued.kind))
+                        .map(|(position, _)| position)
+                        .collect();
+                    if own.len() <= limit {
+                        break;
+                    }
+                    cancelled.push(queue.jobs.remove(own[0]).expect("position checked"));
+                }
+                self.shared.wake_worker.notify_one();
+            }
+        }
+        for job in cancelled {
+            crate::service_work::cancel_job(job);
+        }
+    }
+
     /// Texto/perm/links da página visível (uso diário): prioridade
     /// de companheira — atrás da página principal, na frente do
-    /// resto. A resposta acorda quem pediu pelo acorde.
+    /// resto. Com dono (fechar a aba cancela), teto por aba e
+    /// deduplicação: a mesma página pedida duas vezes enquanto
+    /// espera extrai uma vez só e responde aos dois.
     pub fn page_text_info(
         &self,
+        owner: u64,
         path: PathBuf,
         page_index: i32,
         wake: WakeFn,
     ) -> mpsc::Receiver<Result<crate::page_ops::PageTextInfo, String>> {
         let (sender, receiver) = mpsc::channel();
+        let key = self.owner_key(owner);
+        {
+            let mut queue = self.shared.lock_queue();
+            if !queue.stopped {
+                for job in queue.jobs.iter_mut() {
+                    if job.owner == Some(key) {
+                        if let JobKind::PageInfo(queued) = &mut job.kind {
+                            if queued.path == path && queued.page_index == page_index {
+                                queued.replies.push((sender, wake));
+                                return receiver;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let job = Job::new(
             Priority::Companion,
-            None,
+            Some(key),
             JobKind::PageInfo(crate::service_jobs::PageInfoJob {
                 path,
                 page_index,
-                reply: sender,
-                wake,
+                replies: vec![(sender, wake)],
             }),
         );
-        // Serviço encerrado: o pedido cai, o canal fecha e quem
-        // pediu vê o desligamento em vez de esperar para sempre.
-        let _ = self.shared.submit(job);
+        self.submit_limited(owner, job, MAX_PENDING_PAGE_INFOS, |kind| {
+            matches!(kind, JobKind::PageInfo(_))
+        });
         receiver
     }
 
     /// Texto de uma seleção para copiar (prioridade máxima: a
-    /// pessoa está esperando o Ctrl+C responder).
+    /// pessoa está esperando o Ctrl+C responder). Com dono e teto:
+    /// Ctrl+C repetido não enfileira extrações sem limite, e fechar
+    /// a aba cancela a que ainda espera.
     pub fn selected_text(
         &self,
+        owner: u64,
         path: PathBuf,
         page_index: i32,
         start: (f64, f64),
@@ -577,7 +652,7 @@ impl PopplerService {
         let (sender, receiver) = mpsc::channel();
         let job = Job::new(
             Priority::Visible,
-            None,
+            Some(self.owner_key(owner)),
             JobKind::SelectedText(crate::service_jobs::SelectedTextJob {
                 path,
                 page_index,
@@ -587,14 +662,19 @@ impl PopplerService {
                 wake,
             }),
         );
-        let _ = self.shared.submit(job);
+        self.submit_limited(owner, job, MAX_PENDING_SELECTED_TEXTS, |kind| {
+            matches!(kind, JobKind::SelectedText(_))
+        });
         receiver
     }
 
     /// Página em pixels numa escala exata (exportar PNG, OCR):
-    /// prioridade de impressão, atrás da página na tela.
+    /// prioridade de impressão, atrás da página na tela. Com dono
+    /// e teto: exportar repetido não enfileira renders grandes sem
+    /// limite, e fechar a aba cancela o que ainda espera.
     pub fn page_image(
         &self,
+        owner: u64,
         path: PathBuf,
         page_index: i32,
         scale: f64,
@@ -604,7 +684,7 @@ impl PopplerService {
         let (sender, receiver) = mpsc::channel();
         let job = Job::new(
             Priority::Print,
-            None,
+            Some(self.owner_key(owner)),
             JobKind::PageImage(crate::service_jobs::PageImageJob {
                 path,
                 page_index,
@@ -614,51 +694,171 @@ impl PopplerService {
                 wake,
             }),
         );
-        let _ = self.shared.submit(job);
+        self.submit_limited(owner, job, MAX_PENDING_PAGE_IMAGES, |kind| {
+            matches!(kind, JobKind::PageImage(_))
+        });
         receiver
     }
 
-    /// Drena um evento do dono, se houver. Os receptores vivem com a
-    /// interface através de `take_receiver`; aqui é o caminho dos
-    /// testes e de quem prefere puxar.
+    /// Abertura assíncrona: validar/abrir fora da thread da
+    /// interface, com dono e geração. A aba nasce em estado
+    /// "abrindo…" e a janela continua respondendo mesmo se o
+    /// serviço estiver ocupado com um PDF patológico de outra aba
+    /// — antes, abrir esperava em `recv()` na thread da interface
+    /// e congelava a janela inteira sem aviso nem cancelar.
+    /// Pedido novo do mesmo dono substitui o anterior na fila.
+    pub fn open_async(
+        &self,
+        owner: u64,
+        generation: u64,
+        path: PathBuf,
+        password: Option<String>,
+        wake: WakeFn,
+    ) -> mpsc::Receiver<Result<i32, OpenError>> {
+        let (sender, receiver) = mpsc::channel();
+        let key = self.owner_key(owner);
+        let _ = self.restart_worker();
+        let cancelled;
+        {
+            let mut queue = self.shared.lock_queue();
+            queue.note_generation(key, WorkKind::Open, generation);
+            if queue.stopped {
+                let _ = sender.send(Err(OpenError::Invalid {
+                    message: "O serviço de PDF foi encerrado.".to_string(),
+                    detail: None,
+                }));
+                return receiver;
+            }
+            cancelled = queue.take_where(|job| {
+                job.owner == Some(key) && matches!(job.kind, JobKind::Open { .. })
+            });
+            queue.push(Job::new(
+                Priority::Visible,
+                Some(key),
+                JobKind::Open {
+                    generation,
+                    path,
+                    password,
+                    reply: sender,
+                    wake: Some(wake),
+                },
+            ));
+            self.shared.wake_worker.notify_one();
+        }
+        for job in cancelled {
+            crate::service_work::cancel_job(job);
+        }
+        receiver
+    }
+
+    /// Cancela a abertura enfileirada desta aba (botão Cancelar do
+    /// estado "abrindo…"). A que já está executando no Poppler é
+    /// atômica e termina; a resposta dela é ignorada pela geração.
+    pub fn cancel_open(&self, owner: u64) {
+        let key = self.owner_key(owner);
+        let cancelled = {
+            let mut queue = self.shared.lock_queue();
+            queue.note_generation(key, WorkKind::Open, u64::MAX);
+            let cancelled = queue.take_where(|job| {
+                job.owner == Some(key) && matches!(job.kind, JobKind::Open { .. })
+            });
+            self.shared.wake_worker.notify_one();
+            cancelled
+        };
+        for job in cancelled {
+            crate::service_work::cancel_job(job);
+        }
+    }
+
+    /// Prévia de folha assíncrona com dono e geração: mudança de
+    /// controle coalesce cancelando a prévia velha na fila (não só
+    /// descartando o resultado), e a prioridade dela é abaixo do
+    /// envio/inspeção — clicar Imprimir nunca espera prévia.
+    #[allow(clippy::too_many_arguments)]
+    pub fn print_preview_async(
+        &self,
+        owner: u64,
+        generation: u64,
+        path: &Path,
+        options: crate::printing::PrintOptions,
+        sheet_index: u32,
+        max_dimension_px: u32,
+        wake: WakeFn,
+    ) -> mpsc::Receiver<Result<crate::printing::PreviewImage, String>> {
+        let (sender, receiver) = mpsc::channel();
+        let key = self.owner_key(owner);
+        let _ = self.restart_worker();
+        let cancelled;
+        {
+            let mut queue = self.shared.lock_queue();
+            queue.note_generation(key, WorkKind::PrintPreview, generation);
+            if queue.stopped {
+                let _ = sender.send(Err("O serviço de PDF foi encerrado.".to_string()));
+                return receiver;
+            }
+            cancelled = queue.take_where(|job| {
+                job.owner == Some(key) && matches!(job.kind, JobKind::PrintPreview(_))
+            });
+            queue.push(Job::new(
+                Priority::Preview,
+                Some(key),
+                JobKind::PrintPreview(crate::service_jobs::PrintPreviewJob {
+                    generation,
+                    path: path.to_path_buf(),
+                    options,
+                    sheet_index,
+                    max_dimension_px,
+                    reply: sender,
+                    wake: Some(wake),
+                }),
+            ));
+            self.shared.wake_worker.notify_one();
+        }
+        for job in cancelled {
+            crate::service_work::cancel_job(job);
+        }
+        receiver
+    }
+
+    /// Cancela as prévias enfileiradas deste diálogo (fechou ou
+    /// clicou Imprimir).
+    pub fn cancel_print_previews(&self, owner: u64) {
+        let key = self.owner_key(owner);
+        let cancelled = {
+            let mut queue = self.shared.lock_queue();
+            queue.note_generation(key, WorkKind::PrintPreview, u64::MAX);
+            let cancelled = queue.take_where(|job| {
+                job.owner == Some(key) && matches!(job.kind, JobKind::PrintPreview(_))
+            });
+            self.shared.wake_worker.notify_one();
+            cancelled
+        };
+        for job in cancelled {
+            crate::service_work::cancel_job(job);
+        }
+    }
+
+    /// Drena um evento do dono, se houver (caminho dos testes; a
+    /// interface drena tudo de uma vez pelo `EventReceiver`).
     #[cfg(test)]
     pub fn try_recv(&self, owner: u64) -> Result<ServiceEvent, mpsc::TryRecvError> {
         let key = self.owner_key(owner);
-        let mut queue = self.shared.lock_queue();
-        let Some(route) = queue.routes.get_mut(&key) else {
-            return Err(mpsc::TryRecvError::Disconnected);
-        };
-        // O receptor foi entregue a quem registrou via take_receiver;
-        // sem ele, não há o que drenar por aqui.
-        match route.receiver.as_ref().map(|rx| rx.try_recv()) {
-            Some(Ok(event)) => {
-                route.undelivered = route.undelivered.saturating_sub(1);
-                Ok(event)
+        let events = {
+            let queue = self.shared.lock_queue();
+            match queue.routes.get(&key) {
+                Some(route) => route.receiver(),
+                None => return Err(mpsc::TryRecvError::Disconnected),
             }
-            Some(Err(error)) => Err(error),
-            None => Err(mpsc::TryRecvError::Empty),
-        }
+        };
+        events.try_recv().ok_or(mpsc::TryRecvError::Empty)
     }
 
     /// Entrega o receptor de eventos do dono a quem vai drenar (a
     /// interface). Registre o dono antes.
-    pub fn take_receiver(&self, owner: u64) -> Option<mpsc::Receiver<ServiceEvent>> {
+    pub fn take_receiver(&self, owner: u64) -> Option<EventReceiver> {
         let key = self.owner_key(owner);
-        let mut queue = self.shared.lock_queue();
-        queue
-            .routes
-            .get_mut(&key)
-            .and_then(|route| route.receiver.take())
-    }
-
-    /// Marca um evento como drenado pela interface (contagem de
-    /// pendências do dono).
-    pub fn note_drained(&self, owner: u64, count: usize) {
-        let key = self.owner_key(owner);
-        let mut queue = self.shared.lock_queue();
-        if let Some(route) = queue.routes.get_mut(&key) {
-            route.undelivered = route.undelivered.saturating_sub(count);
-        }
+        let queue = self.shared.lock_queue();
+        queue.routes.get(&key).map(|route| route.receiver())
     }
 
     // ---- Pedidos síncronos (quem chama espera a resposta) ----
@@ -667,38 +867,74 @@ impl PopplerService {
     // Entram na mesma fila, com a prioridade deles: uma página que a
     // pessoa pediu passa na frente de uma impressão enfileirada.
 
+    /// Cancela toda prévia enfileirada: envio e inspeção de
+    /// impressão não esperam prévia que ninguém mais quer. A prévia
+    /// já executando é atômica, mas agora rasteriza no tamanho
+    /// exibido — termina rápido.
+    fn cancel_queued_previews(&self) {
+        let cancelled = {
+            let mut queue = self.shared.lock_queue();
+            // Só prévias de diálogo (com dono): prévia interna
+            // bloqueante não é descartável por outro envio.
+            queue.take_where(|job| {
+                job.owner.is_some() && matches!(job.kind, JobKind::PrintPreview(_))
+            })
+        };
+        for job in cancelled {
+            crate::service_work::cancel_job(job);
+        }
+    }
+
     fn blocking<T>(
         &self,
         priority: Priority,
         make_job: impl FnOnce(mpsc::Sender<T>) -> JobKind,
-        stopped: T,
+        error: impl Fn(&str) -> T,
     ) -> T {
         let _ = self.restart_worker();
+        if priority == Priority::Print {
+            self.cancel_queued_previews();
+        }
         let (sender, receiver) = mpsc::channel();
         let job = Job::blocking(priority, make_job(sender));
         if !self.shared.submit(job) {
-            return stopped;
+            return error("O serviço de PDF foi encerrado.");
         }
-        receiver.recv().unwrap_or(stopped)
+        match receiver.recv_timeout(BLOCKING_TIMEOUT) {
+            Ok(result) => result,
+            Err(mpsc::RecvTimeoutError::Timeout) => error(
+                "O serviço de PDF está demorando demais para responder (documento muito pesado ou travado). Tente de novo; se continuar, feche e reabra o aplicativo.",
+            ),
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                error("O serviço de PDF foi interrompido. Tente de novo.")
+            }
+        }
     }
 
     /// Valida e abre o documento uma vez só (validação fundida com a
     /// abertura), deixando-o no cache para a primeira página.
-    /// Devolve o número de páginas.
+    /// Devolve o número de páginas. A interface usa a abertura
+    /// assíncrona (`open_async`); esta forma síncrona fica para os
+    /// testes do caminho interno.
+    #[cfg(test)]
     pub fn open_and_validate(&self, path: &Path, password: Option<&str>) -> Result<i32, OpenError> {
         let path = path.to_path_buf();
         let password = password.map(str::to_string);
         self.blocking(
             Priority::Visible,
             move |sender| JobKind::Open {
+                generation: 0,
                 path,
                 password,
                 reply: sender,
+                wake: None,
             },
-            Err(OpenError::Invalid {
-                message: "O serviço de PDF foi encerrado.".to_string(),
-                detail: None,
-            }),
+            |message| {
+                Err(OpenError::Invalid {
+                    message: message.to_string(),
+                    detail: None,
+                })
+            },
         )
     }
 
@@ -715,10 +951,12 @@ impl PopplerService {
                 path,
                 reply: sender,
             },
-            Err(OpenError::Invalid {
-                message: "O serviço de PDF foi encerrado.".to_string(),
-                detail: None,
-            }),
+            |message| {
+                Err(OpenError::Invalid {
+                    message: message.to_string(),
+                    detail: None,
+                })
+            },
         )
     }
 
@@ -731,7 +969,7 @@ impl PopplerService {
             move |sender| {
                 JobKind::PageSizes(crate::service_work::PageSizesJob::blocking(path, sender))
             },
-            Err("O serviço de PDF foi encerrado.".to_string()),
+            |message| Err(message.to_string()),
         )
     }
 
@@ -745,6 +983,7 @@ impl PopplerService {
         cancel: &std::sync::atomic::AtomicBool,
     ) -> Result<crate::printing::RenderedInfo, String> {
         let _ = self.restart_worker();
+        self.cancel_queued_previews();
         let (sender, receiver) = mpsc::channel();
         let mut job = job;
         job.reply = Some(sender);
@@ -780,15 +1019,19 @@ impl PopplerService {
     ) -> Result<crate::printing::PreviewImage, String> {
         let path = path.to_path_buf();
         self.blocking(
-            Priority::Print,
-            move |sender| JobKind::PrintPreview {
-                path,
-                options,
-                sheet_index,
-                max_dimension_px,
-                reply: sender,
+            Priority::Preview,
+            move |sender| {
+                JobKind::PrintPreview(crate::service_jobs::PrintPreviewJob {
+                    generation: 0,
+                    path,
+                    options,
+                    sheet_index,
+                    max_dimension_px,
+                    reply: sender,
+                    wake: None,
+                })
             },
-            Err("O serviço de PDF foi encerrado.".to_string()),
+            |message| Err(message.to_string()),
         )
     }
 
@@ -878,11 +1121,10 @@ fn worker_loop(shared: Arc<Shared>) {
         if let JobKind::Render(request) = &job.kind {
             shared.lock_queue().in_flight = Some(request.clone());
         }
-        let owner = job.owner;
-        let render_generation = match &job.kind {
-            JobKind::Render(request) => Some(request.generation),
-            _ => None,
-        };
+        // Quem responde se este pedido panicar (todo tipo de
+        // pedido, não só render): remetentes clonados antes de
+        // executar, porque o pedido é consumido na execução.
+        let panic_responder = crate::service_jobs::panic_responder(&job);
         // Pânico num pedido não mata o serviço: fecha os documentos
         // (estado do Poppler pode ter ficado inconsistente), responde
         // erro claro a quem pediu e continua com o próximo.
@@ -904,15 +1146,8 @@ fn worker_loop(shared: Arc<Shared>) {
             Ok(None) => {}
             Err(_) => {
                 store.clear();
-                if let (Some(owner), Some(generation)) = (owner, render_generation) {
-                    shared.route_event(
-                        owner,
-                        ServiceEvent::Render(RenderResult::Error(RenderError {
-                            generation,
-                            message: "A página não pôde ser exibida (falha interna ao ler o PDF). Tente de novo; se continuar, feche e reabra o documento."
-                                .to_string(),
-                        })),
-                    );
+                if let Some(responder) = panic_responder {
+                    responder(&shared);
                 }
             }
         }

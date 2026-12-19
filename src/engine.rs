@@ -10,7 +10,6 @@
 //! puras sobre `Document`: renderizar, miniatura, sumário, tamanhos,
 //! propriedades e fatias de busca.
 
-use gtk4::cairo::{Context, Format, ImageSurface};
 use gtk4::gio;
 use gtk4::gio::prelude::*;
 use gtk4::glib::translate::ToGlibPtr;
@@ -22,7 +21,17 @@ use std::path::{Path, PathBuf};
 /// a página é renderizada na resolução do monitor para a textura
 /// não borrar. O teto de memória por página vale por cima.
 const RENDER_SCALE_LIMIT: f64 = 8.0;
-const PAGE_MEMORY_LIMIT_BYTES: usize = 128 * 1024 * 1024;
+/// Teto de pixels de uma página renderizada. 64 MiB cobre A4 a
+/// 400% com folga e mantém página gigante (pôster, MediaBox
+/// patológico) dentro do orçamento somado: com 128 MiB, uma página
+/// só — mais a companheira e a prévia de zoom — estourava o teto
+/// do conjunto e o RSS passava de 500 MB na auditoria.
+const PAGE_MEMORY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
+/// Pré-busca (±2) de página que renderizaria maior que isto é
+/// pulada: vizinha gigante não vale dezenas de MiB nem segundos da
+/// thread única antes de a pessoa chegar nela. A página explícita
+/// e a companheira visível renderizam sempre (no teto acima).
+const PREFETCH_MEMORY_LIMIT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_PDF_FILE_BYTES: u64 = 512 * 1024 * 1024;
 pub(crate) const MAX_DOCUMENT_SEARCH_RESULTS: usize = 1_000;
 
@@ -42,6 +51,9 @@ pub struct RenderRequest {
     pub rotation: i32,
     pub generation: u64,
     pub prefetch: bool,
+    /// Pré-busca de vizinha (±2), não página na tela: pode ser
+    /// pulada se a página for gigante (ver teto de pré-busca).
+    pub background: bool,
 }
 
 impl RenderRequest {
@@ -264,27 +276,24 @@ pub(crate) fn render_thumbnail(
     if width <= 0 || height <= 0 {
         return Err("A página do PDF tem dimensões inválidas.".into());
     }
-    let mut surface =
-        ImageSurface::create(Format::ARgb32, width, height).map_err(|e| e.to_string())?;
-    let context = Context::new(&surface).map_err(|e| e.to_string())?;
-    // Fundo branco opaco no próprio raster: o Poppler deixa área não
-    // pintada transparente e o desenho não preenche branco por baixo.
-    context.set_source_rgb(1.0, 1.0, 1.0);
-    context.paint().map_err(|e| e.to_string())?;
-    let angle = rotation as f64 * std::f64::consts::PI / 180.0;
-    context.translate(width as f64 / 2.0, height as f64 / 2.0);
-    context.rotate(angle);
-    context.translate(
-        -page_width_points * scale / 2.0,
-        -page_height_points * scale / 2.0,
-    );
-    context.scale(scale, scale);
-    page.render(&context);
-    surface.flush();
-    drop(context);
+    // Direto no vetor entregue, sem cópia da superfície no fim.
+    let (stride, pixels) = crate::pixel_buffer::render_to_pixels(width, height, |context| {
+        // Fundo branco opaco no próprio raster: o Poppler deixa área não
+        // pintada transparente e o desenho não preenche branco por baixo.
+        context.set_source_rgb(1.0, 1.0, 1.0);
+        context.paint().map_err(|e| e.to_string())?;
+        let angle = rotation as f64 * std::f64::consts::PI / 180.0;
+        context.translate(width as f64 / 2.0, height as f64 / 2.0);
+        context.rotate(angle);
+        context.translate(
+            -page_width_points * scale / 2.0,
+            -page_height_points * scale / 2.0,
+        );
+        context.scale(scale, scale);
+        page.render(context);
+        Ok(())
+    })?;
     drop(page);
-    let stride = surface.stride();
-    let pixels = surface.data().map_err(|e| e.to_string())?.to_vec();
     Ok(ThumbnailImage {
         width,
         height,
@@ -558,7 +567,7 @@ pub(crate) fn render_page(
     let (page_width_points, page_height_points) = page.size();
     let (rotated_width, rotated_height) =
         rotated_page_dimensions(page_width_points, page_height_points, request.rotation);
-    let rendered = render_to_surface(
+    let rendered = render_to_pixels(
         &page,
         &request,
         page_width_points,
@@ -567,10 +576,7 @@ pub(crate) fn render_page(
         rotated_height,
     );
     drop(page);
-    let (mut surface, scale, width, height) = rendered?;
-
-    let stride = surface.stride();
-    let pixels = surface.data().map_err(|error| error.to_string())?.to_vec();
+    let (stride, pixels, scale, width, height) = rendered?;
 
     Ok(RenderedPage {
         generation: request.generation,
@@ -591,15 +597,16 @@ pub(crate) fn render_page(
     })
 }
 
-/// Renders the page into a Cairo surface (thread do serviço).
-fn render_to_surface(
+/// Renderiza a página direto no vetor de pixels entregue, sem a
+/// cópia da superfície no fim (pico de 2× a página).
+fn render_to_pixels(
     page: &Page,
     request: &RenderRequest,
     page_width_points: f64,
     page_height_points: f64,
     rotated_width: f64,
     rotated_height: f64,
-) -> Result<(ImageSurface, f64, i32, i32), String> {
+) -> Result<(i32, Vec<u8>, f64, i32, i32), String> {
     let scale = choose_render_scale(rotated_width, rotated_height, request.scale)?;
     let width = (rotated_width * scale).ceil() as i32;
     let height = (rotated_height * scale).ceil() as i32;
@@ -616,24 +623,28 @@ fn render_to_surface(
             PAGE_MEMORY_LIMIT_BYTES / (1024 * 1024)
         ));
     }
-    let surface =
-        ImageSurface::create(Format::ARgb32, width, height).map_err(|error| error.to_string())?;
-    let context = Context::new(&surface).map_err(|error| error.to_string())?;
-    context.set_source_rgb(1.0, 1.0, 1.0);
-    context.paint().map_err(|error| error.to_string())?;
-    let angle = request.rotation as f64 * std::f64::consts::PI / 180.0;
-    context.translate(width as f64 / 2.0, height as f64 / 2.0);
-    context.rotate(angle);
-    context.translate(
-        -page_width_points * scale / 2.0,
-        -page_height_points * scale / 2.0,
-    );
-    context.scale(scale, scale);
-    page.render(&context);
-    surface.flush();
-    drop(context);
-
-    Ok((surface, scale, width, height))
+    if request.background && pixel_bytes > PREFETCH_MEMORY_LIMIT_BYTES {
+        // Vizinha gigante: pular a pré-busca é melhor que segurar a
+        // thread única e dezenas de MiB por uma página que a pessoa
+        // talvez nem abra. Ao chegar nela, o pedido explícito
+        // renderiza no teto normal.
+        return Err("Pré-busca pulada: página grande demais.".to_string());
+    }
+    let (stride, pixels) = crate::pixel_buffer::render_to_pixels(width, height, |context| {
+        context.set_source_rgb(1.0, 1.0, 1.0);
+        context.paint().map_err(|error| error.to_string())?;
+        let angle = request.rotation as f64 * std::f64::consts::PI / 180.0;
+        context.translate(width as f64 / 2.0, height as f64 / 2.0);
+        context.rotate(angle);
+        context.translate(
+            -page_width_points * scale / 2.0,
+            -page_height_points * scale / 2.0,
+        );
+        context.scale(scale, scale);
+        page.render(context);
+        Ok(())
+    })?;
+    Ok((stride, pixels, scale, width, height))
 }
 
 fn thumbnail_scale(width: f64, height: f64, max_edge_px: i32) -> Result<f64, String> {

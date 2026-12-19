@@ -49,6 +49,10 @@ struct ThumbnailContext {
     /// resultado de render que chega depois de o item ser reciclado
     /// para outra página é descartado.
     bound_tokens: Rc<RefCell<HashMap<i32, u64>>>,
+    /// Cobrança no orçamento global das miniaturas visíveis cuja
+    /// inserção no cache foi recusada pelo teto: sem ela, cada
+    /// miniatura ligada segurava pixels não contados.
+    bound_charges: Rc<RefCell<HashMap<i32, crate::cache::BudgetCharge>>>,
     next_token: Rc<Cell<u64>>,
     /// (path, fingerprint) the thumbnail cache was built from: a file
     /// regenerated on disk must not keep showing old thumbnails.
@@ -223,10 +227,18 @@ fn request_thumbnail_render_retry(
                     pixels.height,
                     pixels.stride,
                 ) {
-                    thumbnail
-                        .cache
-                        .borrow_mut()
-                        .insert(key.clone(), surface.clone(), bytes);
+                    let in_cache =
+                        thumbnail
+                            .cache
+                            .borrow_mut()
+                            .insert(key.clone(), surface.clone(), bytes);
+                    if !in_cache && thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token)
+                    {
+                        thumbnail
+                            .bound_charges
+                            .borrow_mut()
+                            .insert(page_index, crate::cache::BudgetCharge::new(bytes));
+                    }
                     // Só pinta se o item ainda mostra esta página.
                     if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
                         *surface_state.borrow_mut() = Some(surface);
@@ -241,7 +253,7 @@ fn request_thumbnail_render_retry(
             }
             Some(Ok(Err(error))) => {
                 let still_bound = thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token);
-                if still_bound && attempts < 5 && error.contains("cancelada") {
+                if still_bound && attempts < 1 && error.contains("cancelada") {
                     request_thumbnail_render_retry(
                         thumbnail,
                         ThumbnailRenderRequest {
@@ -320,6 +332,7 @@ fn build_thumbnail_list(
         shown: Rc::new(RefCell::new(None)),
         last_current_page: Rc::new(Cell::new(-1)),
         bound_tokens: Rc::new(RefCell::new(HashMap::new())),
+        bound_charges: Rc::new(RefCell::new(HashMap::new())),
         next_token: Rc::new(Cell::new(0)),
         last_fingerprint: Rc::new(RefCell::new(None)),
     };
@@ -423,6 +436,10 @@ fn build_thumbnail_list(
             .bound_tokens
             .borrow_mut()
             .remove(&(item.position() as i32));
+        unbind_thumbnail
+            .bound_charges
+            .borrow_mut()
+            .remove(&(item.position() as i32));
     });
 
     // Clicar numa miniatura vai para a página. É o sinal de
@@ -478,6 +495,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
         thumbnail.generation.fetch_add(1, Ordering::Relaxed);
         *thumbnail.shown.borrow_mut() = None;
         thumbnail.bound_tokens.borrow_mut().clear();
+        thumbnail.bound_charges.borrow_mut().clear();
         let count = thumbnail.model.n_items();
         if count > 0 {
             thumbnail.model.splice(0, count, &[]);
@@ -518,11 +536,12 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
     if rebuild {
         thumbnail.generation.fetch_add(1, Ordering::Relaxed);
         thumbnail.bound_tokens.borrow_mut().clear();
+        thumbnail.bound_charges.borrow_mut().clear();
         *thumbnail.shown.borrow_mut() = Some(wanted);
-        let labels: Vec<String> = (1..=page_count.max(0))
-            .map(|page| page.to_string())
-            .collect();
-        let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        // O modelo é só contagem: o bind usa a posição do item,
+        // não o texto. Strings vazias evitam 20 mil alocações de
+        // rótulo num documento de 20 mil páginas.
+        let refs: Vec<&str> = vec![""; page_count.max(0) as usize];
         let old_count = thumbnail.model.n_items();
         thumbnail.model.splice(0, old_count, &refs);
         if page_count > 0 {
@@ -687,6 +706,13 @@ fn append_outline_message(list: &gtk4::ListBox, message: &str) {
     list.append(&row);
 }
 
+/// Quantas linhas do sumário nascem de uma vez. Sumário enorme
+/// (10 mil itens no teto do motor) construía 10 mil linhas/botões
+/// na interface mesmo com o painel escondido — RSS de 300 MB na
+/// auditoria. Agora nascem as primeiras e o botão "mostrar mais"
+/// acrescenta o próximo bloco quando a pessoa pedir.
+const OUTLINE_CHUNK: usize = 400;
+
 fn populate_outline_result(
     list: &gtk4::ListBox,
     controller: &ViewerController,
@@ -699,45 +725,11 @@ fn populate_outline_result(
         Ok(entries) => {
             let current_page = controller.state.borrow().page_index;
             let manager = controller.tab_manager.clone();
-            for entry in entries {
-                let row = gtk4::ListBoxRow::new();
-                row.set_widget_name(&format!("outline-page-{}", entry.page_index));
-                let button = gtk4::Button::new();
-                button.set_halign(gtk4::Align::Fill);
-                button.set_hexpand(true);
-                let row_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
-                row_box.set_margin_start(8);
-                row_box.set_margin_end(8);
-                row_box.set_margin_top(4);
-                row_box.set_margin_bottom(4);
-                let title = gtk4::Label::new(Some(&entry.title));
-                title.set_xalign(0.0);
-                title.set_hexpand(true);
-                title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-                title.set_tooltip_text(Some(&entry.title));
-                title.set_margin_start((entry.depth.min(8) * 12) as i32);
-                row_box.append(&title);
-                let page = gtk4::Label::new(Some(&format!("{}", entry.page_index + 1)));
-                page.set_xalign(1.0);
-                row_box.append(&page);
-                button.set_child(Some(&row_box));
-                button
-                    .set_tooltip_text(Some(&format!("Ir para a página {}", entry.page_index + 1)));
-                let page_index = entry.page_index;
-                let outline_manager = manager.clone();
-                button.connect_clicked(move |_| {
-                    if let Some(controller) = outline_manager
-                        .upgrade()
-                        .and_then(|manager| manager.borrow().active_controller())
-                    {
-                        controller.navigate_to(page_index);
-                    }
-                });
-                row.set_child(Some(&button));
-                list.append(&row);
-                if entry.page_index == current_page {
-                    list.select_row(Some(&row));
-                }
+            let total = entries.len();
+            let entries = Rc::new(entries);
+            append_outline_chunk(list, &entries, 0, current_page, &manager);
+            if total >= 10_000 {
+                append_outline_message(list, "Sumário muito grande: mostrando até 10 mil itens.");
             }
         }
         Err(error) => {
@@ -746,6 +738,82 @@ fn populate_outline_result(
                 &format!("Não foi possível carregar o sumário: {error}"),
             );
         }
+    }
+}
+
+/// Acrescenta o próximo bloco de linhas do sumário e, se ainda
+/// restar item, o botão de mostrar mais (que se remove ao clicar).
+fn append_outline_chunk(
+    list: &gtk4::ListBox,
+    entries: &Rc<Vec<crate::engine::OutlineEntry>>,
+    start: usize,
+    current_page: i32,
+    manager: &Weak<RefCell<DocumentTabManager>>,
+) {
+    let end = (start + OUTLINE_CHUNK).min(entries.len());
+    for entry in &entries[start..end] {
+        let row = gtk4::ListBoxRow::new();
+        row.set_widget_name(&format!("outline-page-{}", entry.page_index));
+        let button = gtk4::Button::new();
+        button.set_halign(gtk4::Align::Fill);
+        button.set_hexpand(true);
+        let row_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+        row_box.set_margin_start(8);
+        row_box.set_margin_end(8);
+        row_box.set_margin_top(4);
+        row_box.set_margin_bottom(4);
+        let title = gtk4::Label::new(Some(&entry.title));
+        title.set_xalign(0.0);
+        title.set_hexpand(true);
+        title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        title.set_tooltip_text(Some(&entry.title));
+        title.set_margin_start((entry.depth.min(8) * 12) as i32);
+        row_box.append(&title);
+        let page = gtk4::Label::new(Some(&format!("{}", entry.page_index + 1)));
+        page.set_xalign(1.0);
+        row_box.append(&page);
+        button.set_child(Some(&row_box));
+        button.set_tooltip_text(Some(&format!("Ir para a página {}", entry.page_index + 1)));
+        let page_index = entry.page_index;
+        let outline_manager = manager.clone();
+        button.connect_clicked(move |_| {
+            if let Some(controller) = outline_manager
+                .upgrade()
+                .and_then(|manager| manager.borrow().active_controller())
+            {
+                controller.navigate_to(page_index);
+            }
+        });
+        row.set_child(Some(&button));
+        list.append(&row);
+        if entry.page_index == current_page {
+            list.select_row(Some(&row));
+        }
+    }
+    if end < entries.len() {
+        let row = gtk4::ListBoxRow::new();
+        let button = gtk4::Button::with_label(&format!(
+            "Mostrar mais do sumário (restam {} itens)",
+            entries.len() - end
+        ));
+        button.set_halign(gtk4::Align::Fill);
+        button.set_hexpand(true);
+        row.set_child(Some(&button));
+        list.append(&row);
+        let list_weak = list.downgrade();
+        let row_weak = row.downgrade();
+        let entries = entries.clone();
+        let manager = manager.clone();
+        button.connect_clicked(move |_| {
+            if let Some(list) = list_weak.upgrade() {
+                // O botão sai e o próximo bloco entra no lugar dele
+                // (a nota de sumário enorme, se houver, fica depois).
+                if let Some(row) = row_weak.upgrade() {
+                    list.remove(&row);
+                }
+                append_outline_chunk(&list, &entries, end, current_page, &manager);
+            }
+        });
     }
 }
 

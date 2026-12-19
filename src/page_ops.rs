@@ -12,7 +12,6 @@
 //! PDF (origem embaixo) e é convertida aqui, na borda.
 
 use crate::engine::ThumbnailImage;
-use gtk4::cairo::{Context, Format, ImageSurface};
 use gtk4::glib::translate::ToGlibPtr;
 use poppler::{Document, Permissions, SelectionStyle};
 use std::ffi::CStr;
@@ -60,6 +59,14 @@ pub const COPY_DENIED_MESSAGE: &str = "Este documento foi protegido pelo autor c
      nem salva a página como imagem. Você continua podendo ler e imprimir o documento \
      normalmente.";
 
+/// Teto de links guardados por página: página com dezenas de
+/// milhares de links não vira dezenas de milhares de objetos na
+/// aba (o clique continua achando os primeiros, que são os da
+/// página de verdade; o resto é patologia).
+const MAX_PAGE_LINKS: usize = 2_000;
+/// Teto de retângulos de destaque de uma seleção.
+const MAX_SELECTION_RECTS: usize = 10_000;
+
 /// Resultado de pedir o texto de uma seleção.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SelectedText {
@@ -85,6 +92,7 @@ pub fn external_uri_allowed(uri: &str) -> bool {
 
 /// Verdadeiro quando o texto extraível é só espaço/quebra: página
 /// escaneada costuma devolver vazio ou meia dúzia de espaços.
+#[cfg(test)]
 pub fn text_is_meaningful(text: &str) -> bool {
     text.chars().filter(|c| !c.is_whitespace()).count() >= 3
 }
@@ -138,11 +146,18 @@ pub(crate) fn copy_allowed(document: &Document) -> bool {
 pub(crate) fn page_text_info(document: &Document, page_index: i32) -> Result<PageTextInfo, String> {
     let page = page_or_error(document, page_index)?;
     let text = page.text().map(|text| text.to_string()).unwrap_or_default();
-    let text_chars = text.chars().filter(|c| !c.is_whitespace()).count();
+    // Só importa saber se passa dos limiares da oferta de OCR
+    // (400 caracteres): contar página-bomba inteira é CPU à toa.
+    let text_chars = text
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .take(401)
+        .count();
     let page_size = page.size();
     let image_areas: Vec<(f64, f64, f64, f64)> = page
         .image_mapping()
         .iter()
+        .take(10_000)
         .filter_map(|mapping| {
             let ptr: *mut poppler::ffi::PopplerImageMapping = mapping.to_glib_none().0;
             if ptr.is_null() {
@@ -158,7 +173,7 @@ pub(crate) fn page_text_info(document: &Document, page_index: i32) -> Result<Pag
     let links = page_links(document, &page, page_size.1);
     Ok(PageTextInfo {
         page_index,
-        has_text: text_is_meaningful(&text),
+        has_text: text_chars >= 3,
         needs_ocr: page_needs_ocr(text_chars, coverage),
         copy_allowed: copy_allowed(document),
         links,
@@ -171,7 +186,10 @@ pub(crate) fn page_text_info(document: &Document, page_index: i32) -> Result<Pag
 fn page_links(document: &Document, page: &poppler::Page, page_height: f64) -> Vec<PageLink> {
     let document_ptr = document.to_glib_none().0;
     let mut links = Vec::new();
-    for mapping in page.link_mapping() {
+    for mapping in page.link_mapping().iter().take(MAX_PAGE_LINKS * 2) {
+        if links.len() >= MAX_PAGE_LINKS {
+            break;
+        }
         let ptr: *mut poppler::ffi::PopplerLinkMapping = mapping.to_glib_none().0;
         if ptr.is_null() {
             continue;
@@ -281,7 +299,7 @@ pub(crate) fn selected_text(
     let rects: Vec<PageRect> = page
         .selected_region(1.0, SelectionStyle::Glyph, &mut selection)
         .map(|region| {
-            (0..region.num_rectangles())
+            (0..region.num_rectangles().min(MAX_SELECTION_RECTS as i32))
                 .map(|index| {
                     let rect = region.rectangle(index);
                     (
@@ -341,22 +359,19 @@ pub(crate) fn render_page_image(
                 .to_string(),
         );
     }
-    let mut surface =
-        ImageSurface::create(Format::ARgb32, width, height).map_err(|e| e.to_string())?;
-    let context = Context::new(&surface).map_err(|e| e.to_string())?;
-    context.set_source_rgb(1.0, 1.0, 1.0);
-    context.paint().map_err(|e| e.to_string())?;
-    let angle = f64::from(rotation) * std::f64::consts::PI / 180.0;
-    context.translate(f64::from(width) / 2.0, f64::from(height) / 2.0);
-    context.rotate(angle);
-    context.translate(-page_width * scale / 2.0, -page_height * scale / 2.0);
-    context.scale(scale, scale);
-    page.render(&context);
-    surface.flush();
-    drop(context);
+    // Direto no vetor entregue, sem cópia da superfície no fim.
+    let (stride, pixels) = crate::pixel_buffer::render_to_pixels(width, height, |context| {
+        context.set_source_rgb(1.0, 1.0, 1.0);
+        context.paint().map_err(|e| e.to_string())?;
+        let angle = f64::from(rotation) * std::f64::consts::PI / 180.0;
+        context.translate(f64::from(width) / 2.0, f64::from(height) / 2.0);
+        context.rotate(angle);
+        context.translate(-page_width * scale / 2.0, -page_height * scale / 2.0);
+        context.scale(scale, scale);
+        page.render(context);
+        Ok(())
+    })?;
     drop(page);
-    let stride = surface.stride();
-    let pixels = surface.data().map_err(|e| e.to_string())?.to_vec();
     Ok(ThumbnailImage {
         width,
         height,

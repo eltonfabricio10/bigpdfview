@@ -118,16 +118,11 @@ impl ContinuousGeometry {
         if self.tops.is_empty() {
             return 0;
         }
+        // Busca binária: documento de 20 mil páginas não varre a
+        // tabela inteira a cada rolagem/desenho.
         let center = scroll_offset.max(0.0) + viewport_height.max(0.0) * 0.5;
-        let mut selected = 0;
-        for (index, top) in self.tops.iter().enumerate() {
-            if center >= *top {
-                selected = index as i32;
-            } else {
-                break;
-            }
-        }
-        selected.clamp(0, self.tops.len() as i32 - 1)
+        let selected = self.tops.partition_point(|top| center >= *top);
+        (selected as i32 - 1).clamp(0, self.tops.len() as i32 - 1)
     }
 
     /// Primeira e última página (inclusive) que cruzam a área
@@ -143,21 +138,28 @@ impl ContinuousGeometry {
         let view_top = scroll_offset.max(0.0);
         let view_bottom = view_top + viewport_height.max(0.0);
         let last_index = self.tops.len() as i32 - 1;
-        let first = self
-            .tops
-            .iter()
-            .enumerate()
-            .find(|(index, top)| **top + self.heights[*index] > view_top)
-            .map(|(index, _)| index as i32)
-            .unwrap_or(last_index);
-        let last = self
-            .tops
-            .iter()
-            .enumerate()
-            .rev()
-            .find(|(_, top)| **top < view_bottom)
-            .map(|(index, _)| index as i32)
-            .unwrap_or(first);
+        // Primeira página cujo fim passa do topo visível (os fins
+        // crescem com os topos): busca binária manual.
+        let (mut low, mut high) = (0usize, self.tops.len());
+        while low < high {
+            let middle = (low + high) / 2;
+            if self.tops[middle] + self.heights[middle] > view_top {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+        let first = if low < self.tops.len() {
+            low as i32
+        } else {
+            last_index
+        };
+        let last_count = self.tops.partition_point(|top| *top < view_bottom);
+        let last = if last_count > 0 {
+            last_count as i32 - 1
+        } else {
+            first
+        };
         Some((first.min(last), last.max(first)))
     }
 }

@@ -325,8 +325,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
         controller
             .daily
             .borrow_mut()
-            .info_requested
-            .insert((path.clone(), page_index));
+            .mark_info_requested(path.clone(), page_index);
         let receiver_slot: crate::ui_dispatch::ReplyReceiver<crate::page_ops::PageTextInfo> =
             Rc::new(RefCell::new(None));
         let slot = receiver_slot.clone();
@@ -375,6 +374,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
             }
         }));
         let rx = controller.poppler.page_text_info(
+            controller.id,
             path.clone(),
             page_index,
             crate::ui_dispatch::wake_fn(token),
@@ -534,10 +534,12 @@ pub(crate) fn with_copy_permission(
             _ => true,
         }
     }));
-    let rx =
-        controller
-            .poppler
-            .page_text_info(path, page_index, crate::ui_dispatch::wake_fn(token));
+    let rx = controller.poppler.page_text_info(
+        controller.id,
+        path,
+        page_index,
+        crate::ui_dispatch::wake_fn(token),
+    );
     *receiver_slot.borrow_mut() = Some(rx);
 }
 
@@ -686,6 +688,7 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
         }
     }));
     let rx = controller.poppler.selected_text(
+        controller.id,
         path,
         selection.page_index,
         selection.start,

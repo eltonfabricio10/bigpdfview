@@ -133,12 +133,31 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             None => None,
         },
         JobKind::Open {
+            generation,
             path,
             password,
             reply,
+            wake,
         } => {
-            let result = store.open_and_validate(shared, &path, password.as_deref());
+            // Geração velha (cancelou/trocou de arquivo enquanto
+            // esperava na fila): nem abre, responde cancelado. A
+            // abertura já em execução é atômica no Poppler e termina;
+            // quem cancelou ignora a resposta pela geração.
+            let stale = owner.is_some_and(|owner| {
+                generation != 0 && !is_current(shared, owner, WorkKind::Open, generation)
+            });
+            let result = if stale {
+                Err(crate::engine::OpenError::Invalid {
+                    message: "A abertura do documento foi cancelada.".to_string(),
+                    detail: None,
+                })
+            } else {
+                store.open_and_validate(shared, &path, password.as_deref())
+            };
             let _ = reply.send(result);
+            if let Some(wake) = wake {
+                wake();
+            }
             None
         }
         JobKind::Inspect { path, reply } => {
@@ -195,26 +214,35 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
                 }
             }
         }
-        JobKind::PrintPreview {
-            path,
-            options,
-            sheet_index,
-            max_dimension_px,
-            reply,
-        } => {
-            let result = store
-                .get_or_open(shared, &path)
-                .map_err(|error| crate::printing::print_open_error(&error))
-                .and_then(|entry| {
-                    crate::printing::preview_sheet(
-                        &entry.document,
-                        entry.page_count,
-                        &options,
-                        sheet_index,
-                        max_dimension_px,
-                    )
-                });
-            let _ = reply.send(result);
+        JobKind::PrintPreview(job) => {
+            // Prévia velha (controle mexeu de novo, diálogo fechou,
+            // clicou Imprimir): nem renderiza. É a coalescência na
+            // fila — antes o trabalho rodava inteiro e só o
+            // resultado era descartado na interface.
+            let stale = owner.is_some_and(|owner| {
+                job.generation != 0
+                    && !is_current(shared, owner, WorkKind::PrintPreview, job.generation)
+            });
+            let result = if stale {
+                Err("Prévia cancelada.".to_string())
+            } else {
+                store
+                    .get_or_open(shared, &job.path)
+                    .map_err(|error| crate::printing::print_open_error(&error))
+                    .and_then(|entry| {
+                        crate::printing::preview_sheet(
+                            &entry.document,
+                            entry.page_count,
+                            &job.options,
+                            job.sheet_index,
+                            job.max_dimension_px,
+                        )
+                    })
+            };
+            let _ = job.reply.send(result);
+            if let Some(wake) = job.wake {
+                wake();
+            }
             None
         }
         JobKind::PageInfo(job) => {
@@ -222,8 +250,10 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
                 .get_or_open(shared, &job.path)
                 .map_err(|error| error.to_string())
                 .and_then(|entry| crate::page_ops::page_text_info(&entry.document, job.page_index));
-            let _ = job.reply.send(result);
-            (job.wake)();
+            for (reply, wake) in job.replies {
+                let _ = reply.send(result.clone());
+                wake();
+            }
             None
         }
         JobKind::SelectedText(job) => {
@@ -292,6 +322,15 @@ fn execute_render(
     request: RenderRequest,
 ) {
     let Some(owner) = owner else { return };
+    // Caixa do dono cheia de render pronto que a interface ainda
+    // não drenou: pré-busca nova seria descartada na entrega, então
+    // nem renderiza — a thread única fica livre para a página que
+    // a pessoa está olhando.
+    if request.background
+        && shared.owner_backlog_bytes(owner) > crate::service_queue::MAX_UNDELIVERED_BYTES / 2
+    {
+        return;
+    }
     // Diagnóstico opt-in (contagem de renders): rolar/dar zoom não
     // pode disparar render por quadro; com a variável ligada cada
     // render de verdade aparece no stderr para conferir.
@@ -305,6 +344,13 @@ fn execute_render(
         .get_or_open(shared, &request.path)
         .map_err(|error| error.to_string())
         .and_then(|entry| crate::engine::render_page(&entry.document, &request));
+    // Erro de pré-busca de vizinha (inclusive página gigante
+    // pulada) não vira diálogo nem toast: ninguém pediu aquela
+    // página ainda. Ao chegar nela, o pedido explícito mostra o
+    // erro de verdade se houver.
+    if request.background && result.is_err() {
+        return;
+    }
     let response = match result {
         Ok(page) => RenderResult::Page(page),
         Err(message) => RenderResult::Error(RenderError {
@@ -541,6 +587,7 @@ mod tests {
             rotation: 0,
             generation,
             prefetch,
+            background: prefetch,
         }
     }
 

@@ -2,14 +2,21 @@
 //! claro, senha errada avisa e deixa tentar de novo sem fechar
 //! nem travar, cancelar fecha a aba sem erro feio. A senha vive
 //! só em memória (campo → serviço), nunca em disco nem em log.
+//!
+//! Conferir a senha é assíncrono, como a abertura: o diálogo
+//! mostra "abrindo…", a janela continua respondendo e cancelar
+//! funciona mesmo com o serviço ocupado.
 
 use crate::app::ViewerController;
 use crate::engine::OpenError;
 use gtk4 as gtk;
 use gtk4::prelude::*;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_PASSWORD_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 /// Mostra o diálogo de senha para `path` nesta aba. Senha certa
 /// abre o documento; cancelar (botão, Esc ou fechar a janela)
@@ -53,6 +60,15 @@ pub(crate) fn show_password_dialog(
     error_label.set_visible(false);
     root.append(&error_label);
 
+    // Estado "abrindo…" enquanto a senha é conferida no serviço.
+    let opening_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let opening_spinner = gtk::Spinner::new();
+    let opening_label = gtk::Label::new(Some("Abrindo o documento…"));
+    opening_row.append(&opening_spinner);
+    opening_row.append(&opening_label);
+    opening_row.set_visible(false);
+    root.append(&opening_row);
+
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
     let cancel_button = gtk::Button::with_label("Cancelar");
@@ -65,7 +81,10 @@ pub(crate) fn show_password_dialog(
 
     // `finished` distingue fechar por sucesso/cancelamento de
     // fechar pela janela: o cancelamento roda uma vez só.
+    // `attempt` é a geração da tentativa em andamento: cancelar
+    // ou tentar de novo invalida a resposta anterior.
     let finished = Rc::new(Cell::new(false));
+    let attempt = Rc::new(Cell::new(0u64));
     let on_cancel = Rc::new(on_cancel);
 
     let try_open = {
@@ -73,12 +92,19 @@ pub(crate) fn show_password_dialog(
         let dialog = dialog.clone();
         let entry = entry.clone();
         let error_label = error_label.clone();
+        let opening_row = opening_row.clone();
+        let opening_spinner = opening_spinner.clone();
+        let open_button = open_button.clone();
         let finished = finished.clone();
+        let attempt = attempt.clone();
         let path = path.clone();
         Rc::new(move || {
             let Some(controller) = weak.upgrade() else {
                 return;
             };
+            if opening_row.is_visible() {
+                return;
+            }
             let password = entry.text().to_string();
             if password.is_empty() {
                 error_label.set_text("Digite a senha do PDF para abrir o documento.");
@@ -86,27 +112,83 @@ pub(crate) fn show_password_dialog(
                 entry.grab_focus();
                 return;
             }
-            match controller.poppler.open_and_validate(&path, Some(&password)) {
-                Ok(_) => {
-                    finished.set(true);
-                    dialog.close();
-                    controller.open_document_validated(path.clone());
+            error_label.set_visible(false);
+            opening_row.set_visible(true);
+            opening_spinner.start();
+            open_button.set_sensitive(false);
+            entry.set_sensitive(false);
+            let generation = NEXT_PASSWORD_GENERATION.fetch_add(1, Ordering::Relaxed);
+            attempt.set(generation);
+            let receiver_slot: crate::open_flow::OpenReplyReceiver = Rc::new(RefCell::new(None));
+            let slot = receiver_slot.clone();
+            let weak = Rc::downgrade(&controller);
+            let dialog = dialog.clone();
+            let entry = entry.clone();
+            let error_label = error_label.clone();
+            let opening_row = opening_row.clone();
+            let opening_spinner = opening_spinner.clone();
+            let open_button = open_button.clone();
+            let finished = finished.clone();
+            let attempt = attempt.clone();
+            let path = path.clone();
+            let path_for_open = path.clone();
+            let token = crate::ui_dispatch::register(Rc::new(move || {
+                let result = slot.borrow().as_ref().map(|rx| rx.try_recv());
+                let result = match result {
+                    Some(Ok(result)) => result,
+                    Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                        Err(OpenError::Invalid {
+                            message:
+                                "A abertura foi interrompida antes de terminar. Tente de novo."
+                                    .to_string(),
+                            detail: None,
+                        })
+                    }
+                    _ => return true,
+                };
+                if attempt.get() != generation || finished.get() {
+                    // Cancelou ou já fechou: resposta tardia não
+                    // abre nada nem mostra erro.
+                    return false;
                 }
-                Err(OpenError::WrongPassword) | Err(OpenError::NeedsPassword) => {
-                    error_label.set_text("Senha incorreta. Confira a senha e tente de novo.");
-                    error_label.set_visible(true);
-                    entry.select_region(0, -1);
-                    entry.grab_focus();
+                opening_row.set_visible(false);
+                opening_spinner.stop();
+                open_button.set_sensitive(true);
+                entry.set_sensitive(true);
+                let Some(controller) = weak.upgrade() else {
+                    return false;
+                };
+                match result {
+                    Ok(_) => {
+                        finished.set(true);
+                        dialog.close();
+                        controller.open_document_validated(path.clone());
+                    }
+                    Err(OpenError::WrongPassword) | Err(OpenError::NeedsPassword) => {
+                        error_label.set_text("Senha incorreta. Confira a senha e tente de novo.");
+                        error_label.set_visible(true);
+                        entry.select_region(0, -1);
+                        entry.grab_focus();
+                    }
+                    Err(error) => {
+                        finished.set(true);
+                        dialog.close();
+                        controller
+                            .show_error_dialog("Não foi possível abrir o PDF", &error.to_string());
+                        // Sem documento aberto, a aba não fica vazia.
+                        on_cancel_after_error(&controller);
+                    }
                 }
-                Err(error) => {
-                    finished.set(true);
-                    dialog.close();
-                    controller
-                        .show_error_dialog("Não foi possível abrir o PDF", &error.to_string());
-                    // Sem documento aberto, a aba não fica vazia.
-                    on_cancel_after_error(&controller);
-                }
-            }
+                false
+            }));
+            let rx = controller.poppler.open_async(
+                controller.id,
+                generation,
+                path_for_open,
+                Some(password),
+                crate::ui_dispatch::wake_fn(token),
+            );
+            *receiver_slot.borrow_mut() = Some(rx);
         })
     };
     let open_click = try_open.clone();
@@ -119,8 +201,16 @@ pub(crate) fn show_password_dialog(
     crate::dialogs::close_on_escape(&dialog);
 
     let close_finished = finished.clone();
+    let close_attempt = attempt.clone();
     let close_cancel = on_cancel.clone();
+    let weak = Rc::downgrade(controller);
     dialog.connect_close_request(move |_| {
+        // Cancelar durante a conferência: invalida a tentativa e
+        // cancela o pedido enfileirado no serviço.
+        close_attempt.set(0);
+        if let Some(controller) = weak.upgrade() {
+            controller.poppler.cancel_open(controller.id);
+        }
         if !close_finished.replace(true) {
             close_cancel();
         }
@@ -132,22 +222,18 @@ pub(crate) fn show_password_dialog(
 }
 
 /// Erro que não é senha (arquivo corrompido): fecha a aba que
-/// nasceu para este documento, se ela for a ativa.
+/// nasceu para este documento, seja ela a ativa ou não.
 fn on_cancel_after_error(controller: &Rc<ViewerController>) {
-    close_tab_of(controller);
-}
-
-/// Fecha a aba deste controlador (cancelar a senha não deixa aba
-/// vazia nem documento fantasma).
-pub(crate) fn close_tab_of(controller: &Rc<ViewerController>) {
-    let closed = controller.tab_manager.upgrade().is_some_and(|manager| {
-        let manager = manager.borrow();
-        manager
-            .active_controller()
-            .is_some_and(|active| active.id == controller.id)
-            && manager.close_current_tab()
-    });
-    if !closed {
+    if !close_tab_of(controller) {
         controller.clear_document_state();
     }
+}
+
+/// Fecha a aba deste controlador (cancelar a senha/abertura não
+/// deixa aba vazia nem documento fantasma). Devolve se fechou.
+pub(crate) fn close_tab_of(controller: &Rc<ViewerController>) -> bool {
+    controller
+        .tab_manager
+        .upgrade()
+        .is_some_and(|manager| manager.borrow().close_tab_of_controller(controller))
 }

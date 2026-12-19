@@ -27,6 +27,13 @@ pub(crate) enum WorkKind {
     Thumbnail,
     Outline,
     Properties,
+    /// Abertura assíncrona de uma aba: pedido novo substitui o
+    /// anterior ainda na fila (cancelar/trocar de arquivo).
+    Open,
+    /// Prévia da folha de impressão: mudança de controle substitui
+    /// a prévia velha ainda na fila, sem renderizar o que ninguém
+    /// mais quer ver.
+    PrintPreview,
 }
 
 pub(crate) struct Job {
@@ -170,7 +177,7 @@ impl Job {
             JobKind::Open { path, .. } => Some(path),
             JobKind::Inspect { path, .. } => Some(path),
             JobKind::PrintSheets(job) => Some(&job.source),
-            JobKind::PrintPreview { path, .. } => Some(path),
+            JobKind::PrintPreview(job) => Some(&job.path),
             JobKind::PageInfo(job) => Some(&job.path),
             JobKind::SelectedText(job) => Some(&job.path),
             JobKind::PageImage(job) => Some(&job.path),
@@ -189,22 +196,20 @@ pub(crate) enum JobKind {
     Properties(MetadataJob<Vec<(String, String)>>),
     PageSizes(PageSizesJob),
     Open {
+        /// Geração da abertura assíncrona (0 no caminho síncrono):
+        /// geração velha na fila nem abre o documento.
+        generation: u64,
         path: PathBuf,
         password: Option<String>,
         reply: mpsc::Sender<Result<i32, OpenError>>,
+        wake: Option<WakeFn>,
     },
     Inspect {
         path: PathBuf,
         reply: mpsc::Sender<Result<crate::printing::PdfPrintInfo, OpenError>>,
     },
     PrintSheets(PrintSheetsJob),
-    PrintPreview {
-        path: PathBuf,
-        options: crate::printing::PrintOptions,
-        sheet_index: u32,
-        max_dimension_px: u32,
-        reply: mpsc::Sender<Result<crate::printing::PreviewImage, String>>,
-    },
+    PrintPreview(PrintPreviewJob),
     /// Texto/perm/links da página visível (uso diário).
     PageInfo(PageInfoJob),
     /// Texto de uma seleção (copiar), com permissão conferida.
@@ -292,11 +297,27 @@ pub(crate) struct PrintSheetsJob {
 // recebe o resultado final pelo canal.
 unsafe impl Send for PrintSheetsJob {}
 
+/// Prévia de uma folha da impressão, com dono e geração: o diálogo
+/// coalesce mudanças de controle cancelando a prévia velha na fila,
+/// e o envio (prioridade maior) passa na frente dela.
+pub(crate) struct PrintPreviewJob {
+    pub(crate) generation: u64,
+    pub(crate) path: PathBuf,
+    pub(crate) options: crate::printing::PrintOptions,
+    pub(crate) sheet_index: u32,
+    pub(crate) max_dimension_px: u32,
+    pub(crate) reply: mpsc::Sender<Result<crate::printing::PreviewImage, String>>,
+    pub(crate) wake: Option<WakeFn>,
+}
+
 pub(crate) struct PageInfoJob {
     pub(crate) path: PathBuf,
     pub(crate) page_index: i32,
-    pub(crate) reply: mpsc::Sender<Result<PageTextInfo, String>>,
-    pub(crate) wake: WakeFn,
+    /// Quem pediu esta página: pedido duplicado na fila funde a
+    /// resposta aqui em vez de extrair texto/links duas vezes (e
+    /// sem cancelar quem pediu primeiro, que pode ser o portão de
+    /// permissão de cópia esperando a resposta).
+    pub(crate) replies: Vec<(mpsc::Sender<Result<PageTextInfo, String>>, WakeFn)>,
 }
 
 pub(crate) struct SelectedTextJob {
@@ -342,11 +363,14 @@ pub(crate) fn cancel_job(job: Job) {
                 let _ = reply.send(Err("Leitura dos tamanhos cancelada.".to_string()));
             }
         }
-        JobKind::Open { reply, .. } => {
+        JobKind::Open { reply, wake, .. } => {
             let _ = reply.send(Err(OpenError::Invalid {
-                message: "O serviço de PDF foi encerrado.".to_string(),
+                message: "A abertura do documento foi cancelada.".to_string(),
                 detail: None,
             }));
+            if let Some(wake) = wake {
+                wake();
+            }
         }
         JobKind::Inspect { reply, .. } => {
             let _ = reply.send(Err(OpenError::Invalid {
@@ -359,14 +383,17 @@ pub(crate) fn cancel_job(job: Job) {
                 let _ = reply.send(Err("Impressão cancelada pelo usuário.".to_string()));
             }
         }
-        JobKind::PrintPreview { reply, .. } => {
-            let _ = reply.send(Err("Prévia cancelada.".to_string()));
+        JobKind::PrintPreview(job) => {
+            let _ = job.reply.send(Err("Prévia cancelada.".to_string()));
+            if let Some(wake) = job.wake {
+                wake();
+            }
         }
         JobKind::PageInfo(job) => {
-            let _ = job
-                .reply
-                .send(Err("Leitura da página cancelada.".to_string()));
-            (job.wake)();
+            for (reply, wake) in job.replies {
+                let _ = reply.send(Err("Leitura da página cancelada.".to_string()));
+                wake();
+            }
         }
         JobKind::SelectedText(job) => {
             let _ = job.reply.send(Err("Cópia cancelada.".to_string()));
@@ -383,5 +410,189 @@ pub(crate) fn cancel_job(job: Job) {
         JobKind::PanicForTest(reply) => {
             let _ = reply.send(Err("cancelado".to_string()));
         }
+    }
+}
+
+/// Quem responde "falha interna" se o pedido panicar na thread do
+/// serviço. Antes só o render recebia erro: pânico em PageInfo,
+/// cópia, imagem, busca ou miniatura derrubava o canal e quem
+/// esperava ficava no escuro ("Gerando a imagem…" para sempre).
+/// Os remetentes são clonados antes de executar; se a resposta já
+/// tinha saído quando o pânico veio, o segundo envio só falha em
+/// silêncio no canal, sem efeito na interface.
+/// Resposta de erro pronta para entregar se o trabalho entrar em
+/// pânico no serviço (quem esperava não fica esperando para sempre).
+pub(crate) type PanicResponder = Box<dyn FnOnce(&crate::service_queue::Shared)>;
+
+pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
+    use crate::engine::{RenderError, RenderResult};
+    use crate::service_queue::ServiceEvent;
+    let owner = job.owner;
+    match &job.kind {
+        JobKind::Render(request) => {
+            let (owner, generation) = (owner?, request.generation);
+            Some(Box::new(move |shared| {
+                shared.route_event(
+                    owner,
+                    ServiceEvent::Render(RenderResult::Error(RenderError {
+                        generation,
+                        message: "A página não pôde ser exibida (falha interna ao ler o PDF). Tente de novo; se continuar, feche e reabra o documento."
+                            .to_string(),
+                    })),
+                );
+            }))
+        }
+        JobKind::Search(job) => {
+            let (owner, generation, path, query, pivot) = (
+                owner?,
+                job.generation,
+                job.path.clone(),
+                job.query.clone(),
+                job.pivot_page,
+            );
+            Some(Box::new(move |shared| {
+                shared.route_event(
+                    owner,
+                    ServiceEvent::SearchDone {
+                        generation,
+                        path,
+                        query,
+                        pivot_page: pivot,
+                        result: Err(
+                            "A busca foi interrompida por uma falha interna ao ler o PDF. Tente de novo."
+                                .to_string(),
+                        ),
+                    },
+                );
+            }))
+        }
+        JobKind::Thumbnail(job) => {
+            let (reply, wake) = (job.reply.clone(), job.wake.clone());
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(
+                    "A miniatura não pôde ser gerada (falha interna ao ler o PDF).".to_string(),
+                ));
+                wake();
+            }))
+        }
+        JobKind::Outline(job) => {
+            let (reply, wake) = (job.reply.clone(), job.wake.clone());
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(
+                    "O sumário não pôde ser lido (falha interna ao ler o PDF).".to_string(),
+                ));
+                wake();
+            }))
+        }
+        JobKind::Properties(job) => {
+            let (reply, wake) = (job.reply.clone(), job.wake.clone());
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(
+                    "As propriedades não puderam ser lidas (falha interna ao ler o PDF)."
+                        .to_string(),
+                ));
+                wake();
+            }))
+        }
+        JobKind::PageSizes(job) => {
+            let (reply, path) = (job.reply.clone(), job.path.clone());
+            Some(Box::new(move |shared| match reply {
+                Some(reply) => {
+                    let _ = reply.send(Err(
+                        "Os tamanhos das páginas não puderam ser lidos (falha interna ao ler o PDF)."
+                            .to_string(),
+                    ));
+                }
+                None => {
+                    if let Some(owner) = owner {
+                        shared.route_event(
+                            owner,
+                            ServiceEvent::PageSizes {
+                                path,
+                                sizes: Vec::new(),
+                            },
+                        );
+                    }
+                }
+            }))
+        }
+        JobKind::Open { reply, wake, .. } => {
+            let (reply, wake) = (reply.clone(), wake.clone());
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(OpenError::Invalid {
+                    message:
+                        "O documento não pôde ser aberto (falha interna ao ler o PDF). Tente de novo."
+                            .to_string(),
+                    detail: None,
+                }));
+                if let Some(wake) = wake {
+                    wake();
+                }
+            }))
+        }
+        JobKind::Inspect { reply, .. } => {
+            let reply = reply.clone();
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(OpenError::Invalid {
+                    message:
+                        "O documento não pôde ser inspecionado para impressão (falha interna ao ler o PDF)."
+                            .to_string(),
+                    detail: None,
+                }));
+            }))
+        }
+        JobKind::PrintSheets(job) => {
+            let reply = job.reply.clone()?;
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(
+                    "A renderização para impressão foi interrompida por uma falha interna ao ler o PDF."
+                        .to_string(),
+                ));
+            }))
+        }
+        JobKind::PrintPreview(job) => {
+            let (reply, wake) = (job.reply.clone(), job.wake.clone());
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(
+                    "A prévia não pôde ser gerada (falha interna ao ler o PDF).".to_string(),
+                ));
+                if let Some(wake) = wake {
+                    wake();
+                }
+            }))
+        }
+        JobKind::PageInfo(job) => {
+            let replies = job.replies.clone();
+            Some(Box::new(move |_| {
+                for (reply, wake) in replies {
+                    let _ = reply.send(Err(
+                        "A página não pôde ser lida (falha interna ao ler o PDF).".to_string(),
+                    ));
+                    wake();
+                }
+            }))
+        }
+        JobKind::SelectedText(job) => {
+            let (reply, wake) = (job.reply.clone(), job.wake.clone());
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(
+                    "O texto não pôde ser copiado (falha interna ao ler o PDF).".to_string(),
+                ));
+                wake();
+            }))
+        }
+        JobKind::PageImage(job) => {
+            let (reply, wake) = (job.reply.clone(), job.wake.clone());
+            Some(Box::new(move |_| {
+                let _ = reply.send(Err(
+                    "A imagem da página não pôde ser gerada (falha interna ao ler o PDF)."
+                        .to_string(),
+                ));
+                wake();
+            }))
+        }
+        JobKind::ForgetDocument { .. } => None,
+        #[cfg(test)]
+        JobKind::PanicForTest(_) => None,
     }
 }

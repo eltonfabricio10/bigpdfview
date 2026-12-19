@@ -1260,6 +1260,11 @@ pub(crate) fn create_document_controller(
     status_row.set_margin_bottom(6);
     status_row.append(&status_spinner);
     status_row.append(&status);
+    // Cancelar a abertura assíncrona: só aparece no estado
+    // "abrindo…" (validação fora da thread da interface).
+    let opening_cancel_button = gtk::Button::with_label("Cancelar abertura");
+    opening_cancel_button.set_visible(false);
+    status_row.append(&opening_cancel_button);
     root.append(&status_row);
 
     let controller = Rc::new(ViewerController {
@@ -1332,6 +1337,9 @@ pub(crate) fn create_document_controller(
         ocr_banner_label,
         ocr_banner_button: ocr_banner_button.clone(),
         ocr_banner_dismiss: ocr_banner_dismiss.clone(),
+        opening: Rc::new(RefCell::new(None)),
+        opening_cancel_button: opening_cancel_button.clone(),
+        page_image_charge: Rc::new(RefCell::new(None)),
     });
     *controller.weak_self.borrow_mut() = Rc::downgrade(&controller);
     // Acorde por evento: serviço Poppler e impressão chamam este
@@ -1357,6 +1365,12 @@ pub(crate) fn create_document_controller(
         ocr_banner_button.connect_clicked(move |_| {
             if let Some(controller) = weak.upgrade() {
                 crate::ocr_ui::banner_button_clicked(&controller);
+            }
+        });
+        let weak = Rc::downgrade(&controller);
+        opening_cancel_button.connect_clicked(move |_| {
+            if let Some(controller) = weak.upgrade() {
+                crate::open_flow::cancel_opening(&controller);
             }
         });
         let weak = Rc::downgrade(&controller);

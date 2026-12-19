@@ -58,7 +58,14 @@ pub fn should_show_tabs(page_count: u32) -> bool {
 fn update_active_header(controller: &ViewerController) {
     let path = controller.state.borrow().path.clone();
     controller.print_button.set_sensitive(path.is_some());
-    if let Some(path) = path {
+    // Aba ainda abrindo (validação assíncrona): o título é o nome
+    // do documento que está abrindo, não "gpdfview".
+    let opening_path = controller
+        .opening
+        .borrow()
+        .as_ref()
+        .map(|opening| opening.path.clone());
+    if let Some(path) = path.or(opening_path) {
         // B44: a non-UTF-8 file name used to show the fallback text.
         let title = path
             .file_name()
@@ -283,6 +290,11 @@ impl DocumentTabManager {
                     .path
                     .as_ref()
                     .is_some_and(|open| matches(open))
+                    || controller
+                        .opening
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|opening| matches(&opening.path))
             });
         }
         self.tabs
@@ -344,6 +356,39 @@ impl DocumentTabManager {
             &self.controllers,
             &self.hooks,
         )
+    }
+
+    /// Fecha a aba deste controlador, seja ela a ativa ou não:
+    /// erro/cancelamento de abertura assíncrona pode chegar depois
+    /// de a pessoa trocar de aba, e a aba que nasceu para o
+    /// documento não pode ficar fantasma.
+    pub fn close_tab_of_controller(&self, controller: &ViewerController) -> bool {
+        let Some(notebook) = self.notebook.as_ref() else {
+            return false;
+        };
+        let key = self
+            .controllers
+            .borrow()
+            .iter()
+            .find(|(_, candidate)| candidate.id == controller.id)
+            .map(|(key, _)| *key);
+        let Some(key) = key else {
+            return false;
+        };
+        for index in 0..notebook.n_pages() {
+            if let Some(page) = notebook.nth_page(Some(index)) {
+                if page.as_ptr() as usize == key {
+                    return remove_page(
+                        notebook,
+                        page.upcast_ref(),
+                        &self.tabs,
+                        &self.controllers,
+                        &self.hooks,
+                    );
+                }
+            }
+        }
+        false
     }
 
     pub fn active_controller(&self) -> Option<Rc<ViewerController>> {
