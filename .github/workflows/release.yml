@@ -1,6 +1,6 @@
 # Lançamento manual: sobe a versão sozinho, tagueia, grava o
-# sha256 no PKGBUILD, compila e cria o GitHub Release.
-# Disparo: Actions -> Lançamento -> Run workflow -> patch/minor/major.
+# sha256 no PKGBUILD, compila, cria o GitHub Release e publica
+# no AUR. Disparo: Actions -> Lançamento -> Run workflow.
 name: Lançamento
 
 on:
@@ -88,3 +88,8 @@ jobs:
             dist/bigpdfview-linux-*.tar.gz \
             --title "BigPdfView v$version" \
             --generate-notes
+
+      - name: Publicar no AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: bash scripts/publish-aur.sh "${{ steps.bump.outputs.version }}"

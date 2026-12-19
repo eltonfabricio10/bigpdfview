@@ -98,10 +98,9 @@ A versão sobe sozinha, sem editar número na mão:
 2. O workflow roda `scripts/bump-version.sh`, que atualiza a versão
    no `Cargo.toml`, no `Cargo.lock`, no PKGBUILD e no `.SRCINFO`;
    commita, cria a tag `vX.Y.Z`, calcula o sha256 do tarball da tag
-   e grava no PKGBUILD/`.SRCINFO`, compila o binário e cria o
-   GitHub Release com o pacote.
-3. Depois é só atualizar o AUR (instruções em
-   `packaging/arch/README.md`).
+   e grava no PKGBUILD/`.SRCINFO`, compila o binário, cria o
+   GitHub Release com o pacote e publica no AUR automaticamente
+   (preparo único da chave em `packaging/arch/README.md`).
 
 O mesmo script roda local: `./scripts/bump-version.sh patch`
 (`--dry-run` só mostra o que faria; `--check` roda
