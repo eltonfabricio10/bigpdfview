@@ -65,7 +65,10 @@ impl AtomicDestination {
             .unwrap_or_else(|| "documento.pdf".to_string());
         for _ in 0..128 {
             let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-            let temp = parent.join(format!(".{name}.gpdfview-tmp-{}-{id}", std::process::id()));
+            let temp = parent.join(format!(
+                ".{name}.bigpdfview-tmp-{}-{id}",
+                std::process::id()
+            ));
             match std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)

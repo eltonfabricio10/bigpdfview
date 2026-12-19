@@ -136,7 +136,7 @@ pub(crate) fn append_menu_separator(menu_box: &gtk::Box) {
 /// lista plana, sem setinhas de submenu.
 pub(crate) fn create_hamburger_button() -> (gtk::MenuButton, gtk::Box, gtk::Popover) {
     let button = gtk::MenuButton::new();
-    button.set_icon_name("gpdfview-menu-2-symbolic");
+    button.set_icon_name("bigpdfview-menu-2-symbolic");
     if let Some(image) = button.child().and_then(|c| c.downcast::<gtk::Image>().ok()) {
         image.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
     }

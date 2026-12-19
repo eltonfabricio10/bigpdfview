@@ -340,9 +340,7 @@ fn confirm_external_link(controller: &Rc<ViewerController>, uri: String) {
         }
         // Diagnóstico opt-in (verificação sem abrir navegador de
         // verdade): registra o pedido de abertura num arquivo.
-        if let Ok(log_path) = std::env::var("BIGPDFVIEW_DEBUG_URI_LOG")
-            .or_else(|_| std::env::var("GPDFVIEW_DEBUG_URI_LOG"))
-        {
+        if let Ok(log_path) = std::env::var("BIGPDFVIEW_DEBUG_URI_LOG") {
             use std::io::Write;
             if let Ok(mut file) = std::fs::OpenOptions::new()
                 .create(true)

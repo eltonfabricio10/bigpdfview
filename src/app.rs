@@ -663,7 +663,7 @@ impl ViewerController {
         self.set_print_spinner(false);
         self.chrome
             .print_button
-            .set_icon_name("gpdfview-printer-symbolic");
+            .set_icon_name("bigpdfview-printer-symbolic");
         self.chrome
             .print_button
             .set_tooltip_text(Some("Enviar o PDF atual para a impressora"));
@@ -866,7 +866,7 @@ impl ViewerController {
         if self.services.printer.has_active_job_for(self.runtime.id) {
             self.chrome
                 .print_button
-                .set_icon_name("gpdfview-player-stop-symbolic");
+                .set_icon_name("bigpdfview-player-stop-symbolic");
             self.chrome
                 .print_button
                 .set_tooltip_text(Some("Cancelar a impressão em andamento"));
@@ -874,7 +874,7 @@ impl ViewerController {
         } else {
             self.chrome
                 .print_button
-                .set_icon_name("gpdfview-printer-symbolic");
+                .set_icon_name("bigpdfview-printer-symbolic");
             let tooltip = if self.services.printer.has_active_job() {
                 "Imprimir este documento (outra aba está imprimindo; entra na fila)"
             } else {
@@ -1590,7 +1590,7 @@ mod tests {
     #[test]
     fn last_directory_persists_for_the_current_user() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-last-dir-{}-{}",
+            "bigpdfview-last-dir-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1608,7 +1608,7 @@ mod tests {
     #[test]
     fn newest_valid_recent_document_is_restored_first() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-resume-{}-{}",
+            "bigpdfview-resume-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1706,7 +1706,7 @@ mod tests {
     #[test]
     fn window_geometry_persists_between_sessions() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-window-size-{}-{}",
+            "bigpdfview-window-size-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1824,7 +1824,7 @@ pub fn run() {
 fn register_bundled_icons() {
     let bytes = gtk::glib::Bytes::from_static(include_bytes!(concat!(
         env!("OUT_DIR"),
-        "/gpdfview.gresource"
+        "/bigpdfview.gresource"
     )));
     if let Ok(resource) = gtk::gio::Resource::from_data(&bytes) {
         gtk::gio::resources_register(&resource);

@@ -318,7 +318,7 @@ impl DialogState {
         let wake = self.wake.wake.clone();
         let fallback_tx = tx.clone();
         let spawned = thread::Builder::new()
-            .name("gpdfview-print-page-sizes".into())
+            .name("bigpdfview-print-page-sizes".into())
             .spawn(move || {
                 let sizes = inspect_pdf_page_sizes(&path).unwrap_or_default();
                 let encrypted = inspect_pdf(&path)
@@ -772,7 +772,7 @@ impl PrintDialog {
         let printer_for_thread = printer.clone();
         let wake = self.state.wake.wake.clone();
         let spawned = thread::Builder::new()
-            .name("gpdfview-printer-duplex".into())
+            .name("bigpdfview-printer-duplex".into())
             .spawn(move || {
                 let supported = printer_duplex_options(&backend, &printer_for_thread);
                 let _ = tx.send((printer_for_thread, supported));

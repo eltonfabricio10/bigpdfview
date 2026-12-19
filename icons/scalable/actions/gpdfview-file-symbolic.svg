@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Icon based on Tabler Icons (outline), MIT License. https://github.com/tabler/tabler-icons
-     Strokes flattened to fills for GTK symbolic recoloring. -->
-<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
-  <defs/>
-  <path fill="#2e3436" d="M19,7 L19,21 L18,21 L18,22 L7,22 L7,21 L8,21 L8,20 L17,20 L17,7.42 L13.58,4 L14,4 L14,3 L14.71,2.29 L18.71,6.29 L18,7 Z M13.29,3.71 L13.58,4 L8,4 L8,20 L7,20 L7,21 L6,21 L6,3 L7,3 L7,2 L14,2 L14,3 Z M7,4 L8,4 L8,3 L7,3 Z M18,20 L17,20 L17,21 L18,21 Z M17,7 L17,7.42 L17.29,7.71 L18,7 Z"/>
-  <path fill="#2e3436" d="M14,8 L14,7 L15,7 L15,6 L18,6 L18.38,6.08 L18.71,6.29 L18.92,6.62 L19,7 L18.92,7.38 L18.71,7.71 L18.38,7.92 L18,8 Z M13,3 L13.08,3.38 L13.29,3.71 L13.62,3.92 L14,4 L14.38,3.92 L14.71,3.71 L14.92,3.38 L15,3 L15,6 L14,6 L14,7 L13,7 Z M15,3 L13,3 L13.08,2.62 L13.29,2.29 L13.62,2.08 L14,2 L14.38,2.08 L14.71,2.29 L14.92,2.62 Z M18,6 L17.62,6.08 L17.29,6.29 L17.08,6.62 L17,7 L17.08,7.38 L17.29,7.71 L17.62,7.92 L18,8 L18,6 Z"/>
-</svg>
-

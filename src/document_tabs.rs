@@ -203,7 +203,7 @@ impl DocumentTabManager {
         label_box.append(&title_label);
 
         let close_button = gtk4::Button::builder()
-            .icon_name("gpdfview-x-symbolic")
+            .icon_name("bigpdfview-x-symbolic")
             .tooltip_text("Fechar aba")
             .has_frame(false)
             .focus_on_click(false)

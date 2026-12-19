@@ -29,7 +29,7 @@ impl PdfFixture {
     fn create(width: f64, height: f64, pages: &[&str]) -> Self {
         let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "gpdfview-service-test-{}-{id}.pdf",
+            "bigpdfview-service-test-{}-{id}.pdf",
             std::process::id()
         ));
         let surface = PdfSurface::new(width, height, &path).expect("create test PDF");
@@ -48,7 +48,7 @@ impl PdfFixture {
     fn invalid() -> Self {
         let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "gpdfview-service-test-{}-{id}.pdf",
+            "bigpdfview-service-test-{}-{id}.pdf",
             std::process::id()
         ));
         fs::write(&path, b"not a PDF").expect("create invalid PDF fixture");
@@ -102,7 +102,8 @@ fn validate_pdf_content_accepts_a_valid_pdf() {
 
 #[test]
 fn validate_pdf_content_rejects_a_corrupt_file() {
-    let directory = std::env::temp_dir().join(format!("gpdfview-validate-{}", std::process::id()));
+    let directory =
+        std::env::temp_dir().join(format!("bigpdfview-validate-{}", std::process::id()));
     let _ = fs::create_dir_all(&directory);
     let path = directory.join("fake.pdf");
     fs::write(&path, b"not a pdf at all").expect("write fake pdf");
@@ -153,7 +154,7 @@ fn password_path_needs_wrong_and_right_password() {
     for _attempt in 0..12 {
         let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
         let directory = std::env::temp_dir().join(format!(
-            "gpdfview-service-encrypted-{}-{id}",
+            "bigpdfview-service-encrypted-{}-{id}",
             std::process::id()
         ));
         let _ = fs::create_dir_all(&directory);
@@ -480,7 +481,7 @@ fn metadata_and_navigation_do_not_reparse_the_document() {
     for _attempt in 0..12 {
         let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "gpdfview-service-noreparse-{}-{id}.pdf",
+            "bigpdfview-service-noreparse-{}-{id}.pdf",
             std::process::id()
         ));
         fs::copy("tests/fixtures/medium.pdf", &path).expect("copy fixture");
@@ -855,12 +856,12 @@ fn stream_object(data: &[u8], extra: &str) -> Vec<u8> {
 fn text_and_links_fixture() -> PdfFixture {
     let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!(
-        "gpdfview-daily-links-{}-{id}.pdf",
+        "bigpdfview-daily-links-{}-{id}.pdf",
         std::process::id()
     ));
     let annots = "/Annots [\
         << /Type /Annot /Subtype /Link /Rect [72 560 320 590] /Border [0 0 1] \
-           /A << /S /URI /URI (https://example.org/gpdfview-teste) >> >> \
+           /A << /S /URI /URI (https://example.org/bigpdfview-teste) >> >> \
         << /Type /Annot /Subtype /Link /Rect [72 520 320 550] /Border [0 0 1] \
            /Dest [5 0 R /XYZ 0 792 null] >> \
         << /Type /Annot /Subtype /Link /Rect [72 480 320 510] /Border [0 0 1] \
@@ -889,7 +890,7 @@ fn text_and_links_fixture() -> PdfFixture {
             .to_vec(),
     );
     for lines in [
-        "Documento de teste do gpdfview",
+        "Documento de teste conhecido",
         "Pagina dois do documento",
         "Pagina tres destino do link",
     ] {
@@ -906,7 +907,7 @@ fn text_and_links_fixture() -> PdfFixture {
 fn scanned_fixture() -> PdfFixture {
     let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!(
-        "gpdfview-daily-scanned-{}-{id}.pdf",
+        "bigpdfview-daily-scanned-{}-{id}.pdf",
         std::process::id()
     ));
     // Imagem cinza 8x8 sem compressão (DeviceGray).
@@ -952,7 +953,7 @@ fn daily_selection_copies_known_text_with_highlight_rects() {
         .expect("selected text");
     match result {
         crate::page_ops::SelectedText::Text { text, rects } => {
-            assert!(text.contains("Documento de teste do gpdfview"), "{text}");
+            assert!(text.contains("Documento de teste conhecido"), "{text}");
             assert!(text.contains("Segunda linha conhecida aqui"), "{text}");
             assert_eq!(rects.len(), 2, "um destaque por linha: {rects:?}");
         }
@@ -980,7 +981,7 @@ fn daily_copy_permission_denied_never_returns_text() {
     // Fixture gerada com Ghostscript: abre sem senha, imprimir
     // pode, copiar não (pdfinfo: copy:no).
     let directory =
-        std::env::temp_dir().join(format!("gpdfview-daily-nocopy-{}", std::process::id()));
+        std::env::temp_dir().join(format!("bigpdfview-daily-nocopy-{}", std::process::id()));
     let _ = fs::create_dir_all(&directory);
     let encoded =
         fs::read_to_string("tests/fixtures/copia-proibida.pdf.b64").expect("read b64 fixture");
@@ -1021,7 +1022,7 @@ fn daily_links_only_internal_and_allowed_external() {
     assert_eq!(info.links.len(), 2, "links: {:?}", info.links);
     assert!(info.links.iter().any(|link| matches!(
         &link.target,
-        crate::page_ops::LinkTarget::External(uri) if uri == "https://example.org/gpdfview-teste"
+        crate::page_ops::LinkTarget::External(uri) if uri == "https://example.org/bigpdfview-teste"
     )));
     assert!(info
         .links
@@ -1050,7 +1051,7 @@ fn daily_scanned_page_is_detected_as_image_only() {
 fn mixed_fixture() -> PdfFixture {
     let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!(
-        "gpdfview-daily-mixed-{}-{id}.pdf",
+        "bigpdfview-daily-mixed-{}-{id}.pdf",
         std::process::id()
     ));
     let pixels = vec![200u8; 64];
@@ -1102,7 +1103,7 @@ fn daily_copy_denied_blocks_page_image_and_extract() {
     // (e OCR, que usa o mesmo render) e extrair páginas, com
     // aviso em português e sem gerar arquivo.
     let directory = std::env::temp_dir().join(format!(
-        "gpdfview-daily-nocopy-export-{}",
+        "bigpdfview-daily-nocopy-export-{}",
         std::process::id()
     ));
     let _ = fs::create_dir_all(&directory);
@@ -1165,7 +1166,7 @@ fn password_is_forgotten_when_document_closes_and_file_changes() {
     for _attempt in 0..12 {
         let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
         let directory = std::env::temp_dir().join(format!(
-            "gpdfview-service-forget-{}-{id}",
+            "bigpdfview-service-forget-{}-{id}",
             std::process::id()
         ));
         let _ = fs::create_dir_all(&directory);
@@ -1234,7 +1235,7 @@ fn daily_extract_pages_keeps_count_content_and_original() {
     let fixture = text_and_links_fixture();
     let original = fs::read(&fixture.0).expect("read original");
     let directory =
-        std::env::temp_dir().join(format!("gpdfview-daily-extract-{}", std::process::id()));
+        std::env::temp_dir().join(format!("bigpdfview-daily-extract-{}", std::process::id()));
     let _ = fs::create_dir_all(&directory);
     let destination = directory.join("extraidas.pdf");
     let options = crate::printing::PrintOptions {
@@ -1314,7 +1315,8 @@ fn daily_ocr_with_faithful_tesseract_double() {
     // Dublê fiel: mesmo nome e interface de linha de comando que
     // o código usa (--list-langs; imagem stdout -l por --psm 3
     // tsv), saída TSV no formato real do Tesseract.
-    let directory = std::env::temp_dir().join(format!("gpdfview-daily-ocr-{}", std::process::id()));
+    let directory =
+        std::env::temp_dir().join(format!("bigpdfview-daily-ocr-{}", std::process::id()));
     let _ = fs::create_dir_all(&directory);
     let double = directory.join("tesseract");
     fs::write(

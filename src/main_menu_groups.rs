@@ -30,7 +30,7 @@ pub(crate) fn build_arquivo_group(
     let menu_last_directory = ctx.last_directory.clone();
     let file_open_item = append_menu_item_full(
         &arquivo_box,
-        Some("gpdfview-folder-open-symbolic"),
+        Some("bigpdfview-folder-open-symbolic"),
         "Abrir PDF...",
         menu_shortcuts.get("open_file").map(String::as_str),
         move || {
@@ -44,7 +44,7 @@ pub(crate) fn build_arquivo_group(
     let menu_print_manager = ctx.tab_manager.clone();
     let file_print_item = append_menu_item_full(
         &arquivo_box,
-        Some("gpdfview-printer-symbolic"),
+        Some("bigpdfview-printer-symbolic"),
         "Imprimir",
         menu_shortcuts.get("print").map(String::as_str),
         move || {
@@ -89,7 +89,7 @@ pub(crate) fn build_arquivo_group(
                 let tooltip = path.to_string_lossy().into_owned();
                 let item = append_menu_item_full(
                     &recents_box,
-                    Some("gpdfview-history-symbolic"),
+                    Some("bigpdfview-history-symbolic"),
                     &label,
                     None,
                     move || {
@@ -124,7 +124,7 @@ pub(crate) fn build_editar_group(
     let menu_search_manager = ctx.tab_manager.clone();
     let edit_focus_item = append_menu_item_full(
         &editar_box,
-        Some("gpdfview-search-symbolic"),
+        Some("bigpdfview-search-symbolic"),
         "Buscar no documento",
         menu_shortcuts.get("focus_search").map(String::as_str),
         move || {
@@ -136,7 +136,7 @@ pub(crate) fn build_editar_group(
     let jump_page_manager = ctx.tab_manager.clone();
     let jump_page_item = append_menu_item_with_icon(
         &editar_box,
-        "gpdfview-corner-up-right-symbolic",
+        "bigpdfview-corner-up-right-symbolic",
         "Ir para página...",
         move || {
             if let Some(controller) = active_controller(&jump_page_manager) {
@@ -148,7 +148,7 @@ pub(crate) fn build_editar_group(
     let copy_manager = ctx.tab_manager.clone();
     let copy_item = append_menu_item_full(
         &editar_box,
-        Some("gpdfview-copy-symbolic"),
+        Some("bigpdfview-copy-symbolic"),
         "Copiar texto selecionado",
         Some("Ctrl+C"),
         move || {
@@ -160,7 +160,7 @@ pub(crate) fn build_editar_group(
     let select_all_manager = ctx.tab_manager.clone();
     let select_all_item = append_menu_item_full(
         &editar_box,
-        Some("gpdfview-text-select-symbolic"),
+        Some("bigpdfview-text-select-symbolic"),
         "Selecionar tudo da página",
         Some("Ctrl+A"),
         move || {
@@ -172,7 +172,7 @@ pub(crate) fn build_editar_group(
     let ocr_manager = ctx.tab_manager.clone();
     let ocr_item = append_menu_item_with_icon(
         &editar_box,
-        "gpdfview-scan-text-symbolic",
+        "bigpdfview-scan-text-symbolic",
         "Reconhecer texto da página (OCR)",
         move || {
             if let Some(controller) = active_controller(&ocr_manager) {
@@ -183,7 +183,7 @@ pub(crate) fn build_editar_group(
     let extract_manager = ctx.tab_manager.clone();
     let extract_item = append_menu_item_with_icon(
         &editar_box,
-        "gpdfview-file-export-symbolic",
+        "bigpdfview-file-export-symbolic",
         "Extrair páginas...",
         move || {
             if let Some(controller) = active_controller(&extract_manager) {
@@ -194,7 +194,7 @@ pub(crate) fn build_editar_group(
     let image_manager = ctx.tab_manager.clone();
     let image_item = append_menu_item_with_icon(
         &editar_box,
-        "gpdfview-photo-symbolic",
+        "bigpdfview-photo-symbolic",
         "Salvar página como imagem...",
         move || {
             if let Some(controller) = active_controller(&image_manager) {
@@ -208,7 +208,7 @@ pub(crate) fn build_editar_group(
     let settings_saved_refresh = ctx.update_empty_state.clone();
     let settings_item = append_menu_item_with_icon(
         &editar_box,
-        "gpdfview-settings-symbolic",
+        "bigpdfview-settings-symbolic",
         "Configurações",
         move || {
             // Configurações não precisam de documento: abrem com o
@@ -259,17 +259,17 @@ pub(crate) fn build_exibir_group(
         Vec::new();
     for (icon, label, mode) in [
         (
-            "gpdfview-file-symbolic",
+            "bigpdfview-file-symbolic",
             "Página única",
             crate::viewer_state::LayoutMode::SinglePage,
         ),
         (
-            "gpdfview-layout-rows-symbolic",
+            "bigpdfview-layout-rows-symbolic",
             "Contínuo",
             crate::viewer_state::LayoutMode::Continuous,
         ),
         (
-            "gpdfview-columns-2-symbolic",
+            "bigpdfview-columns-2-symbolic",
             "Duas páginas",
             crate::viewer_state::LayoutMode::TwoPage,
         ),
@@ -286,7 +286,7 @@ pub(crate) fn build_exibir_group(
     let fit_w_manager = ctx.tab_manager.clone();
     let fit_width_item = append_menu_item_full(
         &exibir_box,
-        Some("gpdfview-arrows-horizontal-symbolic"),
+        Some("bigpdfview-arrows-horizontal-symbolic"),
         "Ajustar à largura",
         menu_shortcuts.get("fit_width").map(String::as_str),
         move || {
@@ -299,7 +299,7 @@ pub(crate) fn build_exibir_group(
     let fit_p_manager = ctx.tab_manager.clone();
     let fit_page_item = append_menu_item_full(
         &exibir_box,
-        Some("gpdfview-frame-symbolic"),
+        Some("bigpdfview-frame-symbolic"),
         "Ajustar à página",
         menu_shortcuts.get("fit_page").map(String::as_str),
         move || {
@@ -350,7 +350,7 @@ pub(crate) fn build_exibir_group(
     let menu_sidebar = ctx.sidebar.clone();
     let view_sidebar_item = append_menu_item_with_icon(
         &exibir_box,
-        "gpdfview-layout-sidebar-symbolic",
+        "bigpdfview-layout-sidebar-symbolic",
         "Alternar miniaturas",
         move || {
             toggle_sidebar_visibility(&menu_sidebar);
@@ -360,7 +360,7 @@ pub(crate) fn build_exibir_group(
     let auxiliary_paned = ctx.document_paned.clone();
     let view_auxiliary_sidebar_item = append_menu_item_with_icon(
         &exibir_box,
-        "gpdfview-file-info-symbolic",
+        "bigpdfview-file-info-symbolic",
         "Alternar sumário e detalhes",
         move || {
             let visible = !auxiliary_sidebar.is_visible();
@@ -394,7 +394,7 @@ pub(crate) fn build_ajuda_sair_groups(
     let file_close_manager = ctx.tab_manager.clone();
     let file_close_item = append_menu_item_with_icon(
         &sair_box,
-        "gpdfview-x-symbolic",
+        "bigpdfview-x-symbolic",
         "Fechar documento",
         move || {
             if let Some(controller) = active_controller(&file_close_manager) {
@@ -406,7 +406,7 @@ pub(crate) fn build_ajuda_sair_groups(
     let about_window = ctx.window.clone();
     let help_about_item = append_menu_item_with_icon(
         &ajuda_box,
-        "gpdfview-info-circle-symbolic",
+        "bigpdfview-info-circle-symbolic",
         "Sobre",
         move || {
             crate::dialogs::show_about_dialog(&about_window);
@@ -414,7 +414,7 @@ pub(crate) fn build_ajuda_sair_groups(
     );
     let quit_window = ctx.window.clone();
     let quit_item =
-        append_menu_item_with_icon(&sair_box, "gpdfview-logout-symbolic", "Sair", move || {
+        append_menu_item_with_icon(&sair_box, "bigpdfview-logout-symbolic", "Sair", move || {
             // Fechar a janela (não quit direto): a confirmação de
             // trabalho em andamento vale também pelo menu.
             quit_window.close();

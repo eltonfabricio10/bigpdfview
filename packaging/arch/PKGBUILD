@@ -8,7 +8,7 @@ pkgver=0.1.0
 pkgrel=1
 pkgdesc="Leitor de PDF rápido para Linux, focado em imprimir com as configurações desejadas (GTK4/libadwaita/Poppler)"
 arch=('x86_64' 'aarch64')
-url="https://github.com/eltonfabricio10/gpdfview"
+url="https://github.com/eltonfabricio10/bigpdfview"
 license=('GPL-2.0-or-later')
 depends=('gtk4' 'libadwaita' 'poppler-glib' 'cairo' 'cups')
 optdepends=('tesseract: OCR de documentos escaneados (só-imagem)'
@@ -18,16 +18,18 @@ source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 build() {
-  cd "gpdfview-$pkgver"  # pasta do tarball segue o nome do repositório
+  cd "bigpdfview-$pkgver"  # pasta do tarball segue o nome do repositório
   cargo build --release --locked --bin bigpdfview
 }
 
 package() {
-  cd "gpdfview-$pkgver"  # pasta do tarball segue o nome do repositório
+  cd "bigpdfview-$pkgver"  # pasta do tarball segue o nome do repositório
   install -Dm755 target/release/bigpdfview "$pkgdir/usr/bin/bigpdfview"
   install -Dm644 data/io.github.eltonfabricio10.BigPdfView.desktop \
     "$pkgdir/usr/share/applications/io.github.eltonfabricio10.BigPdfView.desktop"
-  install -Dm644 data/icons/hicolor/scalable/apps/io.github.eltonfabricio10.BigPdfView.svg \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.eltonfabricio10.BigPdfView.svg"
+  for _size in 16 24 32 48 64 128 256 512; do
+    install -Dm644 "data/icons/hicolor/${_size}x${_size}/apps/io.github.eltonfabricio10.BigPdfView.png" \
+      "$pkgdir/usr/share/icons/hicolor/${_size}x${_size}/apps/io.github.eltonfabricio10.BigPdfView.png"
+  done
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

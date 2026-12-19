@@ -311,7 +311,7 @@ fn run_tesseract_thread(
     }));
     let wake = crate::ui_dispatch::wake_fn(token);
     let spawned = std::thread::Builder::new()
-        .name("gpdfview-ocr".into())
+        .name("bigpdfview-ocr".into())
         .spawn(move || {
             let result = (|| -> Result<OcrOutcome, String> {
                 let languages = crate::ocr::available_languages(&tesseract);
@@ -326,7 +326,7 @@ fn run_tesseract_thread(
                 // mistura, outro usuário local não lê a página
                 // escaneada, link plantado não é seguido. Some ao
                 // terminar ou cancelar, com tudo dentro.
-                let temp_dir = crate::temp_file::PrivateTempDir::create("gpdfview-ocr-")
+                let temp_dir = crate::temp_file::PrivateTempDir::create("bigpdfview-ocr-")
                     .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
                 let (png_path, mut png_file) =
                     crate::temp_file::create_private_temp(temp_dir.path(), "pagina-", ".png")

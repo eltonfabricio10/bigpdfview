@@ -8,7 +8,7 @@
 //! reposiciona/escala a textura — nenhum render novo por quadro.
 //!
 //! Fallback honesto: se a textura não puder ser criada (dimensões
-//! inválidas) ou se `GPDFVIEW_NO_TEXTURE=1` estiver no ambiente, a
+//! inválidas) ou se `BIGPDFVIEW_NO_TEXTURE=1` estiver no ambiente, a
 //! página fica como superfície Cairo e o desenho usa o caminho
 //! antigo, sem erro para o usuário.
 
@@ -46,11 +46,8 @@ pub(crate) fn render_scale_for(zoom: f64, device_scale: f64) -> f64 {
 
 fn texture_disabled_by_environment() -> bool {
     static DISABLED: OnceLock<bool> = OnceLock::new();
-    *DISABLED.get_or_init(|| {
-        std::env::var_os("BIGPDFVIEW_NO_TEXTURE")
-            .or_else(|| std::env::var_os("GPDFVIEW_NO_TEXTURE"))
-            .is_some_and(|value| value != "0")
-    })
+    *DISABLED
+        .get_or_init(|| std::env::var_os("BIGPDFVIEW_NO_TEXTURE").is_some_and(|value| value != "0"))
 }
 
 #[derive(Clone)]

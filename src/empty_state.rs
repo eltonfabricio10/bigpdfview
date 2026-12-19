@@ -67,7 +67,7 @@ impl EmptyState {
         clamp.set_child(Some(&content));
 
         let status_page = adw::StatusPage::builder()
-            .icon_name("gpdfview-file-symbolic")
+            .icon_name("bigpdfview-file-symbolic")
             .title("Nenhum documento aberto")
             .description(
                 "Abra um PDF para começar a leitura ou escolha um documento recente. \

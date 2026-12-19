@@ -340,7 +340,7 @@ mod tests {
 
     #[test]
     fn file_fingerprint_changes_when_the_file_changes() {
-        let dir = std::env::temp_dir().join("gpdfview-fingerprint-test");
+        let dir = std::env::temp_dir().join("bigpdfview-fingerprint-test");
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("doc.pdf");
         std::fs::write(&path, b"first").unwrap();

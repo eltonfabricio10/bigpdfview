@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Icon in the Tabler outline style (MIT-style geometry), drawn as
+     clean filled shapes for GTK symbolic recoloring at 24px. -->
+<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
+  <path fill="#2e3436" fill-rule="evenodd" d="M4.0,10.5 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0 Z M6.0,10.5 a4.5,4.5 0 1,0 9.0,0 a4.5,4.5 0 1,0 -9.0,0 Z"/>
+  <path fill="#2e3436" d="M14.79,16.21 L19.29,20.71 L20.71,19.29 L16.21,14.79 Z M14.5,15.5 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z M19.0,20 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z"/>
+</svg>

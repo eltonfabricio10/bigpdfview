@@ -91,7 +91,7 @@ pub(crate) fn show_about_dialog(parent: &libadwaita::ApplicationWindow) {
             "Visualizador de PDF leve, com excelente suporte a impressão, \
              renderização rápida e cópia de texto. Licença: GPL-2.0-or-later.",
         )
-        .website("https://github.com/eltonfabricio10/gpdfview")
+        .website("https://github.com/eltonfabricio10/bigpdfview")
         .build();
     dialog.present(Some(parent.upcast_ref::<gtk::Widget>()));
 }

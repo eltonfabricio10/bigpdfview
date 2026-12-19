@@ -73,18 +73,18 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     header.set_title_widget(Some(&title));
 
     let sidebar_button = action_button(
-        "gpdfview-layout-sidebar-symbolic",
+        "bigpdfview-layout-sidebar-symbolic",
         "Alternar painel de miniaturas",
     );
     header.pack_start(&sidebar_button);
-    let open_button = action_button("gpdfview-folder-open-symbolic", "Abrir um documento PDF");
+    let open_button = action_button("bigpdfview-folder-open-symbolic", "Abrir um documento PDF");
     header.pack_start(&open_button);
     let properties_button =
-        action_button("gpdfview-file-info-symbolic", "Propriedades do documento");
+        action_button("bigpdfview-file-info-symbolic", "Propriedades do documento");
     header.pack_end(&hamburger_button);
     header.pack_end(&properties_button);
     let print_button = action_button(
-        "gpdfview-printer-symbolic",
+        "bigpdfview-printer-symbolic",
         "Enviar o PDF atual para a impressora padrão",
     );
     print_button.set_sensitive(false);

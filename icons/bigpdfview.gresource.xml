@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/eltonfabricio10/BigPdfView/icons">
+    <file>scalable/actions/bigpdfview-arrows-horizontal-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-chevron-down-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-chevron-left-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-chevron-right-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-chevron-up-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-columns-2-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-corner-up-right-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-file-info-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-file-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-folder-open-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-frame-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-history-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-info-circle-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-layout-rows-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-layout-sidebar-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-list-search-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-logout-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-menu-2-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-minus-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-plus-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-photo-minus-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-photo-plus-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-player-stop-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-printer-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-rotate-clockwise-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-rotate-counterclockwise-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-search-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-settings-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-x-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-zoom-in-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-zoom-out-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-copy-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-file-export-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-photo-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-scan-text-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-text-select-symbolic.svg</file>
+      <file>256x256/apps/io.github.eltonfabricio10.BigPdfView.png</file>
+  </gresource>
+</gresources>

@@ -45,7 +45,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     toolbar.set_margin_start(8);
     toolbar.set_margin_end(8);
 
-    let previous_button = action_button("gpdfview-chevron-left-symbolic", "Página anterior");
+    let previous_button = action_button("bigpdfview-chevron-left-symbolic", "Página anterior");
     previous_button.set_sensitive(false);
     let page_spin = gtk::SpinButton::with_range(1.0, 1.0, 1.0);
     page_spin.set_sensitive(false);
@@ -58,18 +58,18 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     page_indicator.add_named(&page_spin, Some("page"));
     page_indicator.set_visible_child_name("empty");
     let page_total = gtk::Label::new(Some("/ 0"));
-    let next_button = action_button("gpdfview-chevron-right-symbolic", "Próxima página");
+    let next_button = action_button("bigpdfview-chevron-right-symbolic", "Próxima página");
     next_button.set_sensitive(false);
     let search_open_button = action_button(
-        "gpdfview-list-search-symbolic",
+        "bigpdfview-list-search-symbolic",
         "Mostrar busca no documento",
     );
     let search_entry = gtk::SearchEntry::new();
     search_entry.set_placeholder_text(Some("Buscar no documento"));
     search_entry.set_hexpand(true);
-    let search_button = action_button("gpdfview-search-symbolic", "Buscar no documento inteiro");
-    let prev_match = action_button("gpdfview-chevron-up-symbolic", "Ocorrência anterior");
-    let next_match = action_button("gpdfview-chevron-down-symbolic", "Próxima ocorrência");
+    let search_button = action_button("bigpdfview-search-symbolic", "Buscar no documento inteiro");
+    let prev_match = action_button("bigpdfview-chevron-up-symbolic", "Ocorrência anterior");
+    let next_match = action_button("bigpdfview-chevron-down-symbolic", "Próxima ocorrência");
     let search_case_sensitive =
         gtk::CheckButton::with_label("Diferenciar maiúsculas de minúsculas");
     search_case_sensitive.set_tooltip_text(Some("Diferenciar maiúsculas de minúsculas"));
@@ -79,18 +79,18 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     search_highlight_all.set_tooltip_text(Some("Destacar todas as ocorrências na página"));
     prev_match.set_sensitive(false);
     next_match.set_sensitive(false);
-    let zoom_out = action_button("gpdfview-zoom-out-symbolic", "Reduzir zoom");
+    let zoom_out = action_button("bigpdfview-zoom-out-symbolic", "Reduzir zoom");
     let (zoom_button, zoom_menu_box, _zoom_popover) = crate::main_menu::create_menu_button("—");
     zoom_button.set_has_frame(true);
     zoom_button.set_tooltip_text(Some("Escolher nível de zoom"));
     zoom_button.set_size_request(88, -1);
     zoom_button.set_sensitive(false);
-    let zoom_in = action_button("gpdfview-zoom-in-symbolic", "Ampliar zoom");
+    let zoom_in = action_button("bigpdfview-zoom-in-symbolic", "Ampliar zoom");
     // Ícone igual nos dois era indistinguível: rótulo curto junto.
     let fit_width = gtk::Button::new();
     fit_width.set_child(Some(&{
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        let icon = gtk::Image::from_icon_name("gpdfview-arrows-horizontal-symbolic");
+        let icon = gtk::Image::from_icon_name("bigpdfview-arrows-horizontal-symbolic");
         icon.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
         row.append(&icon);
         row.append(&gtk::Label::new(Some("Largura")));
@@ -101,7 +101,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     let fit_page = gtk::Button::new();
     fit_page.set_child(Some(&{
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        let icon = gtk::Image::from_icon_name("gpdfview-frame-symbolic");
+        let icon = gtk::Image::from_icon_name("bigpdfview-frame-symbolic");
         icon.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
         row.append(&icon);
         row.append(&gtk::Label::new(Some("Página")));
@@ -112,11 +112,11 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     let layout_toggle = gtk::Button::with_label("Página única");
     layout_toggle.set_tooltip_text(Some("Alternar entre página única, contínuo e duas páginas"));
     let rotate_left = action_button(
-        "gpdfview-rotate-counterclockwise-symbolic",
+        "bigpdfview-rotate-counterclockwise-symbolic",
         "Girar à esquerda",
     );
-    let rotate_right = action_button("gpdfview-rotate-clockwise-symbolic", "Girar à direita");
-    let close_search_button = action_button("gpdfview-x-symbolic", "Fechar busca (Esc)");
+    let rotate_right = action_button("bigpdfview-rotate-clockwise-symbolic", "Girar à direita");
+    let close_search_button = action_button("bigpdfview-x-symbolic", "Fechar busca (Esc)");
     let search_count_label = gtk::Label::new(None);
     search_count_label.add_css_class("dim-label");
 

@@ -127,7 +127,7 @@ impl PopplerService {
         }
         let shared = Arc::clone(&self.shared);
         match std::thread::Builder::new()
-            .name("gpdfview-poppler".into())
+            .name("bigpdfview-poppler".into())
             .spawn(move || worker_loop(shared))
         {
             Ok(_) => Ok(()),

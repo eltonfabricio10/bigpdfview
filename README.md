@@ -1,5 +1,7 @@
 # BigPdfView
 
+<p align="center"><img src="assets/bigpdfview-logo.png" alt="BigPdfView" width="256"></p>
+
 **Um leitor de PDF que não demora para enviar o documento para
 imprimir com as configurações desejadas.**
 

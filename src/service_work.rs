@@ -408,10 +408,7 @@ fn execute_render(
     // Diagnóstico opt-in (contagem de renders): rolar/dar zoom não
     // pode disparar render por quadro; com a variável ligada cada
     // render de verdade aparece no stderr para conferir.
-    if std::env::var_os("BIGPDFVIEW_DEBUG_RENDERS")
-        .or_else(|| std::env::var_os("GPDFVIEW_DEBUG_RENDERS"))
-        .is_some()
-    {
+    if std::env::var_os("BIGPDFVIEW_DEBUG_RENDERS").is_some() {
         eprintln!(
             "render pagina={} zoom={:.3} monitor={:.3} prefetch={}",
             request.page_index, request.zoom, request.device_scale, request.prefetch

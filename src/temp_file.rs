@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn private_temp_is_unique_restricted_and_never_follows_symlink() {
-        let dir = PrivateTempDir::create("gpdfview-test-temp-").expect("temp dir");
+        let dir = PrivateTempDir::create("bigpdfview-test-temp-").expect("temp dir");
         let (first, _file) =
             create_private_temp(dir.path(), "pagina-", ".png").expect("first temp");
         let (second, _file) =

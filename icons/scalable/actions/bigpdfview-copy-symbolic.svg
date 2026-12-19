@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Icon drawn for BigPdfView in the Tabler outline style (MIT-style
+     geometry), strokes flattened to fills for GTK symbolic
+     recoloring. No official Tabler SVG was available offline. -->
+<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
+  <defs/>
+  <path fill="#2e3436" d="M9,9 L20,9 L20,20 L9,20 Z M11,11 L11,18 L18,18 L18,11 Z"/>
+  <path fill="#2e3436" d="M4,4 L15,4 L15,15 L4,15 Z M6,6 L6,13 L13,13 L13,6 Z"/>
+</svg>
+

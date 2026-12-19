@@ -346,7 +346,7 @@ impl ViewerController {
             }));
         let wake = crate::ui_dispatch::wake_fn(token);
         let spawned = thread::Builder::new()
-            .name("gpdfview-cancel-cups-job".into())
+            .name("bigpdfview-cancel-cups-job".into())
             .spawn(move || {
                 let _ = sender.send(crate::printing::cancel_cups_job_with_backend(
                     &backend,

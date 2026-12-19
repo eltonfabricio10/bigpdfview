@@ -124,7 +124,7 @@ fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
         let wake = crate::ui_dispatch::wake_fn(token);
         let path_for_inspect = path.clone();
         let spawned = std::thread::Builder::new()
-            .name("gpdfview-extract-inspect".into())
+            .name("bigpdfview-extract-inspect".into())
             .spawn(move || {
                 let encrypted = crate::printing::inspect_pdf(&path_for_inspect)
                     .map(|info| info.encrypted)
@@ -355,7 +355,7 @@ fn run_extract(
     // Fora da thread da interface: compor as folhas passa pelo
     // serviço Poppler e pode demorar em documento grande.
     let spawned = std::thread::Builder::new()
-        .name("gpdfview-extract".into())
+        .name("bigpdfview-extract".into())
         .spawn(move || {
             let cancel = AtomicBool::new(false);
             let result = crate::print_file::print_to_file(
@@ -642,7 +642,7 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| "pagina.png".to_string());
     let (temp, mut file) =
-        crate::temp_file::create_private_temp(&parent, &format!(".{name}.gpdfview-tmp-"), "")
+        crate::temp_file::create_private_temp(&parent, &format!(".{name}.bigpdfview-tmp-"), "")
             .map_err(|error| {
                 format!("Não foi possível gravar a imagem na pasta de destino: {error}")
             })?;
@@ -685,7 +685,7 @@ mod tests {
 
     #[test]
     fn atomic_write_creates_and_replaces_without_leftovers() {
-        let dir = std::env::temp_dir().join(format!("gpdfview-export-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("bigpdfview-export-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let destination = dir.join("pagina.png");
         write_atomic(&destination, b"primeiro").unwrap();

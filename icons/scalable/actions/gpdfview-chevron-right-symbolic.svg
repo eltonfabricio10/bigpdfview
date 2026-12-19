@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Icon based on Tabler Icons (outline), MIT License. https://github.com/tabler/tabler-icons
-     Strokes flattened to fills for GTK symbolic recoloring. -->
-<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
-  <defs/>
-  <path fill="#2e3436" d="M15.29,12.71 L16,12 L16.71,12.71 L9.71,19.71 L9.38,19.92 L9,20 L8.62,19.92 L8.29,19.71 L8.08,19.38 L8,19 L8.08,18.62 L8.29,18.29 L14.58,12 L15.29,12.71 Z M8.29,5.71 L8.62,5.92 L9,6 L9.38,5.92 L9.71,5.71 L9.92,5.38 L10,5 L9.92,4.62 L9.71,4.29 L16.71,11.29 L16,12 L15.29,11.29 L14.58,12 Z M8.08,5.38 L8,5 L8.08,4.62 L8.29,4.29 L8.62,4.08 L9,4 L9.38,4.08 L9.71,4.29 L8.29,5.71 L8.08,5.38 Z M10,19 L9.92,18.62 L9.71,18.29 L9.38,18.08 L9,18 L8.62,18.08 L8.29,18.29 L9.71,19.71 L9.92,19.38 Z"/>
-</svg>
-

@@ -5,8 +5,6 @@ target/
 
 # Generated project artifacts
 dist/
-measurements/*
-!measurements/README.md
 coverage/
 *.log
 

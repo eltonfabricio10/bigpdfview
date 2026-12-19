@@ -493,7 +493,7 @@ pub fn current_zoom_step() -> f64 {
 /// divergem em silêncio.
 pub fn save_current_app_settings(settings: &AppSettings) -> Result<(), String> {
     // Sem HOME não há onde salvar: recusar em vez de gravar em
-    // "./.local/share/gpdfview" (B55).
+    // "./.local/share/bigpdfview" (B55).
     let home = env::var("HOME").map_err(|_| {
         "Não foi possível determinar a pasta de início (HOME) para salvar as configurações."
             .to_string()
@@ -518,22 +518,6 @@ pub struct PersistedDocumentView {
 
 pub fn session_storage_dir_for(home: &Path) -> PathBuf {
     let storage = home.join(".local/share/bigpdfview");
-    if !storage.exists() {
-        // Troca de nome gpdfview -> BigPdfView: copia (sem apagar o
-        // antigo) configurações, sessão, recentes e última aba na
-        // primeira abertura, para nada do usuário se perder.
-        let legacy = home.join(".local/share/gpdfview");
-        if legacy.is_dir() && fs::create_dir_all(&storage).is_ok() {
-            if let Ok(entries) = fs::read_dir(&legacy) {
-                for entry in entries.flatten() {
-                    let target = storage.join(entry.file_name());
-                    if entry.path().is_file() && !target.exists() {
-                        let _ = fs::copy(entry.path(), target);
-                    }
-                }
-            }
-        }
-    }
     let _ = fs::create_dir_all(&storage);
     storage
 }
@@ -945,7 +929,7 @@ mod tests {
     #[test]
     fn remembers_and_loads_per_document_view() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-docstate-{}-{}",
+            "bigpdfview-docstate-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -976,7 +960,7 @@ mod tests {
         // colunas; a vista salva era uma escala manual e deve ser
         // respeitada, não virar fit de surpresa.
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-docstate-legacy-{}-{}",
+            "bigpdfview-docstate-legacy-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1007,7 +991,7 @@ mod tests {
     #[test]
     fn app_settings_roundtrip_and_shortcut_overrides() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-settings-{}-{}",
+            "bigpdfview-settings-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1041,7 +1025,7 @@ mod tests {
 
     fn settings_test_home(label: &str) -> (PathBuf, PathBuf) {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-{label}-{}-{}",
+            "bigpdfview-{label}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1162,7 +1146,7 @@ mod tests {
     #[test]
     fn last_document_roundtrip_rejects_missing_files() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-last-document-{}-{}",
+            "bigpdfview-last-document-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1185,7 +1169,7 @@ mod tests {
     #[test]
     fn session_resume_flag_roundtrip() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-resume-flag-{}-{}",
+            "bigpdfview-resume-flag-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1208,7 +1192,7 @@ mod tests {
     #[test]
     fn turning_resume_off_forgets_the_last_document() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-resume-off-{}-{}",
+            "bigpdfview-resume-off-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1253,7 +1237,7 @@ mod tests {
     #[test]
     fn absurd_saved_page_index_is_clamped_on_read() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-absurd-page-{}-{}",
+            "bigpdfview-absurd-page-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1281,7 +1265,7 @@ mod tests {
     #[test]
     fn window_state_roundtrip() {
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-window-state-{}-{}",
+            "bigpdfview-window-state-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1303,7 +1287,7 @@ mod tests {
     fn window_state_survives_a_malformed_line() {
         // B17: one bad line used to discard the whole file.
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-window-state-bad-{}-{}",
+            "bigpdfview-window-state-bad-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1328,7 +1312,7 @@ mod tests {
         // B39: "maybe" is not a boolean, "sideways" is not a layout,
         // "Ctrl+Banana" is not a shortcut.
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-settings-garbage-{}-{}",
+            "bigpdfview-settings-garbage-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1365,7 +1349,7 @@ mod tests {
     fn newest_valid_recent_document_rejects_directories_and_non_pdfs() {
         // B38: a directory named x.pdf used to be "restored".
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-newest-valid-{}-{}",
+            "bigpdfview-newest-valid-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1392,7 +1376,7 @@ mod tests {
     fn document_views_of_deleted_files_are_pruned() {
         // B37: views of deleted files used to accumulate forever.
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-docstate-prune-{}-{}",
+            "bigpdfview-docstate-prune-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1425,7 +1409,7 @@ mod tests {
     fn recent_paths_collapse_spellings_of_the_same_file() {
         // B45: "./doc.pdf" and "doc.pdf" used to be two recents.
         let base = std::env::temp_dir().join(format!(
-            "gpdfview-recents-canon-{}-{}",
+            "bigpdfview-recents-canon-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

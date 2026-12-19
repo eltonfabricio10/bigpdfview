@@ -1183,7 +1183,7 @@ fn build_thumbnail_panel(
     panel_title.set_xalign(0.0);
     panel_title.set_hexpand(true);
     panel_header.append(&panel_title);
-    let smaller_thumbnails_button = gtk4::Button::from_icon_name("gpdfview-minus-symbolic");
+    let smaller_thumbnails_button = gtk4::Button::from_icon_name("bigpdfview-minus-symbolic");
     crate::ui_helpers::set_button_icon_size(
         &smaller_thumbnails_button,
         crate::ui_helpers::ICON_PIXEL_SIZE,
@@ -1192,7 +1192,7 @@ fn build_thumbnail_panel(
     smaller_thumbnails_button.set_size_request(28, 28);
     smaller_thumbnails_button.set_tooltip_text(Some("Miniaturas menores"));
     panel_header.append(&smaller_thumbnails_button);
-    let larger_thumbnails_button = gtk4::Button::from_icon_name("gpdfview-plus-symbolic");
+    let larger_thumbnails_button = gtk4::Button::from_icon_name("bigpdfview-plus-symbolic");
     crate::ui_helpers::set_button_icon_size(
         &larger_thumbnails_button,
         crate::ui_helpers::ICON_PIXEL_SIZE,
@@ -1201,7 +1201,7 @@ fn build_thumbnail_panel(
     larger_thumbnails_button.set_size_request(28, 28);
     larger_thumbnails_button.set_tooltip_text(Some("Miniaturas maiores"));
     panel_header.append(&larger_thumbnails_button);
-    let close_button = gtk4::Button::from_icon_name("gpdfview-x-symbolic");
+    let close_button = gtk4::Button::from_icon_name("bigpdfview-x-symbolic");
     crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
     close_button.set_has_frame(false);
     close_button.set_size_request(28, 28);
@@ -1244,7 +1244,7 @@ fn build_auxiliary_shell() -> (gtk4::Box, gtk4::Stack) {
     auxiliary_title.set_xalign(0.0);
     auxiliary_title.set_hexpand(true);
     auxiliary_header.append(&auxiliary_title);
-    let auxiliary_close = gtk4::Button::from_icon_name("gpdfview-x-symbolic");
+    let auxiliary_close = gtk4::Button::from_icon_name("bigpdfview-x-symbolic");
     crate::ui_helpers::set_button_icon_size(&auxiliary_close, crate::ui_helpers::ICON_PIXEL_SIZE);
     auxiliary_close.set_has_frame(false);
     auxiliary_close.set_tooltip_text(Some("Ocultar painel auxiliar"));

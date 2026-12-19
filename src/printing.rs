@@ -667,7 +667,7 @@ impl PrinterDiscoveryCache {
         }
         let cache = Arc::clone(self);
         let spawned = thread::Builder::new()
-            .name("gpdfview-printer-discovery".into())
+            .name("bigpdfview-printer-discovery".into())
             .spawn(move || {
                 let result = fetch();
                 let waiters = {
@@ -1395,7 +1395,7 @@ impl PrintService {
         let worker_last_cups_job = Arc::clone(&last_cups_job);
         let worker_backend = backend.clone();
         thread::Builder::new()
-            .name("gpdfview-printer".into())
+            .name("bigpdfview-printer".into())
             .spawn(move || {
                 while let Ok(command) = request_rx.recv() {
                     match command {
@@ -1744,7 +1744,7 @@ impl TemporaryPdf {
         static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
         for _ in 0..128 {
             let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-            let directory = parent.join(format!("gpdfview-print-{}-{id}", std::process::id()));
+            let directory = parent.join(format!("bigpdfview-print-{}-{id}", std::process::id()));
             let mut builder = std::fs::DirBuilder::new();
             #[cfg(unix)]
             {
@@ -1841,7 +1841,7 @@ fn run_cancel_command(backend: &PrintBackend, job_id: &str) -> Result<String, St
 /// Cancela em segundo plano, sem travar quem pediu (botão de parar).
 fn cancel_cups_job_async(backend: PrintBackend, job_id: String) {
     let _ = thread::Builder::new()
-        .name("gpdfview-print-cancel".into())
+        .name("bigpdfview-print-cancel".into())
         .spawn(move || {
             let _ = run_cancel_command(&backend, &job_id);
         });
@@ -3656,7 +3656,7 @@ mod tests {
 
     fn temp_work_dir(tag: &str) -> PathBuf {
         let directory = std::env::temp_dir().join(format!(
-            "gpdfview-print-test-{}-{}-{}",
+            "bigpdfview-print-test-{}-{}-{}",
             std::process::id(),
             tag,
             std::time::SystemTime::now()
@@ -4321,7 +4321,12 @@ mod tests {
         let leftovers: Vec<_> = std::fs::read_dir(&directory)
             .expect("list dir")
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_name().to_string_lossy().contains("gpdfview-tmp"))
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .contains("bigpdfview-tmp")
+            })
             .collect();
         assert!(leftovers.is_empty(), "temporário sobrou: {leftovers:?}");
         let _ = std::fs::remove_dir_all(&directory);
@@ -4355,7 +4360,12 @@ mod tests {
         let leftovers: Vec<_> = std::fs::read_dir(&directory)
             .expect("list dir")
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_name().to_string_lossy().contains("gpdfview-tmp"))
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .contains("bigpdfview-tmp")
+            })
             .collect();
         assert!(leftovers.is_empty(), "temporário sobrou: {leftovers:?}");
         let _ = std::fs::remove_dir_all(&directory);
