@@ -11,19 +11,21 @@ use libadwaita as adw;
 
 use crate::app::ViewerController;
 use crate::cache::LruCache;
-use crate::document_actions::{open_document_in_new_tab, show_open_dialog, OpenDocumentContext};
+use crate::document_actions::{
+    open_paths_with_feedback, show_open_dialog, split_dropped_paths, OpenDocumentContext,
+};
 use crate::document_tabs::DocumentTabManager;
 use crate::keyboard::KeyAction;
 use crate::layout::{
     cairo_search_highlight_rects, continuous_page_at_offset_for_sizes, continuous_page_tops,
-    rotated_size, CONTINUOUS_SIDE_MARGIN,
+    rotated_size, snap_pixel, CONTINUOUS_SIDE_MARGIN,
 };
 use crate::printing::PrintService;
 use crate::session::{
     last_directory_for_home_path, last_window_geometry_for_home_path,
-    last_window_state_for_home_path, load_app_settings, load_recent_documents,
-    newest_valid_recent_document, remember_resume_last_document, remember_window_geometry,
-    remember_window_state, should_resume_last_document,
+    last_window_state_for_home_path, load_recent_documents, newest_valid_recent_document,
+    remember_resume_last_document, remember_window_geometry, remember_window_state,
+    should_resume_last_document,
 };
 use crate::sidebar::{build_sidebar, SidebarBuildContext};
 use crate::ui_commands::{dispatch_ui_command, UiCommand};
@@ -51,6 +53,11 @@ pub(crate) struct DocumentControllerParams<'a> {
     /// Whether each sidebar was visible before presentation (M3).
     pub presentation_sidebar_was_visible: Rc<Cell<bool>>,
     pub presentation_aux_was_visible: Rc<Cell<bool>>,
+    /// Apresentação é estado da janela, compartilhado entre abas (A6).
+    pub presentation_active: Rc<Cell<bool>>,
+    pub presentation_was_fullscreen: Rc<Cell<bool>>,
+    /// Toasts da janela, compartilhados entre abas.
+    pub toast_overlay: adw::ToastOverlay,
 }
 
 fn create_menu_button(label: &str) -> (gtk::MenuButton, gtk::Box) {
@@ -222,14 +229,18 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     } else {
         remember_window_geometry(1080, 760);
     }
-    if let Some((was_maximized, was_fullscreen)) = last_window_state_for_home_path() {
-        if was_maximized {
-            window.maximize();
+    let restored_fullscreen = match last_window_state_for_home_path() {
+        Some((was_maximized, was_fullscreen)) => {
+            if was_maximized {
+                window.maximize();
+            }
+            if was_fullscreen {
+                window.fullscreen();
+            }
+            was_fullscreen
         }
-        if was_fullscreen {
-            window.fullscreen();
-        }
-    }
+        None => false,
+    };
 
     let shell = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
@@ -282,6 +293,10 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
 
     let last_directory = last_directory_for_home_path();
 
+    // Toasts por cima de tudo: feedback visível mesmo em tela cheia
+    // e sem documento, onde a barra de status não aparece.
+    let toast_overlay = adw::ToastOverlay::new();
+
     let notebook = gtk::Notebook::new();
     notebook.set_scrollable(true);
     notebook.set_show_border(false);
@@ -293,8 +308,19 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     let tab_manager = Rc::new(RefCell::new(DocumentTabManager::new(notebook.clone())));
 
     // B26: one shared fullscreen flag for the whole window — every
-    // tab's controller carries the same Rc.
-    let fullscreen_active = Rc::new(Cell::new(false));
+    // tab's controller carries the same Rc. Nasce do estado
+    // restaurado (A5): janela restaurada em tela cheia com a flag
+    // em `false` fazia o primeiro F11/Esc agir ao contrário, e o
+    // chrome continua escondido até sair.
+    let fullscreen_active = Rc::new(Cell::new(restored_fullscreen));
+    if restored_fullscreen {
+        header.set_visible(false);
+        menu_bar.set_visible(false);
+        toolbar_host.set_visible(false);
+    }
+    // A6: apresentação também é da janela, não da aba.
+    let presentation_active = Rc::new(Cell::new(false));
+    let presentation_was_fullscreen = Rc::new(Cell::new(false));
     // M3: presentation hides the sidebars. They are built after the
     // first controller, so the handles start empty and build_ui fills
     // them in right after build_sidebar.
@@ -321,6 +347,9 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         auxiliary_sidebar: auxiliary_sidebar_handle.clone(),
         presentation_sidebar_was_visible: presentation_sidebar_was_visible.clone(),
         presentation_aux_was_visible: presentation_aux_was_visible.clone(),
+        presentation_active: presentation_active.clone(),
+        presentation_was_fullscreen: presentation_was_fullscreen.clone(),
+        toast_overlay: toast_overlay.clone(),
     });
     toolbar_host.append(&initial.toolbar);
     search_host.append(&initial.search_bar);
@@ -381,8 +410,16 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     *sidebar_handle.borrow_mut() = Some(sidebar.clone());
     *auxiliary_sidebar_handle.borrow_mut() = Some(auxiliary_sidebar.clone());
 
+    // Sem documento, o lugar do notebook é o estado vazio (Abrir +
+    // recentes); com documento, o notebook. A troca segue o número
+    // de abas.
+    let document_stack = gtk::Stack::new();
+    document_stack.set_hexpand(true);
+    document_stack.set_vexpand(true);
+    document_stack.add_named(&notebook, Some("document"));
+
     let document_paned = gtk::Paned::new(gtk::Orientation::Horizontal);
-    document_paned.set_start_child(Some(&notebook));
+    document_paned.set_start_child(Some(&document_stack));
     document_paned.set_end_child(Some(&auxiliary_sidebar));
     document_paned.set_resize_start_child(true);
     document_paned.set_resize_end_child(false);
@@ -444,64 +481,240 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     shell.append(&toolbar_host);
     shell.append(&content_paned);
     shell.append(&search_host);
-    let open_window = window.clone();
+
+    // Contexto de abertura compartilhado: estado vazio, recentes e
+    // arrastar-e-soltar abrem pelo mesmo caminho, com o mesmo
+    // feedback de erro.
+    let base_open_context = OpenDocumentContext {
+        renderer: renderer.clone(),
+        printer: printer.clone(),
+        app: app.clone(),
+        window: window.clone(),
+        tab_manager: tab_manager.clone(),
+        title_label: title.clone(),
+        print_button: print_button.clone(),
+        toolbar_host: toolbar_host.clone(),
+        search_host: search_host.clone(),
+        menu_bar: menu_bar.clone(),
+        header: header.clone(),
+        fullscreen_active: fullscreen_active.clone(),
+        sidebar: sidebar_handle.clone(),
+        auxiliary_sidebar: auxiliary_sidebar_handle.clone(),
+        presentation_sidebar_was_visible: presentation_sidebar_was_visible.clone(),
+        presentation_aux_was_visible: presentation_aux_was_visible.clone(),
+        presentation_active: presentation_active.clone(),
+        presentation_was_fullscreen: presentation_was_fullscreen.clone(),
+        toast_overlay: toast_overlay.clone(),
+    };
+    let empty_open_context = base_open_context.clone();
+    let empty_last_directory = last_directory.clone();
+    let empty_tab_manager = tab_manager.clone();
+    let empty_state = Rc::new(crate::empty_state::EmptyState::new(
+        Rc::new(move || {
+            show_open_dialog(
+                empty_open_context.clone(),
+                active_controller(&empty_tab_manager),
+                empty_last_directory.clone(),
+            );
+        }),
+        Rc::new({
+            let context = base_open_context.clone();
+            move |path| {
+                open_paths_with_feedback(&context, vec![path]);
+            }
+        }),
+    ));
+    document_stack.add_named(&empty_state.root, Some("empty"));
+
+    // Coerência sem documento: estado vazio no lugar do notebook,
+    // toolbar e botões de documento desabilitados, busca escondida.
+    let update_empty_state: Rc<dyn Fn()> = Rc::new({
+        let document_stack = document_stack.clone();
+        let tab_manager = tab_manager.clone();
+        let toolbar_host = toolbar_host.clone();
+        let search_host = search_host.clone();
+        let print_button = print_button.clone();
+        let properties_button = properties_button.clone();
+        let presentation_button = presentation_button.clone();
+        let title = title.clone();
+        let empty_state = empty_state.clone();
+        move || {
+            let has_document = tab_manager.borrow().tab_count() > 0;
+            if has_document {
+                document_stack.set_visible_child_name("document");
+            } else {
+                empty_state.refresh();
+                document_stack.set_visible_child_name("empty");
+                search_host.set_visible(false);
+                title.set_text("gpdfview");
+            }
+            toolbar_host.set_sensitive(has_document);
+            properties_button.set_sensitive(has_document);
+            presentation_button.set_sensitive(has_document);
+            if !has_document {
+                print_button.set_sensitive(false);
+            }
+        }
+    });
+    tab_manager.borrow().subscribe_tabs_changed({
+        let update_empty_state = update_empty_state.clone();
+        move || update_empty_state()
+    });
+    update_empty_state();
+
+    // Arrastar-e-soltar PDFs na janela (gerenciador de arquivos).
+    let drop_target = gtk::DropTarget::new(
+        gtk::gdk::FileList::static_type(),
+        gtk::gdk::DragAction::COPY,
+    );
+    let drop_context = base_open_context.clone();
+    drop_target.connect_drop(move |_, value, _, _| {
+        let Ok(file_list) = value.get::<gtk::gdk::FileList>() else {
+            return false;
+        };
+        let paths: Vec<PathBuf> = file_list
+            .files()
+            .iter()
+            .filter_map(|file| file.path())
+            .collect();
+        let (pdfs, rejected) = split_dropped_paths(paths);
+        if pdfs.is_empty() {
+            drop_context
+                .toast_overlay
+                .add_toast(adw::Toast::new("Solte um arquivo PDF para abrir."));
+            return false;
+        }
+        if !rejected.is_empty() {
+            drop_context.toast_overlay.add_toast(adw::Toast::new(
+                "Só arquivos PDF são abertos; os demais foram ignorados.",
+            ));
+        }
+        open_paths_with_feedback(&drop_context, pdfs) > 0
+    });
+    window.add_controller(drop_target);
+
+    // Atalhos da janela (Ctrl+P, Ctrl+O, Ctrl+F, F11, F5): valem
+    // com qualquer foco — inclusive no estado vazio e depois de
+    // clicar numa miniatura. As teclas de leitura continuam no
+    // canvas (atalhos completos são a Fase 6). Se o canvas já
+    // tratou, a propagação para aqui não chega.
+    let window_keys = gtk::EventControllerKey::new();
+    let keys_tab_manager = tab_manager.clone();
+    let keys_context = base_open_context.clone();
+    let keys_last_directory = last_directory.clone();
+    let keys_window = window.clone();
+    let keys_header = header.clone();
+    let keys_menu_bar = menu_bar.clone();
+    let keys_toolbar_host = toolbar_host.clone();
+    let keys_fullscreen_active = fullscreen_active.clone();
+    let keys_toast_overlay = toast_overlay.clone();
+    window_keys.connect_key_pressed(move |_, keyval, _, state| {
+        if keyval == gtk::gdk::Key::Escape && keys_fullscreen_active.get() {
+            if let Some(controller) = active_controller(&keys_tab_manager) {
+                if controller.presentation_active.get() {
+                    controller.toggle_presentation_mode();
+                } else {
+                    crate::navigation::toggle_fullscreen(&controller);
+                }
+            } else {
+                crate::navigation::toggle_fullscreen_no_document(
+                    &keys_window,
+                    &keys_header,
+                    &keys_menu_bar,
+                    &keys_toolbar_host,
+                    &keys_fullscreen_active,
+                );
+            }
+            return gtk::glib::Propagation::Stop;
+        }
+        let key_name = keyval.name().unwrap_or_default();
+        let action = crate::session::with_current_app_settings(|settings| {
+            crate::keyboard::resolve_key_action_with_settings(&key_name, state.bits(), settings)
+        });
+        match action {
+            Some(KeyAction::Print) => {
+                if let Some(controller) = active_controller(&keys_tab_manager) {
+                    controller.submit_print();
+                } else {
+                    keys_toast_overlay.add_toast(adw::Toast::new("Abra um PDF antes de imprimir."));
+                }
+                gtk::glib::Propagation::Stop
+            }
+            Some(KeyAction::OpenFile) => {
+                show_open_dialog(
+                    keys_context.clone(),
+                    active_controller(&keys_tab_manager),
+                    keys_last_directory.clone(),
+                );
+                gtk::glib::Propagation::Stop
+            }
+            Some(KeyAction::FocusSearch) => {
+                if let Some(controller) = active_controller(&keys_tab_manager) {
+                    controller.show_search();
+                    gtk::glib::Propagation::Stop
+                } else {
+                    gtk::glib::Propagation::Proceed
+                }
+            }
+            Some(KeyAction::ToggleFullscreen) => {
+                if let Some(controller) = active_controller(&keys_tab_manager) {
+                    dispatch_ui_command(controller, UiCommand::ToggleFullscreen);
+                } else {
+                    crate::navigation::toggle_fullscreen_no_document(
+                        &keys_window,
+                        &keys_header,
+                        &keys_menu_bar,
+                        &keys_toolbar_host,
+                        &keys_fullscreen_active,
+                    );
+                }
+                gtk::glib::Propagation::Stop
+            }
+            Some(KeyAction::TogglePresentation) => {
+                if let Some(controller) = active_controller(&keys_tab_manager) {
+                    dispatch_ui_command(controller, UiCommand::TogglePresentation);
+                    gtk::glib::Propagation::Stop
+                } else {
+                    gtk::glib::Propagation::Proceed
+                }
+            }
+            _ => gtk::glib::Propagation::Proceed,
+        }
+    });
+    window.add_controller(window_keys);
     let open_tab_manager = tab_manager.clone();
-    let open_app = app.clone();
     let sidebar_toggle = sidebar.clone();
     sidebar_button.connect_clicked(move |_| {
         toggle_sidebar_visibility(&sidebar_toggle);
     });
 
+    let menu_open_context = base_open_context.clone();
     let menu_open_tab_manager = open_tab_manager.clone();
-    let menu_open_app = open_app.clone();
-    let menu_open_window = open_window.clone();
-    let menu_open_fullscreen_active = fullscreen_active.clone();
-    let menu_open_sidebar_handle = sidebar_handle.clone();
-    let menu_open_auxiliary_sidebar_handle = auxiliary_sidebar_handle.clone();
-    let menu_open_presentation_sidebar_was_visible = presentation_sidebar_was_visible.clone();
-    let menu_open_presentation_aux_was_visible = presentation_aux_was_visible.clone();
-    let menu_open_title = title.clone();
-    let menu_open_print_button = print_button.clone();
-    let menu_open_toolbar_host = toolbar_host.clone();
-    let menu_open_search_host = search_host.clone();
-    let menu_open_menu_bar = menu_bar.clone();
-    let menu_open_header = header.clone();
     let menu_last_directory = last_directory.clone();
-    let menu_shortcuts = load_app_settings().shortcuts;
+    let menu_shortcuts = crate::session::current_app_settings().shortcuts;
     let file_open_item = append_menu_item_with_shortcut(
         &file_menu_box,
         "Abrir PDF...",
         menu_shortcuts.get("open_file").map(String::as_str),
         move || {
             show_open_dialog(
-                OpenDocumentContext {
-                    app: menu_open_app.clone(),
-                    window: menu_open_window.clone(),
-                    tab_manager: menu_open_tab_manager.clone(),
-                    title_label: menu_open_title.clone(),
-                    print_button: menu_open_print_button.clone(),
-                    toolbar_host: menu_open_toolbar_host.clone(),
-                    search_host: menu_open_search_host.clone(),
-                    menu_bar: menu_open_menu_bar.clone(),
-                    header: menu_open_header.clone(),
-                    fullscreen_active: menu_open_fullscreen_active.clone(),
-                    sidebar: menu_open_sidebar_handle.clone(),
-                    auxiliary_sidebar: menu_open_auxiliary_sidebar_handle.clone(),
-                    presentation_sidebar_was_visible: menu_open_presentation_sidebar_was_visible
-                        .clone(),
-                    presentation_aux_was_visible: menu_open_presentation_aux_was_visible.clone(),
-                },
+                menu_open_context.clone(),
                 active_controller(&menu_open_tab_manager),
                 menu_last_directory.clone(),
             );
         },
     );
     let menu_print_manager = tab_manager.clone();
-    let file_print_item = append_menu_item(&file_menu_box, "Imprimir", move || {
-        if let Some(controller) = active_controller(&menu_print_manager) {
-            controller.submit_print();
-        }
-    });
+    let file_print_item = append_menu_item_with_shortcut(
+        &file_menu_box,
+        "Imprimir",
+        menu_shortcuts.get("print").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&menu_print_manager) {
+                controller.submit_print();
+            }
+        },
+    );
     let menu_cancel_manager = tab_manager.clone();
     let _file_cancel_item = append_menu_item(&file_menu_box, "Cancelar impressão", move || {
         if let Some(controller) = active_controller(&menu_cancel_manager) {
@@ -774,64 +987,22 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         let _ = close_tab_manager.borrow().close_current_tab();
     });
 
-    // B4: the restore opens a NEW tab, and the status goes to the new
-    // tab's controller (or the active one on error) — never to the
-    // first controller ever created, whose tab may be closed.
+    // Restaurar abre uma aba nova; erro é diálogo/toast visível,
+    // nunca status de um controlador que pode nem estar na janela.
+    let restore_context = base_open_context.clone();
     let restore_tab_manager = tab_manager.clone();
-    let restore_tab_app = app.clone();
-    let restore_tab_window = window.clone();
-    let restore_tab_title = title.clone();
-    let restore_tab_button = print_button.clone();
-    let restore_toolbar_host = toolbar_host.clone();
-    let restore_fullscreen_active = fullscreen_active.clone();
-    let restore_sidebar_handle = sidebar_handle.clone();
-    let restore_auxiliary_sidebar_handle = auxiliary_sidebar_handle.clone();
-    let restore_presentation_sidebar_was_visible = presentation_sidebar_was_visible.clone();
-    let restore_presentation_aux_was_visible = presentation_aux_was_visible.clone();
-    let restore_search_host = search_host.clone();
-    let restore_menu_bar = menu_bar.clone();
-    let restore_header = header.clone();
     let restore_tab_item = append_menu_item(&tabs_menu_box, "Restaurar última aba", move || {
         let path = { restore_tab_manager.borrow().restore_last_closed_path() };
         let Some(path) = path else {
-            if let Some(controller) = active_controller(&restore_tab_manager) {
-                controller
-                    .status
-                    .set_text("Não há aba fechada para restaurar.");
-            }
+            restore_context
+                .toast_overlay
+                .add_toast(adw::Toast::new("Não há aba fechada para restaurar."));
             return;
         };
-        match open_document_in_new_tab(
-            &OpenDocumentContext {
-                app: restore_tab_app.clone(),
-                window: restore_tab_window.clone(),
-                tab_manager: restore_tab_manager.clone(),
-                title_label: restore_tab_title.clone(),
-                print_button: restore_tab_button.clone(),
-                toolbar_host: restore_toolbar_host.clone(),
-                search_host: restore_search_host.clone(),
-                menu_bar: restore_menu_bar.clone(),
-                header: restore_header.clone(),
-                fullscreen_active: restore_fullscreen_active.clone(),
-                sidebar: restore_sidebar_handle.clone(),
-                auxiliary_sidebar: restore_auxiliary_sidebar_handle.clone(),
-                presentation_sidebar_was_visible: restore_presentation_sidebar_was_visible.clone(),
-                presentation_aux_was_visible: restore_presentation_aux_was_visible.clone(),
-            },
-            path,
-        ) {
-            Ok(new_controller) => new_controller
-                .status
-                .set_text("Última aba fechada restaurada."),
-            Err(error) => {
-                if let Some(controller) = active_controller(&restore_tab_manager) {
-                    controller
-                        .status
-                        .set_text(&format!("Não foi possível restaurar a aba: {error}"));
-                } else {
-                    eprintln!("Não foi possível restaurar a aba: {error}");
-                }
-            }
+        if open_paths_with_feedback(&restore_context, vec![path]) > 0 {
+            restore_context
+                .toast_overlay
+                .add_toast(adw::Toast::new("Última aba fechada restaurada."));
         }
     });
     restore_tab_item.set_sensitive(tab_manager.borrow().has_restorable_closed_path());
@@ -862,7 +1033,7 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     let help_settings_item = append_menu_item(&help_menu_box, "Configurações", move || {
         // B4: settings need no document — open with the active
         // controller when there is one, without one otherwise.
-        let settings = load_app_settings();
+        let settings = crate::session::current_app_settings();
         let dialog = crate::dialogs::build_settings_dialog(
             &settings_window,
             settings,
@@ -880,6 +1051,7 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     for (action, item) in [
         ("open_file", &file_open_item),
         ("focus_search", &edit_focus_item),
+        ("print", &file_print_item),
         ("toggle_fullscreen", &view_fullscreen_item),
         ("toggle_presentation", &view_presentation_item),
     ] {
@@ -919,6 +1091,33 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         bookmarks_toggle_item,
         page_bookmark_toggle_item,
     ];
+    // Sem documento (estado vazio), itens de documento nascem
+    // desabilitados; o hook de aba ativa os habilita ao abrir.
+    let initially_has_document = tab_manager.borrow().tab_count() > 0;
+    for item in _doc_sensitive_refs.iter() {
+        item.set_sensitive(initially_has_document);
+    }
+    layout_button.set_sensitive(initially_has_document);
+    zoom_button.set_sensitive(initially_has_document);
+    previous_tab_item.set_sensitive(tab_manager.borrow().tab_count() > 1);
+    next_tab_item.set_sensitive(tab_manager.borrow().tab_count() > 1);
+    close_tab_item.set_sensitive(initially_has_document);
+    tab_manager.borrow().subscribe_tabs_changed({
+        let tab_manager = tab_manager.clone();
+        let previous_tab_item = previous_tab_item.clone();
+        let next_tab_item = next_tab_item.clone();
+        let close_tab_item = close_tab_item.clone();
+        let layout_button = layout_button.clone();
+        let zoom_button = zoom_button.clone();
+        move || {
+            let count = tab_manager.borrow().tab_count();
+            previous_tab_item.set_sensitive(count > 1);
+            next_tab_item.set_sensitive(count > 1);
+            close_tab_item.set_sensitive(count > 0);
+            layout_button.set_sensitive(count > 0);
+            zoom_button.set_sensitive(count > 0);
+        }
+    });
     let active_toolbar_host = toolbar_host.clone();
     let active_search_host = search_host.clone();
     let observed_history_controllers =
@@ -952,10 +1151,16 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
                 active_search_host.remove(&current_search_bar);
             }
             active_search_host.append(&controller.search_bar);
-            active_search_host.set_visible(controller.search_bar.is_visible());
             let has_document = controller.state.borrow().path.is_some();
+            active_search_host.set_visible(has_document && controller.search_bar.is_visible());
+            active_toolbar_host.set_sensitive(has_document);
             for item in _doc_sensitive_refs.iter() {
                 item.set_sensitive(has_document);
+            }
+            // Trocar de aba em modo fit: a área visível pode ter
+            // mudado de tamanho enquanto a aba estava escondida.
+            if has_document {
+                crate::navigation::refit_if_needed(&controller);
             }
             // B30: stable controller id — the old code keyed the
             // "observed" sets by the address of `controller.state`,
@@ -1105,45 +1310,25 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         }
     });
     open_button.connect_clicked({
+        let open_context = base_open_context.clone();
         let open_tab_manager = open_tab_manager.clone();
-        let open_app = open_app.clone();
-        let open_sidebar_handle = sidebar_handle.clone();
-        let open_auxiliary_sidebar_handle = auxiliary_sidebar_handle.clone();
-        let open_presentation_sidebar_was_visible = presentation_sidebar_was_visible.clone();
-        let open_presentation_aux_was_visible = presentation_aux_was_visible.clone();
-        let open_window = open_window.clone();
-        let open_title = title.clone();
-        let open_print_button = print_button.clone();
-        let open_toolbar_host = toolbar_host.clone();
-        let open_search_host = search_host.clone();
-        let open_menu_bar = menu_bar.clone();
-        let open_header = header.clone();
         let last_directory = last_directory.clone();
         move |_| {
             show_open_dialog(
-                OpenDocumentContext {
-                    app: open_app.clone(),
-                    window: open_window.clone(),
-                    tab_manager: open_tab_manager.clone(),
-                    title_label: open_title.clone(),
-                    print_button: open_print_button.clone(),
-                    toolbar_host: open_toolbar_host.clone(),
-                    search_host: open_search_host.clone(),
-                    menu_bar: open_menu_bar.clone(),
-                    header: open_header.clone(),
-                    fullscreen_active: fullscreen_active.clone(),
-                    sidebar: open_sidebar_handle.clone(),
-                    auxiliary_sidebar: open_auxiliary_sidebar_handle.clone(),
-                    presentation_sidebar_was_visible: open_presentation_sidebar_was_visible.clone(),
-                    presentation_aux_was_visible: open_presentation_aux_was_visible.clone(),
-                },
+                open_context.clone(),
                 active_controller(&open_tab_manager),
                 last_directory.clone(),
             );
         }
     });
     let close_tab_manager = tab_manager.clone();
+    let close_renderer = renderer.clone();
+    let close_printer = printer.clone();
     window.connect_close_request(move |win| {
+        // Application shutdown is the only place the shared render
+        // and print workers stop; closing a tab unregisters its owner.
+        close_renderer.shutdown();
+        close_printer.shutdown();
         let has_open_documents = close_tab_manager.borrow().has_open_documents();
         remember_resume_last_document(has_open_documents);
         let is_maximized = win.is_maximized();
@@ -1158,7 +1343,8 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         }
         gtk::glib::Propagation::Proceed
     });
-    window.set_content(Some(&shell));
+    toast_overlay.set_child(Some(&shell));
+    window.set_content(Some(&toast_overlay));
     window.present();
     Some(initial)
 }
@@ -1184,6 +1370,9 @@ pub(crate) fn create_document_controller(
         auxiliary_sidebar,
         presentation_sidebar_was_visible,
         presentation_aux_was_visible,
+        presentation_active,
+        presentation_was_fullscreen,
+        toast_overlay,
     } = params;
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -1225,14 +1414,31 @@ pub(crate) fn create_document_controller(
     prev_match.set_sensitive(false);
     next_match.set_sensitive(false);
     let zoom_out = action_button("zoom-out-symbolic", "Reduzir zoom");
-    let (zoom_button, zoom_menu_box) = create_menu_button("100%");
+    let (zoom_button, zoom_menu_box) = create_menu_button("—");
     zoom_button.set_has_frame(true);
     zoom_button.set_tooltip_text(Some("Escolher nível de zoom"));
     zoom_button.set_size_request(88, -1);
     zoom_button.set_sensitive(false);
     let zoom_in = action_button("zoom-in-symbolic", "Ampliar zoom");
-    let fit_width = action_button("zoom-fit-best-symbolic", "Ajustar à largura");
-    let fit_page = action_button("zoom-fit-best-symbolic", "Ajustar à página");
+    // Ícone igual nos dois era indistinguível: rótulo curto junto.
+    let fit_width = gtk::Button::new();
+    fit_width.set_child(Some(&{
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        row.append(&gtk::Image::from_icon_name("zoom-fit-best-symbolic"));
+        row.append(&gtk::Label::new(Some("Largura")));
+        row
+    }));
+    fit_width.set_has_frame(false);
+    fit_width.set_tooltip_text(Some("Ajustar à largura (modo persistente)"));
+    let fit_page = gtk::Button::new();
+    fit_page.set_child(Some(&{
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        row.append(&gtk::Image::from_icon_name("zoom-fit-best-symbolic"));
+        row.append(&gtk::Label::new(Some("Página")));
+        row
+    }));
+    fit_page.set_has_frame(false);
+    fit_page.set_tooltip_text(Some("Ajustar à página inteira (modo persistente)"));
     let layout_toggle = gtk::Button::with_label("Página única");
     layout_toggle.set_tooltip_text(Some("Alternar entre página única, contínuo e duas páginas"));
     let rotate_left = action_button("object-rotate-left-symbolic", "Girar à esquerda");
@@ -1280,20 +1486,40 @@ pub(crate) fn create_document_controller(
     drawing_area.set_focusable(true);
     let current_surface = Rc::new(RefCell::new(None::<ImageSurface>));
     let draw_surface = Rc::clone(&current_surface);
+    // O canvas é gigante (no contínuo, o documento inteiro) e
+    // focável para os atalhos: com o "revelar widget focado" padrão
+    // do viewport, trocar de aba fazia o GTK animar a rolagem até o
+    // topo do canvas (página 1), e o handler de rolagem derivava a
+    // página atual dessa animação — a aba restante "voltava" à
+    // página 1. Quem posiciona a rolagem é o código (navegação,
+    // busca, rolagem do usuário), nunca o foco.
+    let viewport = gtk::Viewport::builder()
+        .scroll_to_focus(false)
+        .child(&drawing_area)
+        .build();
     let scrolled = gtk::ScrolledWindow::builder()
         .hexpand(true)
         .vexpand(true)
-        .child(&drawing_area)
+        .child(&viewport)
         .build();
     root.append(&scrolled);
 
     let status = gtk::Label::new(Some("Abra um PDF para começar"));
     status.set_xalign(0.0);
-    status.set_margin_start(12);
-    status.set_margin_end(12);
-    status.set_margin_top(6);
-    status.set_margin_bottom(6);
-    root.append(&status);
+    status.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    let status_spinner = gtk::Spinner::new();
+    status_spinner.set_visible(false);
+    let status_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    status_row.set_margin_start(12);
+    status_row.set_margin_end(12);
+    status_row.set_margin_top(6);
+    status_row.set_margin_bottom(6);
+    status_row.append(&status_spinner);
+    status_row.append(&status);
+    // Aba criada já em tela cheia/apresentação (sessão restaurada):
+    // a linha de status nasce escondida, como no alternar manual.
+    status_row.set_visible(!fullscreen_active.get() && !presentation_active.get());
+    root.append(&status_row);
 
     let (search_sender, search_receiver) = std::sync::mpsc::channel();
     // B34: progress was dropped whenever the UI was slower than the
@@ -1334,6 +1560,10 @@ pub(crate) fn create_document_controller(
         search_host: search_host.clone(),
         search_bar: search_bar.clone(),
         status,
+        status_row,
+        status_spinner,
+        toast_overlay,
+        sticky_status_page: Rc::new(Cell::new(None)),
         print_button,
         title,
         toolbar: toolbar.clone(),
@@ -1353,8 +1583,8 @@ pub(crate) fn create_document_controller(
         page_sizes_receiver: Rc::new(RefCell::new(page_sizes_receiver)),
         id: crate::app::next_controller_id(),
         weak_self: RefCell::new(Weak::new()),
-        presentation_active: Rc::new(Cell::new(false)),
-        presentation_was_fullscreen: Rc::new(Cell::new(false)),
+        presentation_active,
+        presentation_was_fullscreen,
         fullscreen_active,
         sidebar,
         auxiliary_sidebar,
@@ -1367,7 +1597,15 @@ pub(crate) fn create_document_controller(
         pending_view: Rc::new(RefCell::new(None)),
         search_debounce_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
         spin_debounce_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        first_page_pending: Rc::new(Cell::new(false)),
+        suppress_scroll_sync: Rc::new(Cell::new(false)),
+        prefetch_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        prefetch_scheduled: Rc::new(Cell::new(false)),
+        zoom_pending_target: Rc::new(RefCell::new(None)),
+        zoom_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
     });
+    controller.renderer.register_owner(controller.id);
+    controller.printer.register_owner(controller.id);
     // B15: methods that only have `&self` re-arm the poll timer through
     // this weak self-reference.
     *controller.weak_self.borrow_mut() = Rc::downgrade(&controller);
@@ -1410,10 +1648,13 @@ pub(crate) fn create_document_controller(
                 return;
             }
         }
-        let adjustment = focus_scrolled.vadjustment();
-        let value = adjustment.value();
+        let value = focus_scrolled.vadjustment().value();
         focus_area.grab_focus();
-        adjustment.set_value(value);
+        if let Some(controller) = focus_click_controller.upgrade() {
+            controller.set_scroll_value_programmatic(value);
+        } else {
+            focus_scrolled.vadjustment().set_value(value);
+        }
     });
     drawing_area.add_controller(focus_click);
 
@@ -1462,6 +1703,15 @@ pub(crate) fn create_document_controller(
             let rotation = state.rotation;
             let current_page = state.page_index;
             let highlights = state.search_highlights.clone();
+            // Os destaques pertencem à página da ocorrência
+            // selecionada, não necessariamente à página derivada da
+            // rolagem: no contínuo as duas podem diferir (ocorrência
+            // perto do fim da página, centro do viewport já na
+            // seguinte) e o destaque tem que continuar visível.
+            let highlight_page = state
+                .search_results
+                .get(state.search_global_index)
+                .map(|entry| entry.page_index);
             let page_height_points = state.page_height_points.max(1.0);
             let page_sizes = state.page_sizes.clone();
             let fallback_surface = draw_surface.borrow().as_ref().cloned();
@@ -1530,19 +1780,17 @@ pub(crate) fn create_document_controller(
                 let end_page = (last_page + 1).clamp(0, page_count - 1);
 
                 for page_index in start_page..=end_page {
-                    let y = tops[page_index as usize];
+                    // Whole-pixel origins: fractional origins make
+                    // Cairo resample (and blur) the whole page raster
+                    // on every paint.
+                    let y = snap_pixel(tops[page_index as usize]);
                     let (page_width, page_height) = page_dimensions(page_index);
-                    let x = ((f64::from(width) - page_width) / 2.0).max(side_margin);
+                    let page_width = snap_pixel(page_width);
+                    let page_height = snap_pixel(page_height);
+                    let x = snap_pixel(((f64::from(width) - page_width) / 2.0).max(side_margin));
                     context.set_source_rgba(0.0, 0.0, 0.0, 0.12);
                     context.rectangle(x + 4.0, y + 6.0, page_width, page_height);
                     let _ = context.fill();
-
-                    context.set_source_rgb(1.0, 1.0, 1.0);
-                    context.rectangle(x, y, page_width, page_height);
-                    let _ = context.fill_preserve();
-                    context.set_source_rgba(0.0, 0.0, 0.0, 0.20);
-                    context.set_line_width(1.0);
-                    let _ = context.stroke();
 
                     let key_scale = crate::rendering::effective_scale_for_page(
                         &draw_controller,
@@ -1556,23 +1804,27 @@ pub(crate) fn create_document_controller(
                         key_scale,
                         rotation,
                     );
-                    let page_surface = draw_controller
-                        .cache
-                        .borrow_mut()
-                        .get(&key)
-                        .cloned()
-                        .or_else(|| {
-                            if page_index == current_page {
-                                fallback_surface.clone()
-                            } else {
-                                None
-                            }
-                        });
+                    // Peek: drawing must not renew cache recency or
+                    // count as a cache hit every frame.
+                    let page_surface =
+                        draw_controller
+                            .cache
+                            .borrow()
+                            .peek(&key)
+                            .cloned()
+                            .or_else(|| {
+                                if page_index == current_page {
+                                    fallback_surface.clone()
+                                } else {
+                                    None
+                                }
+                            });
                     if let Some(surface) = page_surface {
                         let surface_width = f64::from(surface.width());
                         let surface_height = f64::from(surface.height());
-                        let draw_x = x + ((page_width - surface_width) / 2.0).max(0.0);
-                        let draw_y = y + ((page_height - surface_height) / 2.0).max(0.0);
+                        let draw_x = snap_pixel(x + ((page_width - surface_width) / 2.0).max(0.0));
+                        let draw_y =
+                            snap_pixel(y + ((page_height - surface_height) / 2.0).max(0.0));
                         context.save().ok();
                         context.rectangle(x, y, page_width, page_height);
                         context.clip();
@@ -1580,12 +1832,28 @@ pub(crate) fn create_document_controller(
                             let _ = context.paint();
                         }
                         context.restore().ok();
+                    } else {
+                        // White page placeholder only when there is no
+                        // opaque raster to paint over it (overdraw).
+                        context.set_source_rgb(1.0, 1.0, 1.0);
+                        context.rectangle(x, y, page_width, page_height);
+                        let _ = context.fill();
                     }
+                    context.set_source_rgba(0.0, 0.0, 0.0, 0.20);
+                    context.set_line_width(1.0);
+                    context.rectangle(x + 0.5, y + 0.5, page_width - 1.0, page_height - 1.0);
+                    let _ = context.stroke();
 
-                    if !highlights.is_empty() && page_index == current_page {
+                    if !highlights.is_empty() && Some(page_index) == highlight_page {
                         context.set_source_rgba(1.0, 0.9, 0.1, 0.45);
+                        // Altura da página do destaque (documentos com
+                        // páginas de tamanhos diferentes).
+                        let highlight_height = page_sizes
+                            .get(page_index.max(0) as usize)
+                            .map(|(_, height)| *height)
+                            .unwrap_or(page_height_points);
                         let highlight_rects =
-                            cairo_search_highlight_rects(page_height_points, scale, &highlights);
+                            cairo_search_highlight_rects(highlight_height, scale, &highlights);
                         for (left, top, right, bottom) in highlight_rects {
                             context.rectangle(x + left, y + top, right - left, bottom - top);
                             let _ = context.fill();
@@ -1628,7 +1896,7 @@ pub(crate) fn create_document_controller(
                     key_scale,
                     state.rotation,
                 );
-                if let Some(surface) = draw_controller.cache.borrow_mut().get(&key).cloned() {
+                if let Some(surface) = draw_controller.cache.borrow().peek(&key).cloned() {
                     page_surfaces.push((page_index, surface));
                 }
             }
@@ -1694,15 +1962,26 @@ pub(crate) fn create_document_controller(
                         _ => (f64::from(height) - height_for_surface) / 2.0,
                     }
                 };
-                context.set_source_rgb(1.0, 1.0, 1.0);
+                // Whole-pixel origin (no fractional resampling) and
+                // no white fill under the opaque page raster.
+                let x = snap_pixel(x);
+                let y = snap_pixel(y);
+                context.save().ok();
                 context.rectangle(x, y, width_for_surface, height_for_surface);
-                let _ = context.fill_preserve();
-                context.set_source_rgba(0.0, 0.0, 0.0, 0.20);
-                context.set_line_width(1.0);
-                let _ = context.stroke();
+                context.clip();
                 if context.set_source_surface(&surface, x, y).is_ok() {
                     let _ = context.paint();
                 }
+                context.restore().ok();
+                context.set_source_rgba(0.0, 0.0, 0.0, 0.20);
+                context.set_line_width(1.0);
+                context.rectangle(
+                    x + 0.5,
+                    y + 0.5,
+                    width_for_surface - 1.0,
+                    height_for_surface - 1.0,
+                );
+                let _ = context.stroke();
                 if layout_mode == LayoutMode::Continuous {
                     offset_y += height_for_surface + 24.0;
                 }
@@ -1750,12 +2029,14 @@ pub(crate) fn create_document_controller(
     scroll_controller.connect_scroll(move |scroll, delta_x, delta_y| {
         let _ = delta_x;
         let modifiers = scroll.current_event_state();
-        let step = crate::navigation::scroll_zoom_step(delta_y, modifiers);
-        if step != 0.0 {
+        let direction = crate::navigation::scroll_zoom_direction(delta_y, modifiers);
+        if direction != 0.0 {
             let Some(scroll_zoom) = scroll_zoom.upgrade() else {
                 return gtk::glib::Propagation::Proceed;
             };
-            scroll_zoom.change_zoom(step);
+            // Coalesced: accumulate during the gesture, render once
+            // when the wheel pauses (no render per wheel event).
+            scroll_zoom.queue_wheel_zoom(direction);
             return gtk::glib::Propagation::Stop;
         }
 
@@ -1768,57 +2049,78 @@ pub(crate) fn create_document_controller(
         .scrolled
         .vadjustment()
         .connect_value_changed(move |adjustment| {
-            let Some(continuous_sync_controller) = continuous_sync_controller.upgrade() else {
+            let Some(controller) = continuous_sync_controller.upgrade() else {
                 return;
             };
-            let (
-                layout_mode,
-                page_count,
-                page_height_points,
-                scale,
-                rotation,
-                current_page,
-                page_sizes,
-            ) = {
-                let state = continuous_sync_controller.state.borrow();
-                (
-                    state.layout_mode,
+            // Code positioning the scroll (explicit navigation, fit,
+            // layout switch) is not the user scrolling.
+            if controller.suppress_scroll_sync.get() {
+                return;
+            }
+            let target_page = {
+                let state = controller.state.borrow();
+                if state.layout_mode != LayoutMode::Continuous
+                    || state.split_mode != SplitViewMode::Off
+                    || state.page_count <= 0
+                    || (state.page_height_points <= 0.0 && state.page_sizes.is_empty())
+                {
+                    return;
+                }
+                let fallback_height_points = controller
+                    .surface
+                    .borrow()
+                    .as_ref()
+                    .map(|surface| f64::from(surface.height()) / state.scale.max(0.1))
+                    .unwrap_or(state.page_height_points);
+                // Per-page offsets (M1): with heterogeneous pages the
+                // uniform stride picks the wrong page and can never
+                // reach the last one. Borrowed, not cloned per event.
+                continuous_page_at_offset_for_sizes(
+                    adjustment.value(),
+                    adjustment.page_size(),
+                    &state.page_sizes,
+                    fallback_height_points,
                     state.page_count,
-                    state.page_height_points,
                     state.scale,
                     state.rotation,
-                    state.page_index,
-                    state.page_sizes.clone(),
                 )
             };
-            if layout_mode != LayoutMode::Continuous
-                || page_count <= 0
-                || (page_height_points <= 0.0 && page_sizes.is_empty())
-            {
-                return;
-            }
-
-            let fallback_height_points = continuous_sync_controller
-                .surface
-                .borrow()
-                .as_ref()
-                .map(|surface| f64::from(surface.height()) / scale.max(0.1))
-                .unwrap_or(page_height_points);
-            // Per-page offsets (M1): with heterogeneous pages the uniform
-            // stride picks the wrong page and can never reach the last one.
-            let target_page = continuous_page_at_offset_for_sizes(
-                adjustment.value(),
-                adjustment.page_size(),
-                &page_sizes,
-                fallback_height_points,
-                page_count,
-                scale,
-                rotation,
-            );
-            if target_page != current_page {
-                continuous_sync_controller.navigate_to(target_page);
-            }
+            // Derive the current page from the scroll position. This
+            // must never reposition the scroll (the old code called
+            // explicit navigation here, jumping half a viewport at
+            // every page crossing and killing kinetic scroll).
+            crate::rendering::sync_current_page_from_scroll(&controller, target_page);
         });
+
+    // Modo fit persistente: quando a área visível muda de tamanho
+    // (janela redimensionada, painel aberto/fechado, tela cheia), a
+    // página reajusta. O page_size dos ajustes é o tamanho do
+    // viewport; debounce de 150 ms para não renderizar a cada pixel
+    // do arrasto da borda.
+    let refit_generation = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    for adjustment in [
+        controller.scrolled.vadjustment(),
+        controller.scrolled.hadjustment(),
+    ] {
+        let refit_controller = Rc::downgrade(&controller);
+        let refit_generation = refit_generation.clone();
+        adjustment.connect_page_size_notify(move |_| {
+            let generation =
+                refit_generation.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            let refit_controller = refit_controller.clone();
+            let refit_generation = refit_generation.clone();
+            gtk::glib::timeout_add_local(std::time::Duration::from_millis(150), move || {
+                if refit_generation.load(std::sync::atomic::Ordering::Relaxed) == generation {
+                    if let Some(controller) = refit_controller.upgrade() {
+                        if crate::navigation::refit_if_needed(&controller) {
+                            controller.notify_state_changed();
+                        }
+                    }
+                }
+                gtk::glib::ControlFlow::Break
+            });
+        });
+    }
 
     let keyboard_controller = Rc::downgrade(&controller);
     let last_directory = last_directory_for_home_path();
@@ -1841,12 +2143,15 @@ pub(crate) fn create_document_controller(
             return gtk::glib::Propagation::Stop;
         }
         let key_name = keyval.name().unwrap_or_default();
-        let settings = crate::session::load_app_settings();
-        let action =
-            crate::keyboard::resolve_key_action_with_settings(&key_name, state.bits(), &settings);
+        // Configurações em memória: nenhuma leitura de disco por tecla.
+        let action = crate::session::with_current_app_settings(|settings| {
+            crate::keyboard::resolve_key_action_with_settings(&key_name, state.bits(), settings)
+        });
         if let Some(KeyAction::OpenFile) = action {
             show_open_dialog(
                 OpenDocumentContext {
+                    renderer: keyboard_controller.renderer.clone(),
+                    printer: keyboard_controller.printer.clone(),
                     app: open_app.clone(),
                     window: open_window.clone(),
                     tab_manager: open_tab_manager.clone(),
@@ -1865,6 +2170,11 @@ pub(crate) fn create_document_controller(
                     presentation_aux_was_visible: keyboard_controller
                         .presentation_aux_was_visible
                         .clone(),
+                    presentation_active: keyboard_controller.presentation_active.clone(),
+                    presentation_was_fullscreen: keyboard_controller
+                        .presentation_was_fullscreen
+                        .clone(),
+                    toast_overlay: keyboard_controller.toast_overlay.clone(),
                 },
                 Some(keyboard_controller.clone()),
                 last_directory.clone(),
@@ -1913,20 +2223,14 @@ pub(crate) fn create_document_controller(
         let Some(zoom_out_controller) = zoom_out_controller.upgrade() else {
             return;
         };
-        let step = crate::session::load_app_settings()
-            .zoom_step
-            .clamp(0.05, 1.0);
-        zoom_out_controller.change_zoom(-step);
+        zoom_out_controller.change_zoom(-crate::session::current_zoom_step());
     });
     let zoom_in_controller = Rc::downgrade(&controller);
     zoom_in.connect_clicked(move |_| {
         let Some(zoom_in_controller) = zoom_in_controller.upgrade() else {
             return;
         };
-        let step = crate::session::load_app_settings()
-            .zoom_step
-            .clamp(0.05, 1.0);
-        zoom_in_controller.change_zoom(step);
+        zoom_in_controller.change_zoom(crate::session::current_zoom_step());
     });
     let search_controller = Rc::downgrade(&controller);
     search_button.connect_clicked(move |_| {

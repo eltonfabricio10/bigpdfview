@@ -102,6 +102,7 @@ pub fn default_shortcuts() -> HashMap<String, String> {
     HashMap::from([
         ("open_file".to_string(), "Ctrl+O".to_string()),
         ("focus_search".to_string(), "Ctrl+F".to_string()),
+        ("print".to_string(), "Ctrl+P".to_string()),
         ("toggle_fullscreen".to_string(), "F11".to_string()),
         ("toggle_presentation".to_string(), "F5".to_string()),
         ("next_page".to_string(), "PageDown".to_string()),
@@ -200,12 +201,70 @@ pub fn load_app_settings() -> AppSettings {
     load_app_settings_for_home(Path::new(&home))
 }
 
+// ---------------------------------------------------------------------
+// Configurações em memória, com dono único.
+//
+// Antes, cada tecla, clique de zoom e evento de roda relia e
+// reparseava o arquivo de configurações na thread da interface
+// (A12). Agora o arquivo é lido uma única vez, na primeira consulta;
+// depois disso a fonte da verdade é esta cópia em memória, e salvar
+// pelas Preferências atualiza a cópia e o arquivo juntos. Editar o
+// arquivo à mão com o programa aberto não tem mais efeito imediato —
+// vale na próxima abertura, como nos outros programas.
+thread_local! {
+    static CURRENT_SETTINGS: std::cell::RefCell<Option<AppSettings>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Consulta as configurações atuais sem reler o disco. O fechamento
+/// recebe a referência emprestada: não deve chamar
+/// `save_current_app_settings` (empréstimo duplo).
+pub fn with_current_app_settings<R>(read: impl FnOnce(&AppSettings) -> R) -> R {
+    CURRENT_SETTINGS.with(|slot| {
+        if slot.borrow().is_none() {
+            *slot.borrow_mut() = Some(load_app_settings());
+        }
+        read(slot.borrow().as_ref().expect("settings just loaded"))
+    })
+}
+
+/// Cópia das configurações atuais (para o diálogo de Preferências).
+pub fn current_app_settings() -> AppSettings {
+    with_current_app_settings(|settings| settings.clone())
+}
+
+/// Incremento de zoom atual, sem reler o disco (caminho quente da
+/// roda do mouse e das teclas +/-).
+pub fn current_zoom_step() -> f64 {
+    with_current_app_settings(|settings| normalize_zoom_step(settings.zoom_step))
+}
+
+/// Salva as configurações: persiste no arquivo e, só se a escrita
+/// der certo, troca a cópia em memória — memória e disco nunca
+/// divergem em silêncio.
+pub fn save_current_app_settings(settings: &AppSettings) -> Result<(), String> {
+    // Sem HOME não há onde salvar: recusar em vez de gravar em
+    // "./.local/share/gpdfview" (B55).
+    let home = env::var("HOME").map_err(|_| {
+        "Não foi possível determinar a pasta de início (HOME) para salvar as configurações."
+            .to_string()
+    })?;
+    try_save_app_settings_for_home(Path::new(&home), settings)?;
+    CURRENT_SETTINGS.with(|slot| *slot.borrow_mut() = Some(settings.clone()));
+    Ok(())
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PersistedDocumentView {
     pub page_index: i32,
     pub scale: f64,
     pub rotation: i32,
     pub layout_mode: String,
+    /// Modo de zoom lembrado por documento: "fit-page", "fit-width"
+    /// ou "manual". Arquivos de sessão antigos não têm a coluna; a
+    /// leitura deles devolve "manual" com a escala salva, que era a
+    /// vista que o usuário tinha.
+    pub zoom_mode: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -666,6 +725,7 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
         let Some(layout_mode) = parts.next() else {
             continue;
         };
+        let zoom_mode = parts.next().unwrap_or("manual");
         states.insert(
             path_key.to_string(),
             PersistedDocumentView {
@@ -673,6 +733,7 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
                 scale,
                 rotation,
                 layout_mode: layout_mode.to_string(),
+                zoom_mode: zoom_mode.to_string(),
             },
         );
     }
@@ -690,8 +751,8 @@ fn write_document_states(home: &Path, states: &HashMap<String, PersistedDocument
             continue;
         }
         lines.push(format!(
-            "{}\t{}\t{}\t{}\t{}",
-            path, state.page_index, state.scale, state.rotation, state.layout_mode
+            "{}\t{}\t{}\t{}\t{}\t{}",
+            path, state.page_index, state.scale, state.rotation, state.layout_mode, state.zoom_mode
         ));
     }
     lines.sort_unstable();
@@ -705,6 +766,7 @@ pub fn remember_document_view_for_home(
     scale: f64,
     rotation: i32,
     layout_mode: &str,
+    zoom_mode: &str,
 ) {
     if layout_mode.trim().is_empty() {
         return;
@@ -717,6 +779,7 @@ pub fn remember_document_view_for_home(
             scale,
             rotation,
             layout_mode: layout_mode.to_string(),
+            zoom_mode: zoom_mode.to_string(),
         },
     );
     write_document_states(home, &states);
@@ -728,6 +791,7 @@ pub fn remember_document_view(
     scale: f64,
     rotation: i32,
     layout_mode: &str,
+    zoom_mode: &str,
 ) {
     let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
     remember_document_view_for_home(
@@ -737,6 +801,7 @@ pub fn remember_document_view(
         scale,
         rotation,
         layout_mode,
+        zoom_mode,
     );
 }
 
@@ -777,13 +842,48 @@ mod tests {
         let doc = docs.join("sample.pdf");
         let _ = fs::write(&doc, b"pdf");
 
-        remember_document_view_for_home(&home, &doc, 7, 1.25, 90, "continuous");
+        remember_document_view_for_home(&home, &doc, 7, 1.25, 90, "continuous", "fit-width");
         let restored = load_document_view_for_home(&home, &doc).expect("state should exist");
 
         assert_eq!(restored.page_index, 7);
         assert_eq!(restored.rotation, 90);
         assert_eq!(restored.layout_mode, "continuous");
+        assert_eq!(restored.zoom_mode, "fit-width");
         assert!((restored.scale - 1.25).abs() < 0.0001);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn legacy_document_view_without_zoom_mode_reads_as_manual() {
+        // Sessões gravadas antes do modo fit persistente têm cinco
+        // colunas; a vista salva era uma escala manual e deve ser
+        // respeitada, não virar fit de surpresa.
+        let base = std::env::temp_dir().join(format!(
+            "gpdfview-docstate-legacy-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("unix epoch available")
+                .as_nanos()
+        ));
+        let home = base.join("home");
+        let docs = home.join("docs");
+        let _ = fs::create_dir_all(&docs);
+        let doc = docs.join("sample.pdf");
+        let _ = fs::write(&doc, b"pdf");
+        let storage = session_storage_dir_for(&home);
+        let key = doc.canonicalize().expect("canonical doc path");
+        fs::write(
+            storage.join("document_state.txt"),
+            format!("{}\t2\t1.5\t0\tsingle", key.display()),
+        )
+        .expect("write legacy document state");
+
+        let restored = load_document_view_for_home(&home, &doc).expect("legacy state");
+        assert_eq!(restored.page_index, 2);
+        assert_eq!(restored.zoom_mode, "manual");
+        assert!((restored.scale - 1.5).abs() < 0.0001);
 
         let _ = fs::remove_dir_all(&base);
     }
@@ -1024,11 +1124,11 @@ mod tests {
         let _ = fs::write(&gone, b"pdf");
         let _ = fs::write(&kept, b"pdf");
 
-        remember_document_view_for_home(&home, &gone, 3, 1.0, 0, "single");
-        remember_document_view_for_home(&home, &kept, 5, 1.0, 0, "single");
+        remember_document_view_for_home(&home, &gone, 3, 1.0, 0, "single", "manual");
+        remember_document_view_for_home(&home, &kept, 5, 1.0, 0, "single", "manual");
         fs::remove_file(&gone).expect("delete one document");
         // Saving another view rewrites the file and prunes the deleted one.
-        remember_document_view_for_home(&home, &kept, 6, 1.0, 0, "single");
+        remember_document_view_for_home(&home, &kept, 6, 1.0, 0, "single", "fit-page");
 
         assert_eq!(load_document_view_for_home(&home, &gone), None);
         assert_eq!(

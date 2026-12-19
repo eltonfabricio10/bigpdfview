@@ -22,38 +22,6 @@ pub(crate) fn cairo_search_highlight_rects(
         .collect()
 }
 
-pub(crate) fn compute_fit_width_scale(page_width_points: f64, viewport_width: i32) -> f64 {
-    // B50: a zero or non-finite page width (corrupt page metadata)
-    // divided the viewport into infinity or NaN, which the zoom then
-    // clamped unpredictably. Fall back to 1.0.
-    if !page_width_points.is_finite() || page_width_points <= 0.0 {
-        return 1.0;
-    }
-    let available_width = f64::from(viewport_width.max(1));
-    (available_width / page_width_points).clamp(0.1, 4.0)
-}
-
-pub(crate) fn compute_fit_page_scale(
-    page_width_points: f64,
-    page_height_points: f64,
-    viewport_width: i32,
-    viewport_height: i32,
-) -> f64 {
-    // B50: same guard as `compute_fit_width_scale`.
-    if !page_width_points.is_finite()
-        || page_width_points <= 0.0
-        || !page_height_points.is_finite()
-        || page_height_points <= 0.0
-    {
-        return 1.0;
-    }
-    let available_width = f64::from(viewport_width.max(1));
-    let available_height = f64::from(viewport_height.max(1));
-    let width_scale = available_width / page_width_points;
-    let height_scale = available_height / page_height_points;
-    width_scale.min(height_scale).clamp(0.1, 4.0)
-}
-
 #[cfg(test)]
 pub(crate) fn continuous_page_stride(page_height_points: f64, scale: f64) -> f64 {
     (page_height_points.max(1.0) * scale.max(0.1)) + CONTINUOUS_PAGE_GAP
@@ -132,6 +100,59 @@ pub(crate) fn continuous_page_at_offset_for_sizes(
     selected.clamp(0, page_count - 1)
 }
 
+/// First and last page (inclusive) intersecting the viewport in
+/// continuous mode. The scroll handler requests exactly these pages as
+/// visible companions, so a page on screen is never left white waiting
+/// for the ±2 prefetch (at low zoom three or more pages can show).
+pub(crate) fn continuous_visible_range(
+    scroll_offset: f64,
+    viewport_height: f64,
+    sizes: &[(f64, f64)],
+    fallback_height_points: f64,
+    page_count: i32,
+    scale: f64,
+    rotation: i32,
+) -> Option<(i32, i32)> {
+    if page_count <= 0 {
+        return None;
+    }
+    let tops = continuous_page_tops(sizes, fallback_height_points, page_count, scale, rotation);
+    let view_top = scroll_offset.max(0.0);
+    let view_bottom = view_top + viewport_height.max(0.0);
+    let page_height = |index: i32| -> f64 {
+        if (index as usize) < sizes.len() {
+            let (_, height_points) =
+                rotated_size(sizes[index as usize].0, sizes[index as usize].1, rotation);
+            (height_points.max(1.0) * scale.max(0.1)).max(1.0)
+        } else {
+            (fallback_height_points.max(1.0) * scale.max(0.1)).max(1.0)
+        }
+    };
+    // First page whose bottom is below the viewport top.
+    let first = tops
+        .iter()
+        .enumerate()
+        .find(|(index, top)| **top + page_height(*index as i32) > view_top)
+        .map(|(index, _)| index as i32)
+        .unwrap_or(page_count - 1);
+    // Last page whose top is above the viewport bottom.
+    let last = tops
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, top)| **top < view_bottom)
+        .map(|(index, _)| index as i32)
+        .unwrap_or(first);
+    Some((first.min(last), last.max(first)))
+}
+
+/// Snaps a drawing coordinate to the nearest whole pixel. Fractional
+/// origins make Cairo resample the whole page raster (bilinear blur
+/// and a much more expensive paint); whole-pixel origins blit it.
+pub(crate) fn snap_pixel(value: f64) -> f64 {
+    value.round()
+}
+
 pub(crate) fn continuous_content_height_for_sizes(
     sizes: &[(f64, f64)],
     fallback_height_points: f64,
@@ -197,33 +218,11 @@ pub(crate) fn continuous_content_height(page_height_px: i32, page_count: i32) ->
 #[cfg(test)]
 mod tests {
     use super::{
-        compute_fit_page_scale, compute_fit_width_scale, continuous_content_height,
-        continuous_content_height_for_sizes, continuous_page_at_offset,
+        continuous_content_height, continuous_content_height_for_sizes, continuous_page_at_offset,
         continuous_page_at_offset_for_sizes, continuous_page_top, continuous_page_top_for_sizes,
-        continuous_page_tops, rotated_size, CONTINUOUS_TOP_MARGIN,
+        continuous_page_tops, continuous_visible_range, rotated_size, snap_pixel,
+        CONTINUOUS_TOP_MARGIN,
     };
-
-    #[test]
-    fn fit_scales_reject_invalid_page_dimensions() {
-        // B50: zero, negative and non-finite dimensions used to
-        // divide into infinity/NaN.
-        assert_eq!(compute_fit_width_scale(0.0, 800), 1.0);
-        assert_eq!(compute_fit_width_scale(-100.0, 800), 1.0);
-        assert_eq!(compute_fit_width_scale(f64::NAN, 800), 1.0);
-        assert_eq!(compute_fit_width_scale(f64::INFINITY, 800), 1.0);
-        assert_eq!(compute_fit_page_scale(612.0, 0.0, 800, 600), 1.0);
-        assert_eq!(compute_fit_page_scale(0.0, 792.0, 800, 600), 1.0);
-        assert_eq!(compute_fit_page_scale(f64::NAN, 792.0, 800, 600), 1.0);
-        assert_eq!(compute_fit_page_scale(612.0, f64::NAN, 800, 600), 1.0);
-    }
-
-    #[test]
-    fn fit_scales_stay_sane_for_valid_dimensions() {
-        let scale = compute_fit_width_scale(612.0, 800);
-        assert!((scale - 800.0 / 612.0).abs() < 1e-9);
-        let scale = compute_fit_page_scale(612.0, 792.0, 800, 600);
-        assert!((scale - (600.0f64 / 792.0).min(800.0 / 612.0)).abs() < 1e-9);
-    }
 
     #[test]
     fn continuous_page_uses_viewport_center_for_selection() {
@@ -260,6 +259,45 @@ mod tests {
             continuous_page_at_offset_for_sizes(700.0, 200.0, &sizes, 100.0, 3, 2.0, 0),
             2
         );
+    }
+
+    #[test]
+    fn visible_range_covers_every_page_on_screen() {
+        // Pages of 100, 200 and 50 points at scale 2: tops 24/254/684,
+        // heights 200/400/100.
+        let sizes = [(100.0, 100.0), (100.0, 200.0), (100.0, 50.0)];
+        // Viewport over the first page only.
+        assert_eq!(
+            continuous_visible_range(0.0, 200.0, &sizes, 100.0, 3, 2.0, 0),
+            Some((0, 0))
+        );
+        // Low zoom / tall viewport: all three pages intersect.
+        assert_eq!(
+            continuous_visible_range(0.0, 900.0, &sizes, 100.0, 3, 2.0, 0),
+            Some((0, 2))
+        );
+        // Scrolled into the tall middle page, reaching the last one.
+        assert_eq!(
+            continuous_visible_range(600.0, 200.0, &sizes, 100.0, 3, 2.0, 0),
+            Some((1, 2))
+        );
+        // Past the end still reports the last page, never an empty range.
+        assert_eq!(
+            continuous_visible_range(5000.0, 200.0, &sizes, 100.0, 3, 2.0, 0),
+            Some((2, 2))
+        );
+        assert_eq!(
+            continuous_visible_range(0.0, 200.0, &sizes, 100.0, 0, 2.0, 0),
+            None
+        );
+    }
+
+    #[test]
+    fn snap_pixel_rounds_to_whole_pixels() {
+        assert_eq!(snap_pixel(10.4), 10.0);
+        assert_eq!(snap_pixel(10.5), 11.0);
+        assert_eq!(snap_pixel(-3.4), -3.0);
+        assert_eq!(snap_pixel(24.0), 24.0);
     }
 
     #[test]

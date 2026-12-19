@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use crate::app::ViewerController;
 use crate::cache::LruCache;
-use crate::document_actions::{open_document_in_new_tab, OpenDocumentContext};
+use crate::document_actions::OpenDocumentContext;
 use crate::document_tabs::DocumentTabManager;
 use crate::session::{
     is_favorite_document, load_document_bookmarks, load_favorite_documents, load_recent_documents,
@@ -65,6 +65,9 @@ fn thumbnail_window_start(
     start.clamp(0, max_start)
 }
 
+/// (path, file fingerprint) the thumbnail cache was built from.
+type ThumbnailFingerprint = (PathBuf, (u128, u64));
+
 #[derive(Clone)]
 struct ThumbnailContext {
     cache: Rc<RefCell<LruCache<RenderKey, gtk4::cairo::ImageSurface>>>,
@@ -83,6 +86,9 @@ struct ThumbnailContext {
     /// rebuild (B32). Comparing against the built window detects both an
     /// explicit shift and a recenter when the page leaves the window.
     last_window_start: Rc<Cell<i32>>,
+    /// (path, fingerprint) the thumbnail cache was built from: a file
+    /// regenerated on disk must not keep showing old thumbnails.
+    last_fingerprint: Rc<RefCell<Option<ThumbnailFingerprint>>>,
 }
 
 /// At most MAX_THUMBNAIL_WORKERS thumbnail renders run at once. Threads
@@ -201,7 +207,6 @@ fn sidebar_available_width(pages_flow: &gtk4::FlowBox) -> i32 {
 #[derive(Clone)]
 struct SidebarOpenContext {
     open_document: OpenDocumentContext,
-    status: gtk4::Label,
     // B21: set after the Recentes/Favoritos lists are built; called
     // after a favorite is toggled and when the open document changes,
     // so the lists always show the current recents/favorites instead
@@ -273,18 +278,12 @@ fn append_sidebar_entry(
     let row_path = path.clone();
     let row_context = context.clone();
     row.connect_activate(move |_| {
-        if let Err(error) = open_document_in_new_tab(&row_context.open_document, row_path.clone()) {
-            // Prefer the active tab's status line; fall back to the
-            // status label captured at boot (B4).
-            let status = row_context
-                .open_document
-                .tab_manager
-                .borrow()
-                .active_controller()
-                .map(|controller| controller.status.clone())
-                .unwrap_or_else(|| row_context.status.clone());
-            status.set_text(&format!("Não foi possível reabrir o PDF: {error}"));
-        }
+        // Erro visível em diálogo: sem aba aberta, a barra de status
+        // nem está na janela.
+        crate::document_actions::open_paths_with_feedback(
+            &row_context.open_document,
+            vec![row_path.clone()],
+        );
     });
 
     list.append(&row);
@@ -523,6 +522,39 @@ fn populate_pages_flow(
     controller: &ViewerController,
     thumbnail: &ThumbnailContext,
 ) {
+    // First page first: thumbnails wait until it is presented
+    // instead of competing with it for the Poppler lock.
+    if controller.first_page_pending.get() {
+        thumbnail.generation.fetch_add(1, Ordering::Relaxed);
+        thumbnail.workers.cancel_all();
+        thumbnail.last_window_start.set(-1);
+        thumbnail.last_sizing.set(None);
+        while let Some(child) = pages_flow.first_child() {
+            pages_flow.remove(&child);
+        }
+        let placeholder = gtk4::Label::new(Some("Carregando miniaturas…"));
+        placeholder.set_xalign(0.0);
+        placeholder.add_css_class("dim-label");
+        placeholder.set_margin_start(8);
+        placeholder.set_margin_top(4);
+        pages_flow.insert(&placeholder, -1);
+        return;
+    }
+    // File regenerated on disk: cached thumbnails are stale.
+    if let Some(path) = controller.state.borrow().path.clone() {
+        if let Some(fingerprint) = crate::cache::file_fingerprint(&path) {
+            let mut last = thumbnail.last_fingerprint.borrow_mut();
+            let changed = matches!(&*last, Some((last_path, last_fp))
+                if *last_path == path && *last_fp != fingerprint);
+            if changed {
+                thumbnail.cache.borrow_mut().clear();
+                thumbnail.generation.fetch_add(1, Ordering::Relaxed);
+                thumbnail.workers.cancel_all();
+                thumbnail.last_window_start.set(-1);
+            }
+            *last = Some((path, fingerprint));
+        }
+    }
     let state = controller.state.borrow();
     let page_count = state.page_count;
     let current_page = state.page_index;
@@ -792,6 +824,10 @@ fn populate_outline_list(
     let request_id = generation.fetch_add(1, Ordering::Relaxed) + 1;
     while let Some(child) = list.first_child() {
         list.remove(&child);
+    }
+    if controller.first_page_pending.get() {
+        append_outline_message(list, "Carregando a estrutura do documento…");
+        return;
     }
 
     let Some(path) = controller.state.borrow().path.clone() else {
@@ -1107,6 +1143,10 @@ fn populate_properties_list(
     while let Some(child) = list.first_child() {
         list.remove(&child);
     }
+    if controller.first_page_pending.get() {
+        append_sidebar_message(list, "Carregando propriedades…");
+        return;
+    }
 
     let path = controller.state.borrow().path.clone();
     let Some(path) = path else {
@@ -1195,6 +1235,8 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
 
     let open_context = SidebarOpenContext {
         open_document: OpenDocumentContext {
+            renderer: controller.renderer.clone(),
+            printer: controller.printer.clone(),
             app: app.clone(),
             window: window.clone(),
             tab_manager: tab_manager.clone(),
@@ -1209,8 +1251,10 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
             auxiliary_sidebar: controller.auxiliary_sidebar.clone(),
             presentation_sidebar_was_visible: controller.presentation_sidebar_was_visible.clone(),
             presentation_aux_was_visible: controller.presentation_aux_was_visible.clone(),
+            presentation_active: controller.presentation_active.clone(),
+            presentation_was_fullscreen: controller.presentation_was_fullscreen.clone(),
+            toast_overlay: controller.toast_overlay.clone(),
         },
-        status: controller.status.clone(),
         refresh_lists: Rc::new(RefCell::new(None)),
     };
 
@@ -1320,6 +1364,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
         last_current_page: Rc::new(Cell::new(-1)),
         scroll_generation: Rc::new(Cell::new(0)),
         last_window_start: Rc::new(Cell::new(-1)),
+        last_fingerprint: Rc::new(RefCell::new(None)),
     };
     populate_pages_flow(&pages_flow, &controller, &thumbnail_context);
     for (button, direction) in [(&previous_window_button, -1), (&next_window_button, 1)] {
@@ -1560,6 +1605,8 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
                 Rc::new(RefCell::new(active_controller.state.borrow().path.clone()));
             let observed_search = Rc::new(RefCell::new((String::new(), 0usize, 0usize)));
             let observed_bookmarks = Rc::new(RefCell::new((None::<PathBuf>, 0usize)));
+            let observed_first_page_pending =
+                Rc::new(Cell::new(active_controller.first_page_pending.get()));
             // B21: refresh Recentes/Favoritos when the open document
             // changes (the closure is set after the lists are built).
             let refresh_lists = open_context.refresh_lists.clone();
@@ -1577,9 +1624,22 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
                 let Some(controller) = manager.borrow().active_controller() else {
                     return;
                 };
+                // First page just presented: the deferred outline /
+                // properties / thumbnails load now.
+                let first_page_released = observed_first_page_pending
+                    .replace(controller.first_page_pending.get())
+                    && !controller.first_page_pending.get();
                 // Thumbnails gate themselves: a navigation inside the
                 // window only moves the highlight.
                 populate_pages_flow(&pages, &controller, &thumbnail);
+                if first_page_released {
+                    populate_outline_list(&outline, controller.clone(), outline_generation.clone());
+                    populate_properties_list(
+                        &properties,
+                        &controller,
+                        properties_generation.clone(),
+                    );
+                }
                 let (current_path, current_page, search_signature) = {
                     let state = controller.state.borrow();
                     (

@@ -4,16 +4,18 @@ use std::path::Path;
 use std::time::SystemTime;
 
 /// Identity of a file on disk used to invalidate the render cache: the
-/// modification time (seconds since the epoch) and the file size. Both must
-/// match for a cached render to be trusted.
-pub(crate) fn file_fingerprint(path: &Path) -> Option<(u64, u64)> {
+/// modification time (nanoseconds since the epoch) and the file size.
+/// Both must match for a cached render to be trusted. Nanosecond
+/// resolution matters: regenerating a PDF (LaTeX, LibreOffice) within
+/// the same second at the same size used to keep the stale render.
+pub(crate) fn file_fingerprint(path: &Path) -> Option<(u128, u64)> {
     let metadata = std::fs::metadata(path).ok()?;
     let mtime = metadata
         .modified()
         .ok()?
         .duration_since(SystemTime::UNIX_EPOCH)
         .ok()?
-        .as_secs();
+        .as_nanos();
     Some((mtime, metadata.len()))
 }
 
@@ -28,6 +30,9 @@ pub struct LruCache<K, V> {
     rejected: u64,
 }
 
+/// Contadores internos do cache (testes/diagnóstico). Não vão para
+/// a barra de status: telemetria não é comunicação com o usuário.
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CacheStats {
     pub hits: u64,
@@ -69,6 +74,17 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
         Some(&entry.value)
     }
 
+    /// Looks an entry up without touching recency or statistics: the
+    /// draw function and the prefetch filter run per frame / per
+    /// navigation and must not renew entries just by checking them.
+    pub fn peek(&self, key: &K) -> Option<&V> {
+        self.entries.get(key).map(|entry| &entry.value)
+    }
+
+    pub fn contains(&self, key: &K) -> bool {
+        self.entries.contains_key(key)
+    }
+
     pub fn insert(&mut self, key: K, value: V, bytes: usize) {
         if bytes > self.byte_limit {
             self.rejected = self.rejected.saturating_add(1);
@@ -107,6 +123,7 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
         );
     }
 
+    #[cfg(test)]
     pub fn bytes_used(&self) -> usize {
         self.bytes_used
     }
@@ -123,6 +140,7 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
         self.rejected = 0;
     }
 
+    #[cfg(test)]
     pub fn stats(&self) -> CacheStats {
         CacheStats {
             hits: self.hits,
@@ -217,6 +235,22 @@ mod tests {
         let second = super::file_fingerprint(&path).expect("fingerprint");
         assert_ne!(first, second);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn peek_and_contains_do_not_touch_recency_or_stats() {
+        let mut cache = LruCache::new(9);
+        cache.insert("first", 1, 4);
+        cache.insert("second", 2, 4);
+        assert_eq!(cache.peek(&"first"), Some(&1));
+        assert!(cache.contains(&"second"));
+        assert!(!cache.contains(&"missing"));
+        // "first" was only peeked, so it is still the eviction victim.
+        cache.insert("third", 3, 5);
+        assert_eq!(cache.peek(&"first"), None);
+        assert_eq!(cache.peek(&"second"), Some(&2));
+        assert_eq!(cache.stats().hits, 0);
+        assert_eq!(cache.stats().misses, 0);
     }
 
     #[test]

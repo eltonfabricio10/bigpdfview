@@ -16,6 +16,28 @@ type ActiveControllerHooks = Rc<RefCell<Vec<ActiveControllerHook>>>;
 type ClosedTabsHook = Rc<dyn Fn()>;
 type ClosedTabsHooks = Rc<RefCell<Vec<ClosedTabsHook>>>;
 
+// Fired whenever the number of tabs changes (open or close), so the
+// window can swap the empty state for the notebook and back.
+type TabsChangedHook = Rc<dyn Fn()>;
+type TabsChangedHooks = Rc<RefCell<Vec<TabsChangedHook>>>;
+
+fn fire_tabs_changed(hooks: &TabsChangedHooks) {
+    let hooks: Vec<TabsChangedHook> = hooks.borrow().clone();
+    for hook in &hooks {
+        hook();
+    }
+}
+
+/// Os três conjuntos de hooks das abas, num pacote só: quem fecha
+/// uma aba precisa dos três, e passá-los soltos estourava a lista
+/// de argumentos.
+#[derive(Clone, Default)]
+struct TabHooks {
+    active_controller: ActiveControllerHooks,
+    closed_tabs_changed: ClosedTabsHooks,
+    tabs_changed: TabsChangedHooks,
+}
+
 // B29: "Restaurar última aba" keeps at most this many closed tabs.
 const MAX_RECENTLY_CLOSED: usize = 20;
 
@@ -44,8 +66,7 @@ pub struct DocumentTabManager {
     // Notebook pages can be reordered without changing the identity of the page.
     tabs: Rc<RefCell<HashMap<usize, TabMetadata>>>,
     controllers: Controllers,
-    active_controller_hooks: ActiveControllerHooks,
-    closed_tabs_changed_hooks: ClosedTabsHooks,
+    hooks: TabHooks,
     recently_closed: Rc<RefCell<Vec<TabMetadata>>>,
     #[cfg(test)]
     model_tabs: Rc<RefCell<Vec<TabMetadata>>>,
@@ -79,8 +100,7 @@ fn remove_page(
     page: &gtk4::Widget,
     tabs: &Rc<RefCell<HashMap<usize, TabMetadata>>>,
     controllers: &Controllers,
-    active_controller_hooks: &ActiveControllerHooks,
-    closed_tabs_changed_hooks: &ClosedTabsHooks,
+    hooks: &TabHooks,
     recently_closed: &Rc<RefCell<Vec<TabMetadata>>>,
 ) -> bool {
     let Some(page_index) = notebook.page_num(page) else {
@@ -96,7 +116,7 @@ fn remove_page(
         push_recently_closed(recently_closed, metadata);
         // B43: the closed-tabs list changed — update the menu item
         // even when the closed tab was not the active one.
-        let hooks: Vec<ClosedTabsHook> = closed_tabs_changed_hooks.borrow().clone();
+        let hooks: Vec<ClosedTabsHook> = hooks.closed_tabs_changed.borrow().clone();
         for hook in &hooks {
             hook();
         }
@@ -108,6 +128,7 @@ fn remove_page(
 
     notebook.remove_page(Some(page_index));
     notebook.set_show_tabs(should_show_tabs(notebook.n_pages()));
+    fire_tabs_changed(&hooks.tabs_changed);
     let active = notebook
         .current_page()
         .and_then(|index| notebook.nth_page(Some(index)))
@@ -121,7 +142,7 @@ fn remove_page(
         if let Some(controller) = active.or(removed_controller) {
             // B18: snapshot the hooks before iterating — a hook may
             // subscribe or unsubscribe another hook.
-            let hooks: Vec<ActiveControllerHook> = active_controller_hooks.borrow().clone();
+            let hooks: Vec<ActiveControllerHook> = hooks.active_controller.borrow().clone();
             for hook in &hooks {
                 hook(controller.clone());
             }
@@ -151,11 +172,10 @@ impl DocumentTabManager {
 
     pub fn new(notebook: gtk4::Notebook) -> Self {
         let controllers = Rc::new(RefCell::new(HashMap::new()));
-        let active_controller_hooks = Rc::new(RefCell::new(Vec::<ActiveControllerHook>::new()));
-        let closed_tabs_changed_hooks = Rc::new(RefCell::new(Vec::<ClosedTabsHook>::new()));
+        let hooks = TabHooks::default();
         let weak_controllers: Weak<RefCell<HashMap<usize, Rc<ViewerController>>>> =
             Rc::downgrade(&controllers);
-        let weak_hooks = Rc::downgrade(&active_controller_hooks);
+        let weak_hooks = Rc::downgrade(&hooks.active_controller);
         notebook.connect_switch_page(move |_, page, _| {
             let Some(controllers) = weak_controllers.upgrade() else {
                 return;
@@ -176,8 +196,7 @@ impl DocumentTabManager {
             notebook: Some(notebook),
             tabs: Rc::new(RefCell::new(HashMap::new())),
             controllers,
-            active_controller_hooks,
-            closed_tabs_changed_hooks,
+            hooks,
             recently_closed: Rc::new(RefCell::new(Vec::new())),
             #[cfg(test)]
             model_tabs: Rc::new(RefCell::new(Vec::new())),
@@ -190,8 +209,7 @@ impl DocumentTabManager {
             notebook: None,
             tabs: Rc::new(RefCell::new(HashMap::new())),
             controllers: Rc::new(RefCell::new(HashMap::new())),
-            active_controller_hooks: Rc::new(RefCell::new(Vec::new())),
-            closed_tabs_changed_hooks: Rc::new(RefCell::new(Vec::new())),
+            hooks: TabHooks::default(),
             recently_closed: Rc::new(RefCell::new(Vec::new())),
             model_tabs: Rc::new(RefCell::new(Vec::new())),
         }
@@ -218,7 +236,7 @@ impl DocumentTabManager {
         let metadata = self.model_tabs.borrow_mut().pop()?;
         let title = metadata.title.clone();
         push_recently_closed(&self.recently_closed, metadata);
-        let hooks: Vec<ClosedTabsHook> = self.closed_tabs_changed_hooks.borrow().clone();
+        let hooks: Vec<ClosedTabsHook> = self.hooks.closed_tabs_changed.borrow().clone();
         for hook in &hooks {
             hook();
         }
@@ -301,8 +319,7 @@ impl DocumentTabManager {
         let weak_page = page.downgrade();
         let tabs = Rc::clone(&self.tabs);
         let controllers = Rc::clone(&self.controllers);
-        let active_controller_hooks = Rc::clone(&self.active_controller_hooks);
-        let closed_tabs_changed_hooks = Rc::clone(&self.closed_tabs_changed_hooks);
+        let hooks = self.hooks.clone();
         let recently_closed = Rc::clone(&self.recently_closed);
         close_button.connect_clicked(move |_| {
             let (Some(notebook), Some(page)) = (weak_notebook.upgrade(), weak_page.upgrade())
@@ -314,8 +331,7 @@ impl DocumentTabManager {
                 page.upcast_ref(),
                 &tabs,
                 &controllers,
-                &active_controller_hooks,
-                &closed_tabs_changed_hooks,
+                &hooks,
                 &recently_closed,
             );
         });
@@ -326,15 +342,38 @@ impl DocumentTabManager {
         notebook.set_current_page(notebook.page_num(page));
         if let Some(controller) = self.controllers.borrow().get(&page_key(page)).cloned() {
             // B18: snapshot before iterating.
-            let hooks: Vec<ActiveControllerHook> = self.active_controller_hooks.borrow().clone();
+            let hooks: Vec<ActiveControllerHook> = self.hooks.active_controller.borrow().clone();
             for hook in &hooks {
                 hook(controller.clone());
             }
         }
         notebook.set_show_tabs(should_show_tabs(notebook.n_pages()));
+        fire_tabs_changed(&self.hooks.tabs_changed);
+    }
+
+    pub fn subscribe_tabs_changed<F>(&self, hook: F)
+    where
+        F: Fn() + 'static,
+    {
+        self.hooks.tabs_changed.borrow_mut().push(Rc::new(hook));
+    }
+
+    /// Every tab's controller (settings apply to all tabs, not only
+    /// the active one).
+    pub fn all_controllers(&self) -> Vec<Rc<ViewerController>> {
+        self.controllers.borrow().values().cloned().collect()
     }
 
     pub fn has_open_documents(&self) -> bool {
+        // O controller é a fonte da verdade (A4): os metadados da
+        // aba já disseram "aberto" para um documento fechado pelo
+        // menu, e ele reabria na sessão seguinte.
+        let controllers = self.controllers.borrow();
+        if !controllers.is_empty() {
+            return controllers
+                .values()
+                .any(|controller| controller.state.borrow().path.is_some());
+        }
         self.tabs
             .borrow()
             .values()
@@ -347,11 +386,23 @@ impl DocumentTabManager {
     /// a relative CLI argument matches the absolute resumed path.
     pub fn has_open_path(&self, path: &Path) -> bool {
         let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-        self.tabs.borrow().values().any(|metadata| {
-            metadata.path.as_ref().is_some_and(|open| {
-                open.canonicalize().unwrap_or_else(|_| open.clone()) == canonical
-            })
-        })
+        let matches =
+            |open: &Path| open.canonicalize().unwrap_or_else(|_| open.to_path_buf()) == canonical;
+        let controllers = self.controllers.borrow();
+        if !controllers.is_empty() {
+            return controllers.values().any(|controller| {
+                controller
+                    .state
+                    .borrow()
+                    .path
+                    .as_ref()
+                    .is_some_and(|open| matches(open))
+            });
+        }
+        self.tabs
+            .borrow()
+            .values()
+            .any(|metadata| metadata.path.as_ref().is_some_and(|open| matches(open)))
     }
 
     pub fn register_controller(&self, page: &gtk4::Box, controller: Rc<ViewerController>) {
@@ -369,7 +420,7 @@ impl DocumentTabManager {
         if is_current {
             update_active_header(&controller);
             // B18: snapshot before iterating.
-            let hooks: Vec<ActiveControllerHook> = self.active_controller_hooks.borrow().clone();
+            let hooks: Vec<ActiveControllerHook> = self.hooks.active_controller.borrow().clone();
             for hook in &hooks {
                 hook(controller.clone());
             }
@@ -381,7 +432,7 @@ impl DocumentTabManager {
         F: Fn(Rc<ViewerController>) + 'static,
     {
         let hook: Rc<dyn Fn(Rc<ViewerController>)> = Rc::new(hook);
-        self.active_controller_hooks.borrow_mut().push(hook.clone());
+        self.hooks.active_controller.borrow_mut().push(hook.clone());
         if let Some(controller) = self.active_controller() {
             hook(controller);
         }
@@ -394,7 +445,8 @@ impl DocumentTabManager {
     where
         F: Fn() + 'static,
     {
-        self.closed_tabs_changed_hooks
+        self.hooks
+            .closed_tabs_changed
             .borrow_mut()
             .push(Rc::new(hook));
     }
@@ -448,8 +500,7 @@ impl DocumentTabManager {
             page.upcast_ref(),
             &self.tabs,
             &self.controllers,
-            &self.active_controller_hooks,
-            &self.closed_tabs_changed_hooks,
+            &self.hooks,
             &self.recently_closed,
         )
     }

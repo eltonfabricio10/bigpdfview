@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use libadwaita as adw;
 
-use crate::app::{create_document_controller, new_worker_pair, ViewerController};
+use crate::app::{create_document_controller, ViewerController};
 use crate::document_tabs::DocumentTabManager;
 use crate::session::remember_last_directory;
 use crate::window::DocumentControllerParams;
@@ -36,6 +36,10 @@ pub(crate) fn selected_pdf_paths(model: &gtk4::gio::ListModel) -> Vec<PathBuf> {
 
 #[derive(Clone)]
 pub(crate) struct OpenDocumentContext {
+    /// Shared render/print services for the whole window: every tab
+    /// registers as an owner; closing a tab never stops them.
+    pub renderer: Rc<crate::engine::PdfRenderer>,
+    pub printer: Rc<crate::printing::PrintService>,
     pub app: adw::Application,
     pub window: adw::ApplicationWindow,
     pub tab_manager: Rc<RefCell<DocumentTabManager>>,
@@ -53,6 +57,61 @@ pub(crate) struct OpenDocumentContext {
     /// Whether each sidebar was visible before presentation (M3).
     pub presentation_sidebar_was_visible: Rc<std::cell::Cell<bool>>,
     pub presentation_aux_was_visible: Rc<std::cell::Cell<bool>>,
+    /// Apresentação é estado da janela, compartilhado entre abas
+    /// (A6): os widgets escondidos são os da janela, não os da aba.
+    pub presentation_active: Rc<std::cell::Cell<bool>>,
+    pub presentation_was_fullscreen: Rc<std::cell::Cell<bool>>,
+    /// Toasts da janela, compartilhados entre abas.
+    pub toast_overlay: adw::ToastOverlay,
+}
+
+/// Separa os PDFs dos demais arquivos soltados na janela. Função
+/// pura, testável sem simular o arrastar-e-soltar.
+pub(crate) fn split_dropped_paths(paths: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let mut pdfs = Vec::new();
+    let mut rejected = Vec::new();
+    for path in paths {
+        if path
+            .extension()
+            .is_some_and(|extension| extension.as_encoded_bytes().eq_ignore_ascii_case(b"pdf"))
+        {
+            pdfs.push(path);
+        } else {
+            rejected.push(path);
+        }
+    }
+    (pdfs, rejected)
+}
+
+/// Abre vários PDFs (arrastar-e-soltar, recentes, seletor) e mostra
+/// um único diálogo com os que falharam, em português. Devolve
+/// quantos abriram.
+pub(crate) fn open_paths_with_feedback(
+    context: &OpenDocumentContext,
+    paths: Vec<PathBuf>,
+) -> usize {
+    let mut opened = 0;
+    let mut errors = Vec::new();
+    for path in paths {
+        if context.tab_manager.borrow().has_open_path(&path) {
+            context
+                .toast_overlay
+                .add_toast(adw::Toast::new("O documento já está aberto."));
+            continue;
+        }
+        match open_document_in_new_tab(context, path.clone()) {
+            Ok(_) => opened += 1,
+            Err(error) => errors.push(format!("{}: {error}", path.display())),
+        }
+    }
+    if !errors.is_empty() {
+        crate::dialogs::show_error_dialog(
+            &context.window,
+            "Não foi possível abrir o PDF",
+            &errors.join("\n"),
+        );
+    }
+    opened
 }
 
 pub(crate) fn open_document_in_new_tab(
@@ -66,12 +125,11 @@ pub(crate) fn open_document_in_new_tab(
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
         .unwrap_or_else(|| "Documento".to_string());
-    let (renderer, printer) = new_worker_pair()?;
     let new_controller = create_document_controller(DocumentControllerParams {
         app: context.app.clone(),
         window: &context.window,
-        renderer,
-        printer,
+        renderer: context.renderer.clone(),
+        printer: context.printer.clone(),
         tab_manager: context.tab_manager.clone(),
         // B6: the controller used to open the document once for
         // `initial_path` and again right below — two parses, two
@@ -88,6 +146,9 @@ pub(crate) fn open_document_in_new_tab(
         auxiliary_sidebar: context.auxiliary_sidebar.clone(),
         presentation_sidebar_was_visible: context.presentation_sidebar_was_visible.clone(),
         presentation_aux_was_visible: context.presentation_aux_was_visible.clone(),
+        presentation_active: context.presentation_active.clone(),
+        presentation_was_fullscreen: context.presentation_was_fullscreen.clone(),
+        toast_overlay: context.toast_overlay.clone(),
     });
     context.tab_manager.borrow().add_tab_with_path(
         &new_controller.root,
@@ -128,9 +189,7 @@ pub(crate) fn show_open_dialog(
     }
 
     let dialog_parent = context.window.clone();
-    let status_for_errors = controller
-        .as_ref()
-        .map(|controller| controller.status.clone());
+    let _ = controller;
     dialog.open_multiple(
         Some(&dialog_parent),
         None::<&gtk4::gio::Cancellable>,
@@ -138,34 +197,47 @@ pub(crate) fn show_open_dialog(
             Ok(files) => {
                 let paths = selected_pdf_paths(&files);
                 if paths.is_empty() {
-                    if let Some(status) = &status_for_errors {
-                        status.set_text("Nenhum arquivo PDF foi selecionado.");
-                    }
+                    context
+                        .toast_overlay
+                        .add_toast(adw::Toast::new("Nenhum arquivo PDF foi selecionado."));
                     return;
                 }
-                for path in paths {
+                for path in &paths {
                     if let Some(parent) = path.parent() {
                         remember_last_directory(parent);
                     }
-                    if let Err(error) = open_document_in_new_tab(&context, path.clone()) {
-                        if let Some(status) = &status_for_errors {
-                            status.set_text(&format!("Não foi possível abrir o PDF: {error}"));
-                        } else {
-                            eprintln!("Não foi possível abrir o PDF: {error}");
-                        }
-                    }
                 }
+                open_paths_with_feedback(&context, paths);
             }
             Err(error) if error.matches(gtk4::gio::IOErrorEnum::Cancelled) => {}
             Err(error) => {
-                if let Some(status) = &status_for_errors {
-                    status.set_text(&format!(
-                        "Não foi possível abrir o seletor de arquivos: {error}"
-                    ));
-                } else {
-                    eprintln!("Não foi possível abrir o seletor de arquivos: {error}");
-                }
+                crate::dialogs::show_error_dialog(
+                    &context.window,
+                    "Abrir PDF",
+                    &format!("Não foi possível abrir o seletor de arquivos: {error}"),
+                );
             }
         },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_dropped_paths;
+    use std::path::PathBuf;
+
+    #[test]
+    fn dropped_paths_keep_only_pdfs() {
+        let (pdfs, rejected) = split_dropped_paths(vec![
+            PathBuf::from("/tmp/a.pdf"),
+            PathBuf::from("/tmp/b.txt"),
+            PathBuf::from("/tmp/C.PDF"),
+            PathBuf::from("/tmp/sem-extensao"),
+        ]);
+        assert_eq!(
+            pdfs,
+            vec![PathBuf::from("/tmp/a.pdf"), PathBuf::from("/tmp/C.PDF")]
+        );
+        assert_eq!(rejected.len(), 2);
+    }
 }

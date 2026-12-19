@@ -8,7 +8,9 @@ use gtk4::prelude::*;
 
 use crate::app::{CachedPageMetadata, ViewerController};
 use crate::engine::{RenderResult, RenderedPage};
-use crate::layout::{continuous_content_height, continuous_content_height_for_sizes};
+use crate::layout::{
+    continuous_content_height, continuous_content_height_for_sizes, continuous_visible_range,
+};
 use crate::viewer_state::apply_render_request;
 use crate::viewer_state::LayoutMode;
 
@@ -95,8 +97,12 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
             surface.height().saturating_add(32),
         )
     };
-    controller.area.set_content_width(content_width);
-    controller.area.set_content_height(content_height);
+    if controller.area.content_width() != content_width {
+        controller.area.set_content_width(content_width);
+    }
+    if controller.area.content_height() != content_height {
+        controller.area.set_content_height(content_height);
+    }
     // The new height only reaches the scrollbar's adjustment on the next
     // frame, but callers position the scroll right now (layout switch,
     // fit, navigation). Sync the adjustment's upper here so a set_value
@@ -104,7 +110,9 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
     // clamped value made the scroll handler read it as "the user scrolled
     // to page 1" and reset the current page.
     let adjustment = controller.scrolled.vadjustment();
-    adjustment.set_upper(f64::from(content_height));
+    if adjustment.upper() != f64::from(content_height) {
+        adjustment.set_upper(f64::from(content_height));
+    }
 }
 
 /// The cache-key scale for a page: the scale the engine will actually use
@@ -140,6 +148,10 @@ pub(crate) fn effective_scale_for_page(
     }
 }
 
+/// Requests a page that is on screen next to the current one
+/// (two-page, split, or the continuous visible range) through the
+/// renderer's priority companion queue. Cached pages are skipped
+/// without touching cache recency.
 pub(crate) fn request_companion_render(
     controller: &ViewerController,
     path: PathBuf,
@@ -147,15 +159,116 @@ pub(crate) fn request_companion_render(
     scale: f64,
     rotation: i32,
 ) {
-    let scale = effective_scale_for_page(controller, page_index, scale, rotation);
-    let key = crate::viewer_state::RenderKey::new(path.clone(), page_index, scale, rotation);
-    if controller.cache.borrow_mut().get(&key).is_some() {
+    let effective = effective_scale_for_page(controller, page_index, scale, rotation);
+    let key = crate::viewer_state::RenderKey::new(path.clone(), page_index, effective, rotation);
+    if controller.cache.borrow().contains(&key) {
         return;
     }
     let generation = controller.state.borrow().generation;
-    controller
-        .renderer
-        .prefetch(path, &[page_index], scale, generation, rotation);
+    controller.renderer.prefetch(
+        &crate::engine::PrefetchRequest {
+            owner: controller.id,
+            path,
+            scale: effective,
+            generation,
+            rotation,
+            visible_companion: true,
+        },
+        &[page_index],
+    );
+    controller.ensure_poll_running();
+}
+
+/// In continuous mode, requests every page intersecting the viewport
+/// (not just the centred one) as a visible companion, so no page on
+/// screen stays white at low zoom. No-op in other modes.
+pub(crate) fn request_visible_continuous_pages(controller: &ViewerController) {
+    let (path, page_index, page_count, scale, rotation, fallback_height, sizes) = {
+        let state = controller.state.borrow();
+        if state.layout_mode != LayoutMode::Continuous
+            || state.split_mode != crate::viewer_state::SplitViewMode::Off
+        {
+            return;
+        }
+        (
+            state.path.clone(),
+            state.page_index,
+            state.page_count,
+            state.scale,
+            state.rotation,
+            state.page_height_points,
+            state.page_sizes.clone(),
+        )
+    };
+    let Some(path) = path else {
+        return;
+    };
+    if page_count <= 0 {
+        return;
+    }
+    let adjustment = controller.scrolled.vadjustment();
+    let Some((first, last)) = continuous_visible_range(
+        adjustment.value(),
+        adjustment.page_size(),
+        &sizes,
+        fallback_height,
+        page_count,
+        scale,
+        rotation,
+    ) else {
+        return;
+    };
+    for visible in first..=last {
+        if visible != page_index {
+            request_companion_render(controller, path.clone(), visible, scale, rotation);
+        }
+    }
+}
+
+/// Continuous mode: the current page is *derived* from the scroll
+/// position. This updates state/spin/highlights and requests the
+/// visible pages, but never touches the scroll adjustment — the old
+/// code called the explicit navigation here, which forced the scroll
+/// to the top of the detected page and made continuous scrolling jump
+/// half a viewport at every page crossing, fighting kinetic scroll.
+pub(crate) fn sync_current_page_from_scroll(controller: &ViewerController, target_page: i32) {
+    let (path, current_page, page_count, scale, rotation) = {
+        let state = controller.state.borrow();
+        (
+            state.path.clone(),
+            state.page_index,
+            state.page_count,
+            state.scale,
+            state.rotation,
+        )
+    };
+    let Some(path) = path else {
+        return;
+    };
+    if page_count <= 0 {
+        return;
+    }
+    let target_page = target_page.clamp(0, page_count - 1);
+    if target_page != current_page {
+        {
+            let mut state = controller.state.borrow_mut();
+            state.page_index = target_page;
+            if state.split_sync && state.split_mode != crate::viewer_state::SplitViewMode::Off {
+                state.sync_split_view_to_primary();
+            }
+        }
+        controller.set_page_spin_value(f64::from(target_page + 1));
+        controller.previous_button.set_sensitive(target_page > 0);
+        controller
+            .next_button
+            .set_sensitive(target_page + 1 < page_count);
+        // Render/present the new current page (cache hit presents
+        // immediately); the scroll position is left exactly where the
+        // user put it.
+        request_render(controller, path, target_page, scale, rotation);
+        controller.notify_state_changed();
+    }
+    request_visible_continuous_pages(controller);
 }
 
 pub(crate) fn request_render(
@@ -192,16 +305,22 @@ pub(crate) fn request_render(
     controller
         .next_button
         .set_sensitive(page_count > 0 && page_index + 1 < page_count);
+    // Feedback imediato: o número da página muda no clique, não só
+    // quando a renderização termina.
+    controller.set_page_spin_value(f64::from(page_index + 1));
 
     // B16: the file on disk may have changed since the last render. When
     // its (mtime, size) fingerprint differs, every cached surface is
-    // stale and must go before the lookup.
+    // stale and must go before the lookup — and the worker must drop
+    // its open document too, or the re-render would still come from
+    // the old file content.
     if let Some(fingerprint) = crate::cache::file_fingerprint(&path) {
         let mut state = controller.state.borrow_mut();
         if state.cache_fingerprint != Some(fingerprint) {
             if state.cache_fingerprint.is_some() {
                 controller.cache.borrow_mut().clear();
                 controller.page_metadata.borrow_mut().clear();
+                controller.renderer.reload_document(&path);
             }
             state.cache_fingerprint = Some(fingerprint);
         }
@@ -212,18 +331,21 @@ pub(crate) fn request_render(
     // be found again and would be re-rendered on every visit.
     let scale = effective_scale_for_page(controller, page_index, scale, rotation);
     let key = crate::viewer_state::RenderKey::new(path.clone(), page_index, scale, rotation);
-    let generation = controller.renderer.invalidate();
-    {
-        let mut state = controller.state.borrow_mut();
-        state.generation = generation;
-        state.request_started = None;
-    }
     controller
         .zoom_button
         .set_label(&format!("{:.0}%", key.scale() * 100.0));
 
     let cached = { controller.cache.borrow_mut().get(&key).cloned() };
     if let Some(cached) = cached {
+        // Cached navigation: cancel only a pending explicit render.
+        // Queued companion/prefetch work stays — it is still useful,
+        // and invalidating it here used to throw away finished work.
+        controller.renderer.cancel_explicit(controller.id);
+        {
+            let mut state = controller.state.borrow_mut();
+            state.request_started = None;
+            state.request_timeout_notified = false;
+        }
         *controller.surface.borrow_mut() = Some(cached);
         if let Some(meta) = controller.page_metadata.borrow().get(&key).cloned() {
             let mut state = controller.state.borrow_mut();
@@ -247,32 +369,63 @@ pub(crate) fn request_render(
         update_canvas_size(controller);
         controller.set_page_spin_value(f64::from(page_index + 1));
         controller.area.queue_draw();
-        controller.status.set_text("Página carregada do cache.");
+        controller.set_render_spinner(false);
+        // Status enxuto, sem jargão de desenvolvedor.
+        let total = controller.state.borrow().page_count;
+        if total > 0 {
+            controller.show_routine_status(&format!("Página {} de {}", page_index + 1, total));
+        } else {
+            controller.show_routine_status(&format!("Página {}", page_index + 1));
+        }
         // B20: a cached navigation still persists the view, so reopening
         // the document resumes on this page. Debounced (B24): the write
         // happens in the poll loop, 500 ms after the last navigation.
-        let layout_mode = controller.state.borrow().layout_mode;
+        let (layout_mode, zoom_mode) = {
+            let state = controller.state.borrow();
+            (state.layout_mode, state.zoom_mode)
+        };
         controller.schedule_remember_document_view(
             path.clone(),
             page_index,
             scale,
             rotation,
             layout_mode.as_str(),
+            zoom_mode.as_str(),
         );
+        // Modo fit com escala velha (janela mudou de tamanho):
+        // reajusta antes de prefetch/liberar barras laterais.
+        if crate::navigation::refit_if_needed(controller) {
+            return;
+        }
         let page_count = controller.state.borrow().page_count;
+        let generation = controller.state.borrow().generation;
         controller.schedule_prefetch(path, page_index, page_count, scale, generation, rotation);
+        request_visible_continuous_pages(controller);
+        controller.release_first_page();
         return;
     }
 
-    let generation = controller
-        .renderer
-        .request(path.clone(), page_index, scale, rotation);
+    let generation =
+        controller
+            .renderer
+            .request(controller.id, path.clone(), page_index, scale, rotation);
     {
         let mut state = controller.state.borrow_mut();
         state.generation = generation;
         state.request_started = Some(Instant::now());
+        state.request_timeout_notified = false;
     }
-    controller.status.set_text("Renderizando página…");
+    controller.set_render_spinner(true);
+    let total = controller.state.borrow().page_count;
+    if total > 0 {
+        controller.show_routine_status(&format!(
+            "Carregando página {} de {}…",
+            page_index + 1,
+            total
+        ));
+    } else {
+        controller.show_routine_status("Carregando a primeira página…");
+    }
     let count = controller.state.borrow().page_count;
     if count > 0 {
         controller.page_total.set_text(&format!("/ {count}"));
@@ -282,14 +435,23 @@ pub(crate) fn request_render(
 }
 
 pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
-    {
+    // Owner routing already delivered this page to the tab that asked.
+    // Within the tab: a result for a document that was closed/replaced
+    // is dropped, but a result whose generation merely moved on (the
+    // user navigated while it rendered) is still useful — it goes to
+    // the cache, and presents if it is the page on screen now. The
+    // old generation check discarded finished prefetch work wholesale.
+    let (is_current_document, is_current_page, current_scale, current_rotation) = {
         let state = controller.state.borrow();
-        if page.generation != state.generation
-            || state.path.as_ref() != Some(&page.path)
-            || state.rotation != page.rotation
-        {
-            return;
-        }
+        (
+            state.path.as_ref() == Some(&page.path),
+            state.page_index == page.page_index,
+            state.scale,
+            state.rotation,
+        )
+    };
+    if !is_current_document {
+        return;
     }
     let key = crate::viewer_state::RenderKey::new(
         page.path.clone(),
@@ -297,16 +459,6 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
         page.scale,
         page.rotation,
     );
-    let render_time = if page.prefetch {
-        None
-    } else {
-        controller
-            .state
-            .borrow_mut()
-            .request_started
-            .take()
-            .map(|started| started.elapsed())
-    };
     let page_surface = match ImageSurface::create_for_data(
         page.pixels,
         Format::ARgb32,
@@ -316,9 +468,11 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
     ) {
         Ok(surface) => surface,
         Err(error) => {
-            controller
-                .status
-                .set_text(&format!("Não foi possível exibir a página: {error}"));
+            controller.set_render_spinner(false);
+            controller.show_error_dialog(
+                "Não foi possível exibir a página",
+                &format!("Não foi possível exibir a página: {error}"),
+            );
             return;
         }
     };
@@ -335,17 +489,45 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
             page_height_points: page.page_height_points,
         },
     );
-    if page.prefetch {
-        let is_visible_companion = controller
+
+    // Present only when this is the page on screen at the current
+    // scale/rotation. Anything else just landed in the cache; redraw
+    // if it is a visible companion/continuous neighbour.
+    // An explicit render may come back at a budget-reduced scale;
+    // a prefetch at an older, smaller zoom must not shrink the view.
+    let scale_matches = (current_scale * 1000.0).round() == (page.scale * 1000.0).round()
+        || (!page.prefetch && page.scale < current_scale);
+    if !is_current_page || current_rotation != page.rotation || !scale_matches {
+        // O usuário já saiu da página da ocorrência pendente: o
+        // retângulo não pode ser aplicado depois, em outra página.
+        {
+            let mut state = controller.state.borrow_mut();
+            if state
+                .pending_search_rect
+                .is_some_and(|(pending_page, _)| pending_page != state.page_index)
+            {
+                state.pending_search_rect = None;
+            }
+        }
+        let visible = controller
             .state
             .borrow()
             .companion_pages()
-            .contains(&page.page_index);
-        if is_visible_companion {
+            .contains(&page.page_index)
+            || controller.state.borrow().layout_mode == LayoutMode::Continuous;
+        if visible {
             controller.area.queue_draw();
         }
         return;
     }
+
+    let render_time = controller
+        .state
+        .borrow_mut()
+        .request_started
+        .take()
+        .map(|started| started.elapsed());
+    controller.state.borrow_mut().request_timeout_notified = false;
     *controller.surface.borrow_mut() = Some(page_surface);
 
     let pending_scroll = {
@@ -357,13 +539,26 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
         // Present the effective zoom when the engine reduces a raster to its memory budget.
         state.scale = page.scale;
         state.rotation = page.rotation;
-        if state.page_index >= 0 {
-            state.pending_search_rect.take()
-        } else {
-            None
+        // Só consome o pendente se ele for desta página.
+        match state.pending_search_rect {
+            Some((pending_page, _)) if pending_page == page.page_index => {
+                state.pending_search_rect.take()
+            }
+            _ => None,
         }
     };
     update_canvas_size(controller);
+    // Modo fit: se esta escala não é a que cabe na área visível
+    // atual (abertura, resize, painel), pede a certa antes de
+    // apresentar/status/prefetch — o usuário não vê a página
+    // cortada nem espera atrás de trabalho na escala errada.
+    if crate::navigation::refit_if_needed(controller) {
+        if let Some(pending) = pending_scroll {
+            controller.state.borrow_mut().pending_search_rect = Some(pending);
+        }
+        return;
+    }
+    controller.set_render_spinner(false);
     controller.area.queue_draw();
     controller
         .page_spin
@@ -385,16 +580,13 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
     controller
         .zoom_button
         .set_label(&format!("{:.0}%", controller.state.borrow().scale * 100.0));
-    controller.status.set_text(&format!(
-        "Página {} de {} · {} × {} pt · renderizada em {:.0} ms · cache {} MiB · hits {} · evictions {}",
+    // Status para o usuário, não telemetria: nada de cache/hits/
+    // evictions sobrescrevendo mensagens úteis.
+    let _ = render_time;
+    controller.show_routine_status(&format!(
+        "Página {} de {}",
         page.page_index + 1,
-        page.page_count,
-        page.page_width_points.round(),
-        page.page_height_points.round(),
-        render_time.map_or(0.0, |time| time.as_secs_f64() * 1000.0),
-        controller.cache.borrow().bytes_used() / (1024 * 1024),
-        controller.cache.borrow().stats().hits,
-        controller.cache.borrow().stats().evictions
+        page.page_count
     ));
     let path = controller.state.borrow().path.clone();
     let scale = controller.state.borrow().scale;
@@ -410,6 +602,7 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
             state.scale,
             state.rotation,
             state.layout_mode.as_str(),
+            state.zoom_mode.as_str(),
         );
         let companion_pages = state
             .companion_pages()
@@ -420,6 +613,7 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
         for companion_page in companion_pages {
             request_companion_render(controller, path.clone(), companion_page, scale, rotation);
         }
+        request_visible_continuous_pages(controller);
         controller.schedule_prefetch(
             path,
             page.page_index,
@@ -430,12 +624,44 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
         );
     }
 
-    if let Some(rect) = pending_scroll {
-        let state = controller.state.borrow();
-        controller.scroll_to_search_match(rect, state.page_height_points, state.scale);
+    if let Some((pending_page, rect)) = pending_scroll {
+        let (page_height_points, scale) = {
+            let state = controller.state.borrow();
+            (state.page_height_points, state.scale)
+        };
+        controller.scroll_to_search_match(pending_page, rect, page_height_points, scale);
     }
+    // First page on screen: deferred sidebar work may start now.
+    controller.release_first_page();
 }
 
+/// Prefetch pages still missing from the cache, in neighbour order.
+/// Pure given the cache contents, so the filtering is unit-testable.
+fn prefetch_candidates(
+    page_index: i32,
+    page_count: i32,
+    is_cached: impl Fn(i32) -> bool,
+) -> Vec<i32> {
+    let mut pages = Vec::with_capacity(4);
+    for candidate in [
+        page_index - 1,
+        page_index + 1,
+        page_index - 2,
+        page_index + 2,
+    ] {
+        if candidate >= 0 && candidate < page_count && !is_cached(candidate) {
+            pages.push(candidate);
+        }
+    }
+    pages
+}
+
+/// Schedules the ±2 background prefetch ~250 ms after the view
+/// settles (the qpdfview mechanism): it must not compete with the
+/// page on screen, and rapid navigation replaces the schedule
+/// instead of queueing renders for pages already left behind.
+/// Cached pages are filtered out at schedule time and again when the
+/// timer fires; the engine additionally dedupes queued/in-flight.
 pub(crate) fn schedule_prefetch(
     controller: &ViewerController,
     path: PathBuf,
@@ -445,24 +671,74 @@ pub(crate) fn schedule_prefetch(
     generation: u64,
     rotation: i32,
 ) {
-    // Prefetch ±2 pages (M1): the two neighbours render first, then the
-    // ones after them. Four pages fit the engine's pending-prefetch cap.
-    let mut pages = Vec::with_capacity(4);
-    if page_index > 0 {
-        pages.push(page_index - 1);
+    let has_candidates = !prefetch_candidates(page_index, page_count, |candidate| {
+        let effective = effective_scale_for_page(controller, candidate, scale, rotation);
+        let key = crate::viewer_state::RenderKey::new(path.clone(), candidate, effective, rotation);
+        controller.cache.borrow().contains(&key)
+    })
+    .is_empty();
+    if !has_candidates {
+        return;
     }
-    if page_index + 1 < page_count {
-        pages.push(page_index + 1);
-    }
-    if page_index > 1 {
-        pages.push(page_index - 2);
-    }
-    if page_index + 2 < page_count {
-        pages.push(page_index + 2);
-    }
-    controller
-        .renderer
-        .prefetch(path, &pages, scale, generation, rotation);
+    let schedule_id = controller
+        .prefetch_generation
+        .fetch_add(1, Ordering::Relaxed)
+        + 1;
+    controller.prefetch_scheduled.set(true);
+    controller.ensure_poll_running();
+    let weak = controller.weak_self.borrow().clone();
+    let prefetch_generation = controller.prefetch_generation.clone();
+    gtk4::glib::timeout_add_local(Duration::from_millis(250), move || {
+        if prefetch_generation.load(Ordering::Relaxed) != schedule_id {
+            return gtk4::glib::ControlFlow::Break;
+        }
+        let Some(controller) = weak.upgrade() else {
+            return gtk4::glib::ControlFlow::Break;
+        };
+        controller.prefetch_scheduled.set(false);
+        // Only prefetch for the view that scheduled it: if the user
+        // moved on, the newer schedule (or navigation) owns prefetch.
+        let still_current = {
+            let state = controller.state.borrow();
+            state.path.as_ref() == Some(&path)
+                && state.page_index == page_index
+                && state.rotation == rotation
+                && (state.scale * 1000.0).round() == (scale * 1000.0).round()
+        };
+        if still_current {
+            let pages = prefetch_candidates(page_index, page_count, |candidate| {
+                let effective = effective_scale_for_page(&controller, candidate, scale, rotation);
+                let key = crate::viewer_state::RenderKey::new(
+                    path.clone(),
+                    candidate,
+                    effective,
+                    rotation,
+                );
+                controller.cache.borrow().contains(&key)
+            });
+            if !pages.is_empty() {
+                // Effective scale per page can differ under the memory
+                // budget; queue each at its own effective scale.
+                for candidate in pages {
+                    let effective =
+                        effective_scale_for_page(&controller, candidate, scale, rotation);
+                    controller.renderer.prefetch(
+                        &crate::engine::PrefetchRequest {
+                            owner: controller.id,
+                            path: path.clone(),
+                            scale: effective,
+                            generation,
+                            rotation,
+                            visible_companion: false,
+                        },
+                        &[candidate],
+                    );
+                }
+                controller.ensure_poll_running();
+            }
+        }
+        gtk4::glib::ControlFlow::Break
+    });
 }
 
 /// Returns keyboard focus to the canvas after a view change (mode switch,
@@ -472,16 +748,14 @@ pub(crate) fn schedule_prefetch(
 /// "reveal" the focused widget, so the scroll position is saved and
 /// restored around the focus grab (same trick as the click handler).
 fn return_focus_to_canvas(controller: &ViewerController) {
-    let adjustment = controller.scrolled.vadjustment();
-    let value = adjustment.value();
+    let value = controller.scrolled.vadjustment().value();
     controller.area.grab_focus();
-    adjustment.set_value(value);
+    controller.set_scroll_value_programmatic(value);
 }
 
 /// Scrolls the view so the current page is at the top of the viewport in
 /// continuous mode, or back to the top for the other modes.
 fn position_scroll_for_layout(controller: &ViewerController, mode: LayoutMode, page_index: i32) {
-    let adjustment = controller.scrolled.vadjustment();
     let value = if mode == LayoutMode::Continuous {
         let (scale, rotation, page_count, fallback_height, sizes) = {
             let state = controller.state.borrow();
@@ -504,7 +778,7 @@ fn position_scroll_for_layout(controller: &ViewerController, mode: LayoutMode, p
     } else {
         0.0
     };
-    adjustment.set_value(value);
+    controller.set_scroll_value_programmatic(value);
 }
 
 /// Single entry point for every layout-mode change (menu, toggle button,
@@ -649,8 +923,8 @@ pub(crate) fn poll(controller: &ViewerController) {
             match controller.renderer.restart_worker() {
                 Ok(()) => {
                     *controller.worker_restarted_at.borrow_mut() = Some(Instant::now());
-                    controller.status.set_text(
-                        "O renderizador foi interrompido e reiniciado. Renderizando a página novamente…",
+                    controller.show_toast(
+                        "O renderizador foi interrompido e reiniciado. Carregando a página novamente…",
                     );
                     let (path, page_index, scale, rotation) = {
                         let state = controller.state.borrow();
@@ -666,9 +940,12 @@ pub(crate) fn poll(controller: &ViewerController) {
                     }
                 }
                 Err(error) => {
-                    controller.status.set_text(&format!(
-                        "O renderizador foi interrompido e não pôde ser reiniciado: {error}"
-                    ));
+                    controller.show_error_dialog(
+                        "Não foi possível exibir a página",
+                        &format!(
+                            "O renderizador foi interrompido e não pôde ser reiniciado: {error}"
+                        ),
+                    );
                 }
             }
         }
@@ -676,27 +953,35 @@ pub(crate) fn poll(controller: &ViewerController) {
 
     // Render timeout: a worker stuck on a pathological page left
     // "Renderizando página…" on screen forever. After 30 s, say so
-    // visibly (once) instead of spinning.
+    // visibly (once) instead of spinning — but keep `request_started`
+    // set: it is what keeps this poll alive, and clearing it used to
+    // strand the late page in the channel with nobody draining it.
     let render_timed_out = {
         let mut state = controller.state.borrow_mut();
         match state.request_started {
-            Some(started) if started.elapsed() > Duration::from_secs(30) => {
-                state.request_started = None;
+            Some(started)
+                if started.elapsed() > Duration::from_secs(30)
+                    && !state.request_timeout_notified =>
+            {
+                state.request_timeout_notified = true;
                 true
             }
             _ => false,
         }
     };
     if render_timed_out {
-        controller.status.set_text(
-            "A renderização da página está demorando mais que o esperado (30 s). Se ela não aparecer, feche e reabra o aplicativo.",
+        // Visível também em tela cheia (toast), sem matar a espera:
+        // a página tardia ainda aparece quando chegar.
+        controller.show_toast(
+            "A página está demorando mais que o esperado para carregar. Se ela não aparecer, feche e reabra o aplicativo.",
         );
+        controller.show_status("A página está demorando mais que o esperado para carregar (30 s).");
     }
 
     // Drain render responses. `Disconnected` means the worker died
     // between the check above and now — the next poll recovers it.
     loop {
-        match controller.renderer.try_recv() {
+        match controller.renderer.try_recv(controller.id) {
             Ok(RenderResult::Page(page)) => controller.present_page(page),
             Ok(RenderResult::Error(error)) => controller.show_error(error),
             Err(std::sync::mpsc::TryRecvError::Empty) => break,
@@ -704,22 +989,32 @@ pub(crate) fn poll(controller: &ViewerController) {
         }
     }
     loop {
-        match controller.printer.try_recv() {
+        match controller.printer.try_recv(controller.id) {
             Ok(result) => {
                 controller.finish_print_job();
                 match result {
-                    Ok(outcome) => controller.status.set_text(&outcome.message),
-                    Err(error) => controller
-                        .status
-                        .set_text(&format!("Falha na impressão: {error}")),
+                    Ok(outcome) => {
+                        controller.show_toast(&outcome.message);
+                        controller.show_status(&outcome.message);
+                    }
+                    Err(error) => {
+                        // Falha de impressão é erro sério: diálogo,
+                        // mesmo em tela cheia ou com outra aba ativa.
+                        controller.show_error_dialog(
+                            "Falha na impressão",
+                            &format!("Não foi possível imprimir: {error}"),
+                        );
+                        controller.show_status(&format!("Falha na impressão: {error}"));
+                    }
                 }
             }
             Err(std::sync::mpsc::TryRecvError::Empty) => break,
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                 controller.finish_print_job();
-                controller
-                    .status
-                    .set_text("O serviço de impressão foi interrompido. Reinicie o aplicativo para tentar novamente.");
+                controller.show_error_dialog(
+                    "Falha na impressão",
+                    "O serviço de impressão foi interrompido. Reinicie o aplicativo para tentar novamente.",
+                );
                 break;
             }
         }
@@ -735,7 +1030,7 @@ pub(crate) fn poll(controller: &ViewerController) {
         if progress.generation == current_generation
             && current_path.as_ref() == Some(&progress.path)
         {
-            controller.status.set_text(&format!(
+            controller.show_routine_status(&format!(
                 "Buscando página {} de {}…",
                 progress.current_page, progress.total_pages
             ));
@@ -794,6 +1089,32 @@ pub(crate) fn poll(controller: &ViewerController) {
         controller.state.borrow_mut().page_sizes = response.sizes;
         update_canvas_size(controller);
         controller.area.queue_draw();
+        // Per-page heights may have moved page boundaries under the
+        // current scroll position: re-derive the current page and
+        // request the visible range, without moving the scroll.
+        if controller.state.borrow().layout_mode == LayoutMode::Continuous {
+            let adjustment = controller.scrolled.vadjustment();
+            let (page_count, scale, rotation, fallback, sizes) = {
+                let state = controller.state.borrow();
+                (
+                    state.page_count,
+                    state.scale,
+                    state.rotation,
+                    state.page_height_points,
+                    state.page_sizes.clone(),
+                )
+            };
+            let target = crate::layout::continuous_page_at_offset_for_sizes(
+                adjustment.value(),
+                adjustment.page_size(),
+                &sizes,
+                fallback,
+                page_count,
+                scale,
+                rotation,
+            );
+            sync_current_page_from_scroll(controller, target);
+        }
     }
 
     // B24: flush the debounced document view 500 ms after the last
@@ -803,7 +1124,7 @@ pub(crate) fn poll(controller: &ViewerController) {
         .pending_view
         .borrow()
         .as_ref()
-        .is_some_and(|(queued_at, _, _, _, _, _)| queued_at.elapsed() > Duration::from_millis(500));
+        .is_some_and(|(queued_at, ..)| queued_at.elapsed() > Duration::from_millis(500));
     if flush_view {
         controller.flush_pending_document_view();
     }
@@ -813,9 +1134,7 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
     let generation = controller.search_generation.fetch_add(1, Ordering::Relaxed) + 1;
     let state = controller.state.borrow();
     let Some(path) = state.path.clone() else {
-        controller
-            .status
-            .set_text("Abra um PDF antes de iniciar a busca.");
+        controller.show_toast("Abra um PDF antes de iniciar a busca.");
         return;
     };
     let query = controller.search_entry.text().trim().to_string();
@@ -832,9 +1151,7 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
         controller.search_previous_button.set_sensitive(false);
         controller.search_next_button.set_sensitive(false);
         controller.area.queue_draw();
-        controller
-            .status
-            .set_text("Digite uma palavra ou frase para buscar no PDF.");
+        controller.show_status("Digite uma palavra ou frase para buscar no PDF.");
         controller.notify_state_changed();
         return;
     }
@@ -860,7 +1177,7 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
     }
     controller.search_previous_button.set_sensitive(false);
     controller.search_next_button.set_sensitive(false);
-    controller.status.set_text("Buscando no documento…");
+    controller.show_routine_status("Buscando no documento…");
     controller.area.queue_draw();
 
     let sender = controller.search_sender.clone();
@@ -899,9 +1216,10 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
         })
     {
         controller.search_in_flight.set(0);
-        controller
-            .status
-            .set_text(&format!("Não foi possível iniciar a busca: {error}"));
+        controller.show_error_dialog(
+            "Busca no documento",
+            &format!("Não foi possível iniciar a busca: {error}"),
+        );
     }
 }
 
@@ -935,7 +1253,7 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             controller.search_previous_button.set_sensitive(total > 0);
             controller.search_next_button.set_sensitive(total > 0);
             if total == 0 {
-                controller.status.set_text(&format!(
+                controller.show_status(&format!(
                     "Nenhuma ocorrência encontrada para \"{}\" neste documento.",
                     response.query,
                 ));
@@ -945,8 +1263,8 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             }
             controller.focus_global_search_result(0);
             if was_truncated {
-                controller.status.set_text(&format!(
-                    "Exibindo os primeiros {total} resultados. Refine a busca para reduzir ocorrências."
+                controller.show_status(&format!(
+                    "Ocorrência 1 de {total} (exibindo só os primeiros resultados). Refine a busca para reduzir ocorrências."
                 ));
             }
         }
@@ -960,9 +1278,8 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             controller.search_previous_button.set_sensitive(false);
             controller.search_next_button.set_sensitive(false);
             controller.area.queue_draw();
-            controller
-                .status
-                .set_text(&format!("A busca falhou: {error}"));
+            controller.show_status(&format!("A busca falhou: {error}"));
+            controller.show_toast(&format!("A busca falhou: {error}"));
             controller.notify_state_changed();
         }
     }
@@ -983,8 +1300,25 @@ fn is_search_response_current(
 
 #[cfg(test)]
 mod tests {
-    use super::is_search_response_current;
+    use super::{is_search_response_current, prefetch_candidates};
     use std::path::PathBuf;
+
+    #[test]
+    fn prefetch_candidates_skip_cached_and_out_of_range_pages() {
+        // Nothing cached: neighbours in order, ±1 before ±2.
+        assert_eq!(prefetch_candidates(5, 10, |_| false), vec![4, 6, 3, 7]);
+        // Cached neighbours are not re-rendered.
+        assert_eq!(
+            prefetch_candidates(5, 10, |page| page == 4 || page == 7),
+            vec![6, 3]
+        );
+        // Everything cached: no prefetch work at all.
+        assert!(prefetch_candidates(5, 10, |_| true).is_empty());
+        // Edges of the document.
+        assert_eq!(prefetch_candidates(0, 10, |_| false), vec![1, 2]);
+        assert_eq!(prefetch_candidates(9, 10, |_| false), vec![8, 7]);
+        assert!(prefetch_candidates(0, 1, |_| false).is_empty());
+    }
 
     #[test]
     fn accepts_only_search_responses_matching_generation_path_and_query() {

@@ -1,6 +1,6 @@
 use gtk4 as gtk;
 use gtk4::prelude::*;
-use libadwaita::prelude::AdwDialogExt;
+use libadwaita::prelude::{AdwDialogExt, AlertDialogExt};
 
 use crate::app::ViewerController;
 use crate::session::AppSettings;
@@ -19,6 +19,21 @@ pub(crate) fn close_on_escape(dialog: &gtk::Window) {
         }
     });
     dialog.add_controller(key_controller);
+}
+
+/// Erro que bloqueia o usuário (não abriu, não imprimiu) em diálogo
+/// modal, em português claro. Antes, esses erros iam só para a barra
+/// de status — que nem existe sem documento e fica oculta em tela
+/// cheia — e o usuário via um programa vazio sem explicação.
+pub(crate) fn show_error_dialog(parent: &impl IsA<gtk::Widget>, heading: &str, body: &str) {
+    let dialog = libadwaita::AlertDialog::builder()
+        .heading(heading)
+        .body(body)
+        .build();
+    dialog.add_response("ok", "Entendi");
+    dialog.set_default_response(Some("ok"));
+    dialog.set_close_response("ok");
+    dialog.present(Some(parent));
 }
 
 /// The About window (B51/F17): the old "Sobre" only wrote a line in
@@ -276,6 +291,7 @@ pub(crate) fn build_settings_dialog(
     let shortcut_actions = [
         ("open_file", "Abrir arquivo"),
         ("focus_search", "Procurar"),
+        ("print", "Imprimir"),
         ("next_page", "Próxima página"),
         ("previous_page", "Página anterior"),
         // B54: first/last page were hard-coded (Home/End) with no
@@ -399,9 +415,8 @@ pub(crate) fn build_settings_dialog(
         // put the clamped value back in the field so the user sees it.
         let clamped_zoom_step = crate::session::normalize_zoom_step(zoom_step);
         if clamped_zoom_step != zoom_step {
-            zoom_error_for_save.set_text(
-                "O incremento foi ajustado para o intervalo permitido (0,05–1,00).",
-            );
+            zoom_error_for_save
+                .set_text("O incremento foi ajustado para o intervalo permitido (0,05–1,00).");
             zoom_error_for_save.set_visible(true);
             zoom_entry_for_save.set_text(&clamped_zoom_step.to_string());
         }
@@ -409,19 +424,9 @@ pub(crate) fn build_settings_dialog(
         for ((action, _), value) in shortcut_actions.iter().zip(shortcut_values) {
             next_settings.shortcuts.insert((*action).to_string(), value);
         }
-        // B55: without HOME there is nowhere to save to — refuse
-        // instead of writing into "./.local/share/gpdfview".
-        let Ok(home) = std::env::var("HOME") else {
-            settings_error_for_save.set_text(
-                "Não foi possível determinar a pasta de início (HOME) para salvar as configurações.",
-            );
-            settings_error_for_save.set_visible(true);
-            return;
-        };
-        if let Err(error) = crate::session::try_save_app_settings_for_home(
-            std::path::Path::new(&home),
-            &next_settings,
-        ) {
+        // Persiste e troca a cópia em memória (dono único) juntas;
+        // sem HOME, recusa em vez de gravar em "./.local/..." (B55).
+        if let Err(error) = crate::session::save_current_app_settings(&next_settings) {
             settings_error_for_save.set_text(&format!(
                 "Não foi possível salvar as configurações: {error}"
             ));
@@ -430,8 +435,11 @@ pub(crate) fn build_settings_dialog(
         }
         settings_error_for_save.set_visible(false);
         if let Some(controller) = controller_for_save.clone() {
+            // Aplica em todas as abas, não só na ativa.
             controller.apply_app_settings(&next_settings);
             controller.show_status("Configurações salvas e aplicadas.");
+        } else {
+            crate::app::apply_theme(&next_settings.theme);
         }
         dialog_for_save.close();
     });

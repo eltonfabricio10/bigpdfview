@@ -11,6 +11,42 @@ pub enum LayoutMode {
     TwoPage,
 }
 
+/// Modo de zoom: "ajustar" é um modo persistente, não um cálculo de
+/// um instante. Em `FitPage`/`FitWidth` a escala é recalculada
+/// quando a janela, o painel ou a aba muda de tamanho; qualquer zoom
+/// manual (roda, teclas, percentual) volta para `Manual`. Documento
+/// novo abre em `FitPage` — página inteira visível, sem corte — e o
+/// modo é lembrado por documento na sessão.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ZoomMode {
+    #[default]
+    FitPage,
+    FitWidth,
+    Manual,
+}
+
+impl ZoomMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::FitPage => "fit-page",
+            Self::FitWidth => "fit-width",
+            Self::Manual => "manual",
+        }
+    }
+
+    pub fn from_str(value: &str) -> Self {
+        match value {
+            "fit-width" => Self::FitWidth,
+            "manual" => Self::Manual,
+            _ => Self::FitPage,
+        }
+    }
+
+    pub fn is_fit(self) -> bool {
+        self != Self::Manual
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SplitViewMode {
     #[default]
@@ -88,6 +124,12 @@ pub struct ViewerState {
     pub page_width_points: f64,
     pub page_height_points: f64,
     pub scale: f64,
+    pub zoom_mode: ZoomMode,
+    /// Última escala-alvo pedida pelo reajuste fit. Se o motor
+    /// reduzir a escala (orçamento de memória), o alvo continua o
+    /// mesmo e o reajuste não pede de novo — sem isso, fit e motor
+    /// brigariam em laço.
+    pub fit_target_scale: Option<f64>,
     pub rotation: i32,
     pub generation: u64,
     pub request_started: Option<Instant>,
@@ -101,16 +143,24 @@ pub struct ViewerState {
     pub search_global_index: usize,
     pub search_highlights: Vec<(f64, f64, f64, f64)>,
     pub search_index: usize,
-    pub pending_search_rect: Option<(f64, f64, f64, f64)>,
+    /// Ocorrência aguardando a página ser apresentada para rolar até
+    /// ela: (página, retângulo). A página vai junto para o retângulo
+    /// nunca ser aplicado a outra página se o usuário navegar antes
+    /// de a renderização chegar.
+    pub pending_search_rect: Option<(i32, (f64, f64, f64, f64))>,
     /// Unrotated page sizes (width, height) in points, in document order.
     /// Loaded in the background right after opening; continuous mode uses
     /// them for per-page geometry instead of assuming a uniform height.
     /// Empty until the background load finishes.
     pub page_sizes: Vec<(f64, f64)>,
-    /// (mtime seconds, file size) of the open file when the cache was last
-    /// validated. A mismatch means the file changed on disk and every
+    /// (mtime nanoseconds, file size) of the open file when the cache was
+    /// last validated. A mismatch means the file changed on disk and every
     /// cached render must be discarded.
-    pub cache_fingerprint: Option<(u64, u64)>,
+    pub cache_fingerprint: Option<(u128, u64)>,
+    /// True once the user was told the current render passed the 30 s
+    /// mark: the warning shows once, but the request stays "started"
+    /// so the poll loop survives and the late page still appears.
+    pub request_timeout_notified: bool,
 }
 
 impl ViewerState {
@@ -218,7 +268,7 @@ pub fn apply_render_request(
 
 #[cfg(test)]
 mod tests {
-    use super::{LayoutMode, ViewerState};
+    use super::{LayoutMode, ViewerState, ZoomMode};
 
     #[test]
     fn layout_mode_cycles_across_single_continuous_and_two_page() {
@@ -249,6 +299,19 @@ mod tests {
         )
         .unwrap();
         assert_eq!(request.1, 2);
+    }
+
+    #[test]
+    fn zoom_mode_defaults_to_fit_page_and_roundtrips() {
+        assert_eq!(ViewerState::default().zoom_mode, ZoomMode::FitPage);
+        for mode in [ZoomMode::FitPage, ZoomMode::FitWidth, ZoomMode::Manual] {
+            assert_eq!(ZoomMode::from_str(mode.as_str()), mode);
+        }
+        // Valor desconhecido na sessão não pode quebrar a abertura.
+        assert_eq!(ZoomMode::from_str("banana"), ZoomMode::FitPage);
+        assert!(ZoomMode::FitPage.is_fit());
+        assert!(ZoomMode::FitWidth.is_fit());
+        assert!(!ZoomMode::Manual.is_fit());
     }
 
     #[test]

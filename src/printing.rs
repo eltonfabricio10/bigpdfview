@@ -11,12 +11,13 @@ use cairo::{Context, Format, ImageSurface, PdfSurface};
 use gtk4::gio;
 use gtk4::gio::prelude::*;
 use poppler::Document;
-use std::io;
+use std::collections::HashMap;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -25,7 +26,22 @@ pub const DEFAULT_LP_TIMEOUT: Duration = Duration::from_secs(120);
 /// Tempo limite total de um trabalho de impressão (renderização incluída).
 pub const DEFAULT_JOB_TIMEOUT: Duration = Duration::from_secs(600);
 /// Tempo limite para `lpstat`/`lpoptions` (descoberta de impressoras).
-const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(10);
+///
+/// Um `lpstat` local responde em milissegundos; 5 segundos cobre um
+/// servidor CUPS lento ou de rede sem deixar a pessoa esperando sem
+/// explicação. A descoberta roda em segundo plano (a janela nunca
+/// congela esperando) e, passado esse tempo, o diálogo mostra um erro
+/// claro em português — salvar como PDF continua disponível.
+const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(5);
+/// Por quanto tempo a lista de impressoras descoberta vale.
+///
+/// Política do cache: uma descoberta com sucesso vale por 60 segundos
+/// (reabrir o diálogo nesse intervalo é instantâneo, sem rodar o
+/// `lpstat` de novo). Uma impressora ligada depois disso aparece na
+/// abertura seguinte, ou na hora pelo botão "Procurar de novo".
+/// Descoberta que falhou NÃO entra no cache: a próxima abertura (ou o
+/// botão) tenta de novo, para um CUPS que voltou não ficar escondido.
+const PRINTER_CACHE_TTL: Duration = Duration::from_secs(60);
 /// Resolução usada ao rasterizar uma página para converter em cinza.
 const GRAYSCALE_DPI: f64 = 300.0;
 /// Lado máximo, em pixels, da imagem intermediária em cinza.
@@ -278,62 +294,379 @@ fn is_executable(_path: &Path) -> bool {
     true
 }
 
-/// Lista as impressoras do CUPS (`lpstat -p -d`).
+/// Lista as impressoras do CUPS.
+///
+/// Roda `lpstat -p -d` (filas + impressora padrão) e `lpstat -e` (só
+/// nomes, um por linha — inclui impressora de rede sem fila, que o
+/// `-p` não mostra) em paralelo, os dois com `LC_ALL=C`: a saída do
+/// `lpstat` é traduzida conforme o idioma do sistema, e forçar o
+/// inglês evita depender da tradução. Mesmo assim o parser entende
+/// também a saída em português, como rede de segurança.
+///
+/// Se um dos dois comandos falhar e o outro trouxer impressoras, usa
+/// o que veio; se os dois falharem, devolve um erro claro em
+/// português (nunca uma lista vazia silenciosa). Lista vazia com
+/// sucesso significa "nenhuma impressora encontrada" de verdade.
+///
+/// Esta função bloqueia até `DISCOVERY_TIMEOUT`; quem chama a partir
+/// da interface deve usar `discover_printers_async`.
 pub fn list_printers(backend: &PrintBackend) -> Result<Vec<PrinterInfo>, String> {
+    // Procura o lpstat de novo se ele não existia quando o backend foi
+    // detectado: instalar o cups-client com o programa aberto passa a
+    // funcionar sem reiniciar.
     let lpstat = backend
         .lpstat
         .clone()
-        .ok_or_else(PrintBackend::unavailable_message)?;
-    let mut command = Command::new(lpstat);
-    command.arg("-p").arg("-d");
-    let cancel = AtomicBool::new(false);
-    let output = run_command_with_timeout(&mut command, DISCOVERY_TIMEOUT, &cancel)?;
-    if !output.status.success() {
-        return Err(format!(
-            "Não foi possível listar as impressoras: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        .or_else(|| find_in_path("lpstat"))
+        .ok_or_else(|| {
+            "Não foi possível procurar as impressoras: o comando lpstat (CUPS) \
+             não foi encontrado. Instale o pacote cups-client para imprimir \
+             em impressora; você ainda pode salvar como PDF."
+                .to_string()
+        })?;
+    let detailed = {
+        let lpstat = lpstat.clone();
+        thread::spawn(move || run_lpstat(&lpstat, &["-p", "-d"]))
+    };
+    let names_only = thread::spawn(move || run_lpstat(&lpstat, &["-e"]));
+    let detailed = detailed
+        .join()
+        .unwrap_or_else(|_| Err(discovery_failure_message("")));
+    let names_only = names_only
+        .join()
+        .unwrap_or_else(|_| Err(discovery_failure_message("")));
+    match (detailed, names_only) {
+        (Ok(text), extra) => {
+            let (names, default) = parse_lpstat_printers(&text);
+            let extra_names = extra
+                .map(|text| parse_lpstat_names(&text))
+                .unwrap_or_default();
+            Ok(merge_printer_names(names, extra_names, default))
+        }
+        (Err(error), Ok(text)) => {
+            let names = parse_lpstat_names(&text);
+            if names.is_empty() {
+                Err(error)
+            } else {
+                Ok(merge_printer_names(names, Vec::new(), None))
+            }
+        }
+        (Err(error), Err(_)) => Err(error),
     }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let (names, default) = parse_lpstat_printers(&text);
-    Ok(names
-        .into_iter()
-        .map(|name| PrinterInfo {
-            is_default: Some(&name) == default.as_ref(),
-            name,
-        })
-        .collect())
 }
 
-/// Interpreta a saída de `lpstat -p -d`.
+/// Roda o `lpstat` com idioma forçado e traduz a falha para português.
+fn run_lpstat(lpstat: &Path, args: &[&str]) -> Result<String, String> {
+    let mut command = Command::new(lpstat);
+    command.args(args).env("LC_ALL", "C").env("LANG", "C");
+    let cancel = AtomicBool::new(false);
+    let output = run_command_with_timeout(&mut command, DISCOVERY_TIMEOUT, &cancel)
+        .map_err(|error| discovery_error_message(&error))?;
+    if !output.status.success() {
+        return Err(discovery_failure_message(&String::from_utf8_lossy(
+            &output.stderr,
+        )));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// Erro de execução do `lpstat` (não iniciou, estourou o tempo) em
+/// português claro, dizendo o que a pessoa ainda pode fazer.
+fn discovery_error_message(error: &str) -> String {
+    if error.contains("Tempo limite") {
+        format!(
+            "A procura de impressoras demorou demais (mais de {} segundos) e \
+             foi interrompida. Verifique se o serviço de impressão (CUPS) \
+             está funcionando e tente de novo; você ainda pode salvar como PDF.",
+            DISCOVERY_TIMEOUT.as_secs()
+        )
+    } else {
+        format!(
+            "Não foi possível procurar as impressoras. Verifique se o serviço \
+             de impressão (CUPS) está ativo e tente de novo; você ainda pode \
+             salvar como PDF. Detalhe do sistema: {error}"
+        )
+    }
+}
+
+/// Erro quando o `lpstat` rodou mas falhou (CUPS parado, servidor
+/// inacessível...). A explicação é em português; o detalhe cru do
+/// sistema vai no fim, curto, só para ajudar a diagnosticar.
+fn discovery_failure_message(stderr: &str) -> String {
+    let base = "Não foi possível procurar as impressoras. Verifique se o \
+                serviço de impressão (CUPS) está ativo e tente de novo; \
+                você ainda pode salvar como PDF.";
+    let detail = stderr.lines().map(str::trim).find(|line| !line.is_empty());
+    match detail {
+        Some(detail) => {
+            let detail: String = detail.chars().take(160).collect();
+            format!("{base} Detalhe do sistema: {detail}")
+        }
+        None => base.to_string(),
+    }
+}
+
+/// Interpreta a saída de `lpstat -p -d`, em inglês ou em português.
 ///
-/// Linhas `printer NOME is ...` viram impressoras; a linha
-/// `system default destination: NOME` marca a padrão.
+/// Linhas `printer NOME is ...` / `impressora NOME está ...` viram
+/// impressoras; a linha `system default destination: NOME` /
+/// `destino padrão do sistema: NOME` marca a padrão. Linhas que não
+/// casam com nenhum formato conhecido são ignoradas (saída vazia ou
+/// malformada devolve lista vazia, sem inventar impressora).
 pub fn parse_lpstat_printers(output: &str) -> (Vec<String>, Option<String>) {
     let mut printers = Vec::new();
     let mut default = None;
     for line in output.lines() {
         let line = line.trim();
-        if let Some(rest) = line.strip_prefix("printer ") {
-            if let Some(name) = rest.split_whitespace().next() {
-                printers.push(name.to_string());
-            }
-        } else if let Some(rest) = line.strip_prefix("system default destination:") {
-            let name = rest.trim();
-            if !name.is_empty() {
-                default = Some(name.to_string());
-            }
+        if let Some(name) = printer_name_from_line(line) {
+            push_unique_name(&mut printers, name);
+        } else if let Some(name) = default_name_from_line(line) {
+            default = Some(name);
         }
     }
     (printers, default)
 }
 
+/// Nome da impressora numa linha de `lpstat -p`, se a linha for uma.
+fn printer_name_from_line(line: &str) -> Option<String> {
+    for prefix in ["printer ", "impressora ", "a impressora ", "A impressora "] {
+        if let Some(rest) = line.strip_prefix(prefix) {
+            return valid_printer_name(rest.split_whitespace().next()?);
+        }
+    }
+    None
+}
+
+/// Nome da impressora padrão numa linha de `lpstat -d`, se for uma.
+fn default_name_from_line(line: &str) -> Option<String> {
+    for prefix in [
+        "system default destination:",
+        "destino padrão do sistema:",
+        "destino padrao do sistema:",
+        "destino padrão:",
+        "destino padrao:",
+    ] {
+        if let Some(rest) = line.strip_prefix(prefix) {
+            return valid_printer_name(rest.split_whitespace().next()?);
+        }
+    }
+    None
+}
+
+/// Nomes de destino não têm espaço nem dois-pontos; qualquer outra
+/// coisa é linha malformada e não vira impressora fantasma.
+fn valid_printer_name(name: &str) -> Option<String> {
+    let name = name.trim_end_matches(':');
+    if name.is_empty() || name.contains(':') || name.contains('/') {
+        None
+    } else {
+        Some(name.to_string())
+    }
+}
+
+/// Interpreta a saída de `lpstat -e`: um nome de destino por linha,
+/// sem texto traduzido. Linhas com espaço são malformadas e saem.
+pub fn parse_lpstat_names(output: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for line in output.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.contains(char::is_whitespace) {
+            continue;
+        }
+        if let Some(name) = valid_printer_name(line) {
+            push_unique_name(&mut names, name);
+        }
+    }
+    names
+}
+
+fn push_unique_name(names: &mut Vec<String>, name: String) {
+    if !names.contains(&name) {
+        names.push(name);
+    }
+}
+
+/// Junta as filas do `-p` com os destinos extras do `-e` (impressora
+/// de rede sem fila), sem duplicar, e marca a padrão. Se a padrão não
+/// estava em nenhuma lista (padrão sem fila), ela entra no começo —
+/// é o destino que o diálogo pré-seleciona pelo nome.
+pub fn merge_printer_names(
+    names: Vec<String>,
+    extra_names: Vec<String>,
+    default: Option<String>,
+) -> Vec<PrinterInfo> {
+    let mut merged = names;
+    for name in extra_names {
+        push_unique_name(&mut merged, name);
+    }
+    if let Some(default_name) = &default {
+        if !merged.contains(default_name) {
+            merged.insert(0, default_name.clone());
+        }
+    }
+    merged
+        .into_iter()
+        .map(|name| PrinterInfo {
+            is_default: Some(&name) == default.as_ref(),
+            name,
+        })
+        .collect()
+}
+
+/// Resultado de uma descoberta de impressoras.
+pub type PrinterDiscoveryResult = Result<Vec<PrinterInfo>, String>;
+
+#[derive(Default)]
+struct PrinterDiscoveryState {
+    /// Última descoberta com sucesso e quando ela aconteceu.
+    cached: Option<(Instant, Vec<PrinterInfo>)>,
+    /// Quem está esperando a descoberta em andamento.
+    waiters: Vec<Sender<PrinterDiscoveryResult>>,
+    in_flight: bool,
+}
+
+/// Cache da descoberta de impressoras, com descoberta em segundo
+/// plano. Veja a política em `PRINTER_CACHE_TTL`: sucesso vale por
+/// 60 segundos, falha não é guardada, e pedidos simultâneos
+/// compartilham uma única rodada do `lpstat`.
+pub struct PrinterDiscoveryCache {
+    state: Mutex<PrinterDiscoveryState>,
+}
+
+impl PrinterDiscoveryCache {
+    pub fn new() -> Self {
+        Self {
+            state: Mutex::new(PrinterDiscoveryState::default()),
+        }
+    }
+
+    fn lock_state(&self) -> std::sync::MutexGuard<'_, PrinterDiscoveryState> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Lista guardada, se ainda estiver dentro da validade. Quem abre
+    /// o diálogo usa isto para já mostrar as impressoras sem esperar.
+    pub fn fresh_printers(&self) -> Option<Vec<PrinterInfo>> {
+        let state = self.lock_state();
+        match &state.cached {
+            Some((fetched_at, printers)) if fetched_at.elapsed() < PRINTER_CACHE_TTL => {
+                Some(printers.clone())
+            }
+            _ => None,
+        }
+    }
+
+    /// Pede a lista de impressoras sem bloquear: devolve um canal que
+    /// recebe o resultado (na hora, se o cache estiver válido; senão
+    /// quando a descoberta em segundo plano terminar).
+    ///
+    /// `force_refresh` ignora o cache (botão "Procurar de novo"), mas
+    /// ainda aproveita uma descoberta que já esteja em andamento.
+    pub fn request<F>(
+        self: &Arc<Self>,
+        force_refresh: bool,
+        fetch: F,
+    ) -> Receiver<PrinterDiscoveryResult>
+    where
+        F: FnOnce() -> PrinterDiscoveryResult + Send + 'static,
+    {
+        let (sender, receiver) = mpsc::channel();
+        {
+            let mut state = self.lock_state();
+            if !force_refresh {
+                if let Some((fetched_at, printers)) = &state.cached {
+                    if fetched_at.elapsed() < PRINTER_CACHE_TTL {
+                        let _ = sender.send(Ok(printers.clone()));
+                        return receiver;
+                    }
+                }
+            }
+            state.waiters.push(sender);
+            if state.in_flight {
+                return receiver;
+            }
+            state.in_flight = true;
+        }
+        let cache = Arc::clone(self);
+        let spawned = thread::Builder::new()
+            .name("gpdfview-printer-discovery".into())
+            .spawn(move || {
+                let result = fetch();
+                let waiters = {
+                    let mut state = cache.lock_state();
+                    state.in_flight = false;
+                    if let Ok(printers) = &result {
+                        state.cached = Some((Instant::now(), printers.clone()));
+                    }
+                    std::mem::take(&mut state.waiters)
+                };
+                for waiter in waiters {
+                    let _ = waiter.send(result.clone());
+                }
+            });
+        if spawned.is_err() {
+            // Sem thread não há descoberta: avisa quem esperava em vez
+            // de deixar o diálogo em "procurando" para sempre.
+            let waiters = {
+                let mut state = self.lock_state();
+                state.in_flight = false;
+                std::mem::take(&mut state.waiters)
+            };
+            for waiter in waiters {
+                let _ = waiter.send(Err(discovery_failure_message("")));
+            }
+        }
+        receiver
+    }
+}
+
+impl Default for PrinterDiscoveryCache {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// O cache de descoberta da sessão (um só, para todas as abas).
+pub fn printer_discovery_cache() -> Arc<PrinterDiscoveryCache> {
+    static CACHE: OnceLock<Arc<PrinterDiscoveryCache>> = OnceLock::new();
+    Arc::clone(CACHE.get_or_init(|| Arc::new(PrinterDiscoveryCache::new())))
+}
+
+/// Lista guardada e ainda válida, se houver (abertura instantânea do
+/// diálogo de impressão).
+pub fn cached_printers() -> Option<Vec<PrinterInfo>> {
+    printer_discovery_cache().fresh_printers()
+}
+
+/// Descobre as impressoras em segundo plano e entrega o resultado
+/// pelo canal devolvido. Nunca bloqueia quem chama.
+pub fn discover_printers_async(
+    backend: PrintBackend,
+    force_refresh: bool,
+) -> Receiver<PrinterDiscoveryResult> {
+    printer_discovery_cache().request(force_refresh, move || list_printers(&backend))
+}
+
 /// Valores de frente e verso que a impressora anuncia (`lpoptions -l`).
 /// `None` = não foi possível descobrir (o CUPS decide na hora do envio).
 pub fn printer_duplex_options(backend: &PrintBackend, printer: &str) -> Option<Vec<Duplex>> {
-    let lpoptions = backend.lpoptions.clone()?;
+    // Como no lpstat: procura de novo se não existia na detecção, e
+    // força o inglês para a saída não depender do idioma do sistema.
+    // Bloqueia até DISCOVERY_TIMEOUT — chamar fora da thread da
+    // interface.
+    let lpoptions = backend
+        .lpoptions
+        .clone()
+        .or_else(|| find_in_path("lpoptions"))?;
     let mut command = Command::new(lpoptions);
-    command.arg("-p").arg(printer).arg("-l");
+    command
+        .arg("-p")
+        .arg(printer)
+        .arg("-l")
+        .env("LC_ALL", "C")
+        .env("LANG", "C");
     let cancel = AtomicBool::new(false);
     let output = run_command_with_timeout(&mut command, DISCOVERY_TIMEOUT, &cancel).ok()?;
     if !output.status.success() {
@@ -597,26 +930,36 @@ pub struct PdfPrintInfo {
 pub fn inspect_pdf(path: &Path) -> Result<PdfPrintInfo, String> {
     crate::engine::validate_pdf_path(path)?;
     let document = open_pdf_document(path)?;
-    let page_count = document.n_pages();
+    let page_count = {
+        let _guard = crate::poppler_lock::lock_low_priority();
+        document.n_pages()
+    };
+    drop(document);
     if page_count <= 0 {
         return Err("O PDF não contém páginas imprimíveis.".to_string());
     }
     Ok(PdfPrintInfo { page_count })
 }
 
-fn open_pdf_document(path: &Path) -> Result<Document, String> {
-    let _guard = crate::poppler_lock::lock();
+fn open_pdf_document(path: &Path) -> Result<crate::poppler_lock::LockedDocument, String> {
+    // Low priority: print raster/preview slices yield the Poppler
+    // lock to the page the user is looking at. The fast path does not
+    // render at all, so this never delays sending the original PDF
+    // to CUPS beyond one parse.
+    let _guard = crate::poppler_lock::lock_low_priority();
     let file = gio::File::for_path(path);
-    Document::from_file(&file.uri(), None).map_err(|error| {
-        let message = error.to_string();
-        if is_password_error(&message) {
-            "O PDF está protegido por senha. A impressão de PDFs com senha \
+    Document::from_file(&file.uri(), None)
+        .map(crate::poppler_lock::LockedDocument::new)
+        .map_err(|error| {
+            let message = error.to_string();
+            if is_password_error(&message) {
+                "O PDF está protegido por senha. A impressão de PDFs com senha \
              ainda não é suportada."
-                .to_string()
-        } else {
-            format!("Não foi possível abrir o PDF para impressão: {message}")
-        }
-    })
+                    .to_string()
+            } else {
+                format!("Não foi possível abrir o PDF para impressão: {message}")
+            }
+        })
 }
 
 fn is_password_error(message: &str) -> bool {
@@ -642,10 +985,29 @@ pub fn run_command_with_timeout(
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| format!("Não foi possível iniciar o comando: {error}"))?;
+    // Ler stdout/stderr em threads desde o início (A7): só ler
+    // depois que o processo termina trava quando a saída passa do
+    // buffer do pipe (~64 KiB) — o filho bloqueia escrevendo, o pai
+    // bloqueia esperando, e só o timeout destrava matando um
+    // comando que estava bem.
+    let stdout_reader = child.stdout.take().map(|mut pipe| {
+        thread::spawn(move || {
+            let mut buffer = Vec::new();
+            let _ = pipe.read_to_end(&mut buffer);
+            buffer
+        })
+    });
+    let stderr_reader = child.stderr.take().map(|mut pipe| {
+        thread::spawn(move || {
+            let mut buffer = Vec::new();
+            let _ = pipe.read_to_end(&mut buffer);
+            buffer
+        })
+    });
     let deadline = Instant::now() + timeout;
-    loop {
+    let status = loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
+            Ok(Some(status)) => break status,
             Ok(None) => {
                 if cancel.load(Ordering::Relaxed) {
                     let _ = child.kill();
@@ -664,10 +1026,18 @@ pub fn run_command_with_timeout(
             }
             Err(error) => return Err(format!("Falha ao aguardar o comando: {error}")),
         }
-    }
-    child
-        .wait_with_output()
-        .map_err(|error| format!("Falha ao ler a saída do comando: {error}"))
+    };
+    let stdout = stdout_reader
+        .and_then(|reader| reader.join().ok())
+        .unwrap_or_default();
+    let stderr = stderr_reader
+        .and_then(|reader| reader.join().ok())
+        .unwrap_or_default();
+    Ok(std::process::Output {
+        status,
+        stdout,
+        stderr,
+    })
 }
 
 #[derive(Clone, Debug)]
@@ -676,9 +1046,54 @@ pub struct PrintOutcome {
 }
 
 struct PrintJob {
+    /// Controller (tab) that submitted the job: the outcome is routed
+    /// back to it, and only to it.
+    owner: u64,
     path: PathBuf,
     options: PrintOptions,
     cancel: Arc<AtomicBool>,
+}
+
+/// Outcome channels keyed by owner (tab), shared with the worker.
+#[derive(Default)]
+struct PrintRoutes {
+    senders: HashMap<u64, Sender<Result<PrintOutcome, String>>>,
+    undelivered: HashMap<u64, usize>,
+}
+
+type SharedPrintRoutes = Arc<Mutex<PrintRoutes>>;
+
+fn lock_print_routes(routes: &SharedPrintRoutes) -> std::sync::MutexGuard<'_, PrintRoutes> {
+    routes
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn route_print_outcome(
+    routes: &SharedPrintRoutes,
+    owner: u64,
+    outcome: Result<PrintOutcome, String>,
+) -> bool {
+    let sender = {
+        let mut routes = lock_print_routes(routes);
+        match routes.senders.get(&owner).cloned() {
+            Some(sender) => {
+                *routes.undelivered.entry(owner).or_insert(0) += 1;
+                sender
+            }
+            // Owner tab closed: drop the outcome, keep printing.
+            None => return true,
+        }
+    };
+    if sender.send(outcome).is_err() {
+        let mut routes = lock_print_routes(routes);
+        if let Some(count) = routes.undelivered.get_mut(&owner) {
+            *count = count.saturating_sub(1);
+        }
+        routes.senders.remove(&owner);
+        return false;
+    }
+    true
 }
 
 enum PrintCommand {
@@ -692,14 +1107,18 @@ enum PrintCommand {
 /// message; the cap counts waiting jobs only, not the running one.
 pub const MAX_QUEUED_PRINT_JOBS: usize = 8;
 
+/// (owner, cancel flag) of the job currently printing, if any.
+type CurrentCancel = Arc<Mutex<Option<(u64, Arc<AtomicBool>)>>>;
+
 pub struct PrintService {
     requests: Sender<PrintCommand>,
-    responses: Receiver<Result<PrintOutcome, String>>,
+    routes: SharedPrintRoutes,
+    receivers: Mutex<HashMap<u64, Receiver<Result<PrintOutcome, String>>>>,
     stopped: Arc<AtomicBool>,
-    responses_disconnected: AtomicBool,
     backend: PrintBackend,
     queued: Arc<AtomicUsize>,
-    current_cancel: Arc<Mutex<Option<Arc<AtomicBool>>>>,
+    queued_by_owner: Arc<Mutex<HashMap<u64, usize>>>,
+    current_cancel: CurrentCancel,
     /// Cancelamento pedido enquanto nenhum trabalho rodava: o próximo
     /// trabalho da fila é descartado como cancelado em vez de rodar.
     cancel_pending: Arc<AtomicBool>,
@@ -722,12 +1141,15 @@ impl PrintService {
         job_timeout: Duration,
     ) -> io::Result<Self> {
         let (request_tx, request_rx) = mpsc::channel::<PrintCommand>();
-        let (response_tx, responses) = mpsc::channel();
+        let routes: SharedPrintRoutes = Arc::new(Mutex::new(PrintRoutes::default()));
+        let worker_routes = Arc::clone(&routes);
         let stopped = Arc::new(AtomicBool::new(false));
         let worker_stopped = stopped.clone();
         let queued = Arc::new(AtomicUsize::new(0));
         let worker_queued = queued.clone();
-        let current_cancel = Arc::new(Mutex::new(None::<Arc<AtomicBool>>));
+        let queued_by_owner: Arc<Mutex<HashMap<u64, usize>>> = Arc::new(Mutex::new(HashMap::new()));
+        let worker_queued_by_owner = Arc::clone(&queued_by_owner);
+        let current_cancel = Arc::new(Mutex::new(None::<(u64, Arc<AtomicBool>)>));
         let worker_cancel = current_cancel.clone();
         let cancel_pending = Arc::new(AtomicBool::new(false));
         let worker_cancel_pending = cancel_pending.clone();
@@ -740,12 +1162,20 @@ impl PrintService {
                         PrintCommand::Stop => return,
                         PrintCommand::Print(job) => {
                             worker_queued.fetch_sub(1, Ordering::Relaxed);
+                            {
+                                let mut counts = worker_queued_by_owner
+                                    .lock()
+                                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                                if let Some(count) = counts.get_mut(&job.owner) {
+                                    *count = count.saturating_sub(1);
+                                }
+                            }
                             // Cancelamento pedido enquanto o trabalho ainda
                             // estava na fila: descarta sem rodar.
                             if worker_cancel_pending.swap(false, Ordering::Relaxed) {
                                 let cancelled: Result<PrintOutcome, String> =
                                     Err("Impressão cancelada pelo usuário.".to_string());
-                                if response_tx.send(cancelled).is_err()
+                                if !route_print_outcome(&worker_routes, job.owner, cancelled)
                                     || worker_stopped.load(Ordering::Relaxed)
                                 {
                                     return;
@@ -756,7 +1186,7 @@ impl PrintService {
                                 let mut slot = worker_cancel
                                     .lock()
                                     .unwrap_or_else(|poisoned| poisoned.into_inner());
-                                *slot = Some(job.cancel.clone());
+                                *slot = Some((job.owner, job.cancel.clone()));
                             }
                             let deadline = Instant::now() + job_timeout;
                             let result = print_pdf(
@@ -773,7 +1203,7 @@ impl PrintService {
                                     .unwrap_or_else(|poisoned| poisoned.into_inner());
                                 *slot = None;
                             }
-                            if response_tx.send(result).is_err()
+                            if !route_print_outcome(&worker_routes, job.owner, result)
                                 || worker_stopped.load(Ordering::Relaxed)
                             {
                                 return;
@@ -785,19 +1215,74 @@ impl PrintService {
 
         Ok(Self {
             requests: request_tx,
-            responses,
+            routes,
+            receivers: Mutex::new(HashMap::new()),
             stopped,
-            responses_disconnected: AtomicBool::new(false),
             backend,
             queued,
+            queued_by_owner,
             current_cancel,
             cancel_pending,
         })
     }
 
+    /// Registra uma aba como dona de resultados de impressão.
+    pub fn register_owner(&self, owner: u64) {
+        let mut receivers = self
+            .receivers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if receivers.contains_key(&owner) {
+            return;
+        }
+        let (sender, receiver) = mpsc::channel();
+        lock_print_routes(&self.routes)
+            .senders
+            .insert(owner, sender);
+        receivers.insert(owner, receiver);
+    }
+
+    /// Desregistra uma aba fechada: resultados tardios dela são
+    /// descartados; o serviço compartilhado continua para as outras.
+    pub fn unregister_owner(&self, owner: u64) {
+        {
+            let mut routes = lock_print_routes(&self.routes);
+            routes.senders.remove(&owner);
+            routes.undelivered.remove(&owner);
+        }
+        self.receivers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&owner);
+    }
+
     /// Verdadeiro quando há impressão em andamento ou na fila.
     pub fn has_active_job(&self) -> bool {
         self.queued.load(Ordering::Relaxed) > 0 || self.current_job_active()
+    }
+
+    /// Verdadeiro enquanto esta aba tem trabalho na fila, rodando ou
+    /// resultado esperando a coleta do poll dela.
+    pub fn has_active_job_for(&self, owner: u64) -> bool {
+        let queued = self
+            .queued_by_owner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(&owner)
+            .is_some_and(|count| *count > 0);
+        let running = self
+            .current_cancel
+            .lock()
+            .map(|slot| {
+                slot.as_ref()
+                    .is_some_and(|(job_owner, _)| *job_owner == owner)
+            })
+            .unwrap_or(false);
+        let undelivered = lock_print_routes(&self.routes)
+            .undelivered
+            .get(&owner)
+            .is_some_and(|count| *count > 0);
+        queued || running || undelivered
     }
 
     pub fn backend(&self) -> &PrintBackend {
@@ -833,7 +1318,7 @@ impl PrintService {
             Ok(slot) => slot,
             Err(poisoned) => poisoned.into_inner(),
         };
-        if let Some(cancel) = slot.as_ref() {
+        if let Some((_, cancel)) = slot.as_ref() {
             cancel.store(true, Ordering::Relaxed);
             true
         } else if self.queued.load(Ordering::Relaxed) > 0 {
@@ -844,7 +1329,12 @@ impl PrintService {
         }
     }
 
-    pub fn submit_with_options(&self, path: PathBuf, options: PrintOptions) -> Result<(), String> {
+    pub fn submit_for_owner(
+        &self,
+        owner: u64,
+        path: PathBuf,
+        options: PrintOptions,
+    ) -> Result<(), String> {
         if self.stopped.load(Ordering::Relaxed) {
             return Err("O serviço de impressão está sendo encerrado.".to_string());
         }
@@ -854,6 +1344,7 @@ impl PrintService {
             return Err(PrintBackend::unavailable_message());
         }
         let job = PrintJob {
+            owner,
             path,
             options,
             cancel: Arc::new(AtomicBool::new(false)),
@@ -870,24 +1361,47 @@ impl PrintService {
                     .to_string(),
             );
         }
+        {
+            let mut counts = self
+                .queued_by_owner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            *counts.entry(owner).or_insert(0) += 1;
+        }
         match self.requests.send(PrintCommand::Print(job)) {
             Ok(()) => Ok(()),
             Err(_) => {
                 self.queued.fetch_sub(1, Ordering::Relaxed);
+                let mut counts = self
+                    .queued_by_owner
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                if let Some(count) = counts.get_mut(&owner) {
+                    *count = count.saturating_sub(1);
+                }
                 Err("O serviço de impressão está indisponível.".to_string())
             }
         }
     }
 
-    pub fn try_recv(&self) -> Result<Result<PrintOutcome, String>, TryRecvError> {
-        match self.responses.try_recv() {
-            Err(TryRecvError::Disconnected)
-                if self.responses_disconnected.swap(true, Ordering::Relaxed) =>
-            {
-                Err(TryRecvError::Empty)
+    pub fn try_recv(&self, owner: u64) -> Result<Result<PrintOutcome, String>, TryRecvError> {
+        let result = {
+            let receivers = self
+                .receivers
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            match receivers.get(&owner) {
+                Some(receiver) => receiver.try_recv(),
+                None => Err(TryRecvError::Disconnected),
             }
-            result => result,
+        };
+        if result.is_ok() {
+            let mut routes = lock_print_routes(&self.routes);
+            if let Some(count) = routes.undelivered.get_mut(&owner) {
+                *count = count.saturating_sub(1);
+            }
         }
+        result
     }
 
     pub fn shutdown(&self) {
@@ -1016,6 +1530,34 @@ fn print_pdf(
     }
 }
 
+/// Verdadeiro quando os dois caminhos são o mesmo arquivo — pelo
+/// caminho canonicalizado (symlink, "..", grafia diferente) ou, no
+/// Unix, pelo par dispositivo+inode (hardlink). Comparar só o texto
+/// do caminho deixava um symlink para o próprio documento truncar o
+/// original ao salvar como PDF (A2).
+pub(crate) fn is_same_file(first: &Path, second: &Path) -> bool {
+    if first == second {
+        return true;
+    }
+    if let (Ok(first_canonical), Ok(second_canonical)) =
+        (first.canonicalize(), second.canonicalize())
+    {
+        if first_canonical == second_canonical {
+            return true;
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(first_meta), Ok(second_meta)) =
+            (std::fs::metadata(first), std::fs::metadata(second))
+        {
+            return first_meta.dev() == second_meta.dev() && first_meta.ino() == second_meta.ino();
+        }
+    }
+    false
+}
+
 fn print_to_file(
     source: &Path,
     destination: &Path,
@@ -1023,8 +1565,11 @@ fn print_to_file(
     cancel: &AtomicBool,
     deadline: Instant,
 ) -> Result<PrintOutcome, String> {
-    if destination == source {
-        return Err("O arquivo de destino não pode ser o próprio documento.".to_string());
+    if is_same_file(source, destination) {
+        return Err(
+            "O arquivo de destino é o próprio documento (ou um atalho para ele). Escolha outro nome para não perder o original."
+                .to_string(),
+        );
     }
     if let Some(parent) = destination.parent() {
         if !parent.as_os_str().is_empty() && !parent.is_dir() {
@@ -1147,7 +1692,7 @@ fn render_for_printing(
             return Err("Tempo limite da impressão excedido.".to_string());
         }
         let (first_width, first_height) = {
-            let _guard = crate::poppler_lock::lock();
+            let _guard = crate::poppler_lock::lock_low_priority();
             let page = document
                 .page(chunk[0])
                 .ok_or_else(|| format!("Não foi possível carregar a página {}.", chunk[0] + 1))?;
@@ -1181,6 +1726,8 @@ fn render_for_printing(
             cancel,
         )?;
         context.show_page().map_err(|error| error.to_string())?;
+        // Entre folhas, cede o lock do Poppler para a página visível.
+        crate::poppler_lock::yield_to_priority();
     }
 
     let surface = surface.ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?;
@@ -1245,7 +1792,7 @@ fn draw_page_cell(
         return Err("Impressão cancelada pelo usuário.".to_string());
     }
     // O lock é adquirido por página e liberado em seguida.
-    let _guard = crate::poppler_lock::lock();
+    let _guard = crate::poppler_lock::lock_low_priority();
     let page = document
         .page(page_index)
         .ok_or_else(|| format!("Não foi possível carregar a página {}.", page_index + 1))?;
@@ -1392,7 +1939,7 @@ pub fn render_print_preview(
     let first_sheet: Vec<i32> = pages.iter().take(per_sheet).copied().collect();
     let document = open_pdf_document(source)?;
     let (first_width, first_height) = {
-        let _guard = crate::poppler_lock::lock();
+        let _guard = crate::poppler_lock::lock_low_priority();
         let page = document
             .page(first_sheet[0])
             .ok_or_else(|| "Não foi possível carregar a primeira página.".to_string())?;
@@ -1435,11 +1982,13 @@ pub fn render_print_preview(
 #[cfg(test)]
 mod tests {
     use super::{
-        expand_print_pages, lp_arguments, needs_raster, orientation_requested_value,
-        parse_lpoptions_values, parse_lpstat_printers, print_to_file_is_plain_copy,
-        render_for_printing, render_print_preview, sheet_grid, Duplex, PageSet, PaperSize,
+        expand_print_pages, is_same_file, list_printers, lp_arguments, merge_printer_names,
+        needs_raster, orientation_requested_value, parse_lpoptions_values, parse_lpstat_names,
+        parse_lpstat_printers, print_to_file, print_to_file_is_plain_copy, render_for_printing,
+        render_print_preview, run_command_with_timeout, sheet_grid, Duplex, PageSet, PaperSize,
         PrintBackend, PrintColor, PrintOptions, PrintOrientation, PrintScale, PrintService,
-        TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS,
+        PrinterDiscoveryCache, PrinterInfo, TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT,
+        MAX_QUEUED_PRINT_JOBS, PRINTER_CACHE_TTL,
     };
     use crate::poppler_lock;
     use cairo::{Context, PdfSurface};
@@ -1447,7 +1996,8 @@ mod tests {
     use gtk4::gio::prelude::*;
     use poppler::Document;
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::AtomicBool;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::Arc;
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -1920,6 +2470,197 @@ mod tests {
     }
 
     #[test]
+    fn lpstat_output_in_portuguese_is_parsed() {
+        // Saída localizada (pt_BR): mesmo sem o LC_ALL=C, a lista e a
+        // padrão precisam aparecer.
+        let output =
+            "impressora Escritorio está ociosa.  ativada desde seg 01 jan 2026 10:00:00 -03\n\
+                      impressora PDF está desativada desde seg 01 jan 2026 10:00:00 -03 -\n\
+                      destino padrão do sistema: Escritorio\n";
+        let (printers, default) = parse_lpstat_printers(output);
+        assert_eq!(printers, vec!["Escritorio", "PDF"]);
+        assert_eq!(default, Some("Escritorio".to_string()));
+    }
+
+    #[test]
+    fn lpstat_without_default_and_malformed_lines() {
+        // Sem padrão definida, nos dois idiomas.
+        let (printers, default) = parse_lpstat_printers(
+            "printer Escritorio is idle.  enabled since Mon 01 Jan 2026\n\
+             no system default destination\n",
+        );
+        assert_eq!(printers, vec!["Escritorio"]);
+        assert_eq!(default, None);
+        let (printers, default) = parse_lpstat_printers(
+            "impressora Escritorio está ociosa.\n\
+             nenhum destino padrão do sistema\n",
+        );
+        assert_eq!(printers, vec!["Escritorio"]);
+        assert_eq!(default, None);
+        // Linha malformada não vira impressora fantasma, e duplicada
+        // não entra duas vezes.
+        let (printers, default) = parse_lpstat_printers(
+            "printer\n\
+             printer : is idle\n\
+             system default destination:\n\
+             lixo qualquer\n\
+             printer Escritorio is idle.\n\
+             printer Escritorio is idle.\n",
+        );
+        assert_eq!(printers, vec!["Escritorio"]);
+        assert_eq!(default, None);
+    }
+
+    #[test]
+    fn lpstat_names_and_merge_add_driverless_and_default() {
+        // `lpstat -e`: um nome por linha; linha com espaço é lixo.
+        assert_eq!(
+            parse_lpstat_names("Escritorio\nHP-Sala\n\nlinha com espaco\nHP-Sala\n"),
+            vec!["Escritorio", "HP-Sala"]
+        );
+        // A de rede sem fila (só no -e) entra sem duplicar a fila, e a
+        // padrão fica marcada.
+        let merged = merge_printer_names(
+            vec!["Escritorio".to_string()],
+            vec!["Escritorio".to_string(), "HP-Sala".to_string()],
+            Some("HP-Sala".to_string()),
+        );
+        assert_eq!(
+            merged,
+            vec![
+                PrinterInfo {
+                    name: "Escritorio".to_string(),
+                    is_default: false,
+                },
+                PrinterInfo {
+                    name: "HP-Sala".to_string(),
+                    is_default: true,
+                },
+            ]
+        );
+        // Padrão que não estava em lista nenhuma entra no começo.
+        let merged = merge_printer_names(
+            vec!["Escritorio".to_string()],
+            Vec::new(),
+            Some("HP-Sala".to_string()),
+        );
+        assert_eq!(merged[0].name, "HP-Sala");
+        assert!(merged[0].is_default);
+        assert_eq!(merged.len(), 2);
+    }
+
+    #[test]
+    fn list_printers_uses_fake_lpstat_and_reports_failure_in_portuguese() {
+        let directory = temp_work_dir("lpstat");
+        // lpstat falso: -p -d em português, -e com uma de rede a mais.
+        let lpstat = write_mock_lp(
+            &directory,
+            "lpstat",
+            "case \"$*\" in\n\
+             *-e*) printf 'Escritorio\\nHP-Sala\\n' ;;\n\
+             *) printf 'impressora Escritorio está ociosa.\\ndestino padrão do sistema: HP-Sala\\n' ;;\n\
+             esac",
+        );
+        let backend = PrintBackend {
+            lp: None,
+            lpstat: Some(lpstat),
+            lpoptions: None,
+        };
+        let printers = list_printers(&backend).expect("list printers with fake lpstat");
+        assert_eq!(
+            printers,
+            vec![
+                PrinterInfo {
+                    name: "Escritorio".to_string(),
+                    is_default: false,
+                },
+                PrinterInfo {
+                    name: "HP-Sala".to_string(),
+                    is_default: true,
+                },
+            ]
+        );
+
+        // CUPS parado: erro claro em português, não lista vazia muda.
+        let failing = write_mock_lp(
+            &directory,
+            "lpstat-failing",
+            "echo 'lpstat: Connection refused' >&2\nexit 1",
+        );
+        let backend = PrintBackend {
+            lp: None,
+            lpstat: Some(failing),
+            lpoptions: None,
+        };
+        let error = list_printers(&backend).expect_err("failing lpstat must be an error");
+        assert!(error.contains("Não foi possível procurar as impressoras"));
+        assert!(error.contains("salvar como PDF"));
+    }
+
+    #[test]
+    fn discovery_cache_reuses_success_retries_failure_and_forces_refresh() {
+        let cache = Arc::new(PrinterDiscoveryCache::new());
+        let fetches = Arc::new(AtomicUsize::new(0));
+        let fetch = {
+            let fetches = Arc::clone(&fetches);
+            move || {
+                fetches.fetch_add(1, Ordering::SeqCst);
+                Ok(vec![PrinterInfo {
+                    name: "Escritorio".to_string(),
+                    is_default: true,
+                }])
+            }
+        };
+        let first = cache
+            .request(false, fetch.clone())
+            .recv_timeout(Duration::from_secs(5))
+            .expect("first discovery");
+        assert_eq!(first.expect("first result")[0].name, "Escritorio");
+        // Dentro da validade: responde do cache, sem buscar de novo.
+        assert_eq!(cache.fresh_printers().expect("fresh cache").len(), 1);
+        let second = cache
+            .request(false, fetch.clone())
+            .recv_timeout(Duration::from_secs(5))
+            .expect("cached discovery");
+        assert!(second.is_ok());
+        assert_eq!(fetches.load(Ordering::SeqCst), 1);
+        // "Procurar de novo" ignora o cache.
+        let third = cache
+            .request(true, fetch)
+            .recv_timeout(Duration::from_secs(5))
+            .expect("forced discovery");
+        assert!(third.is_ok());
+        assert_eq!(fetches.load(Ordering::SeqCst), 2);
+
+        // Cache vencido não é servido como fresco.
+        {
+            let mut state = cache.lock_state();
+            state.cached = Some((
+                Instant::now() - PRINTER_CACHE_TTL - Duration::from_secs(1),
+                Vec::new(),
+            ));
+        }
+        assert_eq!(cache.fresh_printers(), None);
+
+        // Falha não entra no cache: o pedido seguinte tenta de novo.
+        let failing_cache = Arc::new(PrinterDiscoveryCache::new());
+        let attempts = Arc::new(AtomicUsize::new(0));
+        for _ in 0..2 {
+            let attempts = Arc::clone(&attempts);
+            let result = failing_cache
+                .request(false, move || {
+                    attempts.fetch_add(1, Ordering::SeqCst);
+                    Err("CUPS parado".to_string())
+                })
+                .recv_timeout(Duration::from_secs(5))
+                .expect("failing discovery");
+            assert!(result.is_err());
+        }
+        assert_eq!(attempts.load(Ordering::SeqCst), 2);
+        assert_eq!(failing_cache.fresh_printers(), None);
+    }
+
+    #[test]
     fn lpoptions_sides_values_are_parsed() {
         let output = "PageSize/Media Size: A4 *Letter Legal\n\
                       sides/Two-Sided: one-sided *two-sided-long-edge two-sided-short-edge\n\
@@ -2014,7 +2755,7 @@ mod tests {
     ) -> Result<super::PrintOutcome, String> {
         let deadline = Instant::now() + timeout;
         loop {
-            match service.try_recv() {
+            match service.try_recv(1) {
                 Ok(result) => return result,
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     if Instant::now() >= deadline {
@@ -2054,6 +2795,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
+        service.register_owner(1);
         let fixture = PathBuf::from("tests/fixtures/small.pdf");
         let options = PrintOptions {
             page_range: Some((2, 4)),
@@ -2061,7 +2803,7 @@ mod tests {
             ..PrintOptions::default()
         };
         service
-            .submit_with_options(fixture.clone(), options)
+            .submit_for_owner(1, fixture.clone(), options)
             .expect("submit fast print job");
         let outcome =
             wait_for_outcome(&service, Duration::from_secs(15)).expect("fast print outcome");
@@ -2097,10 +2839,11 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
+        service.register_owner(1);
         let fixture = PathBuf::from("tests/fixtures/small.pdf");
         for _ in 0..3 {
             service
-                .submit_with_options(fixture.clone(), PrintOptions::default())
+                .submit_for_owner(1, fixture.clone(), PrintOptions::default())
                 .expect("submit queued print job");
         }
         for _ in 0..3 {
@@ -2129,17 +2872,18 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
+        service.register_owner(1);
         let fixture = PathBuf::from("tests/fixtures/small.pdf");
         // The first job is picked up by the worker right away; give
         // it a moment so the queue below counts waiting jobs only.
         service
-            .submit_with_options(fixture.clone(), PrintOptions::default())
+            .submit_for_owner(1, fixture.clone(), PrintOptions::default())
             .expect("submit first print job");
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(service.queued_jobs(), 0);
         let mut refused = 0;
         for _ in 0..MAX_QUEUED_PRINT_JOBS + 2 {
-            match service.submit_with_options(fixture.clone(), PrintOptions::default()) {
+            match service.submit_for_owner(1, fixture.clone(), PrintOptions::default()) {
                 Ok(()) => {}
                 Err(error) => {
                     refused += 1;
@@ -2166,8 +2910,10 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
+        service.register_owner(1);
         service
-            .submit_with_options(
+            .submit_for_owner(
+                1,
                 PathBuf::from("tests/fixtures/small.pdf"),
                 PrintOptions::default(),
             )
@@ -2188,8 +2934,10 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
+        service.register_owner(1);
         service
-            .submit_with_options(
+            .submit_for_owner(
+                1,
                 PathBuf::from("tests/fixtures/small.pdf"),
                 PrintOptions::default(),
             )
@@ -2218,8 +2966,10 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
+        service.register_owner(1);
         service
-            .submit_with_options(
+            .submit_for_owner(
+                1,
                 PathBuf::from("tests/fixtures/small.pdf"),
                 PrintOptions::default(),
             )
@@ -2230,7 +2980,8 @@ mod tests {
         assert!(outcome.message.contains("direto à impressora"));
         assert!(
             service
-                .submit_with_options(
+                .submit_for_owner(
+                    1,
                     PathBuf::from("tests/fixtures/small.pdf"),
                     PrintOptions::default()
                 )
@@ -2254,13 +3005,14 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
+        service.register_owner(1);
         let destination = directory.join("copia.pdf");
         let options = PrintOptions {
             print_to_file: Some(destination.clone()),
             ..PrintOptions::default()
         };
         service
-            .submit_with_options(PathBuf::from("tests/fixtures/small.pdf"), options)
+            .submit_for_owner(1, PathBuf::from("tests/fixtures/small.pdf"), options)
             .expect("submit print-to-file job");
         let outcome =
             wait_for_outcome(&service, Duration::from_secs(15)).expect("print-to-file outcome");
@@ -2273,6 +3025,72 @@ mod tests {
         let copied_bytes = std::fs::read(&destination).expect("read copied PDF");
         assert_eq!(source_bytes, copied_bytes);
         let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn print_to_file_refuses_symlink_and_hardlink_to_the_document() {
+        // A2: salvar como PDF sobre um atalho para o próprio
+        // documento truncava o original. Os dois caminhos (cópia
+        // direta e raster) devem recusar sem tocar no arquivo.
+        let directory = temp_work_dir("same-file");
+        let source = directory.join("documento.pdf");
+        std::fs::copy("tests/fixtures/small.pdf", &source).expect("copy source fixture");
+        let original = std::fs::read(&source).expect("read source");
+        let symlink = directory.join("atalho.pdf");
+        std::os::unix::fs::symlink(&source, &symlink).expect("create symlink");
+        let hardlink = directory.join("duplicado.pdf");
+        std::fs::hard_link(&source, &hardlink).expect("create hardlink");
+
+        assert!(is_same_file(&source, &symlink));
+        assert!(is_same_file(&source, &hardlink));
+        assert!(!is_same_file(&source, &directory.join("outro.pdf")));
+
+        for destination in [&symlink, &hardlink] {
+            for options in [
+                PrintOptions::default(),
+                PrintOptions {
+                    pages_per_sheet: 2,
+                    ..PrintOptions::default()
+                },
+            ] {
+                let error = print_to_file(
+                    &source,
+                    destination,
+                    &options,
+                    &AtomicBool::new(false),
+                    render_deadline(),
+                )
+                .expect_err("destination is the document itself");
+                assert!(error.contains("próprio documento"), "unexpected: {error}");
+            }
+        }
+        assert_eq!(
+            std::fs::read(&source).expect("read source after refusal"),
+            original,
+            "the original document must be untouched"
+        );
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn command_output_larger_than_the_pipe_does_not_deadlock() {
+        // A7: saída maior que o buffer do pipe (~64 KiB) nos dois
+        // canais travava até o timeout.
+        let mut command = std::process::Command::new("sh");
+        command.args([
+            "-c",
+            "head -c 200000 /dev/zero | tr '\\0' 'a'; head -c 200000 /dev/zero | tr '\\0' 'b' >&2",
+        ]);
+        let output = run_command_with_timeout(
+            &mut command,
+            Duration::from_secs(20),
+            &AtomicBool::new(false),
+        )
+        .expect("large output must complete");
+        assert!(output.status.success());
+        assert_eq!(output.stdout.len(), 200_000);
+        assert_eq!(output.stderr.len(), 200_000);
     }
 
     #[test]
@@ -2289,6 +3107,7 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
+        service.register_owner(1);
         let destination = directory.join("duas-por-folha.pdf");
         let options = PrintOptions {
             print_to_file: Some(destination.clone()),
@@ -2296,7 +3115,7 @@ mod tests {
             ..PrintOptions::default()
         };
         service
-            .submit_with_options(PathBuf::from("tests/fixtures/small.pdf"), options)
+            .submit_for_owner(1, PathBuf::from("tests/fixtures/small.pdf"), options)
             .expect("submit print-to-file job");
         let outcome =
             wait_for_outcome(&service, Duration::from_secs(15)).expect("print-to-file outcome");
@@ -2321,12 +3140,13 @@ mod tests {
             DEFAULT_JOB_TIMEOUT,
         )
         .expect("start print service");
+        service.register_owner(1);
         let fixture = PathBuf::from("tests/fixtures/large-long.pdf");
         assert!(fixture.is_file(), "477-page fixture missing");
 
         let started = Instant::now();
         service
-            .submit_with_options(fixture.clone(), PrintOptions::default())
+            .submit_for_owner(1, fixture.clone(), PrintOptions::default())
             .expect("submit fast print job");
         let outcome =
             wait_for_outcome(&service, Duration::from_secs(60)).expect("fast print outcome");

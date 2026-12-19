@@ -16,6 +16,7 @@ pub(crate) enum KeyAction {
     RotateRight,
     OpenFile,
     FocusSearch,
+    Print,
     ToggleFullscreen,
     TogglePresentation,
 }
@@ -110,6 +111,9 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     if has_only_ctrl && lowered == "f" {
         return Some(KeyAction::FocusSearch);
     }
+    if has_only_ctrl && lowered == "p" {
+        return Some(KeyAction::Print);
+    }
     if has_no_modifiers && lowered == "f11" {
         return Some(KeyAction::ToggleFullscreen);
     }
@@ -140,6 +144,7 @@ fn action_setting_key(action: KeyAction) -> &'static str {
     match action {
         KeyAction::OpenFile => "open_file",
         KeyAction::FocusSearch => "focus_search",
+        KeyAction::Print => "print",
         KeyAction::ToggleFullscreen => "toggle_fullscreen",
         KeyAction::TogglePresentation => "toggle_presentation",
         KeyAction::NextPage => "next_page",
@@ -167,6 +172,7 @@ pub(crate) fn resolve_key_action_with_settings(
     let custom_map = [
         ("open_file", KeyAction::OpenFile),
         ("focus_search", KeyAction::FocusSearch),
+        ("print", KeyAction::Print),
         ("toggle_fullscreen", KeyAction::ToggleFullscreen),
         ("toggle_presentation", KeyAction::TogglePresentation),
         ("next_page", KeyAction::NextPage),
@@ -213,6 +219,7 @@ mod tests {
     use gtk4 as gtk;
 
     const SHIFT: u32 = gtk::gdk::ModifierType::SHIFT_MASK.bits();
+    const CTRL: u32 = gtk::gdk::ModifierType::CONTROL_MASK.bits();
 
     #[test]
     fn plus_zooms_in_even_with_the_shift_it_needs() {
@@ -228,6 +235,14 @@ mod tests {
         assert!(shortcut_matches("Plus", "plus", SHIFT));
         assert!(shortcut_matches("Plus", "plus", 0));
         assert!(!shortcut_matches("Plus", "minus", 0));
+    }
+
+    #[test]
+    fn ctrl_p_prints_and_plain_p_does_not() {
+        assert_eq!(resolve_key_action("p", CTRL), Some(KeyAction::Print));
+        assert_eq!(resolve_key_action("P", CTRL), Some(KeyAction::Print));
+        assert_eq!(resolve_key_action("p", 0), None);
+        assert_eq!(resolve_key_action("p", CTRL | SHIFT), None);
     }
 
     #[test]

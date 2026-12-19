@@ -36,18 +36,12 @@ pub(crate) fn dispatch_ui_command(controller: Rc<ViewerController>, command: UiC
             if let Some(path) = path {
                 let enabled = toggle_favorite_document(&path);
                 if enabled {
-                    controller
-                        .status
-                        .set_text("Documento adicionado aos favoritos.");
+                    controller.show_status("Documento adicionado aos favoritos.");
                 } else {
-                    controller
-                        .status
-                        .set_text("Documento removido dos favoritos.");
+                    controller.show_status("Documento removido dos favoritos.");
                 }
             } else {
-                controller
-                    .status
-                    .set_text("Abra um documento para favoritar.");
+                controller.show_toast("Abra um documento para favoritar.");
             }
         }
         UiCommand::ToggleFullscreen => {
@@ -58,22 +52,16 @@ pub(crate) fn dispatch_ui_command(controller: Rc<ViewerController>, command: UiC
         }
         UiCommand::ToggleCurrentPageBookmark => {
             let Some(path) = controller.state.borrow().path.clone() else {
-                controller
-                    .status
-                    .set_text("Abra um documento antes de criar um marcador.");
+                controller.show_toast("Abra um documento antes de criar um marcador.");
                 return;
             };
             let page_index = controller.state.borrow().page_index;
             let label = format!("Página {}", page_index + 1);
             let added = toggle_bookmark_page(&path, page_index, Some(&label));
             if added {
-                controller
-                    .status
-                    .set_text("Marcador da página atual adicionado.");
+                controller.show_status("Marcador da página atual adicionado.");
             } else {
-                controller
-                    .status
-                    .set_text("Marcador da página atual removido.");
+                controller.show_status("Marcador da página atual removido.");
             }
         }
         UiCommand::ToggleSplitViewHorizontal => {
@@ -89,9 +77,7 @@ pub(crate) fn dispatch_ui_command(controller: Rc<ViewerController>, command: UiC
             let sync = !controller.state.borrow().split_sync;
             controller.set_split_sync(sync);
             let mode_message = if sync { "sincronizado" } else { "desacoplado" };
-            controller
-                .status
-                .set_text(&format!("Divisão de visualização {mode_message}."));
+            controller.show_status(&format!("Divisão de visualização {mode_message}."));
         }
         UiCommand::ShowDocumentProperties => {
             controller.show_document_properties();
@@ -124,18 +110,29 @@ fn close_active_document(controller: &ViewerController) {
     if controller.state.borrow().path.is_none() {
         return;
     }
-    // B12: same clearing as closing the tab — no second implementation
-    // to drift away from it.
-    controller.clear_document_state();
-    controller.status.set_text("Documento fechado.");
+    // Fechar pelo menu fecha a aba (A4): antes só limpava o estado
+    // do controlador e os metadados da aba continuavam dizendo que
+    // o documento estava aberto — ele reabria na sessão seguinte e
+    // bloqueava reabrir pela linha de comando.
+    let closed_tab = controller.tab_manager.upgrade().is_some_and(|manager| {
+        let manager = manager.borrow();
+        manager
+            .active_controller()
+            .is_some_and(|active| active.id == controller.id)
+            && manager.close_current_tab()
+    });
+    if !closed_tab {
+        // Sem aba correspondente (não deveria acontecer): limpa o
+        // estado como antes, sem deixar documento fantasma.
+        controller.clear_document_state();
+        controller.show_status("Documento fechado.");
+    }
 }
 
 fn show_jump_to_page_dialog(controller: Rc<ViewerController>) {
     let page_count = controller.state.borrow().page_count;
     if page_count <= 0 {
-        controller
-            .status
-            .set_text("Abra um documento para navegar para uma página.");
+        controller.show_toast("Abra um documento para navegar para uma página.");
         return;
     }
     let current = controller.state.borrow().page_index + 1;

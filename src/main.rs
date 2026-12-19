@@ -3,6 +3,7 @@ mod cache;
 mod dialogs;
 mod document_actions;
 mod document_tabs;
+mod empty_state;
 mod engine;
 mod keyboard;
 mod layout;
