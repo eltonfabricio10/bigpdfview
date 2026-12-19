@@ -49,7 +49,7 @@ pub(crate) struct OpenDocumentContext {
     pub fullscreen_active: Rc<std::cell::Cell<bool>>,
     /// The window's sidebars (M3): presentation hides them.
     pub sidebar: Rc<RefCell<Option<gtk4::Box>>>,
-    pub auxiliary_sidebar: Rc<RefCell<Option<gtk4::Box>>>, 
+    pub auxiliary_sidebar: Rc<RefCell<Option<gtk4::Box>>>,
     /// Whether each sidebar was visible before presentation (M3).
     pub presentation_sidebar_was_visible: Rc<std::cell::Cell<bool>>,
     pub presentation_aux_was_visible: Rc<std::cell::Cell<bool>>,
@@ -128,7 +128,9 @@ pub(crate) fn show_open_dialog(
     }
 
     let dialog_parent = context.window.clone();
-    let status_for_errors = controller.as_ref().map(|controller| controller.status.clone());
+    let status_for_errors = controller
+        .as_ref()
+        .map(|controller| controller.status.clone());
     dialog.open_multiple(
         Some(&dialog_parent),
         None::<&gtk4::gio::Cancellable>,

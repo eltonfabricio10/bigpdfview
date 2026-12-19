@@ -207,7 +207,11 @@ pub(crate) fn navigate_to(controller: &ViewerController, page_index: i32) {
 /// Scroll target (pixels) for a page in continuous mode, using the per-page
 /// sizes table when it is available so heterogeneous pages land exactly
 /// (M1). Falls back to the uniform height while the table loads.
-fn continuous_scroll_target(controller: &ViewerController, page_index: i32, scale: f64) -> Option<f64> {
+fn continuous_scroll_target(
+    controller: &ViewerController,
+    page_index: i32,
+    scale: f64,
+) -> Option<f64> {
     let (rotation, page_count, fallback_height, sizes) = {
         let state = controller.state.borrow();
         if state.page_height_points <= 0.0 && state.page_sizes.is_empty() {
@@ -397,9 +401,9 @@ pub(crate) fn fit_width(controller: &ViewerController) {
         let render_context =
             apply_render_request(&mut state, path, current_page, next_scale, current_rotation);
         match render_context {
-            Some((path, page_index, scale, rotation)) => (
-                path, page_index, scale, rotation, layout_mode,
-            ),
+            Some((path, page_index, scale, rotation)) => {
+                (path, page_index, scale, rotation, layout_mode)
+            }
             None => return,
         }
     };
@@ -455,9 +459,9 @@ pub(crate) fn fit_page(controller: &ViewerController) {
         let render_context =
             apply_render_request(&mut state, path, current_page, next_scale, current_rotation);
         match render_context {
-            Some((path, page_index, scale, rotation)) => (
-                path, page_index, scale, rotation, layout_mode,
-            ),
+            Some((path, page_index, scale, rotation)) => {
+                (path, page_index, scale, rotation, layout_mode)
+            }
             None => return,
         }
     };

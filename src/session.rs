@@ -183,9 +183,7 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
                 let action = key.trim_start_matches("shortcut:");
                 // B39: a malformed shortcut in the file used to replace
                 // the working default with garbage. Keep the default.
-                if !action.is_empty()
-                    && crate::dialogs::normalized_shortcut(value).is_some()
-                {
+                if !action.is_empty() && crate::dialogs::normalized_shortcut(value).is_some() {
                     settings
                         .shortcuts
                         .insert(action.to_string(), value.to_string());

@@ -5,6 +5,22 @@ use libadwaita::prelude::AdwDialogExt;
 use crate::app::ViewerController;
 use crate::session::AppSettings;
 
+/// Fecha uma janela de diálogo com Esc, como o antigo `gtk::Dialog`
+/// fazia. Sem isso, Esc numa `gtk::Window` comum não faz nada.
+pub(crate) fn close_on_escape(dialog: &gtk::Window) {
+    let key_controller = gtk::EventControllerKey::new();
+    let dialog_for_escape = dialog.clone();
+    key_controller.connect_key_pressed(move |_, keyval, _, _| {
+        if keyval == gtk::gdk::Key::Escape {
+            dialog_for_escape.close();
+            gtk::glib::Propagation::Stop
+        } else {
+            gtk::glib::Propagation::Proceed
+        }
+    });
+    dialog.add_controller(key_controller);
+}
+
 /// The About window (B51/F17): the old "Sobre" only wrote a line in
 /// the status bar. This is a real dialog and needs no document open,
 /// so the Help menu can show it even with no tab.

@@ -54,6 +54,7 @@ pub(crate) fn compute_fit_page_scale(
     width_scale.min(height_scale).clamp(0.1, 4.0)
 }
 
+#[cfg(test)]
 pub(crate) fn continuous_page_stride(page_height_points: f64, scale: f64) -> f64 {
     (page_height_points.max(1.0) * scale.max(0.1)) + CONTINUOUS_PAGE_GAP
 }
@@ -81,7 +82,8 @@ pub(crate) fn continuous_page_tops(
     for index in 0..page_count {
         tops.push(top);
         let height = if (index as usize) < sizes.len() {
-            let (_, height_points) = rotated_size(sizes[index as usize].0, sizes[index as usize].1, rotation);
+            let (_, height_points) =
+                rotated_size(sizes[index as usize].0, sizes[index as usize].1, rotation);
             (height_points.max(1.0) * scale.max(0.1)).max(1.0)
         } else {
             (fallback_height_points.max(1.0) * scale.max(0.1)).max(1.0)
@@ -147,8 +149,11 @@ pub(crate) fn continuous_content_height_for_sizes(
     let tops = continuous_page_tops(sizes, fallback_height_points, page_count, scale, rotation);
     let last_top = tops.last().copied().unwrap_or(CONTINUOUS_TOP_MARGIN);
     let last_height = if ((page_count - 1) as usize) < sizes.len() {
-        let (_, height_points) =
-            rotated_size(sizes[(page_count - 1) as usize].0, sizes[(page_count - 1) as usize].1, rotation);
+        let (_, height_points) = rotated_size(
+            sizes[(page_count - 1) as usize].0,
+            sizes[(page_count - 1) as usize].1,
+            rotation,
+        );
         (height_points.max(1.0) * scale.max(0.1)).max(1.0)
     } else {
         fallback_height_points.max(1.0) * scale.max(0.1)
@@ -156,11 +161,13 @@ pub(crate) fn continuous_content_height_for_sizes(
     (last_top + last_height + CONTINUOUS_BOTTOM_MARGIN).ceil() as i32
 }
 
+#[cfg(test)]
 pub(crate) fn continuous_page_top(page_index: i32, page_height_points: f64, scale: f64) -> f64 {
     CONTINUOUS_TOP_MARGIN
         + f64::from(page_index.max(0)) * continuous_page_stride(page_height_points, scale)
 }
 
+#[cfg(test)]
 pub(crate) fn continuous_page_at_offset(
     scroll_offset: f64,
     viewport_height: f64,

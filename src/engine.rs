@@ -228,8 +228,7 @@ unsafe fn outline_entry_from_iter(
             let page_num = if dest.type_ == poppler::ffi::POPPLER_DEST_NAMED
                 && !dest.named_dest.is_null()
             {
-                let resolved =
-                    poppler::ffi::poppler_document_find_dest(document, dest.named_dest);
+                let resolved = poppler::ffi::poppler_document_find_dest(document, dest.named_dest);
                 if resolved.is_null() {
                     None
                 } else {
@@ -451,7 +450,9 @@ impl PdfRenderer {
                 *self.worker.borrow_mut() = Some(worker);
                 Ok(())
             }
-            Err(error) => Err(format!("Não foi possível reiniciar o renderizador: {error}")),
+            Err(error) => Err(format!(
+                "Não foi possível reiniciar o renderizador: {error}"
+            )),
         }
     }
 
@@ -998,10 +999,8 @@ mod tests {
     fn validate_pdf_content_rejects_a_corrupt_file() {
         // B10: a file with a PDF extension but no %PDF magic is
         // rejected before the tab is created or Recentes is written.
-        let directory = std::env::temp_dir().join(format!(
-            "gpdfview-validate-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("gpdfview-validate-{}", std::process::id()));
         let _ = fs::create_dir_all(&directory);
         let path = directory.join("fake.pdf");
         fs::write(&path, b"not a pdf at all").expect("write fake pdf");
@@ -1084,30 +1083,33 @@ mod tests {
         assert!(super::thumbnail_scale(100.0, 0.0, 156).is_err());
     }
 
-#[test]
-fn outline_resolves_named_destinations_to_the_right_pages() {
-    // The Ghostscript docs use named destinations for the whole
-    // outline: without resolving them, every entry pointed at page 1.
-    let entries =
-        super::document_outline(&std::path::PathBuf::from("tests/fixtures/large-long.pdf"))
-            .expect("outline");
-    assert!(!entries.is_empty());
-    let page_of = |title: &str| {
-        entries
-            .iter()
-            .find(|entry| entry.title == title)
-            .map(|entry| entry.page_index + 1)
-    };
-    assert_eq!(page_of("Introduction"), Some(7));
-    assert_eq!(page_of("News"), Some(11));
-    assert_eq!(page_of("Ghostscript Release Dates"), Some(13));
-    // No entry may point at page 1 except a genuine first-page one.
-    assert!(
-        entries.iter().filter(|entry| entry.page_index == 0).count() <= 1,
-        "outline entries unexpectedly point at page 1: {:?}",
-        entries.iter().filter(|entry| entry.page_index == 0).collect::<Vec<_>>()
-    );
-}
+    #[test]
+    fn outline_resolves_named_destinations_to_the_right_pages() {
+        // The Ghostscript docs use named destinations for the whole
+        // outline: without resolving them, every entry pointed at page 1.
+        let entries =
+            super::document_outline(&std::path::PathBuf::from("tests/fixtures/large-long.pdf"))
+                .expect("outline");
+        assert!(!entries.is_empty());
+        let page_of = |title: &str| {
+            entries
+                .iter()
+                .find(|entry| entry.title == title)
+                .map(|entry| entry.page_index + 1)
+        };
+        assert_eq!(page_of("Introduction"), Some(7));
+        assert_eq!(page_of("News"), Some(11));
+        assert_eq!(page_of("Ghostscript Release Dates"), Some(13));
+        // No entry may point at page 1 except a genuine first-page one.
+        assert!(
+            entries.iter().filter(|entry| entry.page_index == 0).count() <= 1,
+            "outline entries unexpectedly point at page 1: {:?}",
+            entries
+                .iter()
+                .filter(|entry| entry.page_index == 0)
+                .collect::<Vec<_>>()
+        );
+    }
 
     #[test]
     fn dead_render_worker_is_detected_and_restarted() {

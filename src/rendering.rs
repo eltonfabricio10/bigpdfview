@@ -53,12 +53,15 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
         } else {
             // Per-page heights: a short page must not push the next one
             // down, and the last page must stay reachable (M1).
-            continuous_content_height_for_sizes(&sizes, fallback_height, page_count, scale, rotation)
+            continuous_content_height_for_sizes(
+                &sizes,
+                fallback_height,
+                page_count,
+                scale,
+                rotation,
+            )
         };
-        (
-            surface.width().saturating_add(96),
-            height,
-        )
+        (surface.width().saturating_add(96), height)
     } else if split_mode == crate::viewer_state::SplitViewMode::Horizontal
         || (split_mode == crate::viewer_state::SplitViewMode::Off
             && layout_mode == LayoutMode::TwoPage)
@@ -230,9 +233,15 @@ pub(crate) fn request_render(
             // Scale may have been reduced by the engine to fit the memory budget.
             state.scale = key.scale();
             drop(state);
-            controller.page_spin.set_range(1.0, f64::from(meta.page_count.max(1)));
-            controller.page_total.set_text(&format!("/ {}", meta.page_count));
-            controller.zoom_button.set_label(&format!("{:.0}%", key.scale() * 100.0));
+            controller
+                .page_spin
+                .set_range(1.0, f64::from(meta.page_count.max(1)));
+            controller
+                .page_total
+                .set_text(&format!("/ {}", meta.page_count));
+            controller
+                .zoom_button
+                .set_label(&format!("{:.0}%", key.scale() * 100.0));
             controller.sync_layout_toggle_label();
         }
         update_canvas_size(controller);
@@ -318,11 +327,14 @@ pub(crate) fn present_page(controller: &ViewerController, page: RenderedPage) {
         .cache
         .borrow_mut()
         .insert(key.clone(), page_surface.clone(), bytes);
-    controller.page_metadata.borrow_mut().insert(key, CachedPageMetadata {
-        page_count: page.page_count,
-        page_width_points: page.page_width_points,
-        page_height_points: page.page_height_points,
-    });
+    controller.page_metadata.borrow_mut().insert(
+        key,
+        CachedPageMetadata {
+            page_count: page.page_count,
+            page_width_points: page.page_width_points,
+            page_height_points: page.page_height_points,
+        },
+    );
     if page.prefetch {
         let is_visible_companion = controller
             .state
@@ -541,7 +553,8 @@ pub(crate) fn apply_split_view(
 ) {
     let (path, page_index, scale, rotation, activated) = {
         let mut state = controller.state.borrow_mut();
-        let activated = !(state.split_mode == mode && mode != crate::viewer_state::SplitViewMode::Off);
+        let activated =
+            !(state.split_mode == mode && mode != crate::viewer_state::SplitViewMode::Off);
         if activated {
             state.split_mode = mode;
             if state.split_sync {
@@ -549,8 +562,7 @@ pub(crate) fn apply_split_view(
             } else if state.split_secondary_page_index == state.page_index {
                 // Never show the same page in both panels on activation.
                 let page_count = state.page_count.max(1);
-                state.split_secondary_page_index =
-                    (state.page_index + 1).clamp(0, page_count - 1);
+                state.split_secondary_page_index = (state.page_index + 1).clamp(0, page_count - 1);
             }
         } else {
             state.split_mode = crate::viewer_state::SplitViewMode::Off;
@@ -791,9 +803,7 @@ pub(crate) fn poll(controller: &ViewerController) {
         .pending_view
         .borrow()
         .as_ref()
-        .is_some_and(|(queued_at, _, _, _, _, _)| {
-            queued_at.elapsed() > Duration::from_millis(500)
-        });
+        .is_some_and(|(queued_at, _, _, _, _, _)| queued_at.elapsed() > Duration::from_millis(500));
     if flush_view {
         controller.flush_pending_document_view();
     }

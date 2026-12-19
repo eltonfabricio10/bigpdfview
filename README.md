@@ -161,7 +161,9 @@ Poppler operations are protected by a shared mutex. This favors safe, serialized
 
 ### Current performance caveats
 
-The main page-render path is asynchronous, but not every PDF operation has been moved off the UI thread. In particular, document-wide text search and some sidebar population paths (including thumbnail and outline requests) still perform work synchronously. These paths should be profiled with very large or complex PDFs and are candidates for further worker-based execution.
+The main page-render path, document-wide text search, thumbnail generation, outline loading and document-property reads execute in background workers. Generation checks discard stale results after navigation, document changes or cancellation requests. Thumbnail rendering is also bounded by a worker pool and a separate byte-accounted cache.
+
+The main remaining profiling risks are contention through the shared Poppler lock and the per-operation document parsing still used by some sidebar tasks. These paths should be profiled with very large or complex PDFs, and repeated parsing can be replaced by shared document/index state if measurements justify it.
 
 The application must continue to avoid whole-document rasterization. Memory use should remain bounded by the visible workload, caches and current rendering/printing operation.
 

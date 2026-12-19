@@ -9,7 +9,7 @@
 ///
 /// Falha com código de saída diferente de zero em qualquer problema, e é
 /// executado pela suíte de testes via `tests/test_poppler_smoke.rs`.
-use anyhow::{Context, Result, anyhow, ensure};
+use anyhow::{anyhow, ensure, Context, Result};
 use cairo::{Context as CairoContext, Format, ImageSurface};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -49,8 +49,10 @@ fn render_first_page(document: &poppler::Document) -> Result<(i32, i32, usize)> 
     let non_white = surface
         .data()
         .map_err(|error| anyhow!("não foi possível ler os pixels renderizados: {error}"))?
-        .chunks_exact(4)
-        .filter(|pixel| pixel != &[0xff, 0xff, 0xff, 0xff])
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel != &&[0xff, 0xff, 0xff, 0xff])
         .count();
     Ok((width, height, non_white))
 }
@@ -85,26 +87,25 @@ fn main() -> Result<()> {
     for thread_index in 0..4 {
         let uri = uri.clone();
         let lock = Arc::clone(&lock);
-        handles.push(std::thread::Builder::new()
-            .name(format!("test_poppler-{thread_index}"))
-            .spawn(move || -> Result<()> {
-                let _guard = lock
-                    .lock()
-                    .map_err(|_| anyhow!("lock do Poppler envenenado"))?;
-                let document = poppler::Document::from_file(&uri, None)
-                    .map_err(|error| anyhow!("thread {thread_index}: {error}"))?;
-                ensure!(
-                    document.n_pages() == 6,
-                    "thread {thread_index}: contagem de páginas errada"
-                );
-                let (_, _, non_white) = render_first_page(&document)?;
-                ensure!(
-                    non_white > 100,
-                    "thread {thread_index}: página em branco"
-                );
-                Ok(())
-            })
-            .context("não foi possível iniciar a thread de teste")?);
+        handles.push(
+            std::thread::Builder::new()
+                .name(format!("test_poppler-{thread_index}"))
+                .spawn(move || -> Result<()> {
+                    let _guard = lock
+                        .lock()
+                        .map_err(|_| anyhow!("lock do Poppler envenenado"))?;
+                    let document = poppler::Document::from_file(&uri, None)
+                        .map_err(|error| anyhow!("thread {thread_index}: {error}"))?;
+                    ensure!(
+                        document.n_pages() == 6,
+                        "thread {thread_index}: contagem de páginas errada"
+                    );
+                    let (_, _, non_white) = render_first_page(&document)?;
+                    ensure!(non_white > 100, "thread {thread_index}: página em branco");
+                    Ok(())
+                })
+                .context("não foi possível iniciar a thread de teste")?,
+        );
     }
     for (thread_index, handle) in handles.into_iter().enumerate() {
         handle

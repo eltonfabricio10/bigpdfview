@@ -1,5 +1,5 @@
-use gtk4::prelude::*;
 use gtk4::glib::ControlFlow;
+use gtk4::prelude::*;
 use libadwaita as adw;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -56,8 +56,7 @@ fn thumbnail_window_start(
         current_page
     } else if suppress_recenter {
         current_start
-    } else if current_page < current_start
-        || current_page >= current_start + THUMBNAIL_WINDOW_SIZE
+    } else if current_page < current_start || current_page >= current_start + THUMBNAIL_WINDOW_SIZE
     {
         current_page
     } else {
@@ -76,6 +75,7 @@ struct ThumbnailContext {
     next_button: gtk4::Button,
     last_sizing: Rc<Cell<Option<ThumbnailSizing>>>,
     last_current_page: Rc<Cell<i32>>,
+    scroll_generation: Rc<Cell<u64>>,
     /// Start of the window the FlowBox was last built with. The stored
     /// window start (`window_state.start`) is updated by
     /// `shift_thumbnail_window` BEFORE repopulating, so comparing the
@@ -206,8 +206,10 @@ struct SidebarOpenContext {
     // after a favorite is toggled and when the open document changes,
     // so the lists always show the current recents/favorites instead
     // of the snapshot taken at boot.
-    refresh_lists: Rc<RefCell<Option<Rc<dyn Fn()>>>>,
+    refresh_lists: Rc<RefCell<Option<SidebarRefreshHook>>>,
 }
+
+type SidebarRefreshHook = Rc<dyn Fn()>;
 
 /// Rebuilds a Recentes/Favoritos list from the current session data
 /// (B21). Non-UTF-8 file names show their lossy form instead of the
@@ -386,10 +388,9 @@ fn build_page_thumbnail_button(
                     // Waits for a free worker slot without spinning; gives
                     // up when a newer generation made this thumbnail
                     // obsolete (M5).
-                    let Some(_worker_permit) = workers_for_worker.acquire(
-                        &generation_for_worker,
-                        generation_id,
-                    ) else {
+                    let Some(_worker_permit) =
+                        workers_for_worker.acquire(&generation_for_worker, generation_id)
+                    else {
                         return;
                     };
                     let result = crate::engine::render_page_thumbnail_cancellable(
@@ -468,9 +469,6 @@ fn build_page_thumbnail_button(
     content.append(&preview);
     content.append(&page_label);
     page_button.set_child(Some(&content));
-    unsafe {
-        page_button.set_data("page-index", page_index);
-    }
 
     if is_current {
         page_button.add_css_class("suggested-action");
@@ -489,8 +487,14 @@ fn build_page_thumbnail_button(
 /// and scrolls to it, without rebuilding the window or re-rendering
 /// anything. Used when a navigation did not move the window (B8).
 #[allow(deprecated)]
-fn refresh_thumbnail_current(pages_flow: &gtk4::FlowBox, start: i32, current_page: i32) {
+fn refresh_thumbnail_current(
+    pages_flow: &gtk4::FlowBox,
+    start: i32,
+    current_page: i32,
+    scroll_generation: &Rc<Cell<u64>>,
+) {
     let mut child = pages_flow.first_child();
+    let mut index = 0;
     while let Some(flow_child) = child {
         child = flow_child.next_sibling();
         let Some(button) = flow_child
@@ -501,12 +505,8 @@ fn refresh_thumbnail_current(pages_flow: &gtk4::FlowBox, start: i32, current_pag
         else {
             continue;
         };
-        let page = unsafe {
-            button
-                .data::<i32>("page-index")
-                .map(|page| *page.as_ptr())
-                .unwrap_or(-1)
-        };
+        let page = start + index;
+        index += 1;
         if page == current_page {
             button.add_css_class("suggested-action");
         } else {
@@ -514,7 +514,7 @@ fn refresh_thumbnail_current(pages_flow: &gtk4::FlowBox, start: i32, current_pag
         }
     }
     if current_page >= start && current_page < start + THUMBNAIL_WINDOW_SIZE {
-        smooth_scroll_to_thumbnail(pages_flow, start, current_page);
+        smooth_scroll_to_thumbnail(pages_flow, start, current_page, scroll_generation);
     }
 }
 
@@ -544,10 +544,7 @@ fn populate_pages_flow(
         if rotation_changed {
             thumbnail.window_state.rotation.set(rotation);
         }
-        let suppress = thumbnail
-            .window_state
-            .suppress_recenter_once
-            .replace(false);
+        let suppress = thumbnail.window_state.suppress_recenter_once.replace(false);
         (path_changed, rotation_changed, suppress)
     };
     let start = thumbnail_window_start(
@@ -572,10 +569,16 @@ fn populate_pages_flow(
         thumbnail.workers.cancel_all();
     }
 
-    let full_rebuild = empty || window_changed || sizing_changed || path_changed || rotation_changed;
+    let full_rebuild =
+        empty || window_changed || sizing_changed || path_changed || rotation_changed;
     if !full_rebuild {
         if current_changed {
-            refresh_thumbnail_current(pages_flow, start, current_page);
+            refresh_thumbnail_current(
+                pages_flow,
+                start,
+                current_page,
+                &thumbnail.scroll_generation,
+            );
         }
         return;
     }
@@ -634,7 +637,12 @@ fn populate_pages_flow(
         page_button.set_size_request(sizing.button_width, -1);
         pages_flow.insert(&page_button, -1);
     }
-    smooth_scroll_to_thumbnail(pages_flow, start, current_page);
+    smooth_scroll_to_thumbnail(
+        pages_flow,
+        start,
+        current_page,
+        &thumbnail.scroll_generation,
+    );
 }
 
 #[allow(deprecated)]
@@ -642,54 +650,39 @@ fn smooth_scroll_to_thumbnail(
     pages_flow: &gtk4::FlowBox,
     start: i32,
     current_page: i32,
+    scroll_generation: &Rc<Cell<u64>>,
 ) {
-    // The thumbnails stack vertically: scroll the sidebar's vertical
-    // adjustment so the current page's thumbnail is visible. A pending
-    // scroll is coalesced — a new request restarts the animation instead
-    // of stacking timers.
-    unsafe {
-        pages_flow.set_data("smooth-scroll-start", start);
-        pages_flow.set_data("smooth-scroll-page", current_page);
-        pages_flow.set_data("smooth-scroll-pending", true);
-    }
-
+    let request_generation = scroll_generation.get().wrapping_add(1);
+    scroll_generation.set(request_generation);
     let pages_flow = pages_flow.downgrade();
-    let s = start;
-    let cp = current_page;
+    let scroll_generation = scroll_generation.clone();
+    let target_index = current_page - start;
     gtk4::glib::timeout_add_local(Duration::from_millis(16), move || {
+        if scroll_generation.get() != request_generation {
+            return ControlFlow::Break;
+        }
         let Some(pages_flow) = pages_flow.upgrade() else {
             return ControlFlow::Break;
         };
-        let pending = unsafe {
-            pages_flow
-                .data::<bool>("smooth-scroll-pending")
-                .map(|p| *p.as_ptr())
-                .unwrap_or(false)
-        };
-        if !pending {
-            return ControlFlow::Break;
-        }
-        unsafe { pages_flow.set_data("smooth-scroll-pending", false) };
-
-        let target_index = cp - s;
         if target_index < 0 {
             return ControlFlow::Break;
         }
+
         let mut child = pages_flow.first_child();
         let mut target_flow_child = None;
-        let mut idx = 0i32;
-        while let Some(c) = child {
-            if idx == target_index {
-                target_flow_child = c.downcast::<gtk4::FlowBoxChild>().ok();
+        let mut index = 0i32;
+        while let Some(candidate) = child {
+            if index == target_index {
+                target_flow_child = candidate.downcast::<gtk4::FlowBoxChild>().ok();
                 break;
             }
-            idx += 1;
-            child = c.next_sibling();
+            index += 1;
+            child = candidate.next_sibling();
         }
         let Some(target_flow_child) = target_flow_child else {
             return ControlFlow::Break;
         };
-        // The FlowBox lives inside the sidebar's ScrolledWindow.
+
         let mut ancestor = pages_flow.clone().upcast::<gtk4::Widget>();
         let mut scrolled = None;
         while let Some(parent) = ancestor.parent() {
@@ -703,12 +696,9 @@ fn smooth_scroll_to_thumbnail(
             return ControlFlow::Break;
         };
         let adjustment = scrolled.vadjustment();
-
         let child_y = f64::from(target_flow_child.allocation().y());
         let child_height = f64::from(target_flow_child.allocation().height());
         if child_y == 0.0 && child_height == 0.0 && target_index > 0 {
-            // Layout has not happened yet; retry on the next tick.
-            unsafe { pages_flow.set_data("smooth-scroll-pending", true) };
             return ControlFlow::Continue;
         }
 
@@ -718,29 +708,28 @@ fn smooth_scroll_to_thumbnail(
             return ControlFlow::Break;
         }
 
-        let target_value = (child_y - 8.0).clamp(adjustment.lower(), adjustment.upper() - adjustment.page_size());
+        let target_value = (child_y - 8.0).clamp(
+            adjustment.lower(),
+            adjustment.upper() - adjustment.page_size(),
+        );
         let start_value = adjustment.value();
-        let diff = target_value - start_value;
-        if diff.abs() < 1.0 {
+        if (target_value - start_value).abs() < 1.0 {
             return ControlFlow::Break;
         }
 
         const ANIM_DURATION_MS: u32 = 250;
-        let anim_start = start_value;
-        let anim_target = target_value;
-        let adj = adjustment.clone();
-        let t0 = Instant::now();
-        let weak = pages_flow.downgrade();
+        let started_at = Instant::now();
+        let animation_generation = scroll_generation.clone();
         gtk4::glib::timeout_add_local(Duration::from_millis(16), move || {
-            let elapsed = t0.elapsed().as_secs_f64() * 1000.0;
+            if animation_generation.get() != request_generation {
+                return ControlFlow::Break;
+            }
+            let elapsed = started_at.elapsed().as_secs_f64() * 1000.0;
             let progress = (elapsed / f64::from(ANIM_DURATION_MS)).clamp(0.0, 1.0);
             let eased = 1.0 - (1.0 - progress).powi(3);
-            adj.set_value(anim_start + (anim_target - anim_start) * eased);
+            adjustment.set_value(start_value + (target_value - start_value) * eased);
             if progress >= 1.0 {
-                adj.set_value(anim_target);
-                if let Some(pf) = weak.upgrade() {
-                    unsafe { pf.set_data("smooth-scroll-pending", false) };
-                }
+                adjustment.set_value(target_value);
                 ControlFlow::Break
             } else {
                 ControlFlow::Continue
@@ -764,10 +753,7 @@ fn shift_thumbnail_window(
     // The next repopulation must keep this explicitly chosen window instead
     // of recentering on the current page — otherwise the buttons are no-ops
     // (B32).
-    thumbnail
-        .window_state
-        .suppress_recenter_once
-        .set(true);
+    thumbnail.window_state.suppress_recenter_once.set(true);
     populate_pages_flow(pages_flow, controller, thumbnail);
 }
 
@@ -782,11 +768,11 @@ fn refresh_outline_current(list: &gtk4::ListBox, current_page: i32) {
         let Ok(row) = row.clone().downcast::<gtk4::ListBoxRow>() else {
             continue;
         };
-        let page = unsafe {
-            row.data::<i32>("page-index")
-                .map(|page| *page.as_ptr())
-                .unwrap_or(-1)
-        };
+        let page = row
+            .widget_name()
+            .strip_prefix("outline-page-")
+            .and_then(|page| page.parse::<i32>().ok())
+            .unwrap_or(-1);
         if page == current_page {
             list.select_row(Some(&row));
             return;
@@ -895,10 +881,7 @@ fn populate_outline_result(
             let manager = controller.tab_manager.clone();
             for entry in entries {
                 let row = gtk4::ListBoxRow::new();
-                #[allow(deprecated)]
-                unsafe {
-                    row.set_data("page-index", entry.page_index);
-                }
+                row.set_widget_name(&format!("outline-page-{}", entry.page_index));
                 let button = gtk4::Button::new();
                 button.set_halign(gtk4::Align::Fill);
                 button.set_hexpand(true);
@@ -1224,9 +1207,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
             fullscreen_active: controller.fullscreen_active.clone(),
             sidebar: controller.sidebar.clone(),
             auxiliary_sidebar: controller.auxiliary_sidebar.clone(),
-            presentation_sidebar_was_visible: controller
-                .presentation_sidebar_was_visible
-                .clone(),
+            presentation_sidebar_was_visible: controller.presentation_sidebar_was_visible.clone(),
             presentation_aux_was_visible: controller.presentation_aux_was_visible.clone(),
         },
         status: controller.status.clone(),
@@ -1337,6 +1318,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
         next_button: next_window_button.clone(),
         last_sizing: Rc::new(Cell::new(None)),
         last_current_page: Rc::new(Cell::new(-1)),
+        scroll_generation: Rc::new(Cell::new(0)),
         last_window_start: Rc::new(Cell::new(-1)),
     };
     populate_pages_flow(&pages_flow, &controller, &thumbnail_context);
@@ -1387,22 +1369,19 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
                     let thumbnail = thumbnail.clone();
                     let manager = manager.clone();
                     let resize_pending = resize_pending.clone();
-                    gtk4::glib::timeout_add_local_once(
-                        Duration::from_millis(120),
-                        move || {
-                            resize_pending.set(false);
-                            let Some(manager) = manager.upgrade() else {
-                                return;
-                            };
-                            let Some(controller) = manager.borrow().active_controller() else {
-                                return;
-                            };
-                            if !pages_flow.is_visible() {
-                                return;
-                            }
-                            populate_pages_flow(&pages_flow, &controller, &thumbnail);
-                        },
-                    );
+                    gtk4::glib::timeout_add_local_once(Duration::from_millis(120), move || {
+                        resize_pending.set(false);
+                        let Some(manager) = manager.upgrade() else {
+                            return;
+                        };
+                        let Some(controller) = manager.borrow().active_controller() else {
+                            return;
+                        };
+                        if !pages_flow.is_visible() {
+                            return;
+                        }
+                        populate_pages_flow(&pages_flow, &controller, &thumbnail);
+                    });
                 });
                 return;
             }
@@ -1476,11 +1455,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     let favorites_list = gtk4::ListBox::new();
     favorites_list.set_selection_mode(gtk4::SelectionMode::Single);
     favorites_list.set_css_classes(&["boxed-list"]);
-    populate_sidebar_list(
-        &favorites_list,
-        load_favorite_documents(),
-        &open_context,
-    );
+    populate_sidebar_list(&favorites_list, load_favorite_documents(), &open_context);
     let favorites_section = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
     let favorites_title = gtk4::Label::new(Some("<b>Favoritos</b>"));
     favorites_title.set_use_markup(true);
@@ -1583,10 +1558,8 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
             // changes.
             let observed_path =
                 Rc::new(RefCell::new(active_controller.state.borrow().path.clone()));
-            let observed_search =
-                Rc::new(RefCell::new((String::new(), 0usize, 0usize)));
-            let observed_bookmarks =
-                Rc::new(RefCell::new((None::<PathBuf>, 0usize)));
+            let observed_search = Rc::new(RefCell::new((String::new(), 0usize, 0usize)));
+            let observed_bookmarks = Rc::new(RefCell::new((None::<PathBuf>, 0usize)));
             // B21: refresh Recentes/Favoritos when the open document
             // changes (the closure is set after the lists are built).
             let refresh_lists = open_context.refresh_lists.clone();
@@ -1718,9 +1691,7 @@ mod tests {
         generation.store(2, Ordering::Relaxed);
         pool.cancel_all();
         let pool_for_waiter = Arc::clone(&pool);
-        let handle = std::thread::spawn(move || {
-            pool_for_waiter.acquire(&generation, 1)
-        });
+        let handle = std::thread::spawn(move || pool_for_waiter.acquire(&generation, 1));
         assert!(handle.join().expect("waiter").is_none());
     }
 }

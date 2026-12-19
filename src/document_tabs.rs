@@ -21,10 +21,7 @@ const MAX_RECENTLY_CLOSED: usize = 20;
 
 /// Pushes a closed tab's metadata, dropping the oldest entries past
 /// the cap (B29).
-fn push_recently_closed(
-    recently_closed: &Rc<RefCell<Vec<TabMetadata>>>,
-    metadata: TabMetadata,
-) {
+fn push_recently_closed(recently_closed: &Rc<RefCell<Vec<TabMetadata>>>, metadata: TabMetadata) {
     let mut recently_closed = recently_closed.borrow_mut();
     recently_closed.push(metadata);
     while recently_closed.len() > MAX_RECENTLY_CLOSED {
@@ -155,8 +152,7 @@ impl DocumentTabManager {
     pub fn new(notebook: gtk4::Notebook) -> Self {
         let controllers = Rc::new(RefCell::new(HashMap::new()));
         let active_controller_hooks = Rc::new(RefCell::new(Vec::<ActiveControllerHook>::new()));
-        let closed_tabs_changed_hooks =
-            Rc::new(RefCell::new(Vec::<ClosedTabsHook>::new()));
+        let closed_tabs_changed_hooks = Rc::new(RefCell::new(Vec::<ClosedTabsHook>::new()));
         let weak_controllers: Weak<RefCell<HashMap<usize, Rc<ViewerController>>>> =
             Rc::downgrade(&controllers);
         let weak_hooks = Rc::downgrade(&active_controller_hooks);

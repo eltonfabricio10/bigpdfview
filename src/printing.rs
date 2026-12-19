@@ -119,13 +119,7 @@ pub const PAPER_A3: PaperSize = PaperSize {
     height_points: 1191.0,
 };
 
-pub const PAPER_SIZES: [PaperSize; 5] = [
-    PAPER_A4,
-    PAPER_LETTER,
-    PAPER_LEGAL,
-    PAPER_A5,
-    PAPER_A3,
-];
+pub const PAPER_SIZES: [PaperSize; 5] = [PAPER_A4, PAPER_LETTER, PAPER_LEGAL, PAPER_A5, PAPER_A3];
 
 pub fn paper_size_by_name(name: &str) -> PaperSize {
     PAPER_SIZES
@@ -336,10 +330,7 @@ pub fn parse_lpstat_printers(output: &str) -> (Vec<String>, Option<String>) {
 
 /// Valores de frente e verso que a impressora anuncia (`lpoptions -l`).
 /// `None` = não foi possível descobrir (o CUPS decide na hora do envio).
-pub fn printer_duplex_options(
-    backend: &PrintBackend,
-    printer: &str,
-) -> Option<Vec<Duplex>> {
+pub fn printer_duplex_options(backend: &PrintBackend, printer: &str) -> Option<Vec<Duplex>> {
     let lpoptions = backend.lpoptions.clone()?;
     let mut command = Command::new(lpoptions);
     command.arg("-p").arg(printer).arg("-l");
@@ -394,10 +385,7 @@ pub fn parse_lpoptions_values(output: &str, option: &str) -> Option<Vec<String>>
 /// A rotação é somada à orientação da folha: retrato = 0°, paisagem = 90°.
 /// 0 = retrato (3), 90 = paisagem (4), 180 = retrato invertido (5),
 /// 270 = paisagem invertida (6).
-pub fn orientation_requested_value(
-    orientation: PrintOrientation,
-    rotation: i32,
-) -> Option<u32> {
+pub fn orientation_requested_value(orientation: PrintOrientation, rotation: i32) -> Option<u32> {
     let rotation = rotation.rem_euclid(360);
     let base = match orientation {
         PrintOrientation::Portrait => Some(0),
@@ -502,9 +490,7 @@ pub fn lp_arguments(options: &PrintOptions, path: &Path, job_title: &str) -> Vec
 /// de renderização: várias páginas por folha, escala de cinza e margens
 /// (o CUPS não tem opção de margem para PDF direto).
 pub fn needs_raster(options: &PrintOptions) -> bool {
-    options.pages_per_sheet > 1
-        || options.color == PrintColor::Grayscale
-        || options.margin_mm > 0.0
+    options.pages_per_sheet > 1 || options.color == PrintColor::Grayscale || options.margin_mm > 0.0
 }
 
 /// Verdadeiro quando imprimir em arquivo é só copiar o PDF original.
@@ -553,9 +539,7 @@ pub fn expand_print_pages(
         }
     }
     if pages.is_empty() {
-        return Err(
-            "O intervalo selecionado não contém páginas para imprimir.".to_string(),
-        );
+        return Err("O intervalo selecionado não contém páginas para imprimir.".to_string());
     }
     Ok(pages)
 }
@@ -592,9 +576,7 @@ pub fn validate_print_options(options: &PrintOptions, page_count: i32) -> Result
     }
     if let PrintScale::Percent(percent) = options.scale {
         if !(10..=400).contains(&percent) {
-            return Err(format!(
-                "Escala inválida: {percent}%. Use de 10% a 400%."
-            ));
+            return Err(format!("Escala inválida: {percent}%. Use de 10% a 400%."));
         }
     }
     if options.margin_mm < 0.0 || options.margin_mm > 50.0 {
@@ -721,8 +703,6 @@ pub struct PrintService {
     /// Cancelamento pedido enquanto nenhum trabalho rodava: o próximo
     /// trabalho da fila é descartado como cancelado em vez de rodar.
     cancel_pending: Arc<AtomicBool>,
-    lp_timeout: Duration,
-    job_timeout: Duration,
 }
 
 impl PrintService {
@@ -773,9 +753,9 @@ impl PrintService {
                                 continue;
                             }
                             {
-                                let mut slot = worker_cancel.lock().unwrap_or_else(|poisoned| {
-                                    poisoned.into_inner()
-                                });
+                                let mut slot = worker_cancel
+                                    .lock()
+                                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                                 *slot = Some(job.cancel.clone());
                             }
                             let deadline = Instant::now() + job_timeout;
@@ -788,9 +768,9 @@ impl PrintService {
                                 lp_timeout,
                             );
                             {
-                                let mut slot = worker_cancel.lock().unwrap_or_else(|poisoned| {
-                                    poisoned.into_inner()
-                                });
+                                let mut slot = worker_cancel
+                                    .lock()
+                                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                                 *slot = None;
                             }
                             if response_tx.send(result).is_err()
@@ -812,18 +792,7 @@ impl PrintService {
             queued,
             current_cancel,
             cancel_pending,
-            lp_timeout,
-            job_timeout,
         })
-    }
-
-    pub fn backend(&self) -> &PrintBackend {
-        &self.backend
-    }
-
-    /// Verdadeiro quando dá para enviar trabalhos para impressora.
-    pub fn cups_available(&self) -> bool {
-        self.backend.cups_available()
     }
 
     /// Verdadeiro quando há impressão em andamento ou na fila.
@@ -831,7 +800,12 @@ impl PrintService {
         self.queued.load(Ordering::Relaxed) > 0 || self.current_job_active()
     }
 
+    pub fn backend(&self) -> &PrintBackend {
+        &self.backend
+    }
+
     /// Verdadeiro quando há um trabalho realmente rodando (não só na fila).
+    #[cfg(test)]
     pub fn has_running_job(&self) -> bool {
         self.current_job_active()
     }
@@ -844,6 +818,7 @@ impl PrintService {
     }
 
     /// Quantos trabalhos estão na fila (sem contar o em andamento).
+    #[cfg(test)]
     pub fn queued_jobs(&self) -> usize {
         self.queued.load(Ordering::Relaxed)
     }
@@ -1002,13 +977,10 @@ fn print_pdf(
     let title = job_title_for(path);
 
     if needs_raster(&options) {
-        let rendered = TemporaryPdf::create().map_err(|error| {
-            format!("Falha na criação do temporário para impressão: {error}")
-        })?;
+        let rendered = TemporaryPdf::create()
+            .map_err(|error| format!("Falha na criação do temporário para impressão: {error}"))?;
         render_for_printing(path, &rendered.0, &options, cancel, deadline).map_err(
-            |render_error| {
-                format!("Falha na geração da versão para impressão: {render_error}")
-            },
+            |render_error| format!("Falha na geração da versão para impressão: {render_error}"),
         )?;
         // A versão processada já incorpora faixa, páginas por folha, cinza,
         // margens, rotação e escala: o envio repete só o que é da
@@ -1022,10 +994,17 @@ fn print_pdf(
         fallback_options.margin_mm = 0.0;
         fallback_options.rotation = 0;
         fallback_options.orientation = PrintOrientation::Auto;
-        let output = submit_to_cups(backend, &rendered.0, &fallback_options, &title, cancel, lp_timeout)
-            .map_err(|fallback_error| {
-                format!("Falha no envio da versão processada: {fallback_error}")
-            })?;
+        let output = submit_to_cups(
+            backend,
+            &rendered.0,
+            &fallback_options,
+            &title,
+            cancel,
+            lp_timeout,
+        )
+        .map_err(|fallback_error| {
+            format!("Falha no envio da versão processada: {fallback_error}")
+        })?;
         Ok(PrintOutcome {
             message: format!("Páginas processadas e enviadas à impressora. {output}"),
         })
@@ -1088,9 +1067,8 @@ fn submit_to_cups(
     let args = lp_arguments(options, path, job_title);
     let mut command = Command::new(lp);
     command.args(&args);
-    let output = run_command_with_timeout(&mut command, lp_timeout, cancel).map_err(|error| {
-        format!("Não foi possível enviar para a impressora: {error}")
-    })?;
+    let output = run_command_with_timeout(&mut command, lp_timeout, cancel)
+        .map_err(|error| format!("Não foi possível enviar para a impressora: {error}"))?;
 
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -1118,11 +1096,12 @@ fn rotated_size(width: f64, height: f64, rotation: i32) -> (f64, f64) {
     }
 }
 
-fn sheet_size_for(options: &PrintOptions, first_page_width: f64, first_page_height: f64) -> (f64, f64) {
-    let (width, height) = (
-        options.paper.width_points,
-        options.paper.height_points,
-    );
+fn sheet_size_for(
+    options: &PrintOptions,
+    first_page_width: f64,
+    first_page_height: f64,
+) -> (f64, f64) {
+    let (width, height) = (options.paper.width_points, options.paper.height_points);
     match options.orientation {
         PrintOrientation::Portrait => (width, height),
         PrintOrientation::Landscape => (height, width),
@@ -1176,8 +1155,7 @@ fn render_for_printing(
         };
         // A orientação automática segue a página como ela será impressa
         // (já rodada), não o tamanho cru do PDF.
-        let (first_width, first_height) =
-            rotated_size(first_width, first_height, options.rotation);
+        let (first_width, first_height) = rotated_size(first_width, first_height, options.rotation);
         let (sheet_width, sheet_height) = sheet_size_for(&options, first_width, first_height);
         if let Some(surface) = surface.as_mut() {
             surface
@@ -1239,14 +1217,10 @@ fn draw_sheet(
     let cell_height = printable.3 / rows as f64;
     for (index, &page_index) in pages.iter().enumerate() {
         let (col, row) = match options.sheet_order {
-            SheetOrder::RowsFirst => (
-                (index as u32 % cols) as f64,
-                (index as u32 / cols) as f64,
-            ),
-            SheetOrder::ColumnsFirst => (
-                (index as u32 / rows) as f64,
-                (index as u32 % rows) as f64,
-            ),
+            SheetOrder::RowsFirst => ((index as u32 % cols) as f64, (index as u32 / cols) as f64),
+            SheetOrder::ColumnsFirst => {
+                ((index as u32 / rows) as f64, (index as u32 % rows) as f64)
+            }
         };
         let cell = (
             printable.0 + col * cell_width + SHEET_GUTTER_POINTS / 2.0,
@@ -1319,7 +1293,7 @@ fn draw_page_into_rect(
     let offset_x = rect_x + (rect_width - draw_width) / 2.0;
     let offset_y = rect_y + (rect_height - draw_height) / 2.0;
 
-    context.save();
+    let _ = context.save();
     context.rectangle(rect_x, rect_y, rect_width, rect_height);
     context.clip();
     context.translate(offset_x + draw_width / 2.0, offset_y + draw_height / 2.0);
@@ -1330,7 +1304,7 @@ fn draw_page_into_rect(
         PrintColor::Color => page.render_for_printing(context),
         PrintColor::Grayscale => paint_page_grayscale(context, page, page_width, page_height)?,
     }
-    context.restore();
+    let _ = context.restore();
     Ok(())
 }
 
@@ -1357,23 +1331,17 @@ fn paint_page_grayscale(
         .map_err(|error| error.to_string())?;
     {
         let image_context = Context::new(&image).map_err(|error| error.to_string())?;
-        image_context.scale(
-            width_px as f64 / page_width,
-            height_px as f64 / page_height,
-        );
+        image_context.scale(width_px as f64 / page_width, height_px as f64 / page_height);
         page.render(&image_context);
     }
     convert_image_to_grayscale(&mut image)?;
-    context.save();
-    context.scale(
-        page_width / width_px as f64,
-        page_height / height_px as f64,
-    );
+    let _ = context.save();
+    context.scale(page_width / width_px as f64, page_height / height_px as f64);
     context
         .set_source_surface(&image, 0.0, 0.0)
         .map_err(|error| error.to_string())?;
     context.paint().map_err(|error| error.to_string())?;
-    context.restore();
+    let _ = context.restore();
     Ok(())
 }
 
@@ -1386,7 +1354,7 @@ fn convert_image_to_grayscale(image: &mut ImageSurface) -> Result<(), String> {
     let height = image.height() as usize;
     let mut data = image.data().map_err(|error| error.to_string())?;
     for row in data.chunks_mut(stride).take(height) {
-        for pixel in row.chunks_exact_mut(4) {
+        for pixel in row.as_chunks_mut::<4>().0 {
             let blue = pixel[0] as f64;
             let green = pixel[1] as f64;
             let red = pixel[2] as f64;
@@ -1430,8 +1398,7 @@ pub fn render_print_preview(
             .ok_or_else(|| "Não foi possível carregar a primeira página.".to_string())?;
         page.size()
     };
-    let (first_width, first_height) =
-        rotated_size(first_width, first_height, options.rotation);
+    let (first_width, first_height) = rotated_size(first_width, first_height, options.rotation);
     let (sheet_width, sheet_height) = sheet_size_for(&options, first_width, first_height);
     let scale = (f64::from(max_dimension_px) / sheet_width.max(sheet_height)).min(2.0);
     let width_px = (sheet_width * scale).ceil().max(1.0) as i32;
@@ -1456,10 +1423,7 @@ pub fn render_print_preview(
     let width = surface.width();
     let height = surface.height();
     let stride = surface.stride() as usize;
-    let pixels = surface
-        .data()
-        .map_err(|error| error.to_string())?
-        .to_vec();
+    let pixels = surface.data().map_err(|error| error.to_string())?.to_vec();
     Ok(PreviewImage {
         width,
         height,
@@ -1472,10 +1436,10 @@ pub fn render_print_preview(
 mod tests {
     use super::{
         expand_print_pages, lp_arguments, needs_raster, orientation_requested_value,
-        parse_lpstat_printers, parse_lpoptions_values, print_to_file_is_plain_copy,
+        parse_lpoptions_values, parse_lpstat_printers, print_to_file_is_plain_copy,
         render_for_printing, render_print_preview, sheet_grid, Duplex, PageSet, PaperSize,
         PrintBackend, PrintColor, PrintOptions, PrintOrientation, PrintScale, PrintService,
-        SheetOrder, TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS,
+        TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS,
     };
     use crate::poppler_lock;
     use cairo::{Context, PdfSurface};
@@ -1483,8 +1447,8 @@ mod tests {
     use gtk4::gio::prelude::*;
     use poppler::Document;
     use std::path::{Path, PathBuf};
+    use std::sync::atomic::AtomicBool;
     use std::thread;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
 
     #[test]
@@ -1502,8 +1466,10 @@ mod tests {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                let mode = std::fs::metadata(&pdf.1).expect("directory metadata")
-                    .permissions().mode();
+                let mode = std::fs::metadata(&pdf.1)
+                    .expect("directory metadata")
+                    .permissions()
+                    .mode();
                 assert_eq!(mode & 0o777, 0o700);
             }
         }
@@ -1526,7 +1492,7 @@ mod tests {
         let result: std::io::Result<()> = (|| {
             let temporary = TemporaryPdf::create()?;
             directory = temporary.1.clone();
-            Err(std::io::Error::new(std::io::ErrorKind::Other, "render failed"))
+            Err(std::io::Error::other("render failed"))
         })();
         assert!(result.is_err());
         assert!(!directory.exists());
@@ -1775,7 +1741,10 @@ mod tests {
         )
         .expect_err("missing input must fail");
 
-        assert!(error.contains("não é um arquivo PDF"), "unexpected error: {error}");
+        assert!(
+            error.contains("não é um arquivo PDF"),
+            "unexpected error: {error}"
+        );
     }
 
     #[test]
@@ -1850,10 +1819,7 @@ mod tests {
             orientation_requested_value(PrintOrientation::Landscape, 90),
             Some(5)
         );
-        assert_eq!(
-            orientation_requested_value(PrintOrientation::Auto, 0),
-            None
-        );
+        assert_eq!(orientation_requested_value(PrintOrientation::Auto, 0), None);
         assert_eq!(
             orientation_requested_value(PrintOrientation::Auto, 90),
             Some(4)
@@ -1981,8 +1947,10 @@ mod tests {
         assert!(image.height > image.width);
         assert!(image
             .pixels
-            .chunks_exact(4)
-            .any(|pixel| pixel != [255, 255, 255, 255]));
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| *pixel != [255, 255, 255, 255]));
     }
 
     #[test]
@@ -1997,14 +1965,16 @@ mod tests {
             scale: PrintScale::FitToPage,
             ..PrintOptions::default()
         };
-        let image = render_print_preview(&source.0 .0, &options, 400)
-            .expect("render two-up preview");
+        let image =
+            render_print_preview(&source.0 .0, &options, 400).expect("render two-up preview");
         assert!(image.width > 0 && image.height > 0);
         assert_eq!(image.pixels.len(), image.stride * image.height as usize);
         assert!(image
             .pixels
-            .chunks_exact(4)
-            .any(|pixel| pixel != [255, 255, 255, 255]));
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| *pixel != [255, 255, 255, 255]));
     }
 
     /// Escreve um `lp` falso num diretório temporário. O script registra
@@ -2048,8 +2018,7 @@ mod tests {
                 Ok(result) => return result,
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     if Instant::now() >= deadline {
-                        return Err("tempo limite aguardando o resultado da impressão"
-                            .to_string());
+                        return Err("tempo limite aguardando o resultado da impressão".to_string());
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
@@ -2077,11 +2046,8 @@ mod tests {
     #[test]
     fn fast_path_sends_the_original_pdf_to_lp_without_rendering() {
         let directory = temp_work_dir("fast");
-        let (backend, _lp) = mock_backend(
-            &directory,
-            "lp",
-            "echo 'request id is Mock-1 (1 file(s))'",
-        );
+        let (backend, _lp) =
+            mock_backend(&directory, "lp", "echo 'request id is Mock-1 (1 file(s))'");
         let service = PrintService::with_backend_and_timeouts(
             backend,
             Duration::from_secs(10),
@@ -2097,28 +2063,34 @@ mod tests {
         service
             .submit_with_options(fixture.clone(), options)
             .expect("submit fast print job");
-        let outcome = wait_for_outcome(&service, Duration::from_secs(15))
-            .expect("fast print outcome");
+        let outcome =
+            wait_for_outcome(&service, Duration::from_secs(15)).expect("fast print outcome");
         assert!(
             outcome.message.contains("direto à impressora"),
             "unexpected outcome: {}",
             outcome.message
         );
         let log = std::fs::read_to_string(directory.join("lp.log")).expect("read lp log");
-        assert!(log.contains("small.pdf"), "lp did not receive the file: {log}");
-        assert!(log.contains("-P"), "lp did not receive the page range: {log}");
-        assert!(log.contains("2-4"), "lp did not receive the page range: {log}");
+        assert!(
+            log.contains("small.pdf"),
+            "lp did not receive the file: {log}"
+        );
+        assert!(
+            log.contains("-P"),
+            "lp did not receive the page range: {log}"
+        );
+        assert!(
+            log.contains("2-4"),
+            "lp did not receive the page range: {log}"
+        );
         let _ = std::fs::remove_dir_all(&directory);
     }
 
     #[test]
     fn print_service_queues_multiple_jobs_in_order() {
         let directory = temp_work_dir("queue");
-        let (backend, _lp) = mock_backend(
-            &directory,
-            "lp",
-            "echo 'request id is Mock-1 (1 file(s))'",
-        );
+        let (backend, _lp) =
+            mock_backend(&directory, "lp", "echo 'request id is Mock-1 (1 file(s))'");
         let service = PrintService::with_backend_and_timeouts(
             backend,
             Duration::from_secs(10),
@@ -2132,8 +2104,8 @@ mod tests {
                 .expect("submit queued print job");
         }
         for _ in 0..3 {
-            let outcome = wait_for_outcome(&service, Duration::from_secs(15))
-                .expect("queued print outcome");
+            let outcome =
+                wait_for_outcome(&service, Duration::from_secs(15)).expect("queued print outcome");
             assert!(outcome.message.contains("direto à impressora"));
         }
         let log = std::fs::read_to_string(directory.join("lp.log")).expect("read lp log");
@@ -2171,7 +2143,10 @@ mod tests {
                 Ok(()) => {}
                 Err(error) => {
                     refused += 1;
-                    assert!(error.contains("muitos trabalhos"), "unexpected error: {error}");
+                    assert!(
+                        error.contains("muitos trabalhos"),
+                        "unexpected error: {error}"
+                    );
                 }
             }
         }
@@ -2229,10 +2204,7 @@ mod tests {
         assert!(service.cancel_current(), "no active job to cancel");
         let error = wait_for_outcome(&service, Duration::from_secs(15))
             .expect_err("cancelled print must fail");
-        assert!(
-            error.contains("cancelada"),
-            "unexpected error: {error}"
-        );
+        assert!(error.contains("cancelada"), "unexpected error: {error}");
         let _ = std::fs::remove_dir_all(&directory);
     }
 
@@ -2288,16 +2260,16 @@ mod tests {
             ..PrintOptions::default()
         };
         service
-            .submit_with_options(
-                PathBuf::from("tests/fixtures/small.pdf"),
-                options,
-            )
+            .submit_with_options(PathBuf::from("tests/fixtures/small.pdf"), options)
             .expect("submit print-to-file job");
-        let outcome = wait_for_outcome(&service, Duration::from_secs(15))
-            .expect("print-to-file outcome");
-        assert!(outcome.message.contains("salvo"), "unexpected: {}", outcome.message);
-        let source_bytes =
-            std::fs::read("tests/fixtures/small.pdf").expect("read source fixture");
+        let outcome =
+            wait_for_outcome(&service, Duration::from_secs(15)).expect("print-to-file outcome");
+        assert!(
+            outcome.message.contains("salvo"),
+            "unexpected: {}",
+            outcome.message
+        );
+        let source_bytes = std::fs::read("tests/fixtures/small.pdf").expect("read source fixture");
         let copied_bytes = std::fs::read(&destination).expect("read copied PDF");
         assert_eq!(source_bytes, copied_bytes);
         let _ = std::fs::remove_dir_all(&directory);
@@ -2326,9 +2298,13 @@ mod tests {
         service
             .submit_with_options(PathBuf::from("tests/fixtures/small.pdf"), options)
             .expect("submit print-to-file job");
-        let outcome = wait_for_outcome(&service, Duration::from_secs(15))
-            .expect("print-to-file outcome");
-        assert!(outcome.message.contains("gerado"), "unexpected: {}", outcome.message);
+        let outcome =
+            wait_for_outcome(&service, Duration::from_secs(15)).expect("print-to-file outcome");
+        assert!(
+            outcome.message.contains("gerado"),
+            "unexpected: {}",
+            outcome.message
+        );
         let (document, _guard) = open_rendered(&destination);
         assert_eq!(document.n_pages(), 3);
         let _ = std::fs::remove_dir_all(&directory);
@@ -2337,11 +2313,8 @@ mod tests {
     #[test]
     fn benchmark_fast_path_vs_raster_on_477_pages() {
         let directory = temp_work_dir("bench");
-        let (backend, _lp) = mock_backend(
-            &directory,
-            "lp",
-            "echo 'request id is Mock-1 (1 file(s))'",
-        );
+        let (backend, _lp) =
+            mock_backend(&directory, "lp", "echo 'request id is Mock-1 (1 file(s))'");
         let service = PrintService::with_backend_and_timeouts(
             backend,
             Duration::from_secs(30),
@@ -2355,8 +2328,8 @@ mod tests {
         service
             .submit_with_options(fixture.clone(), PrintOptions::default())
             .expect("submit fast print job");
-        let outcome = wait_for_outcome(&service, Duration::from_secs(60))
-            .expect("fast print outcome");
+        let outcome =
+            wait_for_outcome(&service, Duration::from_secs(60)).expect("fast print outcome");
         let fast_elapsed = started.elapsed();
         assert!(
             outcome.message.contains("direto à impressora"),

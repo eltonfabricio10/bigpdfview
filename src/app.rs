@@ -1,5 +1,5 @@
 use crate::cache::LruCache;
-use crate::dialogs::build_document_properties_dialog;
+use crate::dialogs::{build_document_properties_dialog, close_on_escape};
 use crate::document_actions::OpenDocumentContext;
 use crate::engine::{PdfRenderer, RenderError, RenderedPage};
 use crate::keyboard::KeyAction;
@@ -8,9 +8,9 @@ use crate::navigation::{
     toggle_presentation_mode,
 };
 use crate::printing::{
-    list_printers, paper_size_by_name, printer_duplex_options, render_print_preview,
-    Duplex, PageSet, PreviewImage, PrintColor, PrintOptions, PrintOrientation,
-    PrintScale, PrintService, SheetOrder, PAPER_A4, PAPER_SIZES,
+    list_printers, paper_size_by_name, printer_duplex_options, render_print_preview, Duplex,
+    PageSet, PreviewImage, PrintColor, PrintOptions, PrintOrientation, PrintScale, PrintService,
+    SheetOrder, PAPER_A4, PAPER_SIZES,
 };
 use crate::rendering::{
     poll, present_page, request_render, schedule_prefetch, search_current_page,
@@ -55,6 +55,7 @@ pub(crate) const CACHE_LIMIT_BYTES: usize = 128 * 1024 * 1024;
 
 type StateChangeHook = Rc<dyn Fn() + 'static>;
 type ShortcutSettingsHook = Rc<dyn Fn(&HashMap<String, String>) + 'static>;
+type PendingView = (Instant, PathBuf, i32, f64, i32, String);
 
 /// Monotonic controller ids, stable for the controller's lifetime (B30).
 /// The sidebar and the menus used to key "seen" controllers by the
@@ -203,7 +204,7 @@ pub(crate) struct ViewerController {
     /// controller (build_sidebar needs it), so build_ui fills these
     /// in once they exist.
     pub(crate) sidebar: Rc<RefCell<Option<gtk4::Box>>>,
-    pub(crate) auxiliary_sidebar: Rc<RefCell<Option<gtk4::Box>>>, 
+    pub(crate) auxiliary_sidebar: Rc<RefCell<Option<gtk4::Box>>>,
     /// Whether each sidebar was visible before presentation (M3).
     pub(crate) presentation_sidebar_was_visible: Rc<Cell<bool>>,
     pub(crate) presentation_aux_was_visible: Rc<Cell<bool>>,
@@ -225,7 +226,7 @@ pub(crate) struct ViewerController {
     /// last updated (B24). Writing the session file on every navigation
     /// fsyncs the disk on the hot path; the view is flushed by the poll
     /// loop 500 ms after the last change, or immediately on close.
-    pub(crate) pending_view: Rc<RefCell<Option<(Instant, PathBuf, i32, f64, i32, String)>>>,
+    pub(crate) pending_view: Rc<RefCell<Option<PendingView>>>,
     /// Generation counter for the search debounce (B23): each toggle
     /// schedules a search 250 ms out, and only the latest one runs.
     pub(crate) search_debounce_generation: Arc<AtomicU64>,
@@ -304,7 +305,11 @@ impl ViewerController {
             self.pending_view.borrow_mut().take()
         {
             crate::session::remember_document_view(
-                &path, page_index, scale, rotation, &layout_mode,
+                &path,
+                page_index,
+                scale,
+                rotation,
+                &layout_mode,
             );
         }
     }
@@ -563,8 +568,8 @@ impl ViewerController {
                 .spawn(move || {
                     // Always answer, even on error (empty sizes): the poll
                     // loop clears the in-flight flag on any response (B15).
-                    let sizes = crate::engine::document_page_sizes(&path_for_sizes)
-                        .unwrap_or_default();
+                    let sizes =
+                        crate::engine::document_page_sizes(&path_for_sizes).unwrap_or_default();
                     let _ = sender.send(PageSizesResponse {
                         path: path_for_sizes,
                         sizes,
@@ -712,211 +717,10 @@ impl ViewerController {
         });
     }
 
-    pub(crate) fn show_settings_dialog(&self) {
-        let settings = load_app_settings();
-        let dialog =
-            crate::dialogs::build_settings_dialog(&self.window, settings, Some(self.clone()));
-        dialog.present();
-    }
-
-    pub(crate) fn show_error(&self, error: RenderError) {
-        if error.generation == self.state.borrow().generation {
-            if self.state.borrow().page_count <= 0 {
-                self.page_indicator.set_visible_child_name("empty");
-                self.page_spin.set_sensitive(false);
-                self.page_total.set_text("/ 0");
-            }
-            self.status.set_text(&format!(
-                "Não foi possível renderizar o PDF: {}",
-                error.message
-            ));
-        }
-    }
-
-    pub(crate) fn poll(&self) {
-        poll(self);
-    }
-
-    pub(crate) fn search_current_page(&self) {
-        search_current_page(self);
-        self.notify_state_changed();
-    }
-
-    /// Debounced search (B23): toggling "diferenciar maiúsculas" or
-    /// "palavras inteiras" used to spawn a search thread per toggle —
-    /// with the thread-per-call model, rapid toggles stacked up. This
-    /// waits 250 ms after the last toggle before searching; the
-    /// explicit search button still searches immediately.
-    pub(crate) fn search_current_page_debounced(&self) {
-        let generation = self
-            .search_debounce_generation
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            + 1;
-        let weak = self.weak_self.borrow().clone();
-        let debounce_generation = self.search_debounce_generation.clone();
-        gtk::glib::timeout_add_local(std::time::Duration::from_millis(250), move || {
-            if debounce_generation.load(std::sync::atomic::Ordering::Relaxed) != generation {
-                return gtk::glib::ControlFlow::Break;
-            }
-            if let Some(controller) = weak.upgrade() {
-                controller.search_current_page();
-            }
-            gtk::glib::ControlFlow::Break
-        });
-    }
-
-    /// Debounced page navigation from the page spin (B46): typing
-    /// "477" used to navigate on every keystroke (4, 47, 477 — three
-    /// renders, and the view jumped while the user was still typing).
-    /// This waits 300 ms after the last change and navigates once, to
-    /// the final value.
-    pub(crate) fn navigate_to_page_debounced(&self, target_page: i32) {
-        let generation = self
-            .spin_debounce_generation
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            + 1;
-        let weak = self.weak_self.borrow().clone();
-        let debounce_generation = self.spin_debounce_generation.clone();
-        gtk::glib::timeout_add_local(std::time::Duration::from_millis(300), move || {
-            if debounce_generation.load(std::sync::atomic::Ordering::Relaxed) != generation {
-                return gtk::glib::ControlFlow::Break;
-            }
-            if let Some(controller) = weak.upgrade() {
-                if target_page != controller.state.borrow().page_index {
-                    controller.navigate_to(target_page);
-                }
-                controller.notify_state_changed();
-            }
-            gtk::glib::ControlFlow::Break
-        });
-    }
-
-    pub(crate) fn focus_global_search_result(&self, index: usize) {
-        let (
-            target_page,
-            target_rect,
-            page_highlights,
-            page_match_index,
-            total,
-            current_page,
-            page_height_points,
-            scale,
-        ) = {
-            let state = self.state.borrow();
-            let total = state.search_results.len();
-            if total == 0 {
-                self.status
-                    .set_text("Nenhuma ocorrência encontrada neste documento.");
-                return;
-            }
-            let normalized_index = index % total;
-            let selected = state.search_results[normalized_index].clone();
-            let page_highlights = state
-                .search_results
-                .iter()
-                .filter(|entry| entry.page_index == selected.page_index)
-                .map(|entry| entry.rect)
-                .collect::<Vec<_>>();
-            let (page_highlights, page_match_index) = if state.search_highlight_all {
-                let selected_index = page_highlights
-                    .iter()
-                    .position(|rect| *rect == selected.rect)
-                    .unwrap_or(0);
-                (page_highlights, selected_index)
-            } else {
-                (vec![selected.rect], 0)
-            };
-            (
-                selected.page_index,
-                selected.rect,
-                page_highlights,
-                page_match_index,
-                total,
-                state.page_index,
-                state.page_height_points,
-                state.scale,
-            )
-        };
-
-        if current_page != target_page {
-            self.navigate_to(target_page);
-        }
-
-        {
-            let mut state = self.state.borrow_mut();
-            state.search_global_index = index % total;
-            state.search_highlights = page_highlights;
-            state.search_index = page_match_index;
-            state.pending_search_rect = if current_page == target_page {
-                None
-            } else {
-                Some(target_rect)
-            };
-        }
-
-        if current_page == target_page {
-            self.scroll_to_search_match(target_rect, page_height_points, scale);
-        }
-
-        let state = self.state.borrow();
-        self.status.set_text(&format!(
-            "Ocorrência {} de {} no documento (página {}).",
-            state.search_global_index + 1,
-            total,
-            target_page + 1,
-        ));
-        self.area.queue_draw();
-        self.notify_state_changed();
-    }
-
-    pub(crate) fn scroll_to_search_match(
-        &self,
-        rect: (f64, f64, f64, f64),
-        page_height_points: f64,
-        scale: f64,
-    ) {
-        let target = search_scroll_target(rect, page_height_points, scale);
-        let adjustment = self.scrolled.vadjustment();
-        let lower = adjustment.lower();
-        let upper = adjustment.upper();
-        let page_size = adjustment.page_size();
-        let max_value = (upper - page_size).max(lower);
-        adjustment.set_value((target - 64.0).clamp(lower, max_value));
-    }
-
-    pub(crate) fn search_next_match(&self) {
-        let total = self.state.borrow().search_results.len();
-        if total == 0 {
-            self.status
-                .set_text("Nenhuma ocorrência encontrada neste documento.");
-            return;
-        }
-        let next_index = {
-            let state = self.state.borrow();
-            crate::viewer_state::next_search_index(state.search_global_index, total, 1)
-        };
-        self.focus_global_search_result(next_index);
-    }
-
-    pub(crate) fn search_previous_match(&self) {
-        let total = self.state.borrow().search_results.len();
-        if total == 0 {
-            self.status
-                .set_text("Nenhuma ocorrência encontrada neste documento.");
-            return;
-        }
-        let previous_index = {
-            let state = self.state.borrow();
-            crate::viewer_state::next_search_index(state.search_global_index, total, -1)
-        };
-        self.focus_global_search_result(previous_index);
-    }
-
     pub(crate) fn submit_print(&self) {
         // Sem documento aberto não há o que imprimir.
         if self.state.borrow().path.is_none() {
-            self.status
-                .set_text("Abra um PDF antes de imprimir.");
+            self.status.set_text("Abra um PDF antes de imprimir.");
             return;
         }
         self.show_print_options_dialog();
@@ -934,9 +738,8 @@ impl ViewerController {
                 self.print_button
                     .set_tooltip_text(Some("Cancelar a impressão em andamento"));
                 self.print_button.set_sensitive(true);
-                self.status.set_text(
-                    "Imprimindo… Clique no botão da impressora para cancelar.",
-                );
+                self.status
+                    .set_text("Imprimindo… Clique no botão da impressora para cancelar.");
                 // B15: the poll loop must run while the job is active so
                 // its completion is picked up.
                 self.ensure_poll_running();
@@ -951,8 +754,7 @@ impl ViewerController {
         if self.printer.cancel_current() {
             self.status.set_text("Cancelando a impressão…");
         } else {
-            self.status
-                .set_text("Nenhuma impressão em andamento.");
+            self.status.set_text("Nenhuma impressão em andamento.");
         }
     }
 
@@ -990,17 +792,17 @@ impl ViewerController {
         let cups_available = backend.cups_available();
         let printers = list_printers(&backend).unwrap_or_default();
 
-        let dialog = gtk::Dialog::builder()
-            .transient_for(&self.window)
-            .modal(true)
-            .title("Imprimir")
-            .build();
-        dialog.add_button("Cancelar", gtk::ResponseType::Cancel);
-        dialog.add_button("Imprimir", gtk::ResponseType::Accept);
+        let dialog = gtk::Window::new();
+        dialog.set_transient_for(Some(&self.window));
+        dialog.set_modal(true);
+        dialog.set_title(Some("Imprimir"));
+        dialog.set_default_size(680, 720);
+        close_on_escape(&dialog);
 
         let scrolled = gtk::ScrolledWindow::new();
-        scrolled.set_min_content_height(560);
+        scrolled.set_min_content_height(520);
         scrolled.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+        scrolled.set_vexpand(true);
         let grid = gtk::Grid::new();
         grid.set_margin_top(12);
         grid.set_margin_bottom(12);
@@ -1009,7 +811,22 @@ impl ViewerController {
         grid.set_row_spacing(8);
         grid.set_column_spacing(10);
         scrolled.set_child(Some(&grid));
-        dialog.content_area().append(&scrolled);
+
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        root.append(&scrolled);
+        let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        actions.set_halign(gtk::Align::End);
+        actions.set_margin_top(4);
+        actions.set_margin_bottom(12);
+        actions.set_margin_start(12);
+        actions.set_margin_end(12);
+        let cancel_button = gtk::Button::with_label("Cancelar");
+        let submit_button = gtk::Button::with_label("Imprimir");
+        submit_button.add_css_class("suggested-action");
+        actions.append(&cancel_button);
+        actions.append(&submit_button);
+        root.append(&actions);
+        dialog.set_child(Some(&root));
 
         let mut row = 0;
         let attach_label = |grid: &gtk::Grid, text: &str, row: i32| {
@@ -1036,10 +853,7 @@ impl ViewerController {
         if cups_available {
             destination_combo.append(Some("default"), "Impressora padrão");
             for printer in &printers {
-                destination_combo.append(
-                    Some(&format!("printer:{}", printer.name)),
-                    &printer.name,
-                );
+                destination_combo.append(Some(&format!("printer:{}", printer.name)), &printer.name);
             }
         }
         destination_combo.append(Some("file"), "Salvar como PDF…");
@@ -1361,17 +1175,14 @@ impl ViewerController {
                     if let Some(supported) = cache.get(&printer) {
                         supported.clone()
                     } else {
-                        let supported =
-                            printer_duplex_options(&backend, &printer);
+                        let supported = printer_duplex_options(&backend, &printer);
                         cache.insert(printer.clone(), supported.clone());
                         supported
                     }
                 };
                 match supported {
                     Some(options) => {
-                        let has_duplex = options
-                            .iter()
-                            .any(|option| *option != Duplex::OneSided);
+                        let has_duplex = options.iter().any(|option| *option != Duplex::OneSided);
                         duplex_combo.set_sensitive(has_duplex);
                         duplex_note.set_visible(!has_duplex);
                         if !has_duplex {
@@ -1524,8 +1335,7 @@ impl ViewerController {
                     if response == gtk::ResponseType::Accept {
                         if let Some(file) = dialog.file() {
                             if let Some(path) = file.path() {
-                                file_path_label
-                                    .set_text(&path.display().to_string());
+                                file_path_label.set_text(&path.display().to_string());
                                 *file_path.borrow_mut() = Some(path);
                             }
                         }
@@ -1581,8 +1391,7 @@ impl ViewerController {
                     thread::Builder::new()
                         .name("gpdfview-print-preview".into())
                         .spawn(move || {
-                            let result =
-                                render_print_preview(&path_for_preview, &options, 480);
+                            let result = render_print_preview(&path_for_preview, &options, 480);
                             let _ = tx.send((generation, result));
                         })
                         .ok();
@@ -1594,34 +1403,208 @@ impl ViewerController {
         let controller = self.clone();
         let dialog_status_for_response = dialog_status.clone();
         let collect_for_response = collect_options.clone();
-        dialog.connect_response(move |dialog, response| {
-            if response == gtk::ResponseType::Accept {
-                let options = collect_for_response();
-                if options.print_to_file.is_none() && !cups_available {
-                    dialog_status_for_response.set_text(
-                        "Impressão indisponível: o comando lp não foi encontrado. \
-                         Escolha salvar como PDF.",
-                    );
+        let dialog_for_cancel = dialog.clone();
+        cancel_button.connect_clicked(move |_| dialog_for_cancel.close());
+        let dialog_for_submit = dialog.clone();
+        submit_button.connect_clicked(move |_| {
+            let options = collect_for_response();
+            if options.print_to_file.is_none() && !cups_available {
+                dialog_status_for_response.set_text(
+                    "Impressão indisponível: o comando lp não foi encontrado. \
+                     Escolha salvar como PDF.",
+                );
+                return;
+            }
+            if let Some(path) = &options.print_to_file {
+                if path.as_os_str().is_empty() {
+                    dialog_status_for_response.set_text("Escolha o arquivo de destino.");
                     return;
                 }
-                if let Some(path) = &options.print_to_file {
-                    if path.as_os_str().is_empty() {
-                        dialog_status_for_response
-                            .set_text("Escolha o arquivo de destino.");
-                        return;
-                    }
+            }
+            match controller.submit_print_with_options(options) {
+                Ok(()) => dialog_for_submit.close(),
+                Err(error) => {
+                    dialog_status_for_response.set_text(&format!("Falha na impressão: {error}"))
                 }
-                match controller.submit_print_with_options(options) {
-                    Ok(()) => dialog.close(),
-                    Err(error) => dialog_status_for_response
-                        .set_text(&format!("Falha na impressão: {error}")),
-                }
-            } else {
-                dialog.close();
             }
         });
 
         dialog.present();
+    }
+
+    pub(crate) fn show_error(&self, error: RenderError) {
+        if error.generation == self.state.borrow().generation {
+            if self.state.borrow().page_count <= 0 {
+                self.page_indicator.set_visible_child_name("empty");
+                self.page_spin.set_sensitive(false);
+                self.page_total.set_text("/ 0");
+            }
+            self.status.set_text(&format!(
+                "Não foi possível renderizar o PDF: {}",
+                error.message
+            ));
+        }
+    }
+
+    pub(crate) fn poll(&self) {
+        poll(self);
+    }
+
+    pub(crate) fn search_current_page(&self) {
+        search_current_page(self);
+        self.notify_state_changed();
+    }
+
+    pub(crate) fn search_current_page_debounced(&self) {
+        let generation = self
+            .search_debounce_generation
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            + 1;
+        let weak = self.weak_self.borrow().clone();
+        let debounce_generation = self.search_debounce_generation.clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(250), move || {
+            if debounce_generation.load(std::sync::atomic::Ordering::Relaxed) != generation {
+                return gtk::glib::ControlFlow::Break;
+            }
+            if let Some(controller) = weak.upgrade() {
+                controller.search_current_page();
+            }
+            gtk::glib::ControlFlow::Break
+        });
+    }
+
+    pub(crate) fn navigate_to_page_debounced(&self, target_page: i32) {
+        let generation = self
+            .spin_debounce_generation
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            + 1;
+        let weak = self.weak_self.borrow().clone();
+        let debounce_generation = self.spin_debounce_generation.clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(300), move || {
+            if debounce_generation.load(std::sync::atomic::Ordering::Relaxed) != generation {
+                return gtk::glib::ControlFlow::Break;
+            }
+            if let Some(controller) = weak.upgrade() {
+                if target_page != controller.state.borrow().page_index {
+                    controller.navigate_to(target_page);
+                }
+                controller.notify_state_changed();
+            }
+            gtk::glib::ControlFlow::Break
+        });
+    }
+
+    pub(crate) fn focus_global_search_result(&self, index: usize) {
+        let (
+            target_page,
+            target_rect,
+            page_highlights,
+            page_match_index,
+            total,
+            current_page,
+            page_height_points,
+            scale,
+        ) = {
+            let state = self.state.borrow();
+            let total = state.search_results.len();
+            if total == 0 {
+                self.status
+                    .set_text("Nenhuma ocorrência encontrada neste documento.");
+                return;
+            }
+            let normalized_index = index % total;
+            let selected = state.search_results[normalized_index].clone();
+            let page_highlights = state
+                .search_results
+                .iter()
+                .filter(|entry| entry.page_index == selected.page_index)
+                .map(|entry| entry.rect)
+                .collect::<Vec<_>>();
+            let (page_highlights, page_match_index) = if state.search_highlight_all {
+                let selected_index = page_highlights
+                    .iter()
+                    .position(|rect| *rect == selected.rect)
+                    .unwrap_or(0);
+                (page_highlights, selected_index)
+            } else {
+                (vec![selected.rect], 0)
+            };
+            (
+                selected.page_index,
+                selected.rect,
+                page_highlights,
+                page_match_index,
+                total,
+                state.page_index,
+                state.page_height_points,
+                state.scale,
+            )
+        };
+
+        if current_page != target_page {
+            self.navigate_to(target_page);
+        }
+        {
+            let mut state = self.state.borrow_mut();
+            state.search_global_index = index % total;
+            state.search_highlights = page_highlights;
+            state.search_index = page_match_index;
+            state.pending_search_rect = (current_page != target_page).then_some(target_rect);
+        }
+        if current_page == target_page {
+            self.scroll_to_search_match(target_rect, page_height_points, scale);
+        }
+
+        let state = self.state.borrow();
+        self.status.set_text(&format!(
+            "Ocorrência {} de {} no documento (página {}).",
+            state.search_global_index + 1,
+            total,
+            target_page + 1,
+        ));
+        self.area.queue_draw();
+        self.notify_state_changed();
+    }
+
+    pub(crate) fn scroll_to_search_match(
+        &self,
+        rect: (f64, f64, f64, f64),
+        page_height_points: f64,
+        scale: f64,
+    ) {
+        let target = search_scroll_target(rect, page_height_points, scale);
+        let adjustment = self.scrolled.vadjustment();
+        let lower = adjustment.lower();
+        let max_value = (adjustment.upper() - adjustment.page_size()).max(lower);
+        adjustment.set_value((target - 64.0).clamp(lower, max_value));
+    }
+
+    pub(crate) fn search_next_match(&self) {
+        let total = self.state.borrow().search_results.len();
+        if total == 0 {
+            self.status
+                .set_text("Nenhuma ocorrência encontrada neste documento.");
+            return;
+        }
+        let next_index = {
+            let state = self.state.borrow();
+            crate::viewer_state::next_search_index(state.search_global_index, total, 1)
+        };
+        self.focus_global_search_result(next_index);
+    }
+
+    pub(crate) fn search_previous_match(&self) {
+        let total = self.state.borrow().search_results.len();
+        if total == 0 {
+            self.status
+                .set_text("Nenhuma ocorrência encontrada neste documento.");
+            return;
+        }
+        let previous_index = {
+            let state = self.state.borrow();
+            crate::viewer_state::next_search_index(state.search_global_index, total, -1)
+        };
+        self.focus_global_search_result(previous_index);
     }
 }
 
@@ -1639,38 +1622,25 @@ mod tests {
     fn fit_page_scale_uses_the_tighter_dimension() {
         let scale = compute_fit_page_scale(612.0, 792.0, 800, 600);
         let expected = 600.0 / 792.0;
-        assert!(
-            (scale - expected).abs() < 0.0001,
-            "scale should fit the page height to 600px: {scale}"
-        );
+        assert!((scale - expected).abs() < 0.0001);
     }
 
     #[test]
     fn fit_width_scale_uses_visible_width() {
         let scale = compute_fit_width_scale(612.0, 700);
-        let expected = 700.0 / 612.0;
-        assert!(
-            (scale - expected).abs() < 0.0001,
-            "scale should fit the page width to viewport: {scale}"
-        );
+        assert!((scale - 700.0 / 612.0).abs() < 0.0001);
     }
 
     #[test]
     fn recent_documents_are_kept_unique_and_recent_first() {
-        // `normalize_recent_paths` keeps the FIRST occurrence: callers
-        // insert the document just opened at index 0, so the first
-        // occurrence is the most recent one (B59). The previous
-        // expectation ([beta, alpha, gamma]) kept the LAST occurrence,
-        // which would demote a just-reopened document behind older ones.
         let paths = vec![
             PathBuf::from("/tmp/alpha.pdf"),
             PathBuf::from("/tmp/beta.pdf"),
             PathBuf::from("/tmp/alpha.pdf"),
             PathBuf::from("/tmp/gamma.pdf"),
         ];
-        let result = normalize_recent_paths(paths);
         assert_eq!(
-            result,
+            normalize_recent_paths(paths),
             vec![
                 PathBuf::from("/tmp/alpha.pdf"),
                 PathBuf::from("/tmp/beta.pdf"),
@@ -1716,7 +1686,6 @@ mod tests {
             rotation: 270,
             ..ViewerState::default()
         };
-
         let result = apply_render_request(
             &mut state,
             Some(PathBuf::from("/tmp/example.pdf")),
@@ -1724,7 +1693,6 @@ mod tests {
             5.2,
             450,
         );
-
         assert_eq!(
             result,
             Some((PathBuf::from("/tmp/example.pdf"), 8, 4.0, 90))
@@ -1747,10 +1715,8 @@ mod tests {
         let home = base.join("home");
         let documents = home.join("Documents");
         let _ = fs::create_dir_all(&documents);
-
         remember_last_directory_for_home(&home, &documents);
         assert_eq!(last_directory_for_home(&home), Some(documents));
-
         let _ = fs::remove_dir_all(&base);
     }
 
@@ -1765,15 +1731,14 @@ mod tests {
                 .as_nanos()
         ));
         let _ = fs::create_dir_all(&base);
-
         let newest = base.join("newest.pdf");
         let older = base.join("older.pdf");
         fs::write(&newest, b"pdf").expect("newest pdf file should be created");
         fs::write(&older, b"pdf").expect("older pdf file should be created");
-
-        let result = newest_valid_recent_document(&[newest.clone(), older.clone()]);
-        assert_eq!(result, Some(newest));
-
+        assert_eq!(
+            newest_valid_recent_document(&[newest.clone(), older.clone()]),
+            Some(newest)
+        );
         let _ = fs::remove_dir_all(&base);
     }
 
@@ -1783,21 +1748,21 @@ mod tests {
         files.append(&gio::File::for_path("/tmp/alpha.pdf"));
         files.append(&gio::File::for_path("/tmp/beta.txt"));
         files.append(&gio::File::for_path("/tmp/gamma.pdf"));
-
-        let result = selected_pdf_paths_from_store(&files);
         assert_eq!(
-            result,
+            selected_pdf_paths_from_store(&files),
             vec![
                 PathBuf::from("/tmp/alpha.pdf"),
-                PathBuf::from("/tmp/gamma.pdf"),
+                PathBuf::from("/tmp/gamma.pdf")
             ]
         );
     }
 
     #[test]
     fn cairo_search_highlights_invert_y_coordinates() {
-        let result = cairo_search_highlight_rects(100.0, 1.0, &[(10.0, 20.0, 50.0, 30.0)]);
-        assert_eq!(result, vec![(10.0, 70.0, 50.0, 80.0)]);
+        assert_eq!(
+            cairo_search_highlight_rects(100.0, 1.0, &[(10.0, 20.0, 50.0, 30.0)]),
+            vec![(10.0, 70.0, 50.0, 80.0)]
+        );
     }
 
     #[test]
@@ -1809,9 +1774,10 @@ mod tests {
 
     #[test]
     fn search_scroll_target_converts_from_pdf_to_cairo_space() {
-        let rect = (10.0, 20.0, 50.0, 30.0);
-        let target = super::search_scroll_target(rect, 100.0, 1.0);
-        assert_eq!(target, 70.0);
+        assert_eq!(
+            super::search_scroll_target((10.0, 20.0, 50.0, 30.0), 100.0, 1.0),
+            70.0
+        );
     }
 
     #[test]
@@ -1824,17 +1790,14 @@ mod tests {
             normalize_print_page_range("current", 10, 3, None),
             Some((3, 3))
         );
-        // O intervalo digitado é respeitado.
         assert_eq!(
             normalize_print_page_range("range", 10, 3, Some((2, 5))),
             Some((2, 5))
         );
-        // Intervalo invertido é ordenado.
         assert_eq!(
             normalize_print_page_range("range", 10, 3, Some((7, 4))),
             Some((4, 7))
         );
-        // Fora dos limites é ajustado ao documento.
         assert_eq!(
             normalize_print_page_range("range", 10, 3, Some((0, 99))),
             Some((1, 10))
@@ -1856,7 +1819,6 @@ mod tests {
     #[test]
     fn ctrl_scroll_zoom_steps_in_the_expected_direction() {
         use gtk4::gdk::ModifierType;
-
         assert_eq!(
             crate::navigation::scroll_zoom_step(-1.0, ModifierType::CONTROL_MASK),
             0.1
@@ -1883,10 +1845,8 @@ mod tests {
         ));
         let home = base.join("home");
         let _ = fs::create_dir_all(&home);
-
         remember_window_geometry_for_home(&home, 1200, 780);
         assert_eq!(last_window_geometry_for_home(&home), Some((1200, 780)));
-
         let _ = fs::remove_dir_all(&base);
     }
 }
@@ -1905,15 +1865,9 @@ pub fn run() {
     let app = adw::Application::builder()
         .application_id("io.github.eltonfabricio10.gpdfview")
         .build();
-    app.connect_startup(|_| {
-        // B40: follow the system theme by default (the old code forced
-        // dark with no way to change it); the choice lives in the
-        // settings dialog.
-        apply_theme(&crate::session::load_app_settings().theme);
-    });
+    app.connect_startup(|_| apply_theme(&crate::session::load_app_settings().theme));
     app.set_flags(gio::ApplicationFlags::HANDLES_OPEN);
     let controller_slot = Rc::new(RefCell::new(None::<Rc<ViewerController>>));
-
     let activate_slot = Rc::clone(&controller_slot);
     app.connect_activate(move |app| {
         if activate_slot.borrow().is_none() {
@@ -1924,7 +1878,6 @@ pub fn run() {
             window.present();
         }
     });
-
     app.connect_open(move |app, files, _hint| {
         if controller_slot.borrow().is_none() {
             if let Some(controller) = build_ui(app) {
@@ -1940,10 +1893,7 @@ pub fn run() {
                 .set_text("O gerenciador de abas não está disponível.");
             return;
         };
-
         for file in files {
-            // B4: errors go to the active tab's status line, not to
-            // the first controller ever created.
             let status_for_errors = tab_manager
                 .borrow()
                 .active_controller()
@@ -1953,8 +1903,6 @@ pub fn run() {
                 status_for_errors.set_text("Somente arquivos PDF locais são aceitos.");
                 continue;
             };
-            // B44: compare the extension as bytes — a non-UTF-8 file
-            // name used to be silently rejected.
             if !path
                 .extension()
                 .is_some_and(|extension| extension.as_encoded_bytes().eq_ignore_ascii_case(b"pdf"))
@@ -1962,15 +1910,10 @@ pub fn run() {
                 status_for_errors.set_text("Somente arquivos PDF são aceitos.");
                 continue;
             }
-
-            // B6 follow-up: the session resume may already have
-            // opened this file — opening it again from the command
-            // line used to create a duplicate tab.
             if tab_manager.borrow().has_open_path(&path) {
                 status_for_errors.set_text("O documento já está aberto.");
                 continue;
             }
-
             if let Err(error) = crate::document_actions::open_document_in_new_tab(
                 &OpenDocumentContext {
                     app: controller.app.clone(),
@@ -1988,9 +1931,7 @@ pub fn run() {
                     presentation_sidebar_was_visible: controller
                         .presentation_sidebar_was_visible
                         .clone(),
-                    presentation_aux_was_visible: controller
-                        .presentation_aux_was_visible
-                        .clone(),
+                    presentation_aux_was_visible: controller.presentation_aux_was_visible.clone(),
                 },
                 path,
             ) {
@@ -2002,7 +1943,6 @@ pub fn run() {
 }
 
 pub(crate) fn apply_theme(theme: &str) {
-    // B40: "system" follows the desktop; "light"/"dark" force it.
     let scheme = match theme {
         "light" => adw::ColorScheme::ForceLight,
         "dark" => adw::ColorScheme::ForceDark,

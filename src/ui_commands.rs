@@ -4,6 +4,7 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 
 use crate::app::ViewerController;
+use crate::dialogs::close_on_escape;
 use crate::session::{toggle_bookmark_page, toggle_favorite_document};
 use crate::viewer_state::SplitViewMode;
 
@@ -87,11 +88,7 @@ pub(crate) fn dispatch_ui_command(controller: Rc<ViewerController>, command: UiC
         UiCommand::ToggleSplitSync => {
             let sync = !controller.state.borrow().split_sync;
             controller.set_split_sync(sync);
-            let mode_message = if sync {
-                "sincronizado"
-            } else {
-                "desacoplado"
-            };
+            let mode_message = if sync { "sincronizado" } else { "desacoplado" };
             controller
                 .status
                 .set_text(&format!("Divisão de visualização {mode_message}."));
@@ -142,45 +139,47 @@ fn show_jump_to_page_dialog(controller: Rc<ViewerController>) {
         return;
     }
     let current = controller.state.borrow().page_index + 1;
-    let dialog = gtk::Dialog::builder()
-        .transient_for(&controller.window)
-        .modal(true)
-        .title("Pular para página")
-        .default_width(320)
-        .build();
-    dialog.add_button("Cancelar", gtk::ResponseType::Cancel);
-    dialog.add_button("Ir", gtk::ResponseType::Ok);
+    let dialog = gtk::Window::new();
+    dialog.set_transient_for(Some(&controller.window));
+    dialog.set_modal(true);
+    dialog.set_title(Some("Pular para página"));
+    dialog.set_default_size(320, -1);
+    close_on_escape(&dialog);
 
-    let content = dialog.content_area();
-    let box_ = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    box_.set_margin_top(16);
-    box_.set_margin_bottom(16);
-    box_.set_margin_start(16);
-    box_.set_margin_end(16);
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    root.set_margin_top(16);
+    root.set_margin_bottom(16);
+    root.set_margin_start(16);
+    root.set_margin_end(16);
     let label = gtk::Label::new(Some(&format!(
         "Informe o número da página (1 a {page_count}):"
     )));
     label.set_xalign(0.0);
-    box_.append(&label);
+    root.append(&label);
     let spin = gtk::SpinButton::with_range(1.0, page_count as f64, 1.0);
     spin.set_value(current as f64);
-    box_.append(&spin);
-    content.append(&box_);
+    root.append(&spin);
 
-    // B5: jumping must render the requested page, not just update the state
-    // and queue a draw. `navigate_to` requests the render (and persists the
-    // view on a cache hit) and notifies the state listeners. The search
-    // generation is bumped first so a search running in the background
-    // cannot pull the view back to its first match afterwards.
-    dialog.connect_response(move |d, response| {
-        if response == gtk::ResponseType::Ok {
-            let page = spin.value() as i32 - 1;
-            controller
-                .search_generation
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            controller.navigate_to(page);
-        }
-        d.close();
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    actions.set_halign(gtk::Align::End);
+    let cancel_button = gtk::Button::with_label("Cancelar");
+    let go_button = gtk::Button::with_label("Ir");
+    go_button.add_css_class("suggested-action");
+    actions.append(&cancel_button);
+    actions.append(&go_button);
+    root.append(&actions);
+    dialog.set_child(Some(&root));
+
+    let dialog_for_cancel = dialog.clone();
+    cancel_button.connect_clicked(move |_| dialog_for_cancel.close());
+    let dialog_for_go = dialog.clone();
+    go_button.connect_clicked(move |_| {
+        let page = spin.value() as i32 - 1;
+        controller
+            .search_generation
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        controller.navigate_to(page);
+        dialog_for_go.close();
     });
-    dialog.show();
+    dialog.present();
 }

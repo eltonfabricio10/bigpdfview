@@ -236,7 +236,8 @@ mod tests {
             7,
             1.0,
             0,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(request.1, 7);
         state.page_count = 3;
         let request = super::apply_render_request(
@@ -245,7 +246,8 @@ mod tests {
             7,
             1.0,
             0,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(request.1, 2);
     }
 
