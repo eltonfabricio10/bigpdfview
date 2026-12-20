@@ -67,8 +67,11 @@ impl EmptyState {
         clamp.set_tightening_threshold(420);
         clamp.set_child(Some(&content));
 
+        // Ícone oficial do programa (embutido no GResource em
+        // icons/scalable/apps/), não um documento genérico: a tela
+        // vazia é a cara do programa, igual instalado ou não.
         let status_page = adw::StatusPage::builder()
-            .icon_name("bigpdfview-file-symbolic")
+            .icon_name("io.bigpdfview.BigPDFView")
             .title(tr("No document open"))
             .description(tr(
                 "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window.",

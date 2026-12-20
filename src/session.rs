@@ -795,6 +795,85 @@ pub fn last_window_state_for_home_path() -> Option<bool> {
     last_window_state_for_home(Path::new(&home))
 }
 
+/// Visibilidade dos painéis laterais: a escolha da pessoa manda.
+/// Ocultou a barra de miniaturas (ou o painel auxiliar), ela fica
+/// oculta ao trocar de aba, abrir documento e reabrir o programa;
+/// deixou visível, fica visível. Quem nunca mexeu fica com o
+/// padrão de sempre: miniaturas visíveis, auxiliar oculto.
+fn panel_visibility_file_for_home(home: &Path) -> PathBuf {
+    session_storage_dir_for(home).join("panel_visibility.txt")
+}
+
+fn panel_visible_for_home(home: &Path, key: &str, default_visible: bool) -> bool {
+    let Ok(content) = fs::read_to_string(panel_visibility_file_for_home(home)) else {
+        return default_visible;
+    };
+    for line in content.lines() {
+        let Some((name, value)) = line.split_once('=') else {
+            continue;
+        };
+        if name.trim() == key {
+            let value = value.trim();
+            if value == "1" || value.eq_ignore_ascii_case("true") {
+                return true;
+            }
+            if value == "0" || value.eq_ignore_ascii_case("false") {
+                return false;
+            }
+            return default_visible;
+        }
+    }
+    default_visible
+}
+
+fn remember_panel_visible_for_home(home: &Path, key: &str, visible: bool) {
+    let file = panel_visibility_file_for_home(home);
+    // Preserva a linha do outro painel (e qualquer linha futura):
+    // gravar um painel não pode apagar a escolha do outro.
+    let mut lines: Vec<String> = fs::read_to_string(&file)
+        .map(|content| {
+            content
+                .lines()
+                .filter(|line| {
+                    line.split_once('=')
+                        .is_none_or(|(name, _)| name.trim() != key)
+                })
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    lines.push(format!("{key}={}", if visible { "1" } else { "0" }));
+    persist_session_file(&file, format!("{}\n", lines.join("\n")).as_bytes());
+}
+
+pub fn thumbnail_sidebar_visible_for_home(home: &Path) -> bool {
+    panel_visible_for_home(home, "thumbnails", true)
+}
+
+pub fn thumbnail_sidebar_visible() -> bool {
+    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    thumbnail_sidebar_visible_for_home(Path::new(&home))
+}
+
+pub fn remember_thumbnail_sidebar_visible(visible: bool) {
+    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    remember_panel_visible_for_home(Path::new(&home), "thumbnails", visible);
+}
+
+pub fn auxiliary_sidebar_visible_for_home(home: &Path) -> bool {
+    panel_visible_for_home(home, "auxiliary", false)
+}
+
+pub fn auxiliary_sidebar_visible() -> bool {
+    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    auxiliary_sidebar_visible_for_home(Path::new(&home))
+}
+
+pub fn remember_auxiliary_sidebar_visible(visible: bool) {
+    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    remember_panel_visible_for_home(Path::new(&home), "auxiliary", visible);
+}
+
 pub fn write_session_entries(path: &Path, entries: &[PathBuf]) {
     let joined = entries
         .iter()
@@ -1518,6 +1597,51 @@ mod tests {
 
         remember_window_state_for_home(&home, false);
         assert_eq!(last_window_state_for_home(&home), Some(false));
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn panel_visibility_roundtrip_keeps_the_other_panel() {
+        let base = std::env::temp_dir().join(format!(
+            "bigpdfview-panel-visibility-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("unix epoch available")
+                .as_nanos()
+        ));
+        let home = base.join("home");
+
+        // Quem nunca mexeu: miniaturas visíveis, auxiliar oculto.
+        assert!(thumbnail_sidebar_visible_for_home(&home));
+        assert!(!auxiliary_sidebar_visible_for_home(&home));
+
+        // Ocultar as miniaturas fica gravado e não mexe no auxiliar.
+        remember_panel_visible_for_home(&home, "thumbnails", false);
+        assert!(!thumbnail_sidebar_visible_for_home(&home));
+        assert!(!auxiliary_sidebar_visible_for_home(&home));
+
+        // Mostrar o auxiliar não ressuscita as miniaturas.
+        remember_panel_visible_for_home(&home, "auxiliary", true);
+        assert!(!thumbnail_sidebar_visible_for_home(&home));
+        assert!(auxiliary_sidebar_visible_for_home(&home));
+
+        // E voltar a mostrar as miniaturas mantém o auxiliar.
+        remember_panel_visible_for_home(&home, "thumbnails", true);
+        assert!(thumbnail_sidebar_visible_for_home(&home));
+        assert!(auxiliary_sidebar_visible_for_home(&home));
+
+        // Linha estragada cai no padrão daquele painel, sem
+        // apagar a escolha do outro.
+        let storage = session_storage_dir_for(&home);
+        fs::write(
+            storage.join("panel_visibility.txt"),
+            "thumbnails=banana\nauxiliary=1\n",
+        )
+        .expect("write malformed panel visibility");
+        assert!(thumbnail_sidebar_visible_for_home(&home));
+        assert!(auxiliary_sidebar_visible_for_home(&home));
 
         let _ = fs::remove_dir_all(&base);
     }

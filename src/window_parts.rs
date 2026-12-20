@@ -275,6 +275,11 @@ pub(crate) fn build_layout(
     // legível dele (220 px) ao arrastar o divisor.
     document_paned.set_shrink_end_child(false);
     document_paned.set_position(820);
+    // Painel auxiliar também respeita a escolha: mostrar/ocultar
+    // pelo menu ou pelo × fica gravado para a próxima abertura.
+    auxiliary_sidebar.connect_visible_notify(|panel| {
+        crate::session::remember_auxiliary_sidebar_visible(panel.is_visible());
+    });
 
     let content_paned = gtk::Paned::new(gtk::Orientation::Horizontal);
     content_paned.set_start_child(Some(sidebar));
@@ -321,20 +326,19 @@ pub(crate) fn build_layout(
     let paned_for_visibility = content_paned.clone();
     let visibility_adjusting = sidebar_adjusting.clone();
     sidebar.connect_visible_notify(move |panel| {
+        // Toda mudança de visibilidade é escolha da pessoa
+        // (botão do header, menu, × do painel ou arrastar o
+        // divisor para esconder): grava antes da guarda de
+        // ajuste, porque o arrastar esconde com a guarda ligada.
+        crate::session::remember_thumbnail_sidebar_visible(panel.is_visible());
         if visibility_adjusting.get() || !panel.is_visible() {
             return;
         }
         visibility_adjusting.set(true);
-        // Reabre na largura do documento ativo.
-        let restored = if paned_for_visibility.position() <= SIDEBAR_HIDE_THRESHOLD {
-            crate::sidebar::sidebar_target_width()
-        } else {
-            paned_for_visibility.position().clamp(
-                crate::sidebar::sidebar_min_width(),
-                crate::sidebar::sidebar_max_width(),
-            )
-        };
-        paned_for_visibility.set_position(restored);
+        // Reabre na largura do documento ativo — inclusive se a
+        // aba trocou com a barra oculta (a posição antiga do
+        // divisor era a largura do documento anterior).
+        paned_for_visibility.set_position(crate::sidebar::sidebar_target_width());
         visibility_adjusting.set(false);
     });
     shell.append(header);

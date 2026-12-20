@@ -19,6 +19,10 @@ fn main() {
             println!("cargo:rerun-if-changed={}", entry.path().display());
         }
     }
+    // O ícone oficial também vive no GResource (tela vazia e
+    // Sobre): editar o SVG/PNG tem que recompilar o recurso.
+    println!("cargo:rerun-if-changed=icons/scalable/apps/io.bigpdfview.BigPDFView.svg");
+    println!("cargo:rerun-if-changed=icons/256x256/apps/io.bigpdfview.BigPDFView.png");
     glib_build_tools::compile_resources(
         &["icons"],
         "icons/bigpdfview.gresource.xml",

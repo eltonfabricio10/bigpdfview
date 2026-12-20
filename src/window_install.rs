@@ -145,7 +145,8 @@ pub(crate) fn wire_print_button(
     });
 }
 
-/// Painéis laterais (miniaturas visível, sumário oculto).
+/// Painéis laterais na visibilidade que a pessoa deixou (padrão:
+/// miniaturas visível, sumário oculto).
 pub(crate) fn build_sidebars(
     initial: &Rc<ViewerController>,
     tab_manager: &Rc<RefCell<DocumentTabManager>>,
@@ -157,8 +158,8 @@ pub(crate) fn build_sidebars(
             controller: initial.clone(),
             poppler: poppler.clone(),
         });
-    sidebar.set_visible(true);
-    auxiliary_sidebar.set_visible(false);
+    sidebar.set_visible(crate::session::thumbnail_sidebar_visible());
+    auxiliary_sidebar.set_visible(crate::session::auxiliary_sidebar_visible());
     (sidebar, auxiliary_sidebar)
 }
 
