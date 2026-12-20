@@ -1,7 +1,9 @@
 //! Estado do uso diário por aba: seleção de texto, links e
 //! informações das páginas visíveis, texto de OCR em memória e a
 //! oferta de OCR (mostrada uma vez por página, dispensável).
-//! Nada disto vai para o disco: fechar a aba descarta tudo.
+//! O estado da aba em si não vai para o disco; o texto de OCR
+//! tem cache próprio (`ocr_cache`), carregado para cá ao abrir
+//! documento sem senha e com cópia permitida.
 
 use crate::ocr::OcrPage;
 use crate::page_ops::{PageLink, PageTextInfo};
@@ -46,6 +48,23 @@ pub struct DailyState {
     /// Página do OCR em andamento (o banner nomeia ela, não a
     /// página para onde a pessoa navegou no meio).
     pub ocr_page: Option<i32>,
+    /// Documentos cujo cache de OCR já foi pedido/conferido
+    /// nesta aba (carregou, não havia, ou não servia): não
+    /// reler o disco a cada página apresentada.
+    pub ocr_cache_checked: HashSet<PathBuf>,
+    /// Identidade do arquivo (data+tamanho) a que o OCR em
+    /// memória pertence: arquivo trocado no disco descarta o
+    /// reconhecimento velho em vez de copiar texto de outro
+    /// conteúdo.
+    pub ocr_fingerprints: HashMap<PathBuf, (u128, u64)>,
+    /// Retângulo do Ctrl+arrasto de zoom na região, enquanto
+    /// arrasta: (página, início, fim) em pontos sem rotação.
+    pub region_drag: Option<crate::zoom_region::RegionDrag>,
+    /// Vista anterior ao zoom na região, para Esc/Ctrl+clique
+    /// voltar. Some ao trocar de documento.
+    pub zoom_return: Option<crate::zoom_region::ZoomReturn>,
+    /// Leitura em voz alta em andamento nesta aba.
+    pub speech: Option<crate::speech::SpeechHandle>,
 }
 
 impl DailyState {
@@ -56,6 +75,11 @@ impl DailyState {
         self.info_requested.clear();
         self.links.clear();
         self.hover_link = None;
+        self.region_drag = None;
+        self.zoom_return = None;
+        if let Some(speech) = self.speech.take() {
+            speech.stop();
+        }
         // OCR e dispensas são por caminho: trocar de documento na
         // mesma aba não apaga o reconhecimento do anterior se a
         // pessoa voltar a ele; fechar a aba descarta com o estado.
@@ -93,6 +117,38 @@ impl DailyState {
             .map(|(_, info)| !info.copy_allowed)
     }
 
+    /// O cache de OCR em disco pode ser usado neste documento?
+    /// `Some(true)` só com cópia permitida e sem criptografia
+    /// conferidos; `Some(false)` protegido (senha/restrição ou
+    /// cópia proibida) — texto reconhecido dele não vai para o
+    /// disco em claro nem volta dele; `None` ainda não se sabe.
+    pub fn ocr_cache_allowed(&self, path: &Path) -> Option<bool> {
+        self.infos
+            .iter()
+            .find(|(entry_path, _)| entry_path.as_path() == path)
+            .map(|(_, info)| info.copy_allowed && !info.encrypted)
+    }
+
+    /// Documento cifrado já conferido? `None` ainda não se sabe.
+    pub fn document_encrypted(&self, path: &Path) -> Option<bool> {
+        self.infos
+            .iter()
+            .find(|(entry_path, _)| entry_path.as_path() == path)
+            .map(|(_, info)| info.encrypted)
+    }
+
+    /// Descarta o OCR em memória de um documento (arquivo mudou
+    /// no disco): páginas, ordem e a marca de cache conferido,
+    /// para conferir de novo com a identidade nova.
+    pub fn forget_ocr(&mut self, path: &Path) {
+        self.ocr
+            .retain(|(entry_path, _), _| entry_path.as_path() != path);
+        self.ocr_order
+            .retain(|(entry_path, _)| entry_path.as_path() != path);
+        self.ocr_cache_checked.remove(path);
+        self.ocr_fingerprints.remove(path);
+    }
+
     pub fn links_for(&self, path: &Path, page_index: i32) -> Option<&[PageLink]> {
         self.links
             .iter()
@@ -125,7 +181,12 @@ impl DailyState {
         self.ocr_order.retain(|entry| entry != &key);
         self.ocr_order.push(key.clone());
         self.ocr.insert(key, page);
-        while self.ocr_order.len() > 64 {
+        // 512 páginas: o cache em disco pode trazer um livro
+        // escaneado inteiro de uma vez e a busca precisa achar
+        // nele; cada página guarda palavras e caixas (dezenas de
+        // KB), então o teto segura a memória sem voltar ao
+        // limite antigo de 64, que despejava o cache carregado.
+        while self.ocr_order.len() > 512 {
             let oldest = self.ocr_order.remove(0);
             self.ocr.remove(&oldest);
         }
@@ -160,6 +221,7 @@ mod tests {
             has_text: false,
             needs_ocr: true,
             copy_allowed,
+            encrypted: false,
             links: Vec::new(),
         }
     }

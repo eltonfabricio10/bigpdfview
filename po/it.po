@@ -114,6 +114,18 @@ msgstr "Il documento è già aperto."
 msgid "Could not start the print service: {error}"
 msgstr "Impossibile avviare il servizio di stampa: {error}"
 
+msgid "Page {page} marked."
+msgstr "Pagina {page} segnata."
+
+msgid "Could not save the bookmark for this document."
+msgstr "Impossibile salvare il segnalibro di questo documento."
+
+msgid "No bookmark in this document yet."
+msgstr "Nessun segnalibro in questo documento."
+
+msgid "Back to marked page {page}."
+msgstr "Tornato alla pagina segnata {page}."
+
 msgid "Got it"
 msgstr "Ho capito"
 
@@ -278,6 +290,15 @@ msgstr "Ruota a destra"
 
 msgid "List of tabs"
 msgstr "Elenco delle schede"
+
+msgid "Copy page as image"
+msgstr "Copia pagina come immagine"
+
+msgid "Mark this page"
+msgstr "Segna questa pagina"
+
+msgid "Go to marked page"
+msgstr "Vai alla pagina segnata"
 
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "Fai clic su una scorciatoia e premi la nuova combinazione di tasti. Esc annulla."
@@ -505,6 +526,30 @@ msgstr "L'estrazione è stata interrotta prima di finire. Riprova."
 msgid "Could not start the extraction on this computer. Close heavy programs and try again."
 msgstr "Impossibile avviare l'estrazione su questo computer. Chiudi i programmi pesanti e riprova."
 
+msgid "Open a PDF before copying the page as an image."
+msgstr "Apri un PDF prima di copiare la pagina come immagine."
+
+msgid "Generating the page image…"
+msgstr "Generazione dell'immagine della pagina…"
+
+msgid "Page image copied ({width} × {height} pixels). Paste it anywhere with Ctrl+V."
+msgstr "Immagine della pagina copiata ({width} × {height} pixel). Incollala dove vuoi con Ctrl+V."
+
+msgid "Page image copied."
+msgstr "Immagine della pagina copiata."
+
+msgid "Could not copy the page as an image"
+msgstr "Impossibile copiare la pagina come immagine"
+
+msgid "The page image came back in an unexpected size. Try again in a moment."
+msgstr "L'immagine della pagina è tornata con una dimensione imprevista. Riprova tra un momento."
+
+msgid "Could not generate the page image: {error}"
+msgstr "Impossibile generare l'immagine della pagina: {error}"
+
+msgid "Image generation was interrupted before it finished. Try again."
+msgstr "La generazione dell'immagine è stata interrotta prima di finire. Riprova."
+
 msgid "Open a PDF before saving the page as an image."
 msgstr "Apri un PDF prima di salvare la pagina come immagine."
 
@@ -535,9 +580,6 @@ msgstr "Salva pagina come immagine PNG"
 msgid "The destination file is the document itself. Choose another name so you do not lose the original."
 msgstr "Il file di destinazione è il documento stesso. Scegli un altro nome per non perdere l'originale."
 
-msgid "Generating the page image…"
-msgstr "Generazione dell'immagine della pagina…"
-
 msgid "Image saved ({width} × {height} pixels): {path}"
 msgstr "Immagine salvata ({width} × {height} pixel): {path}"
 
@@ -546,12 +588,6 @@ msgstr "Immagine della pagina salvata."
 
 msgid "Could not save the image"
 msgstr "Impossibile salvare l'immagine"
-
-msgid "Could not generate the page image: {error}"
-msgstr "Impossibile generare l'immagine della pagina: {error}"
-
-msgid "Image generation was interrupted before it finished. Try again."
-msgstr "La generazione dell'immagine è stata interrotta prima di finire. Riprova."
 
 msgid "The page image was not saved."
 msgstr "L'immagine della pagina non è stata salvata."
@@ -588,6 +624,12 @@ msgstr "Zoom e vista"
 
 msgid "Actual size"
 msgstr "Dimensione reale"
+
+msgid "Zoom into region"
+msgstr "Zoom sulla regione"
+
+msgid "Back from region zoom"
+msgstr "Torna dallo zoom regione"
 
 msgid "Tabs"
 msgstr "Schede"
@@ -634,14 +676,14 @@ msgstr "Cambia scheda facendo clic su di essa, con Ctrl+Tab o dall’elenco dell
 msgid "Thumbnails"
 msgstr "Miniature"
 
-msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
-msgstr "La barra delle miniature segue il documento e fare clic su una miniatura salta a quella pagina. Trascina il divisore per ingrandire o ridurre le miniature e nascondi o mostra la barra quando vuoi: il programma rispetta la tua scelta."
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice. You can also drag a thumbnail out of the window to drop a PDF with only that page."
+msgstr "La barra delle miniature segue il documento e cliccare su una miniatura salta a quella pagina. Trascina il divisore per ingrandire o ridurre le miniature, e nascondi o mostra la barra quando vuoi: il programma rispetta la tua scelta. Puoi anche trascinare una miniatura fuori dalla finestra e rilasciare un PDF con solo quella pagina."
 
 msgid "Search, copy and OCR"
 msgstr "Ricerca, copia e OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
-msgstr "Premi Ctrl+F per cercare nel testo. Per copiare, seleziona il testo con il mouse e premi Ctrl+C. Se il PDF è un’immagine scansionata senza testo, il programma offre l’OCR per riconoscere il testo e poter cercare e copiare."
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Premi Ctrl+F per cercare nel testo. Per copiare, seleziona il testo con il mouse e premi Ctrl+C; per stampare solo il brano selezionato, usa Stampa selezione nel menu Modifica; per ascoltarlo, usa Leggi selezione ad alta voce nello stesso menu (serve espeak-ng o speech-dispatcher installato; Esc ferma). Se il PDF è un'immagine scansionata senza testo, il programma offre OCR per riconoscere il testo e poter cercare e copiare. Il testo riconosciuto resta in cache (Impostazioni, sezione OCR), quindi riaprire il documento non riesegue OCR."
 
 msgid "Printing"
 msgstr "Stampa"
@@ -672,6 +714,12 @@ msgstr "Cerca nel documento"
 
 msgid "Go to page..."
 msgstr "Vai alla pagina..."
+
+msgid "Print selection"
+msgstr "Stampa selezione"
+
+msgid "Read selection aloud"
+msgstr "Leggi selezione ad alta voce"
 
 msgid "Select all on page"
 msgstr "Seleziona tutto nella pagina"
@@ -799,6 +847,21 @@ msgstr "Lingua OCR:"
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "Lingua usata per riconoscere il testo dei documenti scansionati. Sono elencate solo le lingue installate su questo computer; le combinazioni con l'inglese aiutano nei documenti che mescolano entrambe."
 
+msgid "Save recognized text in cache:"
+msgstr "Salva il testo riconosciuto nella cache:"
+
+msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
+msgstr "Il testo riconosciuto viene conservato nella cartella del programma per riaprire un documento scansionato senza eseguire di nuovo l'OCR. I documenti protetti da password e quelli che vietano la copia non vengono mai messi in cache."
+
+msgid "OCR cache: {size}"
+msgstr "Cache OCR: {size}"
+
+msgid "Clear OCR cache"
+msgstr "Svuota la cache OCR"
+
+msgid "OCR cache cleared."
+msgstr "Cache OCR svuotata."
+
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr "Riconoscimento del testo nella pagina {page}… Puoi continuare a leggere; ti avviserò quando finisce."
 
@@ -870,6 +933,11 @@ msgstr "OCR annullato. La pagina resta com'era."
 
 msgid "OCR was not completed."
 msgstr "L'OCR non è stato completato."
+
+msgid "Recognized text for 1 page loaded from cache. You can copy and search without running OCR again."
+msgid_plural "Recognized text for {count} pages loaded from cache. You can copy and search without running OCR again."
+msgstr[0] "Testo riconosciuto di {count} pagina caricato dalla cache. Puoi copiare e cercare senza eseguire di nuovo l'OCR."
+msgstr[1] "Testo riconosciuto di {count} pagine caricato dalla cache. Puoi copiare e cercare senza eseguire di nuovo l'OCR."
 
 msgid "Opening {filename}…"
 msgstr "Apertura di {filename}…"
@@ -943,11 +1011,23 @@ msgstr "Testo copiato."
 msgid "Could not copy the text: {error}"
 msgstr "Impossibile copiare il testo: {error}"
 
+msgid "Could not read the selected text: {error}"
+msgstr "Impossibile leggere il testo selezionato: {error}"
+
 msgid "Could not copy the text right now. Try again in a moment."
 msgstr "Impossibile copiare il testo in questo momento. Riprova tra un momento."
 
+msgid "Could not read the selected text right now. Try again in a moment."
+msgstr "Impossibile leggere ora il testo selezionato. Riprova tra un momento."
+
 msgid "No text in that selection. Drag over the words you want to copy."
 msgstr "Nessun testo in quella selezione. Trascina sulle parole che vuoi copiare."
+
+msgid "No text in that selection to print."
+msgstr "Nessun testo in questa selezione da stampare."
+
+msgid "No text in that selection to read aloud."
+msgstr "Nessun testo in questa selezione da leggere ad alta voce."
 
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "Nessun testo in quella selezione. Se la pagina è scansionata, usa il riconoscimento del testo (OCR)."
@@ -1562,6 +1642,18 @@ msgstr "invio diretto del PDF originale alla stampante, senza rendering"
 msgid "local rendering before sending because of: {reasons}"
 msgstr "rendering locale prima dell'invio a causa di: {reasons}"
 
+msgid "Preparing the selected text to print…"
+msgstr "Preparazione del testo selezionato da stampare…"
+
+msgid "Could not print the selection"
+msgstr "Impossibile stampare la selezione"
+
+msgid "Could not prepare the selected text to print: {error}"
+msgstr "Impossibile preparare il testo selezionato da stampare: {error}"
+
+msgid "Could not prepare the selected text to print. Try again in a moment."
+msgstr "Impossibile preparare ora il testo selezionato da stampare. Riprova tra un momento."
+
 msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
 msgstr "Stampa non disponibile: comando lp (CUPS) non trovato. Installa il pacchetto cups-client per stampare su una stampante. Puoi comunque salvare il documento come file PDF."
 
@@ -1874,6 +1966,9 @@ msgstr "{page} · caricamento…"
 msgid "Open a PDF to see the thumbnails."
 msgstr "Apri un PDF per vedere le miniature."
 
+msgid "Drag out to save this page as a PDF"
+msgstr "Trascina fuori per salvare questa pagina come PDF"
+
 msgid "Loading thumbnails…"
 msgstr "Caricamento delle miniature…"
 
@@ -1935,6 +2030,21 @@ msgstr "Aggiorna"
 
 msgid "Document details"
 msgstr "Dettagli del documento"
+
+msgid "Select the text first, then choose Read selection aloud."
+msgstr "Seleziona prima il testo, poi scegli Leggi selezione ad alta voce."
+
+msgid "Reading stopped."
+msgstr "Lettura fermata."
+
+msgid "No speech synthesizer found. Install espeak-ng or speech-dispatcher (spd-say) to read aloud."
+msgstr "Nessun sintetizzatore vocale trovato. Installa espeak-ng o speech-dispatcher (spd-say) per leggere ad alta voce."
+
+msgid "Reading the selection aloud. Press Esc or use the menu to stop."
+msgstr "Lettura della selezione ad alta voce. Premi Esc o usa il menu per fermare."
+
+msgid "Reading finished."
+msgstr "Lettura terminata."
 
 msgid "Printing and text recognition (OCR) are in progress."
 msgstr "Stampa e riconoscimento del testo (OCR) in corso."
@@ -2017,6 +2127,15 @@ msgstr "impossibile riservare un file temporaneo"
 msgid "could not reserve a temporary folder"
 msgstr "impossibile riservare una cartella temporanea"
 
+msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
+msgstr "Questo documento è protetto da password, quindi le sue pagine non possono essere trascinate fuori. Usa Estrai pagine, che avvisa della protezione."
+
+msgid "Preparing page {page}… try dragging again in a moment."
+msgstr "Preparazione della pagina {page}… trascina di nuovo tra un momento."
+
+msgid "Could not extract the page"
+msgstr "Impossibile estrarre la pagina"
+
 msgid "Document closed."
 msgstr "Documento chiuso."
 
@@ -2093,3 +2212,9 @@ msgstr "Sono aperti solo file PDF; gli altri sono stati ignorati."
 
 msgid "Open a PDF before searching."
 msgstr "Apri un PDF prima di cercare."
+
+msgid "Zoomed into the region. Press Esc or Ctrl+click to go back."
+msgstr "Zoom sulla regione. Premi Esc o Ctrl+clic per tornare."
+
+msgid "Back to the previous view."
+msgstr "Tornato alla vista precedente."

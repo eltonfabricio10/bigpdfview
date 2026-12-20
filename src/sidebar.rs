@@ -75,6 +75,8 @@ struct ThumbnailContext {
     /// renderizavam. Só pede quem está na janela da barra (com
     /// margem); o resto espera aqui e pede ao rolar para dentro.
     pending: Rc<RefCell<HashMap<i32, PendingThumbnail>>>,
+    /// Arrastar miniatura para fora soltando PDF de uma página.
+    drag: crate::thumbnail_drag::ThumbnailDrag,
 }
 
 /// Miniatura de item ligado aguardando pedido, resposta ou nova
@@ -1146,6 +1148,7 @@ fn build_thumbnail_list(
         last_fingerprint: Rc::new(RefCell::new(None)),
         prefetch_requested: Rc::new(RefCell::new(std::collections::HashSet::new())),
         pending: Rc::new(RefCell::new(HashMap::new())),
+        drag: crate::thumbnail_drag::ThumbnailDrag::default(),
     };
 
     // Rolar, medir ou redimensionar a barra muda quem está na
@@ -1162,11 +1165,39 @@ fn build_thumbnail_list(
         }
     }
 
+    let setup_thumbnail = thumbnail.clone();
     factory.connect_setup(move |_, item| {
         let Some(item) = item.downcast_ref::<gtk4::ListItem>() else {
             return;
         };
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
+        content.set_tooltip_text(Some(&tr("Drag out to save this page as a PDF")));
+        {
+            let resolve_thumbnail = setup_thumbnail.clone();
+            let resolve: crate::thumbnail_drag::DragResolver =
+                Rc::new(move |content: &gtk4::Box| {
+                    let page_index = resolve_thumbnail
+                        .bound_contents
+                        .borrow()
+                        .iter()
+                        .find(|(_, bound)| *bound == content)
+                        .map(|(page, _)| *page)?;
+                    let (path, _, _, _) = resolve_thumbnail.shown.borrow().clone()?;
+                    let path = path?;
+                    let controller = resolve_thumbnail
+                        .tab_manager
+                        .upgrade()
+                        .and_then(|manager| manager.borrow().active_controller())?;
+                    // A barra mostra o documento da aba ativa; se
+                    // ela trocou no meio do gesto, não arrasta
+                    // página de outro documento.
+                    if controller.runtime.state.borrow().path.as_ref() != Some(&path) {
+                        return None;
+                    }
+                    Some((controller, path, page_index))
+                });
+            setup_thumbnail.drag.attach(&content, resolve);
+        }
         // Respiro por padding (não margem): o fundo do destaque
         // cobre a volta inteira da miniatura e do número, em vez
         // de sobrar só do lado direito e embaixo.

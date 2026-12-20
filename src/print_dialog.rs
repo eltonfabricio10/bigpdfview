@@ -211,7 +211,6 @@ pub(crate) struct PrintDialog {
 }
 
 /// Abre o diálogo de impressão do documento atual.
-#[allow(deprecated)]
 pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
     let (document_path, page_count, current_page, document_rotation) = {
         let state = controller.runtime.state.borrow();
@@ -229,7 +228,45 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
             }
         }
     };
+    show_dialog(
+        controller,
+        document_path,
+        page_count,
+        current_page,
+        document_rotation,
+        None,
+    );
+}
 
+/// O mesmo diálogo sobre outro arquivo (o PDF temporário do
+/// trecho selecionado): prévia, resumo e envio iguais, com a
+/// pasta do documento original como destino padrão de
+/// "salvar como PDF" — nunca a pasta temporária escondida.
+pub(crate) fn show_print_options_dialog_for(
+    controller: &Rc<ViewerController>,
+    document_path: std::path::PathBuf,
+    page_count: u32,
+    default_file_dir: Option<std::path::PathBuf>,
+) {
+    show_dialog(
+        controller,
+        document_path,
+        page_count.max(1),
+        1,
+        0,
+        default_file_dir,
+    );
+}
+
+#[allow(deprecated)]
+fn show_dialog(
+    controller: &Rc<ViewerController>,
+    document_path: std::path::PathBuf,
+    page_count: u32,
+    current_page: u32,
+    document_rotation: i32,
+    default_file_dir: Option<std::path::PathBuf>,
+) {
     let backend = controller.services.printer.backend().clone();
     let cups_available = backend.cups_available();
     // Memória por impressora e última impressora usada, lidas uma
@@ -244,6 +281,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         &document_path,
         page_count,
         document_rotation,
+        default_file_dir.as_deref(),
     );
     let state = DialogState::new(built.file_path);
     state.probe_document(&document_path);

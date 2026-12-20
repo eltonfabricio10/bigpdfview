@@ -127,6 +127,14 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
     navigation.append(&shortcut_row(&tr("Last page"), &configured("last_page")));
     navigation.append(&shortcut_row(&tr("Scroll down"), "↓"));
     navigation.append(&shortcut_row(&tr("Scroll up"), "↑"));
+    navigation.append(&shortcut_row(
+        &tr("Mark this page"),
+        &configured("set_bookmark"),
+    ));
+    navigation.append(&shortcut_row(
+        &tr("Go to marked page"),
+        &configured("go_to_bookmark"),
+    ));
     content.append(&navigation);
 
     let view = section_box(&tr("Zoom and view"));
@@ -142,6 +150,11 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
     view.append(&shortcut_row(
         &tr("Rotate right"),
         &configured("rotate_right"),
+    ));
+    view.append(&shortcut_row(&tr("Zoom into region"), "Ctrl + drag"));
+    view.append(&shortcut_row(
+        &tr("Back from region zoom"),
+        "Esc / Ctrl + click",
     ));
     content.append(&view);
 
@@ -159,6 +172,10 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
         "Shift + Enter / Shift + F3",
     ));
     search.append(&shortcut_row(&tr("Copy selected text"), "Ctrl + C"));
+    search.append(&shortcut_row(
+        &tr("Copy page as image"),
+        &configured("copy_page_image"),
+    ));
     search.append(&shortcut_row(&tr("Select all text"), "Ctrl + A"));
     search.append(&shortcut_row(&tr("Close search or menu"), "Esc"));
     content.append(&search);
@@ -191,11 +208,11 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
         ),
         (
             tr("Thumbnails"),
-            tr("The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."),
+            tr("The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice. You can also drag a thumbnail out of the window to drop a PDF with only that page."),
         ),
         (
             tr("Search, copy and OCR"),
-            tr("Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."),
+            tr("Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."),
         ),
         (
             tr("Printing"),

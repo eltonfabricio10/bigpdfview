@@ -573,7 +573,7 @@ fn paper_name(width_mm: f64, height_mm: f64) -> Option<String> {
     None
 }
 
-fn human_file_size(bytes: u64) -> String {
+pub(crate) fn human_file_size(bytes: u64) -> String {
     if bytes < 1024 {
         crate::i18n::ntr(
             "1 byte",

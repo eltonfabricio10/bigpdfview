@@ -292,7 +292,12 @@ fn choose_extract_destination(
 /// tamanhos (cada página na sua folha, inclusive deitada — papel
 /// e orientação não mandam), 100%. Documento com tamanhos mistos
 /// não sai cortado/em branco na folha da primeira página.
-fn extract_options(from: u32, to: u32, overwrite: bool, encrypted: bool) -> PrintOptions {
+pub(crate) fn extract_options(
+    from: u32,
+    to: u32,
+    overwrite: bool,
+    encrypted: bool,
+) -> PrintOptions {
     PrintOptions {
         page_range: Some((from, to)),
         orientation: PrintOrientation::Auto,
@@ -407,6 +412,107 @@ fn run_extract(
         );
         controller.show_status(&tr("Page extraction was not completed."));
     }
+}
+
+/// Copiar a página atual como imagem para a área de
+/// transferência (menu/atalho), no tamanho normal de 150 dpi —
+/// colar em conversa, e-mail ou documento sem salvar arquivo.
+/// Permissão de cópia conferida antes, como salvar imagem.
+pub(crate) fn copy_page_image(controller: &Rc<ViewerController>) {
+    let Some((path, page_index, _)) = current_document(controller) else {
+        controller.show_toast(&tr("Open a PDF before copying the page as an image."));
+        return;
+    };
+    crate::page_interaction::with_copy_permission(controller, path, page_index, |controller| {
+        copy_page_image_allowed(controller);
+    });
+}
+
+fn copy_page_image_allowed(controller: &Rc<ViewerController>) {
+    let Some((path, page_index, _)) = current_document(controller) else {
+        controller.show_toast(&tr("Open a PDF before copying the page as an image."));
+        return;
+    };
+    let rotation = controller.runtime.state.borrow().rotation;
+    controller.show_status(&tr("Generating the page image…"));
+    let receiver_slot: crate::ui_dispatch::ReplyReceiver<crate::engine::ThumbnailImage> =
+        Rc::new(RefCell::new(None));
+    let slot = receiver_slot.clone();
+    let weak = Rc::downgrade(controller);
+    let token = crate::ui_dispatch::register(Rc::new(move || {
+        let result = slot.borrow().as_ref().map(|rx| rx.try_recv());
+        match result {
+            Some(Ok(Ok(image))) => {
+                if let Some(controller) = weak.upgrade() {
+                    let (width, height) = (image.width, image.height);
+                    match texture_from_image(image) {
+                        Some(texture) => {
+                            controller.widgets.area.clipboard().set_texture(&texture);
+                            controller.show_status(&trf(
+                                "Page image copied ({width} × {height} pixels). Paste it anywhere with Ctrl+V.",
+                                &[
+                                    ("width", width.to_string()),
+                                    ("height", height.to_string()),
+                                ],
+                            ));
+                            controller.show_toast(&tr("Page image copied."));
+                        }
+                        None => controller.show_error_dialog(
+                            &tr("Could not copy the page as an image"),
+                            &tr("The page image came back in an unexpected size. Try again in a moment."),
+                        ),
+                    }
+                }
+                false
+            }
+            Some(Ok(Err(error))) => {
+                if let Some(controller) = weak.upgrade() {
+                    controller.show_error_dialog(
+                        &tr("Could not copy the page as an image"),
+                        &trf(
+                            "Could not generate the page image: {error}",
+                            &[("error", error.to_string())],
+                        ),
+                    );
+                }
+                false
+            }
+            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                if let Some(controller) = weak.upgrade() {
+                    controller.show_toast(&tr(
+                        "Image generation was interrupted before it finished. Try again.",
+                    ));
+                }
+                false
+            }
+            _ => true,
+        }
+    }));
+    let rx = controller.services.poppler.page_image(
+        controller.runtime.id,
+        path,
+        page_index,
+        image_dpi_for_size_index(DEFAULT_IMAGE_SIZE_INDEX) / 72.0,
+        rotation,
+        crate::ui_dispatch::wake_fn(token),
+    );
+    *receiver_slot.borrow_mut() = Some(rx);
+}
+
+/// Pixels do serviço (ARGB32 do Cairo) como textura para a área
+/// de transferência — mesmo formato da textura da página.
+fn texture_from_image(image: crate::engine::ThumbnailImage) -> Option<gtk::gdk::MemoryTexture> {
+    if image.width <= 0 || image.height <= 0 || image.stride < image.width.saturating_mul(4) {
+        return None;
+    }
+    let bytes = gtk::glib::Bytes::from_owned(image.pixels);
+    Some(gtk::gdk::MemoryTexture::new(
+        image.width,
+        image.height,
+        gtk::gdk::MemoryFormat::B8g8r8a8Premultiplied,
+        &bytes,
+        image.stride as usize,
+    ))
 }
 
 /// Página atual como imagem PNG, com escolha simples de tamanho.
@@ -721,7 +827,8 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        image_dpi_for_size_index, normalize_page_range, write_atomic, DEFAULT_IMAGE_SIZE_INDEX,
+        image_dpi_for_size_index, normalize_page_range, texture_from_image, write_atomic,
+        DEFAULT_IMAGE_SIZE_INDEX,
     };
 
     #[test]
@@ -731,6 +838,26 @@ mod tests {
         assert_eq!(image_dpi_for_size_index(1), 150.0);
         assert_eq!(image_dpi_for_size_index(2), 300.0);
         assert_eq!(image_dpi_for_size_index(DEFAULT_IMAGE_SIZE_INDEX), 150.0);
+    }
+
+    #[test]
+    fn page_image_becomes_a_clipboard_texture() {
+        use gtk4::prelude::TextureExt;
+        let image = crate::engine::ThumbnailImage {
+            width: 2,
+            height: 3,
+            stride: 8,
+            pixels: vec![255; 24],
+        };
+        let texture = texture_from_image(image).expect("texture");
+        assert_eq!((texture.width(), texture.height()), (2, 3));
+        let broken = crate::engine::ThumbnailImage {
+            width: 0,
+            height: 3,
+            stride: 0,
+            pixels: Vec::new(),
+        };
+        assert!(texture_from_image(broken).is_none());
     }
 
     #[test]

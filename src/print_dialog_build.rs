@@ -206,10 +206,16 @@ pub(crate) fn build_controls(
     document_path: &Path,
     page_count: u32,
     document_rotation: i32,
+    default_file_dir: Option<&Path>,
 ) -> BuiltControls {
     let mut row = 0;
-    let (destination, file_path, default_file_name) =
-        build_destination_controls(grid, &mut row, cups_available, document_path);
+    let (destination, file_path, default_file_name) = build_destination_controls(
+        grid,
+        &mut row,
+        cups_available,
+        document_path,
+        default_file_dir,
+    );
     let pages = build_page_controls(grid, &mut row, page_count);
     let sheet = build_sheet_controls(grid, &mut row, document_rotation);
     BuiltControls {
@@ -229,6 +235,7 @@ fn build_destination_controls(
     next_row: &mut i32,
     cups_available: bool,
     document_path: &Path,
+    default_file_dir: Option<&Path>,
 ) -> (DestinationControls, Rc<RefCell<Option<PathBuf>>>, String) {
     let mut row = *next_row;
     // Aviso quando não há CUPS: bloco próprio em largura total,
@@ -300,8 +307,8 @@ fn build_destination_controls(
             )
         })
         .unwrap_or_else(|| tr("document-printing.pdf"));
-    let default_file_path = document_path
-        .parent()
+    let default_file_path = default_file_dir
+        .or_else(|| document_path.parent())
         .map(|parent| parent.join(&default_file_name))
         .unwrap_or_else(|| PathBuf::from(&default_file_name));
     let file_path: Rc<RefCell<Option<PathBuf>>> =

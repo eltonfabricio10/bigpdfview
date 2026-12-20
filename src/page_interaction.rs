@@ -127,22 +127,34 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
     drag.set_button(1);
     let drag_page: Rc<Cell<Option<i32>>> = Rc::new(Cell::new(None));
     let drag_start: Rc<Cell<(f64, f64)>> = Rc::new(Cell::new((0.0, 0.0)));
+    // Ctrl+arrastar é zoom na região, não seleção de texto.
+    let region_mode: Rc<Cell<bool>> = Rc::new(Cell::new(false));
 
     let begin_controller = Rc::downgrade(controller);
     let begin_page = drag_page.clone();
     let begin_start = drag_start.clone();
-    drag.connect_drag_begin(move |_, x, y| {
+    let begin_region = region_mode.clone();
+    drag.connect_drag_begin(move |gesture, x, y| {
         let Some(controller) = begin_controller.upgrade() else {
             return;
         };
         begin_start.set((x, y));
+        begin_region.set(
+            gesture
+                .current_event_state()
+                .contains(gtk::gdk::ModifierType::CONTROL_MASK),
+        );
         match page_at_canvas(&controller, (x, y)) {
             Some((page_index, point)) => {
                 begin_page.set(Some(page_index));
                 let path = controller.runtime.state.borrow().path.clone();
                 let mut daily = controller.runtime.daily.borrow_mut();
-                daily.selection = Some(TextSelection::new(page_index, point));
-                daily.selection_path = path;
+                if begin_region.get() {
+                    daily.region_drag = Some((page_index, point, point));
+                } else {
+                    daily.selection = Some(TextSelection::new(page_index, point));
+                    daily.selection_path = path;
+                }
             }
             None => begin_page.set(None),
         }
@@ -152,6 +164,7 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
     let update_controller = Rc::downgrade(controller);
     let update_page = drag_page.clone();
     let update_start = drag_start.clone();
+    let update_region = region_mode.clone();
     drag.connect_drag_update(move |_, offset_x, offset_y| {
         let Some(controller) = update_controller.upgrade() else {
             return;
@@ -161,7 +174,16 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
         };
         let start = update_start.get();
         let canvas = (start.0 + offset_x, start.1 + offset_y);
-        let _ = page_index;
+        if update_region.get() {
+            // Região fica numa página só: o ponto prende à borda.
+            if let Some(point) = point_on_page(&controller, page_index, canvas) {
+                if let Some((_, _, end)) = &mut controller.runtime.daily.borrow_mut().region_drag {
+                    *end = point;
+                }
+                controller.widgets.area.queue_draw();
+            }
+            return;
+        }
         if let Some((end_page, point)) = drag_target(&controller, canvas) {
             if let Some(selection) = &mut controller.runtime.daily.borrow_mut().selection {
                 selection.end_page_index = end_page;
@@ -176,12 +198,27 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
     let end_controller = Rc::downgrade(controller);
     let end_page = drag_page.clone();
     let end_start = drag_start.clone();
+    let end_region = region_mode.clone();
     drag.connect_drag_end(move |_, offset_x, offset_y| {
         let Some(controller) = end_controller.upgrade() else {
             return;
         };
         let start = end_start.get();
         let canvas = (start.0 + offset_x, start.1 + offset_y);
+        if end_region.get() {
+            end_region.set(false);
+            end_page.set(None);
+            let region = controller.runtime.daily.borrow_mut().region_drag.take();
+            controller.widgets.area.queue_draw();
+            if let Some((page_index, region_start, region_end)) = region {
+                // Ctrl+clique (arrasto pequeno) volta à vista
+                // anterior; região de verdade aproxima ali.
+                if !crate::zoom_region::apply(&controller, page_index, region_start, region_end) {
+                    crate::zoom_region::restore(&controller);
+                }
+            }
+            return;
+        }
         let selection = controller.runtime.daily.borrow().selection.clone();
         match (end_page.get(), selection) {
             (Some(page_index), Some(selection)) if selection.is_click() => {
@@ -193,7 +230,7 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
                 }
             }
             (Some(_), Some(selection)) => {
-                fetch_selected_text(&controller, false);
+                fetch_selection_text(&controller, SelectionPurpose::Highlight);
                 if selection.spans_pages() {
                     controller.show_status(&trf(
                         "Text selected from pages {first} to {last}. Press Ctrl+C to copy.",
@@ -405,6 +442,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
         return;
     };
     crate::ocr_ui::refresh_banner(controller);
+    crate::ocr_ui::maybe_load_ocr_cache(controller);
     for page_index in visible_pages(controller) {
         let already = {
             let daily = controller.runtime.daily.borrow();
@@ -449,6 +487,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
                             }
                         }
                         crate::ocr_ui::refresh_banner(&controller);
+                        crate::ocr_ui::maybe_load_ocr_cache(&controller);
                         controller.widgets.area.queue_draw();
                     }
                     false
@@ -506,7 +545,7 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
         daily.selection_path = Some(path);
     }
     controller.widgets.area.queue_draw();
-    fetch_selected_text(controller, false);
+    fetch_selection_text(controller, SelectionPurpose::Highlight);
     controller.show_status(&tr("Whole page selected. Press Ctrl+C to copy."));
 }
 
@@ -533,7 +572,7 @@ pub(crate) fn copy_selection(controller: &Rc<ViewerController>) {
         put_on_clipboard(controller, text);
         return;
     }
-    fetch_selected_text(controller, true);
+    fetch_selection_text(controller, SelectionPurpose::Copy);
 }
 
 fn copy_denied_known(controller: &ViewerController, path: &Path) -> bool {
@@ -692,7 +731,18 @@ fn put_on_clipboard(controller: &ViewerController, text: &str) {
 /// inteiro); guarda texto/destaques e, se pedido, copia ao chegar.
 /// Havendo OCR numa página, o texto próprio e o reconhecido são
 /// mesclados nela (página mista copia cabeçalho + corpo).
-fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
+/// Para que o texto da seleção está sendo buscado: só destacar,
+/// copiar ou imprimir o trecho. O caminho de
+/// busca e a permissão são os mesmos para todos.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum SelectionPurpose {
+    Highlight,
+    Copy,
+    Print,
+    Speak,
+}
+
+pub(crate) fn fetch_selection_text(controller: &Rc<ViewerController>, purpose: SelectionPurpose) {
     let (path, selection) = {
         let daily = controller.runtime.daily.borrow();
         (daily.selection_path.clone(), daily.selection.clone())
@@ -701,7 +751,7 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
         return;
     };
     if copy_denied_known(controller, &path) {
-        if then_copy {
+        if purpose != SelectionPurpose::Highlight {
             show_copy_denied(controller);
         }
         return;
@@ -715,7 +765,7 @@ fn fetch_selected_text(controller: &Rc<ViewerController>, then_copy: bool) {
         next: 0,
         texts: Vec::new(),
         page_rects: Vec::new(),
-        then_copy,
+        purpose,
     }));
     fetch_next_segment(controller, state);
 }
@@ -727,11 +777,11 @@ struct FetchState {
     next: usize,
     texts: Vec<String>,
     page_rects: Vec<(i32, crate::page_ops::PageRect)>,
-    then_copy: bool,
+    purpose: SelectionPurpose,
 }
 
 fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<FetchState>>) {
-    let (path, selection, segment, then_copy) = {
+    let (path, selection, segment, purpose) = {
         let state = state_rc.borrow();
         if state.next >= state.segments.len() {
             drop(state);
@@ -742,7 +792,7 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
             state.path.clone(),
             state.selection.clone(),
             state.segments[state.next],
-            state.then_copy,
+            state.purpose,
         )
     };
     let (page_index, start, end) = segment;
@@ -803,9 +853,14 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
                 if let Some(controller) = weak.upgrade() {
                     if ocr_part.borrow().is_some() {
                         advance(&controller, "", Vec::new());
-                    } else {
+                    } else if purpose == SelectionPurpose::Copy {
                         controller.show_toast(&trf(
                             "Could not copy the text: {error}",
+                            &[("error", error.to_string())],
+                        ));
+                    } else if purpose != SelectionPurpose::Highlight {
+                        controller.show_toast(&trf(
+                            "Could not read the selected text: {error}",
                             &[("error", error.to_string())],
                         ));
                     }
@@ -816,9 +871,13 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
                 if let Some(controller) = weak.upgrade() {
                     if ocr_part.borrow().is_some() {
                         advance(&controller, "", Vec::new());
-                    } else if then_copy {
+                    } else if purpose == SelectionPurpose::Copy {
                         controller.show_toast(&tr(
                             "Could not copy the text right now. Try again in a moment.",
+                        ));
+                    } else if purpose != SelectionPurpose::Highlight {
+                        controller.show_toast(&tr(
+                            "Could not read the selected text right now. Try again in a moment.",
                         ));
                     }
                 }
@@ -839,21 +898,25 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
 }
 
 fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState>>) {
-    let (path, selection, text, page_rects, then_copy) = {
+    let (path, selection, text, page_rects, purpose) = {
         let state = state.borrow();
         (
             state.path.clone(),
             state.selection.clone(),
             state.texts.join("\n"),
             state.page_rects.clone(),
-            state.then_copy,
+            state.purpose,
         )
     };
     if text.trim().is_empty() {
-        if then_copy {
+        if purpose == SelectionPurpose::Copy {
             controller.show_toast(&tr(
                 "No text in that selection. Drag over the words you want to copy.",
             ));
+        } else if purpose == SelectionPurpose::Print {
+            controller.show_toast(&tr("No text in that selection to print."));
+        } else if purpose == SelectionPurpose::Speak {
+            controller.show_toast(&tr("No text in that selection to read aloud."));
         } else {
             controller.show_status(&tr(
                 "No text in that selection. If the page is scanned, use text recognition (OCR).",
@@ -861,9 +924,16 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
         }
         return;
     }
-    store_selection_text(controller, &path, &selection, text, page_rects);
-    if then_copy {
-        copy_selection(controller);
+    store_selection_text(controller, &path, &selection, text.clone(), page_rects);
+    match purpose {
+        SelectionPurpose::Copy => copy_selection(controller),
+        SelectionPurpose::Print => {
+            crate::print_selection::print_text(controller, &path, &text);
+        }
+        SelectionPurpose::Speak => {
+            crate::speech::speak(controller, &text);
+        }
+        SelectionPurpose::Highlight => {}
     }
 }
 

@@ -65,6 +65,13 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
                 crate::page_interaction::copy_selection(&controller);
             }
         }
+        KeyAction::CopyPageImage => {
+            if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
+                crate::export_ui::copy_page_image(&controller);
+            }
+        }
+        KeyAction::SetBookmark => crate::bookmark::set_bookmark(controller),
+        KeyAction::GoToBookmark => crate::bookmark::go_to_bookmark(controller),
         KeyAction::SelectAll => {
             if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
                 crate::page_interaction::select_all(&controller);

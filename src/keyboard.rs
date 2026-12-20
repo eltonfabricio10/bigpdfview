@@ -18,6 +18,9 @@ pub(crate) enum KeyAction {
     FocusSearch,
     Print,
     CopySelection,
+    CopyPageImage,
+    SetBookmark,
+    GoToBookmark,
     SelectAll,
     CloseTab,
     NextTab,
@@ -132,6 +135,7 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
         == gtk::gdk::ModifierType::SHIFT_MASK.bits()
         && shift_is_inherent_to_key(&lowered);
     let has_plain_modifiers = has_no_modifiers || has_only_inherent_shift;
+    let ctrl_shift = ctrl | gtk::gdk::ModifierType::SHIFT_MASK.bits();
 
     if has_only_ctrl && lowered == "o" {
         return Some(KeyAction::OpenFile);
@@ -142,6 +146,9 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     if has_only_ctrl && lowered == "p" {
         return Some(KeyAction::Print);
     }
+    if modifiers & modifier_mask == ctrl_shift && lowered == "c" {
+        return Some(KeyAction::CopyPageImage);
+    }
     if has_only_ctrl && lowered == "c" {
         return Some(KeyAction::CopySelection);
     }
@@ -151,7 +158,6 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     if has_only_ctrl && lowered == "w" {
         return Some(KeyAction::CloseTab);
     }
-    let ctrl_shift = ctrl | gtk::gdk::ModifierType::SHIFT_MASK.bits();
     if (has_only_ctrl && (lowered == "tab" || lowered == "pagedown"))
         || (modifiers & modifier_mask == ctrl && lowered == "pagedown")
     {
@@ -174,6 +180,9 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     if has_only_ctrl && lowered == "0" {
         return Some(KeyAction::ZoomActual);
     }
+    if lowered == "b" && modifiers & modifier_mask == gtk::gdk::ModifierType::SHIFT_MASK.bits() {
+        return Some(KeyAction::GoToBookmark);
+    }
     if lowered == "f3" && has_no_modifiers {
         return Some(KeyAction::NextMatch);
     }
@@ -195,6 +204,7 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
             "g" => Some(KeyAction::FitPage),
             "l" => Some(KeyAction::RotateLeft),
             "r" => Some(KeyAction::RotateRight),
+            "b" => Some(KeyAction::SetBookmark),
             _ => None,
         }
     } else {
@@ -224,6 +234,9 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         // Copiar/selecionar tudo são atalhos fixos do sistema,
         // fora das configurações de atalhos.
         KeyAction::CopySelection => "copy_selection",
+        KeyAction::CopyPageImage => "copy_page_image",
+        KeyAction::SetBookmark => "set_bookmark",
+        KeyAction::GoToBookmark => "go_to_bookmark",
         KeyAction::SelectAll => "select_all",
         KeyAction::CloseTab => "close_tab",
         KeyAction::NextTab => "next_tab",
@@ -261,6 +274,9 @@ pub(crate) fn resolve_key_action_with_settings(
         ("first_page", KeyAction::FirstPage),
         ("last_page", KeyAction::LastPage),
         ("tab_list", KeyAction::TabList),
+        ("copy_page_image", KeyAction::CopyPageImage),
+        ("set_bookmark", KeyAction::SetBookmark),
+        ("go_to_bookmark", KeyAction::GoToBookmark),
     ];
 
     // Ctrl+C/Ctrl+A são fixos do sistema: uma configuração antiga
@@ -343,8 +359,18 @@ mod tests {
             Some(KeyAction::CopySelection)
         );
         assert_eq!(resolve_key_action("a", CTRL), Some(KeyAction::SelectAll));
+        assert_eq!(
+            resolve_key_action("c", CTRL | SHIFT),
+            Some(KeyAction::CopyPageImage)
+        );
         assert_eq!(resolve_key_action("c", 0), None);
         assert_eq!(resolve_key_action("a", CTRL | SHIFT), None);
+        assert_eq!(resolve_key_action("b", 0), Some(KeyAction::SetBookmark));
+        assert_eq!(
+            resolve_key_action("B", SHIFT),
+            Some(KeyAction::GoToBookmark)
+        );
+        assert_eq!(resolve_key_action("b", CTRL), None);
     }
 
     #[test]

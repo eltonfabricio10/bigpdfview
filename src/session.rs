@@ -225,6 +225,11 @@ pub struct AppSettings {
     /// Idioma do OCR: "auto" (segue a interface) ou código do
     /// Tesseract, podendo combinar com inglês ("por+eng").
     pub ocr_language: String,
+    /// Guardar o texto reconhecido em cache no disco para
+    /// reabrir sem OCR de novo (padrão ligado; desligar não
+    /// apaga o que já está guardado — limpar é botão próprio
+    /// nas Configurações).
+    pub ocr_cache_enabled: bool,
 }
 
 /// Recentes mostrados na tela inicial por padrão.
@@ -361,6 +366,7 @@ impl Default for AppSettings {
             last_printer: None,
             recent_limit: DEFAULT_RECENT_LIMIT,
             ocr_language: "auto".to_string(),
+            ocr_cache_enabled: true,
         }
     }
 }
@@ -382,6 +388,9 @@ pub fn default_shortcuts() -> HashMap<String, String> {
         ("rotate_left".to_string(), "L".to_string()),
         ("rotate_right".to_string(), "R".to_string()),
         ("tab_list".to_string(), "Ctrl+Shift+L".to_string()),
+        ("copy_page_image".to_string(), "Ctrl+Shift+C".to_string()),
+        ("set_bookmark".to_string(), "B".to_string()),
+        ("go_to_bookmark".to_string(), "Shift+B".to_string()),
     ])
 }
 
@@ -409,6 +418,10 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
         format!(
             "ocr_language={}",
             crate::ocr_language::normalize(&settings.ocr_language)
+        ),
+        format!(
+            "ocr_cache={}",
+            if settings.ocr_cache_enabled { "1" } else { "0" }
         ),
     ];
     let mut shortcuts = settings.shortcuts.clone();
@@ -469,6 +482,9 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
             "menu_style" => settings.menu_style = normalize_menu_style(value),
             "ocr_language" => {
                 settings.ocr_language = crate::ocr_language::normalize(value);
+            }
+            "ocr_cache" => {
+                settings.ocr_cache_enabled = value.trim() != "0";
             }
             "recent_limit" => {
                 if let Ok(parsed) = value.trim().parse::<usize>() {
@@ -578,6 +594,9 @@ pub struct PersistedDocumentView {
     /// 0 = nunca arrastada neste documento (arquivo de sessão
     /// antigo ou documento novo): vale o padrão (última usada).
     pub sidebar_width: i32,
+    /// Marcador rápido deste documento (página). -1 = nenhum;
+    /// arquivo antigo sem a coluna também é nenhum.
+    pub bookmark_page: i32,
 }
 
 pub fn session_storage_dir_for(home: &Path) -> PathBuf {
@@ -974,6 +993,11 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
         // P/M/G (formato anterior, migrado na leitura); arquivo
         // antigo sem a coluna e valor inválido caem no padrão.
         let sidebar_width = parse_sidebar_width(parts.next().unwrap_or(""));
+        let bookmark_page = parts
+            .next()
+            .and_then(|value| value.parse::<i32>().ok())
+            .map(|page| page.clamp(-1, 1_000_000))
+            .unwrap_or(-1);
         states.insert(
             path_key.to_string(),
             PersistedDocumentView {
@@ -986,6 +1010,7 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
                 layout_mode: layout_mode.to_string(),
                 zoom_mode: zoom_mode.to_string(),
                 sidebar_width,
+                bookmark_page,
             },
         );
     }
@@ -1006,7 +1031,7 @@ fn write_document_states(
             continue;
         }
         lines.push(format!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
             path,
             state.page_index,
             state.scale,
@@ -1017,7 +1042,8 @@ fn write_document_states(
                 normalize_sidebar_width(state.sidebar_width).to_string()
             } else {
                 String::new()
-            }
+            },
+            state.bookmark_page
         ));
     }
     lines.sort_unstable();
@@ -1049,6 +1075,11 @@ pub fn try_remember_document_view_for_home(
             .map(|state| state.sidebar_width)
             .unwrap_or(0)
     };
+    // Salvar a vista não apaga o marcador rápido do documento.
+    let bookmark_page = states
+        .get(&document_state_key(path))
+        .map(|state| state.bookmark_page)
+        .unwrap_or(-1);
     states.insert(
         document_state_key(path),
         PersistedDocumentView {
@@ -1058,9 +1089,45 @@ pub fn try_remember_document_view_for_home(
             layout_mode: layout_mode.to_string(),
             zoom_mode: zoom_mode.to_string(),
             sidebar_width,
+            bookmark_page,
         },
     );
     write_document_states(home, &states)
+}
+
+/// Grava o marcador rápido do documento sem tocar na vista
+/// guardada. Documento ainda sem vista salva ganha uma linha
+/// mínima (página marcada, escala 1) só para guardar o marcador.
+pub fn try_set_bookmark_for_home(
+    home: &Path,
+    path: &Path,
+    bookmark_page: i32,
+) -> Result<(), String> {
+    let mut states = read_document_states(home);
+    let key = document_state_key(path);
+    match states.get_mut(&key) {
+        Some(state) => state.bookmark_page = bookmark_page,
+        None => {
+            states.insert(
+                key,
+                PersistedDocumentView {
+                    page_index: bookmark_page.max(0),
+                    scale: 1.0,
+                    rotation: 0,
+                    layout_mode: "single".to_string(),
+                    zoom_mode: "fit-page".to_string(),
+                    sidebar_width: 0,
+                    bookmark_page,
+                },
+            );
+        }
+    }
+    write_document_states(home, &states)
+}
+
+pub fn try_set_bookmark(path: &Path, bookmark_page: i32) -> Result<(), String> {
+    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    try_set_bookmark_for_home(Path::new(&home), path, bookmark_page)
 }
 
 #[cfg(test)]
@@ -1748,6 +1815,42 @@ mod tests {
         assert_eq!(
             load_document_view_for_home(&home, &kept).map(|view| view.page_index),
             Some(6)
+        );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn bookmark_survives_view_saves_and_old_files_have_none() {
+        let base = std::env::temp_dir().join(format!(
+            "bigpdfview-bookmark-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("unix epoch available")
+                .as_nanos()
+        ));
+        let home = base.join("home");
+        let docs = home.join("docs");
+        let _ = fs::create_dir_all(&docs);
+        let doc = docs.join("book.pdf");
+        let _ = fs::write(&doc, b"pdf");
+
+        // Marcar antes de qualquer vista salva, depois salvar a
+        // vista navegando: o marcador continua.
+        try_set_bookmark_for_home(&home, &doc, 42).unwrap();
+        assert_eq!(
+            load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
+            Some(42)
+        );
+        remember_document_view_for_home(&home, &doc, 7, 1.0, 0, "single", "fit-page", 0);
+        let view = load_document_view_for_home(&home, &doc).unwrap();
+        assert_eq!(view.page_index, 7);
+        assert_eq!(view.bookmark_page, 42);
+        // Marcar de novo troca a página.
+        try_set_bookmark_for_home(&home, &doc, 9).unwrap();
+        assert_eq!(
+            load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
+            Some(9)
         );
         let _ = fs::remove_dir_all(&base);
     }

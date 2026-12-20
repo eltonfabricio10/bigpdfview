@@ -1,8 +1,11 @@
 //! OCR na interface: banner de oferta na página só-imagem,
 //! execução fora da thread da tela (render pelo serviço,
 //! Tesseract em thread própria), progresso e cancelamento sem
-//! travar a leitura. O texto reconhecido fica em memória e
-//! passa a valer para copiar e buscar.
+//! travar a leitura. O texto reconhecido passa a valer para
+//! copiar e buscar, e fica guardado em cache no disco
+//! (`ocr_cache`) para reabrir sem reconhecer de novo — só em
+//! documento sem senha e com cópia permitida; protegido vive
+//! só na memória da sessão, como antes.
 
 use crate::app::ViewerController;
 use crate::i18n::{tr, trf};
@@ -17,6 +20,13 @@ struct OcrOutcome {
     path: PathBuf,
     page_index: i32,
     language: String,
+    /// Identidade do arquivo quando o OCR começou: se o
+    /// documento mudar no disco no meio, o cache não grava
+    /// texto do conteúdo antigo sobre o novo.
+    fingerprint: Option<(u128, u64)>,
+    /// Pode ir para o cache em disco? Conferido no começo:
+    /// configuração ligada, cópia permitida e sem criptografia.
+    cache_allowed: bool,
     /// No automático, idioma da interface sem pacote que fez o
     /// OCR usar outro — nomeado no aviso final.
     missing_interface: Option<String>,
@@ -62,6 +72,15 @@ pub(crate) fn refresh_banner(controller: &Rc<ViewerController>) {
     let survey = daily.ocr_survey.get(&path).copied();
     let survey_requested = daily.ocr_survey_requested.contains(&path);
     let already_recognized = daily.ocr_for(&path, page_index).is_some();
+    // Cache em disco ainda não conferido nesta aba: não oferecer
+    // OCR que talvez já esteja reconhecido — o banner piscaria
+    // e sumiria quando o cache carregasse. Documento protegido
+    // não usa cache, então não espera nada.
+    let cache_pending =
+        crate::session::with_current_app_settings(|settings| settings.ocr_cache_enabled)
+            && !daily.ocr_cache_checked.contains(&path)
+            && daily.ocr_cache_allowed(&path) != Some(false)
+            && crate::ocr_cache::cache_exists(&path);
     drop(daily);
     if page_needs_ocr && !dismissed && survey.is_none() && !survey_requested {
         // Antes de oferecer, confere o arquivo inteiro: página
@@ -69,7 +88,11 @@ pub(crate) fn refresh_banner(controller: &Rc<ViewerController>) {
         // para banner. Sem resposta ainda, nada aparece.
         request_text_survey(controller, path.clone());
     }
-    let offer = page_needs_ocr && !dismissed && survey == Some(true) && !already_recognized;
+    let offer = page_needs_ocr
+        && !dismissed
+        && survey == Some(true)
+        && !already_recognized
+        && !cache_pending;
     if offer {
         controller.widgets.ocr_banner_label.set_text(&tr(
             "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file.",
@@ -207,9 +230,20 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
         );
         return;
     };
+    // Cache de outras páginas deste documento, se houver, entra
+    // em paralelo: buscar/copiar nelas não espera este OCR.
+    maybe_load_ocr_cache(controller);
     // Idioma resolvido antes de começar: escolha sem pacote é
     // aviso claro com o que instalar, sem renderizar à toa.
-    let preference = crate::session::current_app_settings().ocr_language;
+    let settings = crate::session::current_app_settings();
+    let preference = settings.ocr_language.clone();
+    // Para o cache: identidade do arquivo agora e elegibilidade
+    // conferida (cópia permitida, sem criptografia, ligado nas
+    // Configurações). Documento protegido reconhece só em
+    // memória, como sempre foi.
+    let fingerprint = crate::cache::file_fingerprint(&path);
+    let cache_allowed = settings.ocr_cache_enabled
+        && controller.runtime.daily.borrow().ocr_cache_allowed(&path) == Some(true);
     let installed = crate::ocr::available_languages(&tesseract);
     let resolved = match crate::ocr_language::resolve(
         &preference,
@@ -258,6 +292,8 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
                         image,
                         cancel.clone(),
                         resolved.clone(),
+                        fingerprint,
+                        cache_allowed,
                     );
                 }
                 false
@@ -307,6 +343,8 @@ fn run_tesseract_thread(
     image: crate::engine::ThumbnailImage,
     cancel: Arc<AtomicBool>,
     resolved: crate::ocr_language::Resolved,
+    fingerprint: Option<(u128, u64)>,
+    cache_allowed: bool,
 ) {
     let page_size =
         crate::page_paint::unrotated_page_size(controller, page_index).unwrap_or((595.0, 842.0));
@@ -380,6 +418,8 @@ fn run_tesseract_thread(
                     path,
                     page_index,
                     language,
+                    fingerprint,
+                    cache_allowed,
                     missing_interface: resolved.missing_interface.clone(),
                     page: crate::ocr::parse_tsv(&tsv, crate::ocr::OCR_SCALE, page_size, rotation),
                 })
@@ -402,10 +442,46 @@ fn run_tesseract_thread(
 
 fn finish_ocr(controller: &Rc<ViewerController>, outcome: OcrOutcome) {
     let word_count = outcome.page.words.len();
+    // Cache em disco fora da thread da tela: mesclar com o que
+    // já havia pode reler/gravar megabytes. Falha é silenciosa
+    // de propósito — cache é conveniência, o OCR já vale em
+    // memória e nada aqui pode virar erro modal.
+    if outcome.cache_allowed {
+        if let (Some(dir), Some(fingerprint)) = (crate::ocr_cache::cache_dir(), outcome.fingerprint)
+        {
+            let page_count = {
+                let state = controller.runtime.state.borrow();
+                (state.path.as_ref() == Some(&outcome.path) && state.page_count > 0)
+                    .then_some(state.page_count)
+            };
+            let path = outcome.path.clone();
+            let language = outcome.language.clone();
+            let page_index = outcome.page_index;
+            let page = outcome.page.clone();
+            let _ = std::thread::Builder::new()
+                .name("bigpdfview-ocr-cache".into())
+                .spawn(move || {
+                    crate::ocr_cache::save_page(
+                        &dir,
+                        &path,
+                        fingerprint,
+                        &language,
+                        page_index,
+                        &page,
+                        page_count,
+                    );
+                });
+        }
+    }
     {
         let mut daily = controller.runtime.daily.borrow_mut();
         daily.ocr_cancel = None;
         daily.ocr_page = None;
+        if let Some(fingerprint) = outcome.fingerprint {
+            daily
+                .ocr_fingerprints
+                .insert(outcome.path.clone(), fingerprint);
+        }
         daily.store_ocr(outcome.path.clone(), outcome.page_index, outcome.page);
     }
     refresh_banner(controller);
@@ -469,4 +545,172 @@ fn finish_ocr_error(controller: &Rc<ViewerController>, message: &str) {
         controller.show_error_dialog(&tr("Text recognition (OCR)"), message);
         controller.show_status(&tr("OCR was not completed."));
     }
+}
+
+/// Idiomas do Tesseract desta máquina, detectados uma vez por
+/// execução: a conferência de idioma do cache roda a cada
+/// documento aberto e não pode disparar processo por aba.
+/// Instalar pacote com o programa aberto vale na próxima
+/// abertura dele para esta conferência (o OCR em si continua
+/// detectando na hora, como sempre).
+fn installed_languages_cached() -> Vec<String> {
+    static INSTALLED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    INSTALLED
+        .get_or_init(|| {
+            crate::ocr::find_tesseract()
+                .map(|tesseract| crate::ocr::available_languages(&tesseract))
+                .unwrap_or_default()
+        })
+        .clone()
+}
+
+/// O cache guardado serve para a preferência atual? Idioma
+/// resolvido igual ao guardado, sim. Sem Tesseract ou com a
+/// escolha sem pacote, o cache vale mesmo assim: copiar/buscar
+/// do reconhecido é melhor que nada, e o OCR nem rodaria.
+/// Trocar a preferência para outro idioma instalado faz o cache
+/// antigo não carregar — o banner oferece reconhecer de novo e
+/// a gravação substitui, sem misturar idiomas.
+fn cache_language_serves(preference: &str, cached_language: &str) -> bool {
+    let installed = installed_languages_cached();
+    match crate::ocr_language::resolve(
+        preference,
+        &installed,
+        crate::ocr_language::interface_code(),
+    ) {
+        Ok(resolved) => resolved.code == cached_language,
+        Err(_) => true,
+    }
+}
+
+/// Carrega o cache de OCR do documento atual, se houver e se
+/// puder: configuração ligada, cópia permitida e sem
+/// criptografia conferidos, uma vez por aba/documento. Leitura
+/// fora da thread da tela; abertura e leitura nunca esperam.
+/// Chamado quando a página é apresentada e quando a informação
+/// de permissão chega — quem chegar por último com a
+/// elegibilidade conferida dispara.
+pub(crate) fn maybe_load_ocr_cache(controller: &Rc<ViewerController>) {
+    let (path, page_index) = {
+        let state = controller.runtime.state.borrow();
+        (state.path.clone(), state.page_index)
+    };
+    let Some(path) = path else { return };
+    let settings = crate::session::current_app_settings();
+    if !settings.ocr_cache_enabled {
+        return;
+    }
+    let Some(fingerprint) = crate::cache::file_fingerprint(&path) else {
+        return;
+    };
+    {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        // Arquivo trocado no disco desde o reconhecimento em
+        // memória: descarta o velho antes de qualquer uso.
+        if daily
+            .ocr_fingerprints
+            .get(&path)
+            .is_some_and(|known| *known != fingerprint)
+        {
+            daily.forget_ocr(&path);
+        }
+        if daily.ocr_cache_checked.contains(&path) || daily.ocr_cache_allowed(&path) != Some(true) {
+            return;
+        }
+        daily.ocr_cache_checked.insert(path.clone());
+        daily.ocr_fingerprints.insert(path.clone(), fingerprint);
+    }
+    let Some(dir) = crate::ocr_cache::cache_dir() else {
+        return;
+    };
+    let preference = settings.ocr_language.clone();
+    let (sender, receiver) =
+        std::sync::mpsc::channel::<Result<Option<crate::ocr_cache::CachedOcr>, String>>();
+    let receiver_slot = Rc::new(RefCell::new(Some(receiver)));
+    let slot = receiver_slot.clone();
+    let weak = Rc::downgrade(controller);
+    let request_path = path.clone();
+    let token = crate::ui_dispatch::register(Rc::new(move || {
+        let result = slot.borrow().as_ref().map(|rx| rx.try_recv());
+        match result {
+            Some(Ok(Ok(cached))) => {
+                if let Some(controller) = weak.upgrade() {
+                    apply_loaded_cache(&controller, &request_path, page_index, cached);
+                }
+                false
+            }
+            Some(Ok(Err(_))) | Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
+                // Sem cache desta vez; o banner volta a poder
+                // oferecer o OCR normalmente.
+                if let Some(controller) = weak.upgrade() {
+                    refresh_banner(&controller);
+                }
+                false
+            }
+            _ => true,
+        }
+    }));
+    let wake = crate::ui_dispatch::wake_fn(token);
+    let spawned = std::thread::Builder::new()
+        .name("bigpdfview-ocr-cache".into())
+        .spawn(move || {
+            let cached = crate::ocr_cache::load(&dir, &path, fingerprint)
+                .filter(|cached| cache_language_serves(&preference, &cached.language));
+            let _ = sender.send(Ok(cached));
+            wake();
+        });
+    if spawned.is_err() {
+        crate::ui_dispatch::unregister(token);
+        refresh_banner(controller);
+    }
+}
+
+/// Cache lido chegou: mescla só as páginas que ainda não estão
+/// em memória (OCR fresco da sessão vence), com as mais perto
+/// da página atual entrando por último para o teto de memória
+/// despejar as distantes, não as que a pessoa está lendo.
+fn apply_loaded_cache(
+    controller: &Rc<ViewerController>,
+    path: &PathBuf,
+    page_index: i32,
+    cached: Option<crate::ocr_cache::CachedOcr>,
+) {
+    let current = controller.runtime.state.borrow().path.clone();
+    if current.as_ref() != Some(path) {
+        // Trocou de documento enquanto lia: desmarca para
+        // conferir de novo se voltar a este arquivo.
+        controller
+            .runtime
+            .daily
+            .borrow_mut()
+            .ocr_cache_checked
+            .remove(path);
+        return;
+    }
+    let mut loaded = 0usize;
+    if let Some(cached) = cached {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        // Elegibilidade reconferida na chegada: se algo mudou,
+        // texto de documento protegido não entra.
+        if daily.ocr_cache_allowed(path) == Some(true) {
+            let mut pages = cached.pages;
+            pages.sort_by_key(|(index, _)| std::cmp::Reverse((index - page_index).abs()));
+            for (index, page) in pages {
+                if daily.ocr_for(path, index).is_none() {
+                    daily.store_ocr(path.clone(), index, page);
+                    loaded += 1;
+                }
+            }
+        }
+    }
+    if loaded > 0 {
+        controller.show_routine_status(&crate::i18n::ntr(
+            "Recognized text for 1 page loaded from cache. You can copy and search without running OCR again.",
+            "Recognized text for {count} pages loaded from cache. You can copy and search without running OCR again.",
+            loaded as u64,
+            &[("count", loaded.to_string())],
+        ));
+        controller.widgets.area.queue_draw();
+    }
+    refresh_banner(controller);
 }

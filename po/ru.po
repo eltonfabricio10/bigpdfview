@@ -114,6 +114,18 @@ msgstr "Документ уже открыт."
 msgid "Could not start the print service: {error}"
 msgstr "Не удалось запустить службу печати: {error}"
 
+msgid "Page {page} marked."
+msgstr "Страница {page} отмечена."
+
+msgid "Could not save the bookmark for this document."
+msgstr "Не удалось сохранить закладку этого документа."
+
+msgid "No bookmark in this document yet."
+msgstr "В этом документе ещё нет закладки."
+
+msgid "Back to marked page {page}."
+msgstr "Возврат к отмеченной странице {page}."
+
 msgid "Got it"
 msgstr "Понятно"
 
@@ -278,6 +290,15 @@ msgstr "Повернуть вправо"
 
 msgid "List of tabs"
 msgstr "Список вкладок"
+
+msgid "Copy page as image"
+msgstr "Копировать страницу как изображение"
+
+msgid "Mark this page"
+msgstr "Отметить эту страницу"
+
+msgid "Go to marked page"
+msgstr "Перейти к отмеченной странице"
 
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "Нажмите на сочетание и введите новую комбинацию клавиш. Esc отменяет."
@@ -507,6 +528,30 @@ msgstr "Извлечение было прервано до завершения
 msgid "Could not start the extraction on this computer. Close heavy programs and try again."
 msgstr "Не удалось запустить извлечение на этом компьютере. Закройте тяжёлые программы и попробуйте снова."
 
+msgid "Open a PDF before copying the page as an image."
+msgstr "Откройте PDF, прежде чем копировать страницу как изображение."
+
+msgid "Generating the page image…"
+msgstr "Создание изображения страницы…"
+
+msgid "Page image copied ({width} × {height} pixels). Paste it anywhere with Ctrl+V."
+msgstr "Изображение страницы скопировано ({width} × {height} пикселей). Вставьте куда угодно через Ctrl+V."
+
+msgid "Page image copied."
+msgstr "Изображение страницы скопировано."
+
+msgid "Could not copy the page as an image"
+msgstr "Не удалось скопировать страницу как изображение"
+
+msgid "The page image came back in an unexpected size. Try again in a moment."
+msgstr "Изображение страницы вернулось в неожиданном размере. Попробуйте ещё раз через минуту."
+
+msgid "Could not generate the page image: {error}"
+msgstr "Не удалось создать изображение страницы: {error}"
+
+msgid "Image generation was interrupted before it finished. Try again."
+msgstr "Создание изображения было прервано до завершения. Попробуйте снова."
+
 msgid "Open a PDF before saving the page as an image."
 msgstr "Откройте PDF, прежде чем сохранять страницу как изображение."
 
@@ -537,9 +582,6 @@ msgstr "Сохранить страницу как изображение PNG"
 msgid "The destination file is the document itself. Choose another name so you do not lose the original."
 msgstr "Файл назначения — сам документ. Выберите другое имя, чтобы не потерять оригинал."
 
-msgid "Generating the page image…"
-msgstr "Создание изображения страницы…"
-
 msgid "Image saved ({width} × {height} pixels): {path}"
 msgstr "Изображение сохранено ({width} × {height} пикс.): {path}"
 
@@ -548,12 +590,6 @@ msgstr "Изображение страницы сохранено."
 
 msgid "Could not save the image"
 msgstr "Не удалось сохранить изображение"
-
-msgid "Could not generate the page image: {error}"
-msgstr "Не удалось создать изображение страницы: {error}"
-
-msgid "Image generation was interrupted before it finished. Try again."
-msgstr "Создание изображения было прервано до завершения. Попробуйте снова."
 
 msgid "The page image was not saved."
 msgstr "Изображение страницы не сохранено."
@@ -590,6 +626,12 @@ msgstr "Масштаб и вид"
 
 msgid "Actual size"
 msgstr "Реальный размер"
+
+msgid "Zoom into region"
+msgstr "Масштаб области"
+
+msgid "Back from region zoom"
+msgstr "Вернуться из масштаба области"
 
 msgid "Tabs"
 msgstr "Вкладки"
@@ -636,14 +678,14 @@ msgstr "Переключайте вкладки щелчком, сочетани
 msgid "Thumbnails"
 msgstr "Миниатюры"
 
-msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
-msgstr "Панель миниатюр следует за документом, а щелчок по миниатюре переходит на эту страницу. Тяните разделитель, чтобы сделать миниатюры больше или меньше, и скрывайте или показывайте панель, когда хотите: программа уважает ваш выбор."
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice. You can also drag a thumbnail out of the window to drop a PDF with only that page."
+msgstr "Панель миниатюр следует за документом, а щелчок по миниатюре переходит на эту страницу. Перетаскивайте разделитель, чтобы делать миниатюры больше или меньше, и скрывайте или показывайте панель, когда хотите: программа уважает ваш выбор. Можно также перетащить миниатюру за пределы окна и отпустить PDF только с этой страницей."
 
 msgid "Search, copy and OCR"
 msgstr "Поиск, копирование и OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
-msgstr "Нажмите Ctrl+F, чтобы искать в тексте. Чтобы скопировать, выделите текст мышью и нажмите Ctrl+C. Если PDF — отсканированное изображение без текста, программа предложит OCR, чтобы распознать текст для поиска и копирования."
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Нажмите Ctrl+F для поиска по тексту. Чтобы скопировать, выделите текст мышью и нажмите Ctrl+C; чтобы напечатать только выделенный фрагмент, используйте «Печать выделения» в меню «Правка»; чтобы услышать, используйте «Читать выделение вслух» в том же меню (нужен установленный espeak-ng или speech-dispatcher; Esc останавливает). Если PDF — сканированное изображение без текста, программа предложит OCR для распознавания текста, чтобы можно было искать и копировать. Распознанный текст хранится в кэше (Настройки, раздел OCR), поэтому повторное открытие не запускает OCR снова."
 
 msgid "Printing"
 msgstr "Печать"
@@ -674,6 +716,12 @@ msgstr "Поиск в документе"
 
 msgid "Go to page..."
 msgstr "Перейти к странице..."
+
+msgid "Print selection"
+msgstr "Печать выделения"
+
+msgid "Read selection aloud"
+msgstr "Читать выделение вслух"
 
 msgid "Select all on page"
 msgstr "Выделить всё на странице"
@@ -801,6 +849,21 @@ msgstr "Язык OCR:"
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "Язык распознавания текста в отсканированных документах. Перечислены только языки, установленные на этом компьютере; сочетания с английским помогают в документах, где смешаны оба."
 
+msgid "Save recognized text in cache:"
+msgstr "Сохранять распознанный текст в кэше:"
+
+msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
+msgstr "Распознанный текст хранится в папке программы, чтобы при повторном открытии отсканированного документа не запускать OCR заново. Документы с паролем и документы, запрещающие копирование, никогда не кэшируются."
+
+msgid "OCR cache: {size}"
+msgstr "Кэш OCR: {size}"
+
+msgid "Clear OCR cache"
+msgstr "Очистить кэш OCR"
+
+msgid "OCR cache cleared."
+msgstr "Кэш OCR очищен."
+
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr "Распознавание текста страницы {page}… Можете продолжать чтение; я сообщу, когда оно завершится."
 
@@ -872,6 +935,12 @@ msgstr "OCR отменено. Страница осталась прежней."
 
 msgid "OCR was not completed."
 msgstr "OCR не завершено."
+
+msgid "Recognized text for 1 page loaded from cache. You can copy and search without running OCR again."
+msgid_plural "Recognized text for {count} pages loaded from cache. You can copy and search without running OCR again."
+msgstr[0] "Распознанный текст {count} страницы загружен из кэша. Можно копировать и искать без повторного OCR."
+msgstr[1] "Распознанный текст {count} страниц загружен из кэша. Можно копировать и искать без повторного OCR."
+msgstr[2] "Распознанный текст {count} страниц загружен из кэша. Можно копировать и искать без повторного OCR."
 
 msgid "Opening {filename}…"
 msgstr "Открытие {filename}…"
@@ -945,11 +1014,23 @@ msgstr "Текст скопирован."
 msgid "Could not copy the text: {error}"
 msgstr "Не удалось скопировать текст: {error}"
 
+msgid "Could not read the selected text: {error}"
+msgstr "Не удалось прочитать выделенный текст: {error}"
+
 msgid "Could not copy the text right now. Try again in a moment."
 msgstr "Не удалось скопировать текст сейчас. Попробуйте снова через мгновение."
 
+msgid "Could not read the selected text right now. Try again in a moment."
+msgstr "Сейчас не удалось прочитать выделенный текст. Попробуйте ещё раз через минуту."
+
 msgid "No text in that selection. Drag over the words you want to copy."
 msgstr "В этом выделении нет текста. Проведите по словам, которые хотите скопировать."
+
+msgid "No text in that selection to print."
+msgstr "В этом выделении нет текста для печати."
+
+msgid "No text in that selection to read aloud."
+msgstr "В этом выделении нет текста для чтения вслух."
 
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "В этом выделении нет текста. Если страница отсканирована, используйте распознавание текста (OCR)."
@@ -1566,6 +1647,18 @@ msgstr "прямая отправка оригинального PDF на при
 msgid "local rendering before sending because of: {reasons}"
 msgstr "локальный рендеринг перед отправкой из-за: {reasons}"
 
+msgid "Preparing the selected text to print…"
+msgstr "Подготовка выделенного текста к печати…"
+
+msgid "Could not print the selection"
+msgstr "Не удалось напечатать выделение"
+
+msgid "Could not prepare the selected text to print: {error}"
+msgstr "Не удалось подготовить выделенный текст к печати: {error}"
+
+msgid "Could not prepare the selected text to print. Try again in a moment."
+msgstr "Сейчас не удалось подготовить выделенный текст к печати. Попробуйте ещё раз через минуту."
+
 msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
 msgstr "Печать недоступна: команда lp (CUPS) не найдена. Установите пакет cups-client для печати на принтере. Документ по-прежнему можно сохранить как файл PDF."
 
@@ -1878,6 +1971,9 @@ msgstr "{page} · загрузка…"
 msgid "Open a PDF to see the thumbnails."
 msgstr "Откройте PDF, чтобы увидеть миниатюры."
 
+msgid "Drag out to save this page as a PDF"
+msgstr "Перетащите наружу, чтобы сохранить эту страницу как PDF"
+
 msgid "Loading thumbnails…"
 msgstr "Загрузка миниатюр…"
 
@@ -1940,6 +2036,21 @@ msgstr "Обновить"
 
 msgid "Document details"
 msgstr "Сведения о документе"
+
+msgid "Select the text first, then choose Read selection aloud."
+msgstr "Сначала выделите текст, затем выберите «Читать выделение вслух»."
+
+msgid "Reading stopped."
+msgstr "Чтение остановлено."
+
+msgid "No speech synthesizer found. Install espeak-ng or speech-dispatcher (spd-say) to read aloud."
+msgstr "Синтезатор речи не найден. Установите espeak-ng или speech-dispatcher (spd-say) для чтения вслух."
+
+msgid "Reading the selection aloud. Press Esc or use the menu to stop."
+msgstr "Чтение выделения вслух. Нажмите Esc или используйте меню для остановки."
+
+msgid "Reading finished."
+msgstr "Чтение завершено."
 
 msgid "Printing and text recognition (OCR) are in progress."
 msgstr "Выполняются печать и распознавание текста (OCR)."
@@ -2022,6 +2133,15 @@ msgstr "не удалось зарезервировать временный ф
 msgid "could not reserve a temporary folder"
 msgstr "не удалось зарезервировать временную папку"
 
+msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
+msgstr "Этот документ защищён паролем, поэтому его страницы нельзя перетаскивать наружу. Используйте «Извлечь страницы» — там есть предупреждение о защите."
+
+msgid "Preparing page {page}… try dragging again in a moment."
+msgstr "Подготовка страницы {page}… перетащите ещё раз через минуту."
+
+msgid "Could not extract the page"
+msgstr "Не удалось извлечь страницу"
+
 msgid "Document closed."
 msgstr "Документ закрыт."
 
@@ -2099,3 +2219,9 @@ msgstr "Открываются только файлы PDF; остальные �
 
 msgid "Open a PDF before searching."
 msgstr "Откройте PDF перед поиском."
+
+msgid "Zoomed into the region. Press Esc or Ctrl+click to go back."
+msgstr "Масштаб области. Нажмите Esc или Ctrl+щелчок, чтобы вернуться."
+
+msgid "Back to the previous view."
+msgstr "Возврат к предыдущему виду."

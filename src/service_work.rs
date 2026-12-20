@@ -107,7 +107,19 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             let result = store
                 .get_or_open(shared, &job.path)
                 .map_err(|error| error.to_string())
-                .and_then(|entry| crate::page_ops::page_text_info(&entry.document, job.page_index));
+                .and_then(|entry| {
+                    // O serviço sabe se abriu com senha (inclusive
+                    // senha compartilhada de outra aba): é a
+                    // verdade sobre criptografia, não só o que as
+                    // permissões mostram depois de destrancar.
+                    let encrypted = entry.encrypted;
+                    crate::page_ops::page_text_info(&entry.document, job.page_index).map(
+                        |mut info| {
+                            info.encrypted = encrypted;
+                            info
+                        },
+                    )
+                });
             for (reply, wake) in job.replies {
                 let _ = reply.send(result.clone());
                 wake();

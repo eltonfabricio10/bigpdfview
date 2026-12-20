@@ -1,5 +1,6 @@
 src/app.rs
 src/bin/test_poppler.rs
+src/bookmark.rs
 src/cache.rs
 src/daily_state.rs
 src/dialogs.rs
@@ -18,6 +19,7 @@ src/main_menu.rs
 src/main_menu_groups.rs
 src/navigation.rs
 src/ocr.rs
+src/ocr_cache.rs
 src/ocr_language.rs
 src/ocr_prefs.rs
 src/ocr_ui.rs
@@ -41,6 +43,7 @@ src/print_dialog_wire.rs
 src/print_file.rs
 src/print_flow.rs
 src/print_plan.rs
+src/print_selection.rs
 src/printing.rs
 src/rendering.rs
 src/selection.rs
@@ -49,6 +52,7 @@ src/service_queue.rs
 src/service_work.rs
 src/session.rs
 src/sidebar.rs
+src/speech.rs
 src/tab_build.rs
 src/tab_list.rs
 src/tab_page.rs
@@ -56,6 +60,7 @@ src/tab_session.rs
 src/tab_toolbar.rs
 src/tab_wire.rs
 src/temp_file.rs
+src/thumbnail_drag.rs
 src/thumbnail_pool.rs
 src/ui_commands.rs
 src/ui_dispatch.rs
@@ -65,3 +70,4 @@ src/window.rs
 src/window_install.rs
 src/window_menu_state.rs
 src/window_parts.rs
+src/zoom_region.rs

@@ -291,6 +291,28 @@ pub(crate) fn build_editar_group(
             }
         },
     );
+    let print_selection_manager = ctx.tab_manager.clone();
+    let print_selection_item = append_menu_item_with_icon(
+        &editar_box,
+        "bigpdfview-printer-symbolic",
+        &tr("Print selection"),
+        move || {
+            if let Some(controller) = active_controller(&print_selection_manager) {
+                crate::print_selection::print_selection(&controller);
+            }
+        },
+    );
+    let speak_manager = ctx.tab_manager.clone();
+    let speak_item = append_menu_item_with_icon(
+        &editar_box,
+        "audio-volume-high-symbolic",
+        &tr("Read selection aloud"),
+        move || {
+            if let Some(controller) = active_controller(&speak_manager) {
+                crate::speech::read_selection_aloud(&controller);
+            }
+        },
+    );
     let select_all_manager = ctx.tab_manager.clone();
     let select_all_item = append_menu_item_full(
         &editar_box,
@@ -336,6 +358,18 @@ pub(crate) fn build_editar_group(
             }
         },
     );
+    let copy_image_manager = ctx.tab_manager.clone();
+    let copy_image_item = append_menu_item_full(
+        &editar_box,
+        Some("bigpdfview-copy-symbolic"),
+        &tr("Copy page as image"),
+        menu_shortcuts.get("copy_page_image").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&copy_image_manager) {
+                crate::export_ui::copy_page_image(&controller);
+            }
+        },
+    );
     append_menu_separator(&editar_box);
     let menu_settings_manager = ctx.tab_manager.clone();
     let settings_window = ctx.window.clone();
@@ -361,10 +395,13 @@ pub(crate) fn build_editar_group(
         edit_focus_item.clone(),
         jump_page_item.clone(),
         copy_item,
+        print_selection_item,
+        speak_item,
         select_all_item,
         ocr_item,
         extract_item,
         image_item,
+        copy_image_item,
     ];
     (
         editar_box,
@@ -485,6 +522,33 @@ pub(crate) fn build_exibir_group(
         zoom_preset_items.push((button, scale));
     }
     exibir_box.append(&zoom_row);
+    append_menu_separator(&exibir_box);
+    let set_bookmark_manager = ctx.tab_manager.clone();
+    let set_bookmark_item = append_menu_item_full(
+        &exibir_box,
+        Some("bookmark-new-symbolic"),
+        &tr("Mark this page"),
+        menu_shortcuts.get("set_bookmark").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&set_bookmark_manager) {
+                crate::bookmark::set_bookmark(&controller);
+            }
+        },
+    );
+    doc_sensitive_items.push(set_bookmark_item);
+    let go_bookmark_manager = ctx.tab_manager.clone();
+    let go_bookmark_item = append_menu_item_full(
+        &exibir_box,
+        Some("bookmark-new-symbolic"),
+        &tr("Go to marked page"),
+        menu_shortcuts.get("go_to_bookmark").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&go_bookmark_manager) {
+                crate::bookmark::go_to_bookmark(&controller);
+            }
+        },
+    );
+    doc_sensitive_items.push(go_bookmark_item);
     append_menu_separator(&exibir_box);
     let menu_sidebar = ctx.sidebar.clone();
     let view_sidebar_item = append_menu_item_with_icon(

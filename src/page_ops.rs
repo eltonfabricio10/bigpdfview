@@ -49,6 +49,11 @@ pub struct PageTextInfo {
     /// extraível com imagem grande — ver `page_needs_ocr`).
     pub needs_ocr: bool,
     pub copy_allowed: bool,
+    /// Documento cifrado (senha ou restrições de dono): o cache
+    /// de OCR não grava nem carrega texto dele em claro. O
+    /// serviço completa com o que sabe (aberto com senha), aqui
+    /// entra o que as permissões mostram.
+    pub encrypted: bool,
     pub links: Vec<PageLink>,
 }
 
@@ -229,6 +234,7 @@ pub(crate) fn page_text_info(document: &Document, page_index: i32) -> Result<Pag
         has_text: text_chars >= 3,
         needs_ocr: page_needs_ocr(text_chars, coverage),
         copy_allowed: copy_allowed(document),
+        encrypted: document.permissions() != Permissions::FULL,
         links,
     })
 }

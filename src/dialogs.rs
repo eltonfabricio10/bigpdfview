@@ -449,7 +449,7 @@ pub(crate) fn build_settings_dialog(
 
     let view = build_view_section(&settings);
     settings_sections.append(&view.section);
-    let ocr = crate::ocr_prefs::build_ocr_section(&settings);
+    let ocr = crate::ocr_prefs::build_ocr_section(&settings, &show_toast);
     settings_sections.append(&ocr.section);
     let shortcuts = build_shortcuts_section(&settings, &show_toast);
     settings_sections.append(&shortcuts.section);
@@ -501,6 +501,7 @@ pub(crate) fn build_settings_dialog(
         thumbnail_ids,
         ocr_combo: ocr.combo.clone(),
         ocr_ids: ocr.ids.clone(),
+        ocr_cache_switch: ocr.cache_switch.clone(),
         resume_switch: resume_switch.clone(),
         recents_spin: recents_spin.clone(),
         on_saved: on_saved.clone(),
@@ -534,7 +535,7 @@ struct SettingsSave {
     settings: AppSettings,
     shortcut_buttons: Vec<gtk::Button>,
     shortcut_values: Rc<RefCell<Vec<String>>>,
-    shortcut_actions: [(&'static str, String); 14],
+    shortcut_actions: [(&'static str, String); 17],
     layout_combo: gtk::DropDown,
     layout_ids: [&'static str; 3],
     zoom_mode_combo: gtk::DropDown,
@@ -547,6 +548,7 @@ struct SettingsSave {
     thumbnail_ids: [&'static str; 3],
     ocr_combo: gtk::DropDown,
     ocr_ids: Vec<String>,
+    ocr_cache_switch: gtk::Switch,
     resume_switch: gtk::Switch,
     recents_spin: gtk::SpinButton,
     on_saved: Rc<dyn Fn()>,
@@ -568,6 +570,7 @@ fn save_settings(ctx: &SettingsSave) {
     let thumbnail_combo_for_save = ctx.thumbnail_combo.clone();
     let ocr_combo_for_save = ctx.ocr_combo.clone();
     let ocr_ids_for_save = ctx.ocr_ids.clone();
+    let ocr_cache_switch_for_save = ctx.ocr_cache_switch.clone();
     let resume_switch_for_save = ctx.resume_switch.clone();
     let recents_spin_for_save = ctx.recents_spin.clone();
     let on_saved_for_save = ctx.on_saved.clone();
@@ -639,6 +642,7 @@ fn save_settings(ctx: &SettingsSave) {
         .get(ocr_combo_for_save.selected() as usize)
         .map(|value| crate::ocr_language::normalize(value))
         .unwrap_or_else(|| "auto".to_string());
+    next_settings.ocr_cache_enabled = ocr_cache_switch_for_save.is_active();
     next_settings.recent_limit = crate::session::normalize_recent_limit(
         recents_spin_for_save.value_as_int().max(0) as usize,
     );
@@ -884,7 +888,7 @@ struct ShortcutsSection {
     section: gtk::Frame,
     buttons: Vec<gtk::Button>,
     values: Rc<RefCell<Vec<String>>>,
-    actions: [(&'static str, String); 14],
+    actions: [(&'static str, String); 17],
 }
 
 /// Combinação apertada virando o texto gravado ("Ctrl+Shift+L").
@@ -977,6 +981,9 @@ fn build_shortcuts_section(settings: &AppSettings, show_toast: &SettingsToast) -
         ("rotate_left", tr("Rotate left")),
         ("rotate_right", tr("Rotate right")),
         ("tab_list", tr("List of tabs")),
+        ("copy_page_image", tr("Copy page as image")),
+        ("set_bookmark", tr("Mark this page")),
+        ("go_to_bookmark", tr("Go to marked page")),
     ];
     let hint = gtk::Label::new(Some(&tr(
         "Click a shortcut and press the new key combination. Esc cancels.",

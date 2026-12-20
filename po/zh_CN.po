@@ -114,6 +114,18 @@ msgstr "该文档已经打开。"
 msgid "Could not start the print service: {error}"
 msgstr "无法启动打印服务：{error}"
 
+msgid "Page {page} marked."
+msgstr "已标记第 {page} 页。"
+
+msgid "Could not save the bookmark for this document."
+msgstr "无法保存此文档的书签。"
+
+msgid "No bookmark in this document yet."
+msgstr "此文档尚无书签。"
+
+msgid "Back to marked page {page}."
+msgstr "已返回标记的第 {page} 页。"
+
 msgid "Got it"
 msgstr "知道了"
 
@@ -278,6 +290,15 @@ msgstr "向右旋转"
 
 msgid "List of tabs"
 msgstr "标签页列表"
+
+msgid "Copy page as image"
+msgstr "将页面复制为图像"
+
+msgid "Mark this page"
+msgstr "标记此页"
+
+msgid "Go to marked page"
+msgstr "转到标记页"
 
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "单击一个快捷键，然后按下新的组合键。Esc 取消。"
@@ -503,6 +524,30 @@ msgstr "提取在完成前被中断。请重试。"
 msgid "Could not start the extraction on this computer. Close heavy programs and try again."
 msgstr "无法在此计算机上开始提取。请关闭占用资源较多的程序后重试。"
 
+msgid "Open a PDF before copying the page as an image."
+msgstr "请先打开 PDF，再将页面复制为图像。"
+
+msgid "Generating the page image…"
+msgstr "正在生成页面图片…"
+
+msgid "Page image copied ({width} × {height} pixels). Paste it anywhere with Ctrl+V."
+msgstr "页面图像已复制（{width} × {height} 像素）。用 Ctrl+V 粘贴到任何地方。"
+
+msgid "Page image copied."
+msgstr "页面图像已复制。"
+
+msgid "Could not copy the page as an image"
+msgstr "无法将页面复制为图像"
+
+msgid "The page image came back in an unexpected size. Try again in a moment."
+msgstr "页面图像返回的尺寸出乎意料。请稍后再试。"
+
+msgid "Could not generate the page image: {error}"
+msgstr "无法生成页面图片：{error}"
+
+msgid "Image generation was interrupted before it finished. Try again."
+msgstr "图片生成在完成前被中断。请重试。"
+
 msgid "Open a PDF before saving the page as an image."
 msgstr "请先打开 PDF，再将页面保存为图片。"
 
@@ -533,9 +578,6 @@ msgstr "将页面保存为 PNG 图片"
 msgid "The destination file is the document itself. Choose another name so you do not lose the original."
 msgstr "目标文件就是文档本身。请选择其他名称，以免丢失原文件。"
 
-msgid "Generating the page image…"
-msgstr "正在生成页面图片…"
-
 msgid "Image saved ({width} × {height} pixels): {path}"
 msgstr "图片已保存（{width} × {height} 像素）：{path}"
 
@@ -544,12 +586,6 @@ msgstr "页面图片已保存。"
 
 msgid "Could not save the image"
 msgstr "无法保存图片"
-
-msgid "Could not generate the page image: {error}"
-msgstr "无法生成页面图片：{error}"
-
-msgid "Image generation was interrupted before it finished. Try again."
-msgstr "图片生成在完成前被中断。请重试。"
 
 msgid "The page image was not saved."
 msgstr "页面图片未保存。"
@@ -586,6 +622,12 @@ msgstr "缩放和视图"
 
 msgid "Actual size"
 msgstr "实际大小"
+
+msgid "Zoom into region"
+msgstr "放大区域"
+
+msgid "Back from region zoom"
+msgstr "从区域放大返回"
 
 msgid "Tabs"
 msgstr "标签页"
@@ -632,14 +674,14 @@ msgstr "单击标签页、使用 Ctrl+Tab 或标签栏末尾的标签列表来�
 msgid "Thumbnails"
 msgstr "缩略图"
 
-msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
-msgstr "缩略图栏跟随文档，单击缩略图可跳转到该页。拖动分隔线可放大或缩小缩略图，随时隐藏或显示该栏：程序尊重您的选择。"
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice. You can also drag a thumbnail out of the window to drop a PDF with only that page."
+msgstr "缩略图栏跟随文档，单击缩略图可跳到该页。拖动分隔线可放大或缩小缩略图，也可以随时隐藏或显示该栏：程序尊重您的选择。您还可以将缩略图拖出窗口，投放一个只包含该页的 PDF。"
 
 msgid "Search, copy and OCR"
 msgstr "搜索、复制和 OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
-msgstr "按 Ctrl+F 搜索文本。要复制，请用鼠标选择文本并按 Ctrl+C。如果 PDF 是没有文本的扫描图像，程序会提供 OCR 来识别文本，以便搜索和复制。"
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "按 Ctrl+F 在文本中搜索。复制时，用鼠标选中文本并按 Ctrl+C；只打印所选片段时，使用“编辑”菜单中的“打印所选内容”；收听时，使用同一菜单中的“朗读所选内容”（需要安装 espeak-ng 或 speech-dispatcher；Esc 停止）。如果 PDF 是没有文本的扫描图像，程序会提供 OCR 来识别文本，以便搜索和复制。识别的文本保存在缓存中（设置，OCR 部分），重新打开文档不会再次运行 OCR。"
 
 msgid "Printing"
 msgstr "打印"
@@ -670,6 +712,12 @@ msgstr "在文档中搜索"
 
 msgid "Go to page..."
 msgstr "转到页面..."
+
+msgid "Print selection"
+msgstr "打印所选内容"
+
+msgid "Read selection aloud"
+msgstr "朗读所选内容"
 
 msgid "Select all on page"
 msgstr "选择页面上的全部内容"
@@ -797,6 +845,21 @@ msgstr "OCR 语言："
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "用于识别扫描文档文本的语言。仅列出此计算机上已安装的语言；与英语组合有助于处理混合两种语言的文档。"
 
+msgid "Save recognized text in cache:"
+msgstr "将识别的文本保存在缓存中："
+
+msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
+msgstr "识别的文本保存在程序文件夹中，重新打开扫描文档时无需再次运行 OCR。受密码保护的文档和禁止复制的文档永远不会被缓存。"
+
+msgid "OCR cache: {size}"
+msgstr "OCR 缓存：{size}"
+
+msgid "Clear OCR cache"
+msgstr "清除 OCR 缓存"
+
+msgid "OCR cache cleared."
+msgstr "OCR 缓存已清除。"
+
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr "正在识别第 {page} 页上的文本…您可以继续阅读；完成时我会通知您。"
 
@@ -868,6 +931,10 @@ msgstr "OCR 已取消。该页保持原样。"
 
 msgid "OCR was not completed."
 msgstr "OCR 未完成。"
+
+msgid "Recognized text for 1 page loaded from cache. You can copy and search without running OCR again."
+msgid_plural "Recognized text for {count} pages loaded from cache. You can copy and search without running OCR again."
+msgstr[0] "已从缓存加载 {count} 页的识别文本。可以复制和搜索，无需再次运行 OCR。"
 
 msgid "Opening {filename}…"
 msgstr "正在打开 {filename}…"
@@ -941,11 +1008,23 @@ msgstr "文本已复制。"
 msgid "Could not copy the text: {error}"
 msgstr "无法复制文本：{error}"
 
+msgid "Could not read the selected text: {error}"
+msgstr "无法读取所选文本：{error}"
+
 msgid "Could not copy the text right now. Try again in a moment."
 msgstr "目前无法复制文本。请稍后再试。"
 
+msgid "Could not read the selected text right now. Try again in a moment."
+msgstr "现在无法读取所选文本。请稍后再试。"
+
 msgid "No text in that selection. Drag over the words you want to copy."
 msgstr "所选内容中没有文本。请在要复制的文字上拖动。"
+
+msgid "No text in that selection to print."
+msgstr "所选内容中没有可打印的文本。"
+
+msgid "No text in that selection to read aloud."
+msgstr "该选区中没有可朗读的文本。"
 
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "所选内容中没有文本。如果该页是扫描件，请使用文字识别 (OCR)。"
@@ -1558,6 +1637,18 @@ msgstr "将原始 PDF 直接发送到打印机，不进行渲染"
 msgid "local rendering before sending because of: {reasons}"
 msgstr "由于以下原因，发送前进行本地渲染：{reasons}"
 
+msgid "Preparing the selected text to print…"
+msgstr "正在准备要打印的所选文本…"
+
+msgid "Could not print the selection"
+msgstr "无法打印所选内容"
+
+msgid "Could not prepare the selected text to print: {error}"
+msgstr "无法准备要打印的所选文本：{error}"
+
+msgid "Could not prepare the selected text to print. Try again in a moment."
+msgstr "现在无法准备要打印的所选文本。请稍后再试。"
+
 msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
 msgstr "打印不可用：未找到 lp (CUPS) 命令。请安装 cups-client 软件包以打印到打印机。您仍可将文档保存为 PDF 文件。"
 
@@ -1870,6 +1961,9 @@ msgstr "{page} · 正在加载…"
 msgid "Open a PDF to see the thumbnails."
 msgstr "打开 PDF 以查看缩略图。"
 
+msgid "Drag out to save this page as a PDF"
+msgstr "拖出以将此页保存为 PDF"
+
 msgid "Loading thumbnails…"
 msgstr "正在加载缩略图…"
 
@@ -1930,6 +2024,21 @@ msgstr "刷新"
 
 msgid "Document details"
 msgstr "文档详情"
+
+msgid "Select the text first, then choose Read selection aloud."
+msgstr "请先选中文本，然后选择“朗读所选内容”。"
+
+msgid "Reading stopped."
+msgstr "朗读已停止。"
+
+msgid "No speech synthesizer found. Install espeak-ng or speech-dispatcher (spd-say) to read aloud."
+msgstr "未找到语音合成器。安装 espeak-ng 或 speech-dispatcher (spd-say) 以便朗读。"
+
+msgid "Reading the selection aloud. Press Esc or use the menu to stop."
+msgstr "正在朗读所选内容。按 Esc 或使用菜单停止。"
+
+msgid "Reading finished."
+msgstr "朗读完成。"
 
 msgid "Printing and text recognition (OCR) are in progress."
 msgstr "打印和文字识别 (OCR) 正在进行。"
@@ -2012,6 +2121,15 @@ msgstr "无法预留临时文件"
 msgid "could not reserve a temporary folder"
 msgstr "无法预留临时文件夹"
 
+msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
+msgstr "此文档受密码保护，因此其页面不能拖出。请使用“提取页面”，它会提示保护警告。"
+
+msgid "Preparing page {page}… try dragging again in a moment."
+msgstr "正在准备第 {page} 页…请稍后再拖动。"
+
+msgid "Could not extract the page"
+msgstr "无法提取该页"
+
 msgid "Document closed."
 msgstr "文档已关闭。"
 
@@ -2087,3 +2205,9 @@ msgstr "仅打开 PDF 文件；其他文件已被忽略。"
 
 msgid "Open a PDF before searching."
 msgstr "请先打开 PDF，再进行搜索。"
+
+msgid "Zoomed into the region. Press Esc or Ctrl+click to go back."
+msgstr "已放大该区域。按 Esc 或 Ctrl+单击返回。"
+
+msgid "Back to the previous view."
+msgstr "已返回之前的视图。"

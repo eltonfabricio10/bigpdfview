@@ -199,6 +199,19 @@ fn selection_and_link(
             }
         }
     }
+    if let Some((region_page, start, end)) = daily.region_drag {
+        if region_page == page_index {
+            paint_rect(
+                (
+                    start.0.min(end.0),
+                    start.1.min(end.1),
+                    (end.0 - start.0).abs(),
+                    (end.1 - start.1).abs(),
+                ),
+                gdk::RGBA::new(0.20, 0.45, 0.95, 0.25),
+            );
+        }
+    }
     if let Some((hover_page, rect)) = daily.hover_link {
         if hover_page == page_index {
             paint_rect(rect, gdk::RGBA::new(0.20, 0.45, 0.95, 0.18));

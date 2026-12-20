@@ -527,6 +527,14 @@ pub(crate) fn install_window_keys(
                     controller.hide_search();
                     return gtk::glib::Propagation::Stop;
                 }
+                // Esc volta do zoom na região, sem roubar o Esc
+                // de menu aberto.
+                if !focus_is_in_open_menu(&keys_context.window)
+                    && (crate::zoom_region::restore(&controller)
+                        || crate::speech::stop(&controller))
+                {
+                    return gtk::glib::Propagation::Stop;
+                }
             }
             return gtk::glib::Propagation::Proceed;
         }

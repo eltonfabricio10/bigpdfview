@@ -114,6 +114,18 @@ msgstr "その文書はすでに開いています。"
 msgid "Could not start the print service: {error}"
 msgstr "印刷サービスを開始できませんでした: {error}"
 
+msgid "Page {page} marked."
+msgstr "{page} ページをマークしました。"
+
+msgid "Could not save the bookmark for this document."
+msgstr "この文書のしおりを保存できませんでした。"
+
+msgid "No bookmark in this document yet."
+msgstr "この文書にはまだしおりがありません。"
+
+msgid "Back to marked page {page}."
+msgstr "マークした {page} ページに戻りました。"
+
 msgid "Got it"
 msgstr "わかりました"
 
@@ -278,6 +290,15 @@ msgstr "右に回転"
 
 msgid "List of tabs"
 msgstr "タブの一覧"
+
+msgid "Copy page as image"
+msgstr "ページを画像としてコピー"
+
+msgid "Mark this page"
+msgstr "このページをマーク"
+
+msgid "Go to marked page"
+msgstr "マークしたページへ"
 
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "ショートカットをクリックして、新しいキーの組み合わせを押してください。Escでキャンセルします。"
@@ -503,6 +524,30 @@ msgstr "抽出が完了前に中断されました。もう一度お試しくだ
 msgid "Could not start the extraction on this computer. Close heavy programs and try again."
 msgstr "このコンピューターで抽出を開始できませんでした。重いプログラムを閉じて、もう一度お試しください。"
 
+msgid "Open a PDF before copying the page as an image."
+msgstr "ページを画像としてコピーする前に PDF を開いてください。"
+
+msgid "Generating the page image…"
+msgstr "ページの画像を生成しています…"
+
+msgid "Page image copied ({width} × {height} pixels). Paste it anywhere with Ctrl+V."
+msgstr "ページ画像をコピーしました（{width} × {height} ピクセル）。Ctrl+V でどこにでも貼り付けられます。"
+
+msgid "Page image copied."
+msgstr "ページ画像をコピーしました。"
+
+msgid "Could not copy the page as an image"
+msgstr "ページを画像としてコピーできませんでした"
+
+msgid "The page image came back in an unexpected size. Try again in a moment."
+msgstr "ページ画像が予期しないサイズで戻りました。少し待ってからもう一度お試しください。"
+
+msgid "Could not generate the page image: {error}"
+msgstr "ページの画像を生成できませんでした: {error}"
+
+msgid "Image generation was interrupted before it finished. Try again."
+msgstr "画像の生成が完了前に中断されました。もう一度お試しください。"
+
 msgid "Open a PDF before saving the page as an image."
 msgstr "ページを画像として保存する前に PDF を開いてください。"
 
@@ -533,9 +578,6 @@ msgstr "ページを PNG 画像として保存"
 msgid "The destination file is the document itself. Choose another name so you do not lose the original."
 msgstr "保存先のファイルは文書そのものです。元のファイルを失わないよう、別の名前を選んでください。"
 
-msgid "Generating the page image…"
-msgstr "ページの画像を生成しています…"
-
 msgid "Image saved ({width} × {height} pixels): {path}"
 msgstr "画像を保存しました（{width} × {height} ピクセル）: {path}"
 
@@ -544,12 +586,6 @@ msgstr "ページの画像を保存しました。"
 
 msgid "Could not save the image"
 msgstr "画像を保存できませんでした"
-
-msgid "Could not generate the page image: {error}"
-msgstr "ページの画像を生成できませんでした: {error}"
-
-msgid "Image generation was interrupted before it finished. Try again."
-msgstr "画像の生成が完了前に中断されました。もう一度お試しください。"
 
 msgid "The page image was not saved."
 msgstr "ページの画像は保存されませんでした。"
@@ -586,6 +622,12 @@ msgstr "ズームと表示"
 
 msgid "Actual size"
 msgstr "実際のサイズ"
+
+msgid "Zoom into region"
+msgstr "領域を拡大"
+
+msgid "Back from region zoom"
+msgstr "領域拡大から戻る"
 
 msgid "Tabs"
 msgstr "タブ"
@@ -632,14 +674,14 @@ msgstr "タブをクリック、Ctrl+Tab、またはタブバーの端にある�
 msgid "Thumbnails"
 msgstr "サムネイル"
 
-msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
-msgstr "サムネイルバーはドキュメントに追随し、サムネイルをクリックするとそのページへ移動します。仕切りをドラッグしてサムネイルを大きくしたり小さくしたりでき、バーはいつでも隠したり表示したりできます。プログラムはあなたの選択を尊重します。"
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice. You can also drag a thumbnail out of the window to drop a PDF with only that page."
+msgstr "サムネイルバーは文書に追随し、サムネイルをクリックするとそのページへ移動します。仕切りをドラッグしてサムネイルを大きくしたり小さくしたりでき、バーはいつでも隠したり表示したりできます。プログラムはあなたの選択を尊重します。サムネイルをウィンドウの外へドラッグして、そのページだけの PDF をドロップすることもできます。"
 
 msgid "Search, copy and OCR"
 msgstr "検索、コピー、OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
-msgstr "Ctrl+Fでテキストを検索します。コピーするには、マウスでテキストを選択してCtrl+Cを押します。PDFがテキストのないスキャン画像の場合、プログラムはOCRでテキストを認識し、検索とコピーができるようにします。"
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Ctrl+F でテキストを検索します。コピーするにはマウスでテキストを選択して Ctrl+C を押し、選択した部分だけを印刷するには編集メニューの「選択範囲を印刷」を、聞くには同じメニューの「選択範囲を読み上げ」を使います（espeak-ng または speech-dispatcher のインストールが必要。Esc で停止）。PDF がテキストのないスキャン画像の場合、プログラムは OCR を提案してテキストを認識し、検索とコピーができるようにします。認識されたテキストはキャッシュに保存されるため（設定の OCR セクション）、文書を開き直しても OCR は再実行されません。"
 
 msgid "Printing"
 msgstr "印刷"
@@ -670,6 +712,12 @@ msgstr "文書内を検索"
 
 msgid "Go to page..."
 msgstr "ページへ移動..."
+
+msgid "Print selection"
+msgstr "選択範囲を印刷"
+
+msgid "Read selection aloud"
+msgstr "選択範囲を読み上げ"
 
 msgid "Select all on page"
 msgstr "ページ上をすべて選択"
@@ -797,6 +845,21 @@ msgstr "OCR の言語："
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "スキャンした文書のテキスト認識に使う言語です。このコンピューターにインストール済みの言語だけが表示されます。英語との組み合わせは、両方が混ざった文書に役立ちます。"
 
+msgid "Save recognized text in cache:"
+msgstr "認識したテキストをキャッシュに保存："
+
+msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
+msgstr "認識したテキストはプログラムのフォルダーに保存され、スキャンした文書を再度開いても OCR を実行し直す必要がありません。パスワードで保護された文書とコピーを禁止する文書は決してキャッシュされません。"
+
+msgid "OCR cache: {size}"
+msgstr "OCR キャッシュ：{size}"
+
+msgid "Clear OCR cache"
+msgstr "OCR キャッシュを消去"
+
+msgid "OCR cache cleared."
+msgstr "OCR キャッシュを消去しました。"
+
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr "{page} ページのテキストを認識しています…読み続けられます。終わったらお知らせします。"
 
@@ -868,6 +931,10 @@ msgstr "OCR をキャンセルしました。ページは元のままです。"
 
 msgid "OCR was not completed."
 msgstr "OCR は完了しませんでした。"
+
+msgid "Recognized text for 1 page loaded from cache. You can copy and search without running OCR again."
+msgid_plural "Recognized text for {count} pages loaded from cache. You can copy and search without running OCR again."
+msgstr[0] "{count} ページ分の認識テキストをキャッシュから読み込みました。OCR を実行し直さずにコピーと検索ができます。"
 
 msgid "Opening {filename}…"
 msgstr "{filename} を開いています…"
@@ -941,11 +1008,23 @@ msgstr "テキストをコピーしました。"
 msgid "Could not copy the text: {error}"
 msgstr "テキストをコピーできませんでした: {error}"
 
+msgid "Could not read the selected text: {error}"
+msgstr "選択したテキストを読めませんでした：{error}"
+
 msgid "Could not copy the text right now. Try again in a moment."
 msgstr "今はテキストをコピーできません。少し待ってから、もう一度お試しください。"
 
+msgid "Could not read the selected text right now. Try again in a moment."
+msgstr "今は選択したテキストを読めませんでした。少し待ってからもう一度お試しください。"
+
 msgid "No text in that selection. Drag over the words you want to copy."
 msgstr "選択範囲にテキストがありません。コピーしたい文字の上をドラッグしてください。"
+
+msgid "No text in that selection to print."
+msgstr "その選択範囲には印刷するテキストがありません。"
+
+msgid "No text in that selection to read aloud."
+msgstr "その選択範囲には読み上げるテキストがありません。"
 
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "選択範囲にテキストがありません。スキャンされたページであれば、文字認識 (OCR) を使ってください。"
@@ -1558,6 +1637,18 @@ msgstr "描画せずに元の PDF をプリンターに直接送信"
 msgid "local rendering before sending because of: {reasons}"
 msgstr "次の理由により、送信前にローカルで描画: {reasons}"
 
+msgid "Preparing the selected text to print…"
+msgstr "選択したテキストを印刷用に準備しています…"
+
+msgid "Could not print the selection"
+msgstr "選択範囲を印刷できませんでした"
+
+msgid "Could not prepare the selected text to print: {error}"
+msgstr "選択したテキストを印刷用に準備できませんでした：{error}"
+
+msgid "Could not prepare the selected text to print. Try again in a moment."
+msgstr "今は選択したテキストを印刷用に準備できませんでした。少し待ってからもう一度お試しください。"
+
 msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
 msgstr "印刷を利用できません。lp (CUPS) コマンドが見つかりませんでした。プリンターへ印刷するには cups-client パッケージをインストールしてください。文書を PDF ファイルとして保存はできます。"
 
@@ -1870,6 +1961,9 @@ msgstr "{page} · 読み込み中…"
 msgid "Open a PDF to see the thumbnails."
 msgstr "サムネイルを見るには PDF を開いてください。"
 
+msgid "Drag out to save this page as a PDF"
+msgstr "外へドラッグしてこのページを PDF として保存"
+
 msgid "Loading thumbnails…"
 msgstr "サムネイルを読み込んでいます…"
 
@@ -1930,6 +2024,21 @@ msgstr "更新"
 
 msgid "Document details"
 msgstr "文書の詳細"
+
+msgid "Select the text first, then choose Read selection aloud."
+msgstr "まずテキストを選択してから「選択範囲を読み上げ」を選んでください。"
+
+msgid "Reading stopped."
+msgstr "読み上げを停止しました。"
+
+msgid "No speech synthesizer found. Install espeak-ng or speech-dispatcher (spd-say) to read aloud."
+msgstr "音声合成が見つかりません。読み上げには espeak-ng または speech-dispatcher (spd-say) をインストールしてください。"
+
+msgid "Reading the selection aloud. Press Esc or use the menu to stop."
+msgstr "選択範囲を読み上げています。Esc またはメニューで停止します。"
+
+msgid "Reading finished."
+msgstr "読み上げが終わりました。"
 
 msgid "Printing and text recognition (OCR) are in progress."
 msgstr "印刷と文字認識 (OCR) が進行中です。"
@@ -2012,6 +2121,15 @@ msgstr "一時ファイルを確保できませんでした"
 msgid "could not reserve a temporary folder"
 msgstr "一時フォルダーを確保できませんでした"
 
+msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
+msgstr "この文書はパスワードで保護されているため、ページを外へドラッグできません。保護について警告する「ページを抽出」を使ってください。"
+
+msgid "Preparing page {page}… try dragging again in a moment."
+msgstr "{page} ページを準備しています…少し待ってからもう一度ドラッグしてください。"
+
+msgid "Could not extract the page"
+msgstr "ページを抽出できませんでした"
+
 msgid "Document closed."
 msgstr "文書を閉じました。"
 
@@ -2087,3 +2205,9 @@ msgstr "PDF ファイルのみ開きます。その他は無視されました�
 
 msgid "Open a PDF before searching."
 msgstr "検索する前に PDF を開いてください。"
+
+msgid "Zoomed into the region. Press Esc or Ctrl+click to go back."
+msgstr "領域を拡大しました。Esc または Ctrl+クリックで戻ります。"
+
+msgid "Back to the previous view."
+msgstr "前の表示に戻りました。"
