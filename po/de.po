@@ -1,9 +1,9 @@
-# BigPdfView translation: Deutsch
+# BigPDFView translation: Deutsch
 # Copyright (C) 2026 Elton Fabricio
-# This file is distributed under the same license as the BigPdfView package.
+# This file is distributed under the same license as the BigPDFView package.
 msgid ""
 msgstr ""
-"Project-Id-Version: BigPdfView 1.0.1\n"
+"Project-Id-Version: BigPDFView 1.0.1\n"
 "PO-Revision-Date: 2026-12-19 20:50-0300\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -126,8 +126,8 @@ msgstr "Schließen"
 msgid "Preferences"
 msgstr "Einstellungen"
 
-msgid "BigPdfView settings"
-msgstr "BigPdfView-Einstellungen"
+msgid "BigPDFView settings"
+msgstr "BigPDFView-Einstellungen"
 
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -853,8 +853,8 @@ msgstr "Kein Text in dieser Auswahl. Ziehen Sie über die Wörter, die Sie kopie
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "Kein Text in dieser Auswahl. Wenn die Seite eingescannt ist, verwenden Sie die Texterkennung (OCR)."
 
-msgid "This document was protected by its author against copying. That is why BigPdfView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
-msgstr "Dieses Dokument wurde von seinem Autor gegen Kopieren geschützt. Deshalb kopiert BigPdfView den Text nicht, erkennt ihn nicht mit OCR, entnimmt keine Seiten und speichert die Seite nicht als Bild. Sie können das Dokument weiterhin wie üblich lesen und drucken."
+msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgstr "Dieses Dokument wurde von seinem Autor gegen Kopieren geschützt. Deshalb kopiert BigPDFView den Text nicht, erkennt ihn nicht mit OCR, entnimmt keine Seiten und speichert die Seite nicht als Bild. Sie können das Dokument weiterhin wie üblich lesen und drucken."
 
 msgid "The page is too large to generate the image."
 msgstr "Die Seite ist zu groß, um das Bild zu erzeugen."
@@ -1954,8 +1954,8 @@ msgstr "Drucken läuft."
 msgid "Text recognition (OCR) is in progress."
 msgstr "Texterkennung (OCR) läuft."
 
-msgid "Close BigPdfView?"
-msgstr "BigPdfView schließen?"
+msgid "Close BigPDFView?"
+msgstr "BigPDFView schließen?"
 
 msgid "{what} Closing now cancels that job; it may not have reached the printer yet."
 msgstr "{what} Jetzt zu schließen bricht diesen Auftrag ab; er hat den Drucker möglicherweise noch nicht erreicht."

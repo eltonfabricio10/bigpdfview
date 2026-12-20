@@ -1,9 +1,9 @@
-# BigPdfView translation: 日本語
+# BigPDFView translation: 日本語
 # Copyright (C) 2026 Elton Fabricio
-# This file is distributed under the same license as the BigPdfView package.
+# This file is distributed under the same license as the BigPDFView package.
 msgid ""
 msgstr ""
-"Project-Id-Version: BigPdfView 1.0.1\n"
+"Project-Id-Version: BigPDFView 1.0.1\n"
 "PO-Revision-Date: 2026-12-19 20:50-0300\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -126,8 +126,8 @@ msgstr "閉じる"
 msgid "Preferences"
 msgstr "設定"
 
-msgid "BigPdfView settings"
-msgstr "BigPdfView の設定"
+msgid "BigPDFView settings"
+msgstr "BigPDFView の設定"
 
 msgid "Cancel"
 msgstr "キャンセル"
@@ -851,8 +851,8 @@ msgstr "選択範囲にテキストがありません。コピーしたい文字
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "選択範囲にテキストがありません。スキャンされたページであれば、文字認識 (OCR) を使ってください。"
 
-msgid "This document was protected by its author against copying. That is why BigPdfView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
-msgstr "この文書は作成者によってコピーから保護されています。そのため BigPdfView はテキストをコピーせず、OCR で認識せず、ページを抽出せず、ページを画像として保存しません。文書の閲覧と印刷は通常どおりできます。"
+msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgstr "この文書は作成者によってコピーから保護されています。そのため BigPDFView はテキストをコピーせず、OCR で認識せず、ページを抽出せず、ページを画像として保存しません。文書の閲覧と印刷は通常どおりできます。"
 
 msgid "The page is too large to generate the image."
 msgstr "ページが大きすぎて画像を生成できません。"
@@ -1949,8 +1949,8 @@ msgstr "印刷が進行中です。"
 msgid "Text recognition (OCR) is in progress."
 msgstr "文字認識 (OCR) が進行中です。"
 
-msgid "Close BigPdfView?"
-msgstr "BigPdfView を閉じますか？"
+msgid "Close BigPDFView?"
+msgstr "BigPDFView を閉じますか？"
 
 msgid "{what} Closing now cancels that job; it may not have reached the printer yet."
 msgstr "{what} 今閉じるとそのジョブをキャンセルします。まだプリンターに届いていないことがあります。"

@@ -1,6 +1,8 @@
-# Lançamento manual: sobe a versão sozinho, tagueia, grava o
-# sha256 no PKGBUILD, compila, cria o GitHub Release e publica
-# no AUR. Disparo: Actions -> Lançamento -> Run workflow.
+# Lançamento manual: sobe a versão sozinho, tagueia, compila o
+# binário aqui no GitHub, grava o sha256 do tarball binário no
+# PKGBUILD, cria o GitHub Release com o tarball binário + .sha256
+# e publica o pacote único bigpdfview no AUR (instala sem compilar
+# na máquina do usuário). Disparo: Actions -> Lançamento.
 name: Lançamento
 
 on:
@@ -62,34 +64,33 @@ jobs:
           git tag "v$version"
           git push origin HEAD "v$version"
 
-      - name: Gravar sha256 do tarball da tag no PKGBUILD
+      - name: Compilar e empacotar o binário (no GitHub)
+        run: |
+          bash scripts/package_release.sh
+          tar -tzf dist/bigpdfview-*-linux-*.tar.gz
+          (cd dist && sha256sum -c bigpdfview-*-linux-*.tar.gz.sha256)
+
+      - name: Gravar sha256 do binário no PKGBUILD
         run: |
           version="${{ steps.bump.outputs.version }}"
-          url="https://github.com/${{ github.repository }}/archive/refs/tags/v$version.tar.gz"
-          for attempt in 1 2 3 4 5; do
-            curl -fsSL "$url" -o /tmp/source.tar.gz && break
-            sleep 5
-          done
-          sha="$(sha256sum /tmp/source.tar.gz | cut -d' ' -f1)"
-          sed -i "s/^sha256sums=.*/sha256sums=('$sha')/" packaging/arch/PKGBUILD
-          sed -i "s/^\tsha256sums = .*/\tsha256sums = $sha/" packaging/arch/.SRCINFO
+          bin_sha="$(cut -d' ' -f1 dist/bigpdfview-"$version"-linux-*.tar.gz.sha256)"
+          sed -i "s/^sha256sums=.*/sha256sums=('$bin_sha')/" packaging/arch/PKGBUILD
+          sed -i "s/^	sha256sums = .*/	sha256sums = $bin_sha/" packaging/arch/.SRCINFO
           git commit -am "PKGBUILD: sha256 da v$version"
           git push origin HEAD
 
-      - name: Compilar e empacotar o binário
-        run: bash scripts/package_release.sh
-
-      - name: Criar o GitHub Release
+      - name: Criar o GitHub Release (tarball binário + sha256)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${{ steps.bump.outputs.version }}"
           gh release create "v$version" \
-            dist/bigpdfview-linux-*.tar.gz \
-            --title "BigPdfView v$version" \
+            dist/bigpdfview-"$version"-linux-*.tar.gz \
+            dist/bigpdfview-"$version"-linux-*.tar.gz.sha256 \
+            --title "BigPDFView v$version" \
             --generate-notes
 
-      - name: Publicar no AUR
+      - name: Publicar no AUR (bigpdfview)
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: bash scripts/publish-aur.sh "${{ steps.bump.outputs.version }}"

@@ -1796,7 +1796,7 @@ impl Drop for TemporaryPdf {
 fn job_title_for(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "BigPdfView".to_string())
+        .unwrap_or_else(|| "BigPDFView".to_string())
 }
 
 /// Tempo limite do comando `cancel` (responde em milissegundos num

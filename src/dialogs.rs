@@ -83,8 +83,8 @@ pub(crate) fn show_error_dialog(parent: &impl IsA<gtk::Widget>, heading: &str, b
 /// so the Help menu can show it even with no tab.
 pub(crate) fn show_about_dialog(parent: &libadwaita::ApplicationWindow) {
     let dialog = libadwaita::AboutDialog::builder()
-        .application_name("BigPdfView")
-        .application_icon("io.bigpdfview.BigPdfView")
+        .application_name("BigPDFView")
+        .application_icon("io.bigpdfview.BigPDFView")
         .version(env!("CARGO_PKG_VERSION"))
         .developer_name("Elton Fabrício")
         .license_type(gtk::License::Gpl20)
@@ -309,9 +309,9 @@ pub(crate) fn build_settings_dialog(
     content.set_margin_end(18);
     content.set_margin_bottom(18);
 
-    let title = gtk::Label::new(Some(&tr("BigPdfView settings")));
+    let title = gtk::Label::new(Some(&tr("BigPDFView settings")));
     title.set_xalign(0.0);
-    title.set_markup(&format!("<b>{}</b>", tr("BigPdfView settings")));
+    title.set_markup(&format!("<b>{}</b>", tr("BigPDFView settings")));
     content.append(&title);
 
     let settings_sections = gtk::Box::new(gtk::Orientation::Vertical, 18);

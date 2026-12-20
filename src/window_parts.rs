@@ -52,7 +52,7 @@ pub(crate) struct WindowChromeParts {
 pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     let window = adw::ApplicationWindow::builder()
         .application(app)
-        .title("BigPdfView")
+        .title("BigPDFView")
         .default_width(1080)
         .default_height(760)
         .build();
@@ -70,7 +70,7 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
 
     let (hamburger_button, menu_box, menu_popover) = crate::main_menu::create_hamburger_button();
     let header = gtk::HeaderBar::new();
-    let title = gtk::Label::new(Some("BigPdfView"));
+    let title = gtk::Label::new(Some("BigPDFView"));
     header.set_title_widget(Some(&title));
 
     let sidebar_button = action_button(
@@ -334,7 +334,7 @@ pub(crate) fn build_empty_state(
                 empty_state.refresh();
                 document_stack.set_visible_child_name("empty");
                 search_host.set_visible(false);
-                title.set_text("BigPdfView");
+                title.set_text("BigPDFView");
             }
             toolbar_host.set_sensitive(has_document);
             properties_button.set_sensitive(has_document);

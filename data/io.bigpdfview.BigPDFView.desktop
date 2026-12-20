@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=BigPdfView
+Name=BigPDFView
 GenericName=PDF Viewer
 GenericName[pt_BR]=Visualizador de PDF
 GenericName[pt_PT]=Visualizador de PDF
@@ -24,10 +24,10 @@ Comment[zh_CN]=快速的 PDF 阅读器，专注于打印
 Comment[ja]=印刷に強い高速PDFビューアー
 Exec=bigpdfview %F
 TryExec=bigpdfview
-Icon=io.bigpdfview.BigPdfView
+Icon=io.bigpdfview.BigPDFView
 Terminal=false
 StartupNotify=true
-StartupWMClass=io.bigpdfview.BigPdfView
+StartupWMClass=io.bigpdfview.BigPDFView
 Categories=Office;Viewer;
 MimeType=application/pdf;
 Keywords=PDF;document;print;viewer;reading;

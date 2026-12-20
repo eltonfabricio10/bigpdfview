@@ -1,9 +1,9 @@
-# BigPdfView translation template
+# BigPDFView translation template
 # Copyright (C) 2026 Elton Fabricio
-# This file is distributed under the same license as the BigPdfView package.
+# This file is distributed under the same license as the BigPDFView package.
 msgid ""
 msgstr ""
-"Project-Id-Version: BigPdfView\n"
+"Project-Id-Version: BigPDFView\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
@@ -123,7 +123,7 @@ msgstr ""
 msgid "Preferences"
 msgstr ""
 
-msgid "BigPdfView settings"
+msgid "BigPDFView settings"
 msgstr ""
 
 msgid "Cancel"
@@ -850,7 +850,7 @@ msgstr ""
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr ""
 
-msgid "This document was protected by its author against copying. That is why BigPdfView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
 msgstr ""
 
 msgid "The page is too large to generate the image."
@@ -1951,7 +1951,7 @@ msgstr ""
 msgid "Text recognition (OCR) is in progress."
 msgstr ""
 
-msgid "Close BigPdfView?"
+msgid "Close BigPDFView?"
 msgstr ""
 
 msgid "{what} Closing now cancels that job; it may not have reached the printer yet."

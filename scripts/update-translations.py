@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Atualiza as traduções do BigPdfView.
+"""Atualiza as traduções do BigPDFView.
 
 Extrai as strings originais em inglês de tr("..."), trf("...", ...)
 e ntr("...", "...", ...) do código, regenera po/bigpdfview.pot e
@@ -192,11 +192,11 @@ def main() -> int:
         return 0 if not problems else 1
 
     pot_header = (
-        "# BigPdfView translation template\n"
+        "# BigPDFView translation template\n"
         "# Copyright (C) 2026 Elton Fabricio\n"
-        "# This file is distributed under the same license as the BigPdfView package.\n"
+        "# This file is distributed under the same license as the BigPDFView package.\n"
         'msgid ""\nmsgstr ""\n'
-        '"Project-Id-Version: BigPdfView\\n"\n'
+        '"Project-Id-Version: BigPDFView\\n"\n'
         '"Content-Type: text/plain; charset=UTF-8\\n"\n'
         '"Content-Transfer-Encoding: 8bit\\n"\n'
         '"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n'

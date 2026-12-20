@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Simulação do empacotamento binário sem compilar de verdade: cargo
+# dublê, fixture mínima (desktop, ícones, po) e conferência do
+# layout do tarball, do .sha256 e da instalação em DESTDIR.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -9,10 +12,28 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 # An isolated fixture avoids touching the project's target/dist or invoking Cargo.
 PROJECT="$WORK_DIR/project with spaces"
-mkdir -p "$PROJECT/scripts" "$WORK_DIR/bin" "$WORK_DIR/caller"
+mkdir -p "$PROJECT/scripts" "$PROJECT/data/icons/hicolor/scalable/apps" \
+  "$PROJECT/po" "$WORK_DIR/bin" "$WORK_DIR/caller"
 cp "$ROOT_DIR/scripts/package_release.sh" "$PROJECT/scripts/"
+cp "$ROOT_DIR/scripts/install-binary.sh" "$PROJECT/scripts/"
+cp "$ROOT_DIR/scripts/compile-translations.py" "$PROJECT/scripts/"
+printf '[package]\nname = "bigpdfview"\nversion = "9.9.9"\n' > "$PROJECT/Cargo.toml"
 printf 'fixture readme\n' > "$PROJECT/README.md"
 printf 'fixture license\n' > "$PROJECT/LICENSE"
+printf '[Desktop Entry]\nName=BigPDFView\n' \
+  > "$PROJECT/data/io.bigpdfview.BigPDFView.desktop"
+for size in 16 24 32 48 64 128 256 512; do
+  mkdir -p "$PROJECT/data/icons/hicolor/${size}x${size}/apps"
+  printf 'png %s\n' "$size" \
+    > "$PROJECT/data/icons/hicolor/${size}x${size}/apps/io.bigpdfview.BigPDFView.png"
+done
+printf '<svg/>\n' \
+  > "$PROJECT/data/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg"
+printf 'pt_BR es\n' > "$PROJECT/po/LINGUAS"
+for lang in pt_BR es; do
+  printf 'msgid ""\nmsgstr "Content-Type: text/plain; charset=UTF-8\\n"\n\nmsgid "Open"\nmsgstr "Abrir"\n' \
+    > "$PROJECT/po/$lang.po"
+done
 
 cat > "$WORK_DIR/bin/cargo" <<'MOCK'
 #!/usr/bin/env bash
@@ -37,37 +58,69 @@ export CARGO_CALL_LOG="$WORK_DIR/cargo-call.log"
 export CARGO_TARGET_DIR="$WORK_DIR/wrong target"
 cd "$WORK_DIR/caller"
 
+BUNDLE="bigpdfview-9.9.9-linux-$(uname -m)"
+
 check_bundle() {
     local destination="$1"
-    local archive="$destination/bigpdfview-linux-$(uname -m).tar.gz"
+    local archive="$destination/$BUNDLE.tar.gz"
     [[ -f "$archive" ]] || fail "archive missing: $archive"
-    [[ -x "$destination/bigpdfview" ]] || fail "binary not executable"
-    [[ "$(tar -tzf "$archive")" == $'bigpdfview\nREADME.md\nLICENSE' ]] || fail "unexpected archive contents"
+    (cd "$destination" && sha256sum -c "$BUNDLE.tar.gz.sha256" >/dev/null) \
+      || fail "sha256 does not check: $archive"
+    local listing
+    listing="$(tar -tzf "$archive")"
+    for entry in \
+      "$BUNDLE/bin/bigpdfview" \
+      "$BUNDLE/install.sh" \
+      "$BUNDLE/share/applications/io.bigpdfview.BigPDFView.desktop" \
+      "$BUNDLE/share/icons/hicolor/16x16/apps/io.bigpdfview.BigPDFView.png" \
+      "$BUNDLE/share/icons/hicolor/512x512/apps/io.bigpdfview.BigPDFView.png" \
+      "$BUNDLE/share/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg" \
+      "$BUNDLE/share/locale/pt_BR/LC_MESSAGES/bigpdfview.mo" \
+      "$BUNDLE/share/locale/es/LC_MESSAGES/bigpdfview.mo" \
+      "$BUNDLE/share/licenses/bigpdfview/LICENSE" \
+      "$BUNDLE/share/doc/bigpdfview/README.md"; do
+      grep -qx "$entry" <<<"$listing" || fail "missing in archive: $entry"
+    done
+    rm -rf "$WORK_DIR/extracted"
     mkdir -p "$WORK_DIR/extracted"
     tar -xzf "$archive" -C "$WORK_DIR/extracted"
-    cmp "$PROJECT/target/release/bigpdfview" "$WORK_DIR/extracted/bigpdfview"
-    cmp "$PROJECT/README.md" "$WORK_DIR/extracted/README.md"
-    cmp "$PROJECT/LICENSE" "$WORK_DIR/extracted/LICENSE"
+    [[ -x "$WORK_DIR/extracted/$BUNDLE/bin/bigpdfview" ]] \
+      || fail "binary not executable"
+    cmp "$PROJECT/target/release/bigpdfview" \
+      "$WORK_DIR/extracted/$BUNDLE/bin/bigpdfview"
+    # Instalação simulada em DESTDIR, sem compilar.
+    rm -rf "$WORK_DIR/destdir"
+    DESTDIR="$WORK_DIR/destdir" \
+      "$WORK_DIR/extracted/$BUNDLE/install.sh" >/dev/null
+    [[ -x "$WORK_DIR/destdir/usr/bin/bigpdfview" ]] \
+      || fail "DESTDIR: binary missing/not executable"
+    [[ -f "$WORK_DIR/destdir/usr/share/applications/io.bigpdfview.BigPDFView.desktop" ]] \
+      || fail "DESTDIR: .desktop missing"
+    [[ -f "$WORK_DIR/destdir/usr/share/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg" ]] \
+      || fail "DESTDIR: icon missing"
+    [[ -f "$WORK_DIR/destdir/usr/share/locale/pt_BR/LC_MESSAGES/bigpdfview.mo" ]] \
+      || fail "DESTDIR: .mo missing"
+    [[ -f "$WORK_DIR/destdir/usr/share/licenses/bigpdfview/LICENSE" ]] \
+      || fail "DESTDIR: license missing"
 }
 
-DIST_DIR='relative output/release' bash "$PROJECT/scripts/package_release.sh"
+DIST_DIR='relative output/release' bash "$PROJECT/scripts/package_release.sh" >/dev/null
 check_bundle "$WORK_DIR/caller/relative output/release"
 [[ ! -e "$PROJECT/relative output" ]] || fail "relative destination resolved after cd"
 [[ ! -e "$CARGO_TARGET_DIR" ]] || fail "CARGO_TARGET_DIR overrode explicit target"
-echo 'PASS: relative destination, spaces, --locked, explicit target-dir, architecture and archive contents'
+echo 'PASS: relative destination, spaces, --locked, explicit target-dir, layout, sha256, DESTDIR install'
 
-DIST_DIR="$WORK_DIR/absolute output" bash "$PROJECT/scripts/package_release.sh"
+DIST_DIR="$WORK_DIR/absolute output" bash "$PROJECT/scripts/package_release.sh" >/dev/null
 check_bundle "$WORK_DIR/absolute output"
 echo 'PASS: absolute destination'
 
 # Do not let an inherited DIST_DIR prevent testing the default.
-env -u DIST_DIR bash "$PROJECT/scripts/package_release.sh"
+env -u DIST_DIR bash "$PROJECT/scripts/package_release.sh" >/dev/null
 check_bundle "$PROJECT/dist"
 echo 'PASS: default destination'
 
-if MOCK_CARGO_FAIL=1 DIST_DIR="$WORK_DIR/failed output" bash "$PROJECT/scripts/package_release.sh"; then
+if MOCK_CARGO_FAIL=1 DIST_DIR="$WORK_DIR/failed output" bash "$PROJECT/scripts/package_release.sh" >/dev/null 2>&1; then
     fail 'failed Cargo build reported success'
 fi
-[[ ! -e "$WORK_DIR/failed output/bigpdfview" ]] || fail 'stale binary copied after failure'
-[[ ! -e "$WORK_DIR/failed output/bigpdfview-linux-$(uname -m).tar.gz" ]] || fail 'archive produced after failure'
+[[ ! -e "$WORK_DIR/failed output/$BUNDLE.tar.gz" ]] || fail 'archive produced after failure'
 echo 'PASS: failed build stops packaging (even with a stale binary)'

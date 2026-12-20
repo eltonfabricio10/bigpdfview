@@ -1,9 +1,9 @@
-# BigPdfView translation: 简体中文
+# BigPDFView translation: 简体中文
 # Copyright (C) 2026 Elton Fabricio
-# This file is distributed under the same license as the BigPdfView package.
+# This file is distributed under the same license as the BigPDFView package.
 msgid ""
 msgstr ""
-"Project-Id-Version: BigPdfView 1.0.1\n"
+"Project-Id-Version: BigPDFView 1.0.1\n"
 "PO-Revision-Date: 2026-12-19 20:50-0300\n"
 "Language: zh_CN\n"
 "MIME-Version: 1.0\n"
@@ -126,8 +126,8 @@ msgstr "关闭"
 msgid "Preferences"
 msgstr "首选项"
 
-msgid "BigPdfView settings"
-msgstr "BigPdfView 设置"
+msgid "BigPDFView settings"
+msgstr "BigPDFView 设置"
 
 msgid "Cancel"
 msgstr "取消"
@@ -851,8 +851,8 @@ msgstr "所选内容中没有文本。请在要复制的文字上拖动。"
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "所选内容中没有文本。如果该页是扫描件，请使用文字识别 (OCR)。"
 
-msgid "This document was protected by its author against copying. That is why BigPdfView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
-msgstr "此文档已被作者保护，禁止复制。因此，BigPdfView 不会复制文本、不会用 OCR 识别、不会提取页面，也不会将页面保存为图片。您仍可照常阅读和打印该文档。"
+msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgstr "此文档已被作者保护，禁止复制。因此，BigPDFView 不会复制文本、不会用 OCR 识别、不会提取页面，也不会将页面保存为图片。您仍可照常阅读和打印该文档。"
 
 msgid "The page is too large to generate the image."
 msgstr "该页太大，无法生成图片。"
@@ -1949,8 +1949,8 @@ msgstr "打印正在进行。"
 msgid "Text recognition (OCR) is in progress."
 msgstr "文字识别 (OCR) 正在进行。"
 
-msgid "Close BigPdfView?"
-msgstr "关闭 BigPdfView 吗？"
+msgid "Close BigPDFView?"
+msgstr "关闭 BigPDFView 吗？"
 
 msgid "{what} Closing now cancels that job; it may not have reached the printer yet."
 msgstr "{what} 现在关闭将取消该作业；它可能尚未到达打印机。"

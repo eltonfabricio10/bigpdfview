@@ -56,7 +56,7 @@ pub struct PageTextInfo {
 /// do PDF): copiar, OCR, extrair páginas e salvar imagem bloqueiam
 /// com este aviso, sem contornar.
 pub fn copy_denied_message() -> String {
-    crate::i18n::tr("This document was protected by its author against copying. That is why BigPdfView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual.")
+    crate::i18n::tr("This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual.")
 }
 
 /// Teto de links guardados por página: página com dezenas de

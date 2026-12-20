@@ -72,7 +72,7 @@ pub(crate) fn wire_header_and_close(
                 _ => tr("Text recognition (OCR) is in progress."),
             };
             let dialog = adw::AlertDialog::builder()
-                .heading(tr("Close BigPdfView?"))
+                .heading(tr("Close BigPDFView?"))
                 .body(trf(
                     "{what} Closing now cancels that job; it may not have reached the printer yet.",
                     &[("what", what)],

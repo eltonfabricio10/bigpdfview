@@ -683,7 +683,7 @@ impl ViewerController {
         self.widgets.zoom_button.set_sensitive(false);
         self.chrome.print_button.set_sensitive(false);
         self.widgets.page_total.set_text("/ 0");
-        self.chrome.title.set_text("BigPdfView");
+        self.chrome.title.set_text("BigPDFView");
         self.sync_layout_toggle_label();
         crate::rendering::update_canvas_size(self);
         self.widgets.area.queue_draw();
@@ -692,7 +692,7 @@ impl ViewerController {
     pub(crate) fn reset_after_close(&self) {
         // The removed controller has already been cleared and its workers stopped.
         self.chrome.print_button.set_sensitive(false);
-        self.chrome.title.set_text("BigPdfView");
+        self.chrome.title.set_text("BigPDFView");
         self.show_status(&crate::i18n::tr("Open a PDF to get started"));
     }
 
@@ -1756,7 +1756,7 @@ pub(crate) fn create_document_controller(
 
 pub fn run() {
     let app = adw::Application::builder()
-        .application_id("io.bigpdfview.BigPdfView")
+        .application_id("io.bigpdfview.BigPDFView")
         .build();
     // Ícones Tabler embutidos: registrados antes de qualquer janela,
     // para o tema nunca mostrar ícone quebrado ou de outro tema.
@@ -1764,7 +1764,7 @@ pub fn run() {
     app.connect_startup(|_| {
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&display)
-                .add_resource_path("/io/bigpdfview/BigPdfView/icons");
+                .add_resource_path("/io/bigpdfview/BigPDFView/icons");
         }
         crate::session::with_current_app_settings(|settings| apply_theme(&settings.theme))
     });

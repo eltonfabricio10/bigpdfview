@@ -1,4 +1,4 @@
-/// Smoke test real das APIs de Poppler-glib usadas pelo BigPdfView (B60).
+/// Smoke test real das APIs de Poppler-glib usadas pelo BigPDFView (B60).
 ///
 /// O stub anterior só imprimia afirmações fixas ("6 páginas", "A4") sem
 /// abrir nada e sem nenhum assert — passava sempre, mesmo com o Poppler

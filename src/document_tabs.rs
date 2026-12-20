@@ -58,7 +58,7 @@ fn update_active_header(controller: &ViewerController) {
     let path = controller.runtime.state.borrow().path.clone();
     controller.chrome.print_button.set_sensitive(path.is_some());
     // Aba ainda abrindo (validação assíncrona): o título é o nome
-    // do documento que está abrindo, não "BigPdfView".
+    // do documento que está abrindo, não "BigPDFView".
     let opening_path = controller
         .runtime
         .opening
@@ -73,7 +73,7 @@ fn update_active_header(controller: &ViewerController) {
             .unwrap_or_else(|| tr("PDF document"));
         controller.chrome.title.set_text(&title);
     } else {
-        controller.chrome.title.set_text("BigPdfView");
+        controller.chrome.title.set_text("BigPDFView");
     }
 }
 

@@ -1,24 +1,40 @@
 #!/usr/bin/env bash
-# Publica/atualiza o pacote bigpdfview no AUR a partir de
-# packaging/arch/PKGBUILD e packaging/arch/.SRCINFO.
+# Publica/atualiza o pacote único do BigPDFView no AUR:
+#   bigpdfview  (binário pronto, sem compilar)  <- packaging/arch/
+# Vai para o repositório bigpdfview do AUR, com PKGBUILD e .SRCINFO
+# já atualizados (versão e sha256) pelo workflow de lançamento.
 #
 # Uso: scripts/publish-aur.sh <versao>
 # Ambiente:
 #   AUR_SSH_PRIVATE_KEY  chave privada dedicada do AUR (segredo do
-#                        GitHub; nunca impressa em log)
-#   AUR_REPO_URL         destino (padrao: ssh://aur@aur.archlinux.org/bigpdfview.git)
+#                        GitHub; nunca impressa em log). Sem ela, a
+#                        publicação é pulada com aviso, sem erro.
+#   AUR_REPO_URL         destino do bigpdfview
+#                        (padrão: ssh://aur@aur.archlinux.org/bigpdfview.git)
 #   AUR_GIT_NAME/EMAIL   autor do commit no AUR (opcional)
 set -euo pipefail
 
 version="${1:?uso: publish-aur.sh <versao>}"
-repo_url="${AUR_REPO_URL:-ssh://aur@aur.archlinux.org/bigpdfview.git}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-if [[ "$repo_url" == ssh://* ]]; then
+# pacote -> pasta com PKGBUILD/.SRCINFO neste repositório
+packages=(
+  "bigpdfview packaging/arch ${AUR_REPO_URL:-ssh://aur@aur.archlinux.org/bigpdfview.git}"
+)
+
+# Chave/SSH só quando algum destino é o AUR de verdade (ssh://).
+# Destino local (simulação em teste) não pede segredo nenhum.
+needs_ssh=0
+for entry in "${packages[@]}"; do
+  read -r _pkg _dir repo_url <<<"$entry"
+  [[ "$repo_url" == ssh://* ]] && needs_ssh=1
+done
+
+if [[ "$needs_ssh" == 1 ]]; then
   if [[ -z "${AUR_SSH_PRIVATE_KEY:-}" ]]; then
-    echo "::warning::Segredo AUR_SSH_PRIVATE_KEY nao configurado; publicacao no AUR pulada. Veja packaging/arch/README.md."
+    echo "::warning::Segredo AUR_SSH_PRIVATE_KEY nao configurado; publicacao no AUR (bigpdfview) pulada. Veja packaging/arch/README.md."
     exit 0
   fi
   key="$work/aur_key"
@@ -36,24 +52,39 @@ if [[ "$repo_url" == ssh://* ]]; then
   export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$work/known_hosts"
 fi
 
-aur_dir="$work/bigpdfview"
-if ! git clone --quiet "$repo_url" "$aur_dir" 2>/dev/null; then
-  # Pacote ainda inexistente: comeca vazio; o primeiro push o cria.
-  git init --quiet -b master "$aur_dir"
-  git -C "$aur_dir" remote add origin "$repo_url"
-fi
+publish_one() {
+  local pkg="$1" pkg_dir="$2" repo_url="$3"
+  local aur_dir="$work/$pkg"
+  if ! git clone --quiet "$repo_url" "$aur_dir" 2>/dev/null; then
+    # Pacote ainda inexistente: comeca vazio; o primeiro push o cria.
+    git init --quiet -b master "$aur_dir"
+    git -C "$aur_dir" remote add origin "$repo_url"
+  fi
+  # Repositório vazio clonado: garante a branch master do AUR.
+  if ! git -C "$aur_dir" rev-parse --verify --quiet HEAD >/dev/null; then
+    git -C "$aur_dir" symbolic-ref HEAD refs/heads/master
+  fi
 
-cp "$root/packaging/arch/PKGBUILD" "$aur_dir/PKGBUILD"
-cp "$root/packaging/arch/.SRCINFO" "$aur_dir/.SRCINFO"
+  cp "$root/$pkg_dir/PKGBUILD" "$aur_dir/PKGBUILD"
+  cp "$root/$pkg_dir/.SRCINFO" "$aur_dir/.SRCINFO"
 
-cd "$aur_dir"
-git config user.name "${AUR_GIT_NAME:-github-actions[bot]}"
-git config user.email "${AUR_GIT_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
-git add PKGBUILD .SRCINFO
-if git diff --cached --quiet; then
-  echo "AUR ja esta na v$version; nada a publicar."
-  exit 0
-fi
-git commit --quiet -m "bigpdfview v$version"
-git push --quiet origin HEAD:master
-echo "AUR atualizado para a v$version."
+  git -C "$aur_dir" config user.name "${AUR_GIT_NAME:-github-actions[bot]}"
+  git -C "$aur_dir" config user.email \
+    "${AUR_GIT_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
+  git -C "$aur_dir" add PKGBUILD .SRCINFO
+  if git -C "$aur_dir" diff --cached --quiet; then
+    echo "AUR ($pkg) ja esta na v$version; nada a publicar."
+    return 0
+  fi
+  git -C "$aur_dir" commit --quiet -m "$pkg v$version"
+  git -C "$aur_dir" push --quiet origin HEAD:master
+  echo "AUR ($pkg) atualizado para a v$version."
+}
+
+# Publica o pacote único; erro aparece no fim.
+status=0
+for entry in "${packages[@]}"; do
+  read -r pkg pkg_dir repo_url <<<"$entry"
+  publish_one "$pkg" "$pkg_dir" "$repo_url" || status=1
+done
+exit "$status"

@@ -1,11 +1,11 @@
-# BigPdfView
+# BigPDFView
 
-<p align="center"><img src="assets/bigpdfview-logo.png" alt="BigPdfView" width="256"></p>
+<p align="center"><img src="assets/bigpdfview-logo.png" alt="BigPDFView" width="256"></p>
 
 **Um leitor de PDF que não demora para enviar o documento para
 imprimir com as configurações desejadas.**
 
-Esse é o objetivo principal do BigPdfView: abrir, conferir e imprimir
+Esse é o objetivo principal do BigPDFView: abrir, conferir e imprimir
 rápido, do jeito que você configurou — frente e verso, ímpares e
 pares em duplex manual (você vira a pilha na mão entre uma passada e
 outra), várias páginas por folha, escala, margens e o resto. A
@@ -52,22 +52,26 @@ imprimir bem e rápido.
 
 ## Instalação
 
-### Arch Linux (AUR)
+### Arch Linux (AUR) — recomendado, sem compilar
 
-Quando o pacote estiver publicado no AUR:
-
-```sh
-yay -S bigpdfview        # ou paru, ou makepkg manual
-```
-
-Enquanto isso, o PKGBUILD pronto fica em `packaging/arch/` deste
-repositório (e a variante `bigpdfview-git`, que compila do último
-commit, em `packaging/arch/bigpdfview-git/`). Para instalar na mão:
+O binário é compilado no GitHub a cada lançamento; no AUR você só
+baixa e instala, sem compilar nada na sua máquina:
 
 ```sh
-cd packaging/arch
-makepkg -si
+yay -S bigpdfview    # binário pronto (x86_64) — ou paru
 ```
+
+É um pacote só, publicado/atualizado automaticamente a cada
+lançamento. O PKGBUILD fica em `packaging/arch/` deste repositório;
+para instalar na mão, entre nessa pasta e rode `makepkg -si`.
+Quem preferir compilar do fonte faz pelo clone (seção abaixo).
+
+Fora do Arch, o mesmo binário pronto está no GitHub Release de cada
+versão: baixe `bigpdfview-<versão>-linux-x86_64.tar.gz` (e confira
+com o `.sha256` ao lado), descompacte e rode `./install.sh` dentro
+da pasta (instala em `/usr`; `PREFIX`/`DESTDIR` ajustam o destino).
+Ele precisa de GTK4, libadwaita, Poppler (glib), Cairo e CUPS
+instalados — são as dependências de execução, sem Rust.
 
 ### Compilar do fonte
 
@@ -96,20 +100,26 @@ A versão sobe sozinha, sem editar número na mão:
 1. No GitHub, aba **Actions → Lançamento → Run workflow**, escolha
    `patch`, `minor` ou `major`.
 2. O workflow roda `scripts/bump-version.sh`, que atualiza a versão
-   no `Cargo.toml`, no `Cargo.lock`, no PKGBUILD e no `.SRCINFO`;
-   commita, cria a tag `vX.Y.Z`, calcula o sha256 do tarball da tag
-   e grava no PKGBUILD/`.SRCINFO`, compila o binário, cria o
-   GitHub Release com o pacote e publica no AUR automaticamente
-   (preparo único da chave em `packaging/arch/README.md`).
+   no `Cargo.toml`, no `Cargo.lock` e no PKGBUILD/`.SRCINFO` do
+   pacote único `bigpdfview`; commita, cria a tag `vX.Y.Z` e
+   **compila o binário no próprio GitHub**
+   (`scripts/package_release.sh`: release otimizado e stripado,
+   .desktop, ícones, traduções .mo dos 9 idiomas e licença, num
+   tarball instalável com `install.sh`).
+3. Grava o sha256 do tarball binário no PKGBUILD, commita, cria o
+   GitHub Release com o tarball binário e o arquivo `.sha256` ao
+   lado, e publica o pacote no AUR automaticamente (preparo único
+   da chave em `packaging/arch/README.md`). Sem o segredo da chave,
+   o passo do AUR é pulado com aviso, sem falhar o lançamento.
 
-O mesmo script roda local: `./scripts/bump-version.sh patch`
+O mesmo script de bump roda local: `./scripts/bump-version.sh patch`
 (`--dry-run` só mostra o que faria; `--check` roda
 fmt/clippy/testes antes). Ele exige a árvore limpa.
 
-Nota honesta sobre o artefato do Release: é o binário compilado no
-runner do GitHub (Ubuntu), útil para quem tem GTK4/libadwaita/
-Poppler compatíveis; a forma recomendada de instalar continua sendo
-o pacote da distribuição (AUR) ou compilar do fonte.
+Nota honesta sobre o binário: ele é compilado no runner do GitHub
+(Ubuntu, x86_64) e linka com o GTK4/libadwaita/Poppler/Cairo do
+sistema onde instala — no Arch atual isso é compatível; em sistema
+muito antigo, prefira compilar do fonte pelo clone.
 
 ## Estrutura do código
 

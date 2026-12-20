@@ -63,3 +63,8 @@ jobs:
 
       - name: Testes
         run: cargo test --locked
+
+      # Simulação rápida (cargo dublê) do tarball binário do
+      # lançamento: layout, sha256 e instalação em DESTDIR.
+      - name: Empacotamento binário (simulação)
+        run: bash scripts/test_package_release.sh
