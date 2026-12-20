@@ -4,7 +4,7 @@
 # existe (antes do primeiro lançamento ele fica SKIP de propósito:
 # não inventamos checksum de tarball que ainda não existe).
 pkgname=bigpdfview
-pkgver=1.1.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="Leitor de PDF rápido para Linux, focado em imprimir com as configurações desejadas (GTK4/libadwaita/Poppler)"
 arch=('x86_64' 'aarch64')
@@ -22,7 +22,7 @@ optdepends=('tesseract: OCR de documentos escaneados (só-imagem)'
             'tesseract-data-jpn: OCR em japonês')
 makedepends=('rust' 'pkgconf' 'python')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/eltonfabricio10/bigpdfview/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('58ab1a5c01d47a904a7a3c31fd0ac1399a071964df6c3ffd13f8d820e619c0cd')
+sha256sums=('SKIP')
 
 build() {
   cd "bigpdfview-$pkgver"  # pasta do tarball segue o nome do repositório
