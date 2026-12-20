@@ -221,6 +221,9 @@ pub struct AppSettings {
     /// Quantos documentos recentes a tela inicial mostra
     /// (padrão 50, configurável nas Preferências).
     pub recent_limit: usize,
+    /// Idioma do OCR: "auto" (segue a interface) ou código do
+    /// Tesseract, podendo combinar com inglês ("por+eng").
+    pub ocr_language: String,
 }
 
 /// Recentes mostrados na tela inicial por padrão.
@@ -302,6 +305,7 @@ impl Default for AppSettings {
             print_options_by_printer: HashMap::new(),
             last_printer: None,
             recent_limit: DEFAULT_RECENT_LIMIT,
+            ocr_language: "auto".to_string(),
         }
     }
 }
@@ -346,6 +350,10 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
         format!(
             "recent_limit={}",
             normalize_recent_limit(settings.recent_limit)
+        ),
+        format!(
+            "ocr_language={}",
+            crate::ocr_language::normalize(&settings.ocr_language)
         ),
     ];
     let mut shortcuts = settings.shortcuts.clone();
@@ -404,6 +412,9 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
             "thumbnail_size" => settings.thumbnail_size = normalize_thumbnail_size(value),
             "theme" => settings.theme = normalize_theme(value),
             "menu_style" => settings.menu_style = normalize_menu_style(value),
+            "ocr_language" => {
+                settings.ocr_language = crate::ocr_language::normalize(value);
+            }
             "recent_limit" => {
                 if let Ok(parsed) = value.trim().parse::<usize>() {
                     settings.recent_limit = normalize_recent_limit(parsed);
@@ -1091,6 +1102,24 @@ mod tests {
             load_app_settings_for_home(&home).recent_limit,
             DEFAULT_RECENT_LIMIT
         );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn ocr_language_defaults_and_roundtrips() {
+        let (base, home) = settings_test_home("settings-ocr-language");
+        // Arquivo antigo, sem o campo: automático.
+        assert_eq!(load_app_settings_for_home(&home).ocr_language, "auto");
+        let settings = AppSettings {
+            ocr_language: "por+eng".to_string(),
+            ..AppSettings::default()
+        };
+        try_save_app_settings_for_home(&home, &settings).expect("save settings");
+        assert_eq!(load_app_settings_for_home(&home).ocr_language, "por+eng");
+        // Valor inválido no arquivo volta para o automático.
+        let file = settings_file_for_home(&home);
+        fs::write(&file, "ocr_language=por; rm\n").expect("write settings");
+        assert_eq!(load_app_settings_for_home(&home).ocr_language, "auto");
         let _ = fs::remove_dir_all(&base);
     }
 

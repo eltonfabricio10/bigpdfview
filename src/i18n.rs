@@ -150,6 +150,11 @@ fn parse_mo(bytes: &[u8]) -> Option<HashMap<String, String>> {
     Some(entries)
 }
 
+/// Idioma ativo da interface ("en" quando é o original).
+pub(crate) fn current_language() -> &'static str {
+    catalog().map(|cat| cat.lang).unwrap_or("en")
+}
+
 /// Traduz uma string original em inglês para o idioma do usuário.
 pub(crate) fn tr(msgid: &str) -> String {
     match catalog() {

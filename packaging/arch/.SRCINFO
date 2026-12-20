@@ -15,6 +15,14 @@ pkgbase = bigpdfview
 	depends = cups
 	optdepends = tesseract: OCR de documentos escaneados (só-imagem)
 	optdepends = tesseract-data-por: OCR em português
+	optdepends = tesseract-data-eng: OCR em inglês
+	optdepends = tesseract-data-spa: OCR em espanhol
+	optdepends = tesseract-data-fra: OCR em francês
+	optdepends = tesseract-data-deu: OCR em alemão
+	optdepends = tesseract-data-ita: OCR em italiano
+	optdepends = tesseract-data-rus: OCR em russo
+	optdepends = tesseract-data-chi_sim: OCR em chinês simplificado
+	optdepends = tesseract-data-jpn: OCR em japonês
 	source = bigpdfview-1.1.0.tar.gz::https://github.com/eltonfabricio10/bigpdfview/archive/refs/tags/v1.1.0.tar.gz
 	sha256sums = 58ab1a5c01d47a904a7a3c31fd0ac1399a071964df6c3ffd13f8d820e619c0cd
 

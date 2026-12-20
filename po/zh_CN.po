@@ -629,6 +629,63 @@ msgstr "无详细信息"
 msgid "Tesseract could not recognize the text on this page: {detail}"
 msgstr "Tesseract 无法识别此页上的文本：{detail}"
 
+msgid "Portuguese"
+msgstr "葡萄牙语"
+
+msgid "English"
+msgstr "英语"
+
+msgid "Spanish"
+msgstr "西班牙语"
+
+msgid "French"
+msgstr "法语"
+
+msgid "German"
+msgstr "德语"
+
+msgid "Italian"
+msgstr "意大利语"
+
+msgid "Russian"
+msgstr "俄语"
+
+msgid "Chinese (Simplified)"
+msgstr "中文（简体）"
+
+msgid "Japanese"
+msgstr "日语"
+
+msgid "Tesseract is installed, but with no recognition language. Install a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then try again."
+msgstr "Tesseract 已安装，但没有任何识别语言。请安装语言包（例如 Arch 上的 tesseract-data-por，或 Ubuntu/Debian 上的 tesseract-ocr-por），然后重试。"
+
+msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
+msgstr "{language} 的 OCR 语言包未安装。在 Arch 上请安装 {arch_package}；在 Ubuntu/Debian 上请安装 {apt_package}。然后重试，或在偏好设置中选择其他语言。"
+
+msgid "Automatic (interface language)"
+msgstr "自动（界面语言）"
+
+msgid "{language} (not installed)"
+msgstr "{language}（未安装）"
+
+msgid "{language} + English"
+msgstr "{language} + 英语"
+
+msgid "Tesseract is not installed on this computer, so OCR is unavailable. Install tesseract and a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then reopen Preferences."
+msgstr "此计算机未安装 Tesseract，因此 OCR 不可用。请安装 tesseract 和语言包（例如 Arch 上的 tesseract-data-por，或 Ubuntu/Debian 上的 tesseract-ocr-por），然后重新打开偏好设置。"
+
+msgid "The {language} package is not installed, so OCR will use {fallback} for now. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}."
+msgstr "{language} 语言包未安装，因此 OCR 将暂时使用 {fallback}。在 Arch 上请安装 {arch_package}；在 Ubuntu/Debian 上请安装 {apt_package}。"
+
+msgid "Text recognition (OCR)"
+msgstr "文字识别 (OCR)"
+
+msgid "OCR language:"
+msgstr "OCR 语言："
+
+msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
+msgstr "用于识别扫描文档文本的语言。仅列出此计算机上已安装的语言；与英语组合有助于处理混合两种语言的文档。"
+
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr "正在识别第 {page} 页上的文本…您可以继续阅读；完成时我会通知您。"
 
@@ -671,9 +728,6 @@ msgstr "OCR 在开始前被中断。"
 msgid "OCR was interrupted."
 msgstr "OCR 已中断。"
 
-msgid "Tesseract is installed, but with no recognition language. Install Portuguese with: sudo apt install tesseract-ocr-por"
-msgstr "Tesseract 已安装，但没有识别语言。请用以下命令安装简体中文：sudo apt install tesseract-ocr-chi-sim"
-
 msgid "Could not start text recognition on this computer. Close heavy programs and try again."
 msgstr "无法在此计算机上开始文字识别。请关闭占用资源较多的程序后重试。"
 
@@ -686,20 +740,20 @@ msgstr "OCR 已完成，但未在此页上识别到任何文本。如果是照�
 msgid "OCR finished without recognizing text on this page."
 msgstr "OCR 已完成，未在此页上识别到文本。"
 
+msgid "Text on page {page} recognized with {language}, because the {wanted} package is not installed ({arch_package} on Arch, {apt_package} on Ubuntu/Debian). Select to copy or search in the document."
+msgstr "第 {page} 页的文本已用 {language} 识别，因为 {wanted} 语言包未安装（Arch 上为 {arch_package}，Ubuntu/Debian 上为 {apt_package}）。可选择复制或在文档中搜索。"
+
 msgid "Text on page {page} recognized. Select to copy or search in the document."
 msgstr "第 {page} 页的文本已识别。请选择以复制，或在文档中搜索。"
 
-msgid "Text on page {page} recognized (language used: {language}; for Portuguese, install tesseract-ocr-por). Select to copy or search in the document."
-msgstr "第 {page} 页的文本已识别（所用语言：{language}；如需简体中文，请安装 tesseract-ocr-chi-sim）。请选择以复制，或在文档中搜索。"
+msgid "Text on page {page} recognized (language used: {language}). Select to copy or search in the document."
+msgstr "第 {page} 页的文本已识别（使用语言：{language}）。可选择复制或在文档中搜索。"
 
 msgid "Text recognized. Now you can copy and search on this page."
 msgstr "文本已识别。现在可以在此页上复制和搜索了。"
 
 msgid "OCR cancelled. The page remains as it was."
 msgstr "OCR 已取消。该页保持原样。"
-
-msgid "Text recognition (OCR)"
-msgstr "文字识别 (OCR)"
 
 msgid "OCR was not completed."
 msgstr "OCR 未完成。"

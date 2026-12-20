@@ -10,7 +10,15 @@ arch=('x86_64' 'aarch64')
 license=('GPL-2.0-or-later')
 depends=('gtk4' 'libadwaita' 'poppler-glib' 'cairo' 'cups')
 optdepends=('tesseract: OCR de documentos escaneados (só-imagem)'
-            'tesseract-data-por: OCR em português')
+            'tesseract-data-por: OCR em português'
+            'tesseract-data-eng: OCR em inglês'
+            'tesseract-data-spa: OCR em espanhol'
+            'tesseract-data-fra: OCR em francês'
+            'tesseract-data-deu: OCR em alemão'
+            'tesseract-data-ita: OCR em italiano'
+            'tesseract-data-rus: OCR em russo'
+            'tesseract-data-chi_sim: OCR em chinês simplificado'
+            'tesseract-data-jpn: OCR em japonês')
 makedepends=('rust' 'pkgconf' 'git' 'python')
 provides=('bigpdfview')
 conflicts=('bigpdfview')

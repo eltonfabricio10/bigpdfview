@@ -629,6 +629,63 @@ msgstr "詳細なし"
 msgid "Tesseract could not recognize the text on this page: {detail}"
 msgstr "Tesseract はこのページのテキストを認識できませんでした: {detail}"
 
+msgid "Portuguese"
+msgstr "ポルトガル語"
+
+msgid "English"
+msgstr "英語"
+
+msgid "Spanish"
+msgstr "スペイン語"
+
+msgid "French"
+msgstr "フランス語"
+
+msgid "German"
+msgstr "ドイツ語"
+
+msgid "Italian"
+msgstr "イタリア語"
+
+msgid "Russian"
+msgstr "ロシア語"
+
+msgid "Chinese (Simplified)"
+msgstr "中国語（簡体字）"
+
+msgid "Japanese"
+msgstr "日本語"
+
+msgid "Tesseract is installed, but with no recognition language. Install a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then try again."
+msgstr "Tesseract はインストールされていますが、認識言語がありません。言語パッケージ（Arch では tesseract-data-por、Ubuntu/Debian では tesseract-ocr-por など）をインストールして、もう一度お試しください。"
+
+msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
+msgstr "{language} の OCR 言語パッケージがインストールされていません。Arch では {arch_package}、Ubuntu/Debian では {apt_package} をインストールしてください。その後もう一度試すか、設定で別の言語を選んでください。"
+
+msgid "Automatic (interface language)"
+msgstr "自動（インターフェースの言語）"
+
+msgid "{language} (not installed)"
+msgstr "{language}（未インストール）"
+
+msgid "{language} + English"
+msgstr "{language} + 英語"
+
+msgid "Tesseract is not installed on this computer, so OCR is unavailable. Install tesseract and a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then reopen Preferences."
+msgstr "このコンピューターに Tesseract がインストールされていないため、OCR は使えません。tesseract と言語パッケージ（Arch では tesseract-data-por、Ubuntu/Debian では tesseract-ocr-por など）をインストールして、設定を開き直してください。"
+
+msgid "The {language} package is not installed, so OCR will use {fallback} for now. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}."
+msgstr "{language} のパッケージがインストールされていないため、OCR は当面 {fallback} を使います。Arch では {arch_package}、Ubuntu/Debian では {apt_package} をインストールしてください。"
+
+msgid "Text recognition (OCR)"
+msgstr "文字認識 (OCR)"
+
+msgid "OCR language:"
+msgstr "OCR の言語："
+
+msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
+msgstr "スキャンした文書のテキスト認識に使う言語です。このコンピューターにインストール済みの言語だけが表示されます。英語との組み合わせは、両方が混ざった文書に役立ちます。"
+
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr "{page} ページのテキストを認識しています…読み続けられます。終わったらお知らせします。"
 
@@ -671,9 +728,6 @@ msgstr "OCR が開始前に中断されました。"
 msgid "OCR was interrupted."
 msgstr "OCR が中断されました。"
 
-msgid "Tesseract is installed, but with no recognition language. Install Portuguese with: sudo apt install tesseract-ocr-por"
-msgstr "Tesseract はインストールされていますが、認識言語がありません。日本語を次のコマンドでインストールしてください: sudo apt install tesseract-ocr-jpn"
-
 msgid "Could not start text recognition on this computer. Close heavy programs and try again."
 msgstr "このコンピューターで文字認識を開始できませんでした。重いプログラムを閉じて、もう一度お試しください。"
 
@@ -686,20 +740,20 @@ msgstr "OCR は終わりましたが、このページのテキストを認識�
 msgid "OCR finished without recognizing text on this page."
 msgstr "OCR は終わりましたが、このページのテキストを認識できませんでした。"
 
+msgid "Text on page {page} recognized with {language}, because the {wanted} package is not installed ({arch_package} on Arch, {apt_package} on Ubuntu/Debian). Select to copy or search in the document."
+msgstr "{wanted} のパッケージがインストールされていないため、{page} ページのテキストは {language} で認識されました（Arch では {arch_package}、Ubuntu/Debian では {apt_package}）。選択してコピーするか、文書内を検索できます。"
+
 msgid "Text on page {page} recognized. Select to copy or search in the document."
 msgstr "{page} ページのテキストを認識しました。選択してコピーするか、文書内を検索してください。"
 
-msgid "Text on page {page} recognized (language used: {language}; for Portuguese, install tesseract-ocr-por). Select to copy or search in the document."
-msgstr "{page} ページのテキストを認識しました（使用言語: {language}。日本語には tesseract-ocr-jpn をインストールしてください）。選択してコピーするか、文書内を検索してください。"
+msgid "Text on page {page} recognized (language used: {language}). Select to copy or search in the document."
+msgstr "{page} ページのテキストを認識しました（使用言語：{language}）。選択してコピーするか、文書内を検索できます。"
 
 msgid "Text recognized. Now you can copy and search on this page."
 msgstr "テキストを認識しました。このページでコピーと検索ができるようになりました。"
 
 msgid "OCR cancelled. The page remains as it was."
 msgstr "OCR をキャンセルしました。ページは元のままです。"
-
-msgid "Text recognition (OCR)"
-msgstr "文字認識 (OCR)"
 
 msgid "OCR was not completed."
 msgstr "OCR は完了しませんでした。"

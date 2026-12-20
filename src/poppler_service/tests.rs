@@ -1339,8 +1339,10 @@ fn daily_ocr_with_faithful_tesseract_double() {
     }
     let languages = crate::ocr::available_languages(&double);
     assert_eq!(
-        crate::ocr::choose_language(&languages).as_deref(),
-        Some("por")
+        crate::ocr_language::resolve("auto", &languages, "por")
+            .expect("resolve")
+            .code,
+        "por"
     );
 
     let png_path = directory.join("pagina.png");

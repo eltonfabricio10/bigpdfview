@@ -15,6 +15,8 @@ mod main_menu;
 mod main_menu_groups;
 mod navigation;
 mod ocr;
+mod ocr_language;
+mod ocr_prefs;
 mod ocr_ui;
 mod open_flow;
 mod page_geometry;

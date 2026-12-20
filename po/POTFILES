@@ -17,6 +17,8 @@ src/main_menu.rs
 src/main_menu_groups.rs
 src/navigation.rs
 src/ocr.rs
+src/ocr_language.rs
+src/ocr_prefs.rs
 src/ocr_ui.rs
 src/open_flow.rs
 src/page_geometry.rs

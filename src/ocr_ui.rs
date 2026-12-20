@@ -17,6 +17,9 @@ struct OcrOutcome {
     path: PathBuf,
     page_index: i32,
     language: String,
+    /// No automático, idioma da interface sem pacote que fez o
+    /// OCR usar outro — nomeado no aviso final.
+    missing_interface: Option<String>,
     page: crate::ocr::OcrPage,
 }
 
@@ -204,6 +207,22 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
         );
         return;
     };
+    // Idioma resolvido antes de começar: escolha sem pacote é
+    // aviso claro com o que instalar, sem renderizar à toa.
+    let preference = crate::session::current_app_settings().ocr_language;
+    let installed = crate::ocr::available_languages(&tesseract);
+    let resolved = match crate::ocr_language::resolve(
+        &preference,
+        &installed,
+        crate::ocr_language::interface_code(),
+    ) {
+        Ok(resolved) => resolved,
+        Err(error) => {
+            controller
+                .show_error_dialog(&tr("Text recognition (OCR) unavailable"), &error.message());
+            return;
+        }
+    };
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut daily = controller.runtime.daily.borrow_mut();
@@ -238,6 +257,7 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
                         rotation,
                         image,
                         cancel.clone(),
+                        resolved.clone(),
                     );
                 }
                 false
@@ -286,6 +306,7 @@ fn run_tesseract_thread(
     rotation: i32,
     image: crate::engine::ThumbnailImage,
     cancel: Arc<AtomicBool>,
+    resolved: crate::ocr_language::Resolved,
 ) {
     let page_size =
         crate::page_paint::unrotated_page_size(controller, page_index).unwrap_or((595.0, 842.0));
@@ -322,10 +343,7 @@ fn run_tesseract_thread(
         .name("bigpdfview-ocr".into())
         .spawn(move || {
             let result = (|| -> Result<OcrOutcome, String> {
-                let languages = crate::ocr::available_languages(&tesseract);
-                let language = crate::ocr::choose_language(&languages).ok_or_else(|| {
-                    tr("Tesseract is installed, but with no recognition language. Install Portuguese with: sudo apt install tesseract-ocr-por")
-                })?;
+                let language = resolved.code.clone();
                 let png = crate::ocr::encode_png(image)?;
                 // Pasta privada desta execução (nome imprevisível,
                 // 0700, PNG 0600, criação exclusiva): outra aba não
@@ -342,16 +360,14 @@ fn run_tesseract_thread(
                 let (png_path, mut png_file) =
                     crate::temp_file::create_private_temp(temp_dir.path(), "page-", ".png")
                         .map_err(|error| {
-                        trf(
-                            "Could not prepare OCR: {error}",
-                            &[("error", error.to_string())],
-                        )
-                    })?;
+                            trf(
+                                "Could not prepare OCR: {error}",
+                                &[("error", error.to_string())],
+                            )
+                        })?;
                 {
                     use std::io::Write;
-                    png_file
-                        .write_all(&png)
-                        .map_err(|error| {
+                    png_file.write_all(&png).map_err(|error| {
                         trf(
                             "Could not prepare OCR: {error}",
                             &[("error", error.to_string())],
@@ -364,6 +380,7 @@ fn run_tesseract_thread(
                     path,
                     page_index,
                     language,
+                    missing_interface: resolved.missing_interface.clone(),
                     page: crate::ocr::parse_tsv(&tsv, crate::ocr::OCR_SCALE, page_size, rotation),
                 })
             })();
@@ -400,19 +417,37 @@ fn finish_ocr(controller: &Rc<ViewerController>, outcome: OcrOutcome) {
         controller.show_status(&tr("OCR finished without recognizing text on this page."));
         return;
     }
-    let status = if outcome.language == "por" {
-        trf(
-            "Text on page {page} recognized. Select to copy or search in the document.",
-            &[("page", (outcome.page_index + 1).to_string())],
-        )
-    } else {
-        trf(
-            "Text on page {page} recognized (language used: {language}; for Portuguese, install tesseract-ocr-por). Select to copy or search in the document.",
+    let status = match &outcome.missing_interface {
+        Some(missing) => trf(
+            "Text on page {page} recognized with {language}, because the {wanted} package is not installed ({arch_package} on Arch, {apt_package} on Ubuntu/Debian). Select to copy or search in the document.",
             &[
                 ("page", (outcome.page_index + 1).to_string()),
-                ("language", outcome.language.clone()),
+                (
+                    "language",
+                    crate::ocr_language::display_name(&outcome.language),
+                ),
+                ("wanted", crate::ocr_language::display_name(missing)),
+                (
+                    "arch_package",
+                    crate::ocr_language::arch_package(missing),
+                ),
+                ("apt_package", crate::ocr_language::apt_package(missing)),
             ],
-        )
+        ),
+        None if outcome.language == crate::ocr_language::interface_code() => trf(
+            "Text on page {page} recognized. Select to copy or search in the document.",
+            &[("page", (outcome.page_index + 1).to_string())],
+        ),
+        None => trf(
+            "Text on page {page} recognized (language used: {language}). Select to copy or search in the document.",
+            &[
+                ("page", (outcome.page_index + 1).to_string()),
+                (
+                    "language",
+                    crate::ocr_language::display_name(&outcome.language),
+                ),
+            ],
+        ),
     };
     controller.show_status(&status);
     controller.show_toast(&tr(

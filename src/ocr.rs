@@ -342,21 +342,6 @@ pub fn available_languages(tesseract: &Path) -> Vec<String> {
     }
 }
 
-/// Português quando instalado; senão inglês; senão o primeiro
-/// idioma de verdade (osd é orientação, não idioma). `None`
-/// quando não há idioma nenhum — aí o OCR avisa, não finge.
-pub fn choose_language(languages: &[String]) -> Option<String> {
-    for preferred in ["por", "eng"] {
-        if languages.iter().any(|lang| lang == preferred) {
-            return Some(preferred.to_string());
-        }
-    }
-    languages
-        .iter()
-        .find(|lang| lang.as_str() != "osd")
-        .cloned()
-}
-
 /// Mensagem honesta quando o Tesseract não está instalado.
 pub fn tesseract_missing_message() -> String {
     tr("Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual.")
@@ -485,7 +470,10 @@ pub fn encode_png(image: ThumbnailImage) -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{choose_language, merge_copy_text, parse_languages, parse_tsv, OcrPage, OcrWord};
+    use super::{
+        available_languages, merge_copy_text, parse_languages, parse_tsv, run_tesseract, OcrPage,
+        OcrWord,
+    };
 
     const TSV: &str = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
         1\t1\t0\t0\t0\t0\t0\t0\t2480\t3508\t-1\t\n\
@@ -598,15 +586,63 @@ mod tests {
     }
 
     #[test]
-    fn language_choice_prefers_portuguese() {
+    fn language_list_is_parsed() {
         let langs = parse_languages("List of available languages (3):\neng\nosd\npor\n");
         assert_eq!(langs, vec!["eng", "osd", "por"]);
-        assert_eq!(choose_language(&langs).as_deref(), Some("por"));
-        assert_eq!(
-            choose_language(&["eng".to_string(), "osd".to_string()]).as_deref(),
-            Some("eng")
-        );
-        assert_eq!(choose_language(&["osd".to_string()]), None);
-        assert_eq!(choose_language(&[]), None);
+    }
+
+    /// Dublê fiel do Tesseract: lista idiomas no stderr como o
+    /// real e grava os argumentos recebidos, para provar que o
+    /// idioma escolhido (inclusive combinação) chega no `-l`.
+    #[test]
+    fn tesseract_double_receives_chosen_language() {
+        let dir =
+            std::env::temp_dir().join(format!("bigpdfview-ocr-double-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let argv_file = dir.join("argv.txt");
+        let double = dir.join("tesseract");
+        std::fs::write(
+            &double,
+            format!(
+                "#!/bin/sh\n\
+                 if [ \"$1\" = \"--list-langs\" ]; then\n\
+                 echo 'List of available languages (4):' >&2\n\
+                 echo 'eng' >&2\n\
+                 echo 'osd' >&2\n\
+                 echo 'por' >&2\n\
+                 echo 'spa' >&2\n\
+                 exit 0\n\
+                 fi\n\
+                 printf '%s\\n' \"$@\" > '{}'\n\
+                 printf 'level\\tpage_num\\tblock_num\\tpar_num\\tline_num\\tword_num\\tleft\\ttop\\twidth\\theight\\tconf\\ttext\\n'\n\
+                 printf '5\\t1\\t1\\t1\\t1\\t1\\t300\\t300\\t600\\t80\\t96\\tHola\\n'\n",
+                argv_file.display()
+            ),
+        )
+        .expect("write double");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&double, std::fs::Permissions::from_mode(0o755))
+                .expect("chmod double");
+        }
+        let languages = available_languages(&double);
+        assert_eq!(languages, vec!["eng", "osd", "por", "spa"]);
+        let resolved = crate::ocr_language::resolve("spa+eng", &languages, "por")
+            .expect("resolve combination");
+        let png_path = dir.join("page.png");
+        std::fs::write(&png_path, b"fake png").expect("write png");
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        let tsv = run_tesseract(&double, &png_path, &resolved.code, &cancel).expect("run ocr");
+        assert!(tsv.contains("Hola"));
+        let argv = std::fs::read_to_string(&argv_file).expect("read argv");
+        let args: Vec<&str> = argv.lines().collect();
+        let at = args
+            .iter()
+            .position(|arg| *arg == "-l")
+            .expect("-l present");
+        assert_eq!(args[at + 1], "spa+eng");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

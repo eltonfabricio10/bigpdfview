@@ -318,6 +318,8 @@ pub(crate) fn build_settings_dialog(
 
     let view = build_view_section(&settings);
     settings_sections.append(&view.section);
+    let ocr = crate::ocr_prefs::build_ocr_section(&settings);
+    settings_sections.append(&ocr.section);
     let shortcuts = build_shortcuts_section(&settings);
     settings_sections.append(&shortcuts.section);
     let layout_combo = view.layout_combo.clone();
@@ -374,6 +376,8 @@ pub(crate) fn build_settings_dialog(
         zoom_entry: zoom_entry.clone(),
         thumbnail_combo: thumbnail_combo.clone(),
         thumbnail_ids,
+        ocr_combo: ocr.combo.clone(),
+        ocr_ids: ocr.ids.clone(),
         resume_switch: resume_switch.clone(),
         recents_spin: recents_spin.clone(),
         on_saved: on_saved.clone(),
@@ -419,6 +423,8 @@ struct SettingsSave {
     zoom_entry: gtk::Entry,
     thumbnail_combo: gtk::DropDown,
     thumbnail_ids: [&'static str; 3],
+    ocr_combo: gtk::DropDown,
+    ocr_ids: Vec<String>,
     resume_switch: gtk::Switch,
     recents_spin: gtk::SpinButton,
     on_saved: Rc<dyn Fn()>,
@@ -440,6 +446,8 @@ fn save_settings(ctx: &SettingsSave) {
     let menu_combo_for_save = ctx.menu_combo.clone();
     let zoom_entry_for_save = ctx.zoom_entry.clone();
     let thumbnail_combo_for_save = ctx.thumbnail_combo.clone();
+    let ocr_combo_for_save = ctx.ocr_combo.clone();
+    let ocr_ids_for_save = ctx.ocr_ids.clone();
     let resume_switch_for_save = ctx.resume_switch.clone();
     let recents_spin_for_save = ctx.recents_spin.clone();
     let on_saved_for_save = ctx.on_saved.clone();
@@ -543,6 +551,10 @@ fn save_settings(ctx: &SettingsSave) {
         return;
     }
     next_settings.zoom_step = clamped_zoom_step;
+    next_settings.ocr_language = ocr_ids_for_save
+        .get(ocr_combo_for_save.selected() as usize)
+        .map(|value| crate::ocr_language::normalize(value))
+        .unwrap_or_else(|| "auto".to_string());
     next_settings.recent_limit = crate::session::normalize_recent_limit(
         recents_spin_for_save.value_as_int().max(0) as usize,
     );

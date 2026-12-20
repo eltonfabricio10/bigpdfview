@@ -628,6 +628,63 @@ msgstr ""
 msgid "Tesseract could not recognize the text on this page: {detail}"
 msgstr ""
 
+msgid "Portuguese"
+msgstr ""
+
+msgid "English"
+msgstr ""
+
+msgid "Spanish"
+msgstr ""
+
+msgid "French"
+msgstr ""
+
+msgid "German"
+msgstr ""
+
+msgid "Italian"
+msgstr ""
+
+msgid "Russian"
+msgstr ""
+
+msgid "Chinese (Simplified)"
+msgstr ""
+
+msgid "Japanese"
+msgstr ""
+
+msgid "Tesseract is installed, but with no recognition language. Install a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then try again."
+msgstr ""
+
+msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
+msgstr ""
+
+msgid "Automatic (interface language)"
+msgstr ""
+
+msgid "{language} (not installed)"
+msgstr ""
+
+msgid "{language} + English"
+msgstr ""
+
+msgid "Tesseract is not installed on this computer, so OCR is unavailable. Install tesseract and a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then reopen Preferences."
+msgstr ""
+
+msgid "The {language} package is not installed, so OCR will use {fallback} for now. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}."
+msgstr ""
+
+msgid "Text recognition (OCR)"
+msgstr ""
+
+msgid "OCR language:"
+msgstr ""
+
+msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
+msgstr ""
+
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr ""
 
@@ -670,9 +727,6 @@ msgstr ""
 msgid "OCR was interrupted."
 msgstr ""
 
-msgid "Tesseract is installed, but with no recognition language. Install Portuguese with: sudo apt install tesseract-ocr-por"
-msgstr ""
-
 msgid "Could not start text recognition on this computer. Close heavy programs and try again."
 msgstr ""
 
@@ -685,19 +739,19 @@ msgstr ""
 msgid "OCR finished without recognizing text on this page."
 msgstr ""
 
+msgid "Text on page {page} recognized with {language}, because the {wanted} package is not installed ({arch_package} on Arch, {apt_package} on Ubuntu/Debian). Select to copy or search in the document."
+msgstr ""
+
 msgid "Text on page {page} recognized. Select to copy or search in the document."
 msgstr ""
 
-msgid "Text on page {page} recognized (language used: {language}; for Portuguese, install tesseract-ocr-por). Select to copy or search in the document."
+msgid "Text on page {page} recognized (language used: {language}). Select to copy or search in the document."
 msgstr ""
 
 msgid "Text recognized. Now you can copy and search on this page."
 msgstr ""
 
 msgid "OCR cancelled. The page remains as it was."
-msgstr ""
-
-msgid "Text recognition (OCR)"
 msgstr ""
 
 msgid "OCR was not completed."
