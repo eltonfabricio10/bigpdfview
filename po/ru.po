@@ -147,15 +147,6 @@ msgstr "Ctrl+C и Ctrl+A закреплены (копирование и выд�
 msgid "Each action must have a different key combination."
 msgstr "У каждого действия должно быть своё сочетание клавиш."
 
-msgid "Enter a number between 0.05 and 1.00."
-msgstr "Введите число от 0,05 до 1,00."
-
-msgid "The zoom increment must be a finite number."
-msgstr "Шаг масштабирования должен быть конечным числом."
-
-msgid "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again."
-msgstr "Шаг был скорректирован до допустимого диапазона (0,05–1,00). Проверьте значение и снова нажмите «Сохранить»."
-
 msgid "Could not save the settings: {error}"
 msgstr "Не удалось сохранить настройки: {error}"
 
@@ -225,9 +216,6 @@ msgstr "Недавние документы на начальном экране
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "Сколько недавних документов показывается на начальном экране (по умолчанию: 50)."
 
-msgid "Zoom increment:"
-msgstr "Шаг масштабирования:"
-
 msgid "Keyboard shortcuts"
 msgstr "Сочетания клавиш"
 
@@ -273,6 +261,18 @@ msgstr "Повернуть вправо"
 msgid "List of tabs"
 msgstr "Список вкладок"
 
+msgid "Click a shortcut and press the new key combination. Esc cancels."
+msgstr "Нажмите на сочетание и введите новую комбинацию клавиш. Esc отменяет."
+
+msgid "Click and press the new key combination"
+msgstr "Нажмите и введите новую комбинацию клавиш"
+
+msgid "Press the key…"
+msgstr "Нажмите клавишу…"
+
+msgid "This combination is already used by \"{action}\". Choose another one."
+msgstr "Эта комбинация уже используется действием \\\"{action}\\\". Выберите другую."
+
 msgid "The document is already open; showing its tab."
 msgstr "Документ уже открыт; показана его вкладка."
 
@@ -294,17 +294,17 @@ msgstr "Не удалось открыть окно выбора файла: {er
 msgid "Close tab"
 msgstr "Закрыть вкладку"
 
-msgid "Open PDF…"
-msgstr "Открыть PDF…"
-
-msgid "Recent documents"
-msgstr "Недавние документы"
-
 msgid "No document open"
 msgstr "Нет открытых документов"
 
 msgid "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window."
 msgstr "Откройте PDF, чтобы начать чтение, или выберите недавний документ. PDF также можно перетащить в это окно."
+
+msgid "Open PDF…"
+msgstr "Открыть PDF…"
+
+msgid "Recent documents"
+msgstr "Недавние документы"
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "Недавних документов пока нет. Откройте PDF, и он появится здесь."
@@ -555,6 +555,90 @@ msgstr "Не удалось записать изображение в папк�
 msgid "Could not finish writing the image: {error}"
 msgstr "Не удалось завершить запись изображения: {error}"
 
+msgid "Navigation"
+msgstr "Навигация"
+
+msgid "Scroll down"
+msgstr "Прокрутить вниз"
+
+msgid "Scroll up"
+msgstr "Прокрутить вверх"
+
+msgid "Zoom and view"
+msgstr "Масштаб и вид"
+
+msgid "Actual size"
+msgstr "Реальный размер"
+
+msgid "Tabs"
+msgstr "Вкладки"
+
+msgid "Next tab"
+msgstr "Следующая вкладка"
+
+msgid "Previous tab"
+msgstr "Предыдущая вкладка"
+
+msgid "Search and text"
+msgstr "Поиск и текст"
+
+msgid "Next match"
+msgstr "Следующее совпадение"
+
+msgid "Previous match"
+msgstr "Предыдущее совпадение"
+
+msgid "Copy selected text"
+msgstr "Копировать выделенный текст"
+
+msgid "Select all text"
+msgstr "Выделить весь текст"
+
+msgid "Close search or menu"
+msgstr "Закрыть поиск или меню"
+
+msgid "The shortcuts above follow your settings. You can change them in Settings, in the Keyboard shortcuts section."
+msgstr "Сочетания выше соответствуют вашим настройкам. Их можно изменить в Настройках, в разделе «Сочетания клавиш»."
+
+msgid "Opening documents"
+msgstr "Открытие документов"
+
+msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
+msgstr "Откройте PDF кнопкой «Открыть», перетащив файл в окно или из недавних документов на пустом экране. Каждый документ открывается в своей вкладке, и программа запоминает страницу, масштаб и ширину панели миниатюр для каждого."
+
+msgid "Tabs and last session"
+msgstr "Вкладки и последний сеанс"
+
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "Переключайте вкладки щелчком, сочетанием Ctrl+Tab или из списка вкладок в конце панели вкладок. При закрытии программы открытые вкладки сохраняются и открываются в следующий раз в том же порядке — это можно отключить в Настройках."
+
+msgid "Thumbnails"
+msgstr "Миниатюры"
+
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
+msgstr "Панель миниатюр следует за документом, а щелчок по миниатюре переходит на эту страницу. Тяните разделитель, чтобы сделать миниатюры больше или меньше, и скрывайте или показывайте панель, когда хотите: программа уважает ваш выбор."
+
+msgid "Search, copy and OCR"
+msgstr "Поиск, копирование и OCR"
+
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
+msgstr "Нажмите Ctrl+F, чтобы искать в тексте. Чтобы скопировать, выделите текст мышью и нажмите Ctrl+C. Если PDF — отсканированное изображение без текста, программа предложит OCR, чтобы распознать текст для поиска и копирования."
+
+msgid "Printing"
+msgstr "Печать"
+
+msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
+msgstr "Нажмите Ctrl+P и выберите принтер и параметры. Предпросмотр показывает точно, как выйдут страницы. Если вы выберете параметры, которые принтер не может выполнить сам, программа подготовит страницы здесь и предупредит перед печатью."
+
+msgid "Manual double-sided printing"
+msgstr "Ручная двусторонняя печать"
+
+msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
+msgstr "Если ваш принтер не печатает с двух сторон сам, выберите ручную двустороннюю печать в окне печати:\n1. Программа сначала печатает нечётные страницы.\n2. Когда она попросит, возьмите напечатанную стопку и положите её обратно в лоток принтера, не нарушая порядок.\n3. Подтвердите, и она напечатает чётные страницы на обороте каждого листа.\\nСначала сделайте небольшой тест, чтобы узнать, как ваш принтер хочет получить стопку."
+
+msgid "How to use"
+msgstr "Как пользоваться"
+
 msgid "Menu"
 msgstr "Меню"
 
@@ -569,9 +653,6 @@ msgstr "Поиск в документе"
 
 msgid "Go to page..."
 msgstr "Перейти к странице..."
-
-msgid "Copy selected text"
-msgstr "Копировать выделенный текст"
 
 msgid "Select all on page"
 msgstr "Выделить всё на странице"
@@ -1833,9 +1914,6 @@ msgstr "Откройте PDF, чтобы увидеть его свойства.
 msgid "Reading was interrupted before it finished."
 msgstr "Чтение было прервано до завершения."
 
-msgid "Thumbnails"
-msgstr "Миниатюры"
-
 msgid "Hide panel"
 msgstr "Скрыть панель"
 
@@ -1889,12 +1967,6 @@ msgstr "Показать поиск в документе"
 
 msgid "Search the whole document"
 msgstr "Искать во всём документе"
-
-msgid "Previous match"
-msgstr "Предыдущее совпадение"
-
-msgid "Next match"
-msgstr "Следующее совпадение"
 
 msgid "Match case"
 msgstr "Учитывать регистр"

@@ -166,7 +166,10 @@ fn subscribe_active_tab(
             // Trocar de aba em modo fit: a área visível pode ter
             // mudado de tamanho enquanto a aba estava escondida.
             if has_document {
-                crate::navigation::refit_if_needed(&controller);
+                crate::navigation::refit_if_needed(
+                    &controller,
+                    crate::navigation::RefitAnchor::PreservePoint,
+                );
             }
             // B30: stable controller id — the old code keyed the
             // "observed" sets by the address of `controller.runtime.state`,

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabler keyboard, filled shapes. -->
+<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
+  <path fill="#2e3436" fill-rule="evenodd" d="M4,5 h16 a2,2 0 0,1 2,2 v10 a2,2 0 0,1 -2,2 h-16 a2,2 0 0,1 -2,-2 v-10 a2,2 0 0,1 2,-2 Z M4,7 v10 h16 v-10 Z"/>
+  <path fill="#2e3436" d="M5.5,9 h2 v2 h-2 Z M9,9 h2 v2 h-2 Z M12.5,9 h2 v2 h-2 Z M16,9 h2.5 v2 h-2.5 Z M5.5,13 h2 v2 h-2 Z M16,13 h2.5 v2 h-2.5 Z M8.5,13 h7 v2 h-7 Z"/>
+</svg>

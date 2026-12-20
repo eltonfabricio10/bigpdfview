@@ -36,8 +36,35 @@ pub(crate) struct ToolbarPart {
     pub(crate) search_bar: gtk::Box,
 }
 
+/// Destaque do botão de ajuste ativo (Largura/Página), instalado
+/// uma vez: fundo translúcido da cor de destaque, texto do tema
+/// continua legível em claro e escuro.
+fn install_fit_button_css() {
+    thread_local! {
+        static INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    INSTALLED.with(|installed| {
+        if installed.replace(true) {
+            return;
+        }
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(
+            "button.bigpdfview-fit-active { \
+               background-color: alpha(@accent_bg_color, 0.28); }",
+        );
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
+}
+
 /// Barra de ferramentas e barra de busca.
 pub(crate) fn build_toolbar_part() -> ToolbarPart {
+    install_fit_button_css();
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     toolbar.set_hexpand(true);

@@ -437,7 +437,8 @@ fn present_cached_page(
     );
     // Modo fit com escala velha (janela mudou de tamanho):
     // reajusta antes de prefetch/liberar barras laterais.
-    if crate::navigation::refit_if_needed(controller) {
+    if crate::navigation::refit_if_needed(controller, crate::navigation::RefitAnchor::PreservePoint)
+    {
         return;
     }
     let page_count = controller.runtime.state.borrow().page_count;
@@ -611,7 +612,10 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
     // atual (abertura, resize, painel), pede a certa antes de
     // apresentar/status/prefetch — o usuário não vê a página
     // cortada nem espera atrás de trabalho na escala errada.
-    let refit = crate::navigation::refit_if_needed(controller);
+    let refit = crate::navigation::refit_if_needed(
+        controller,
+        crate::navigation::RefitAnchor::PreservePoint,
+    );
     if refit {
         if let Some(pending) = pending_scroll {
             controller.runtime.state.borrow_mut().pending_search_rect = Some(pending);

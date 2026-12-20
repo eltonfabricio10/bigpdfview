@@ -144,15 +144,6 @@ msgstr ""
 msgid "Each action must have a different key combination."
 msgstr ""
 
-msgid "Enter a number between 0.05 and 1.00."
-msgstr ""
-
-msgid "The zoom increment must be a finite number."
-msgstr ""
-
-msgid "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again."
-msgstr ""
-
 msgid "Could not save the settings: {error}"
 msgstr ""
 
@@ -222,9 +213,6 @@ msgstr ""
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr ""
 
-msgid "Zoom increment:"
-msgstr ""
-
 msgid "Keyboard shortcuts"
 msgstr ""
 
@@ -270,6 +258,18 @@ msgstr ""
 msgid "List of tabs"
 msgstr ""
 
+msgid "Click a shortcut and press the new key combination. Esc cancels."
+msgstr ""
+
+msgid "Click and press the new key combination"
+msgstr ""
+
+msgid "Press the key…"
+msgstr ""
+
+msgid "This combination is already used by \"{action}\". Choose another one."
+msgstr ""
+
 msgid "The document is already open; showing its tab."
 msgstr ""
 
@@ -291,16 +291,16 @@ msgstr ""
 msgid "Close tab"
 msgstr ""
 
-msgid "Open PDF…"
-msgstr ""
-
-msgid "Recent documents"
-msgstr ""
-
 msgid "No document open"
 msgstr ""
 
 msgid "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window."
+msgstr ""
+
+msgid "Open PDF…"
+msgstr ""
+
+msgid "Recent documents"
 msgstr ""
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
@@ -550,6 +550,90 @@ msgstr ""
 msgid "Could not finish writing the image: {error}"
 msgstr ""
 
+msgid "Navigation"
+msgstr ""
+
+msgid "Scroll down"
+msgstr ""
+
+msgid "Scroll up"
+msgstr ""
+
+msgid "Zoom and view"
+msgstr ""
+
+msgid "Actual size"
+msgstr ""
+
+msgid "Tabs"
+msgstr ""
+
+msgid "Next tab"
+msgstr ""
+
+msgid "Previous tab"
+msgstr ""
+
+msgid "Search and text"
+msgstr ""
+
+msgid "Next match"
+msgstr ""
+
+msgid "Previous match"
+msgstr ""
+
+msgid "Copy selected text"
+msgstr ""
+
+msgid "Select all text"
+msgstr ""
+
+msgid "Close search or menu"
+msgstr ""
+
+msgid "The shortcuts above follow your settings. You can change them in Settings, in the Keyboard shortcuts section."
+msgstr ""
+
+msgid "Opening documents"
+msgstr ""
+
+msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
+msgstr ""
+
+msgid "Tabs and last session"
+msgstr ""
+
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr ""
+
+msgid "Thumbnails"
+msgstr ""
+
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
+msgstr ""
+
+msgid "Search, copy and OCR"
+msgstr ""
+
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
+msgstr ""
+
+msgid "Printing"
+msgstr ""
+
+msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
+msgstr ""
+
+msgid "Manual double-sided printing"
+msgstr ""
+
+msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
+msgstr ""
+
+msgid "How to use"
+msgstr ""
+
 msgid "Menu"
 msgstr ""
 
@@ -563,9 +647,6 @@ msgid "Search in document"
 msgstr ""
 
 msgid "Go to page..."
-msgstr ""
-
-msgid "Copy selected text"
 msgstr ""
 
 msgid "Select all on page"
@@ -1825,9 +1906,6 @@ msgstr ""
 msgid "Reading was interrupted before it finished."
 msgstr ""
 
-msgid "Thumbnails"
-msgstr ""
-
 msgid "Hide panel"
 msgstr ""
 
@@ -1880,12 +1958,6 @@ msgid "Show document search"
 msgstr ""
 
 msgid "Search the whole document"
-msgstr ""
-
-msgid "Previous match"
-msgstr ""
-
-msgid "Next match"
 msgstr ""
 
 msgid "Match case"

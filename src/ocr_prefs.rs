@@ -15,7 +15,7 @@ pub(crate) struct OcrSection {
 }
 
 pub(crate) fn build_ocr_section(settings: &AppSettings) -> OcrSection {
-    let section = gtk::Frame::new(Some(&tr("Text recognition (OCR)")));
+    let section = crate::ui_helpers::section_frame(&tr("Text recognition (OCR)"));
     let options_box = gtk::Box::new(gtk::Orientation::Vertical, 14);
     options_box.set_margin_top(16);
     options_box.set_margin_bottom(16);

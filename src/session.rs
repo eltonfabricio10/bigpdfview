@@ -207,7 +207,6 @@ pub struct AppSettings {
     /// inicial da barra). Documento conhecido volta na largura
     /// guardada dele, arrastada no divisor.
     pub thumbnail_size: String,
-    pub zoom_step: f64,
     /// "system" (follow the desktop), "light" or "dark" (B40). The old
     /// code forced dark with no way to change it.
     pub theme: String,
@@ -240,13 +239,9 @@ pub fn normalize_recent_limit(value: usize) -> usize {
     value.clamp(MIN_RECENT_LIMIT, MAX_RECENT_LIMIT)
 }
 
-pub fn normalize_zoom_step(value: f64) -> f64 {
-    if value.is_finite() {
-        value.clamp(0.05, 1.0)
-    } else {
-        0.1
-    }
-}
+/// Incremento de zoom fixo: 10% por passo (tecla, botão e roda).
+/// Decisão do Elton: sem configuração, um passo só para todos.
+pub const ZOOM_STEP: f64 = 0.1;
 
 /// Only these theme values are accepted from the settings file (B39):
 /// anything else falls back to following the system.
@@ -359,7 +354,6 @@ impl Default for AppSettings {
             default_layout: "single".to_string(),
             default_zoom_mode: "fit-page".to_string(),
             thumbnail_size: "medium".to_string(),
-            zoom_step: 0.1,
             theme: "system".to_string(),
             menu_style: "hamburger".to_string(),
             shortcuts: default_shortcuts(),
@@ -406,7 +400,6 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
             "thumbnail_size={}",
             normalize_thumbnail_size(&settings.thumbnail_size)
         ),
-        format!("zoom_step={}", normalize_zoom_step(settings.zoom_step)),
         format!("theme={}", normalize_theme(&settings.theme)),
         format!("menu_style={}", normalize_menu_style(&settings.menu_style)),
         format!(
@@ -482,11 +475,9 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
                     settings.recent_limit = normalize_recent_limit(parsed);
                 }
             }
-            "zoom_step" => {
-                if let Ok(parsed) = value.parse::<f64>() {
-                    settings.zoom_step = normalize_zoom_step(parsed);
-                }
-            }
+            // "zoom_step" de configuração antiga: ignorado, o
+            // passo é fixo em 10% e não ressuscita ajuste.
+            "zoom_step" => {}
             // Arquivo antigo, sem estes campos, abre com os padrões:
             // nenhuma opção lembrada e nenhuma última impressora.
             "print_last_printer" => {
@@ -556,12 +547,6 @@ pub fn with_current_app_settings<R>(read: impl FnOnce(&AppSettings) -> R) -> R {
 /// Cópia das configurações atuais (para o diálogo de Preferências).
 pub fn current_app_settings() -> AppSettings {
     with_current_app_settings(|settings| settings.clone())
-}
-
-/// Incremento de zoom atual, sem reler o disco (caminho quente da
-/// roda do mouse e das teclas +/-).
-pub fn current_zoom_step() -> f64 {
-    with_current_app_settings(|settings| normalize_zoom_step(settings.zoom_step))
 }
 
 /// Salva as configurações: persiste no arquivo e, só se a escrita
@@ -1303,7 +1288,6 @@ mod tests {
             default_layout: "continuous".to_string(),
             default_zoom_mode: "fit-width".to_string(),
             thumbnail_size: "large".to_string(),
-            zoom_step: 0.12,
             theme: "dark".to_string(),
             shortcuts: HashMap::from([("open_file".to_string(), "Ctrl+O".to_string())]),
             ..AppSettings::default()

@@ -141,6 +141,8 @@ pub(crate) struct TabWidgets {
     pub(crate) page_total: gtk::Label,
     pub(crate) next_button: gtk::Button,
     pub(crate) layout_toggle: gtk::Button,
+    pub(crate) fit_width_button: gtk::Button,
+    pub(crate) fit_page_button: gtk::Button,
     pub(crate) zoom_button: gtk::MenuButton,
     pub(crate) search_entry: gtk::SearchEntry,
     pub(crate) search_case_sensitive: gtk::CheckButton,
@@ -365,7 +367,7 @@ impl ViewerController {
             return;
         }
         // Configurações em memória: a roda não relê o disco.
-        let step = crate::session::current_zoom_step();
+        let step = crate::session::ZOOM_STEP;
         {
             // Zoom pela roda é zoom manual: sai do modo fit.
             let mut state = self.runtime.state.borrow_mut();
@@ -711,6 +713,24 @@ impl ViewerController {
         self.runtime.suppress_spin_events.set(false);
     }
 
+    /// Botões Largura/Página mostram o modo de ajuste desta aba:
+    /// o ativo fica marcado, zoom manual desmarca os dois. Sem
+    /// isto não dava para saber em que modo a aba estava — clicar
+    /// de novo parecia mudar o zoom do nada.
+    pub(crate) fn sync_fit_buttons(&self) {
+        let mode = self.runtime.state.borrow().zoom_mode;
+        for (button, active) in [
+            (&self.widgets.fit_width_button, mode == ZoomMode::FitWidth),
+            (&self.widgets.fit_page_button, mode == ZoomMode::FitPage),
+        ] {
+            if active {
+                button.add_css_class("bigpdfview-fit-active");
+            } else {
+                button.remove_css_class("bigpdfview-fit-active");
+            }
+        }
+    }
+
     pub(crate) fn sync_layout_toggle_label(&self) {
         let label = match self.runtime.state.borrow().layout_mode {
             crate::viewer_state::LayoutMode::SinglePage => crate::i18n::tr("Single page"),
@@ -902,6 +922,7 @@ impl ViewerController {
     }
 
     pub(crate) fn notify_state_changed(&self) {
+        self.sync_fit_buttons();
         // B18: snapshot the hooks before calling them — a hook may
         // subscribe another hook, which would panic on the borrow.
         let hooks = self.runtime.state_change_hooks.borrow().clone();
@@ -1084,7 +1105,7 @@ impl ViewerController {
         crate::rendering::apply_layout_mode(self, mode);
         // Em modo fit, o layout novo pode pedir outra escala
         // (duas páginas dividem a largura).
-        crate::navigation::refit_if_needed(self);
+        crate::navigation::refit_if_needed(self, crate::navigation::RefitAnchor::PreservePoint);
         self.notify_state_changed();
     }
 

@@ -9,6 +9,7 @@ src/document_tabs.rs
 src/empty_state.rs
 src/engine.rs
 src/export_ui.rs
+src/help.rs
 src/i18n.rs
 src/keyboard.rs
 src/layout.rs

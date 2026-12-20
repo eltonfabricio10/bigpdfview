@@ -4,6 +4,11 @@
 //! própria: até 50 por padrão, quantidade configurável nas
 //! Preferências. Nome + caminho em cada linha, para homônimos de
 //! pastas diferentes não se confundirem.
+//!
+//! Layout enxuto, a pedido do Elton: ícone e textos um tanto
+//! menores que o padrão grande da StatusPage, e o espaço que sobra
+//! vai para a área de recentes, que cresce com a janela. O título
+//! dos recentes fica colado no quadro da lista.
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -16,7 +21,7 @@ use crate::i18n::{tr, trf};
 use crate::session::{current_app_settings, load_recent_documents, normalize_recent_limit};
 
 pub(crate) struct EmptyState {
-    pub root: gtk::ScrolledWindow,
+    pub root: gtk::Box,
     recents_box: gtk::Box,
     recents_label: gtk::Label,
     on_recent: Rc<dyn Fn(PathBuf)>,
@@ -24,6 +29,29 @@ pub(crate) struct EmptyState {
 
 impl EmptyState {
     pub fn new(on_open: Rc<dyn Fn()>, on_recent: Rc<dyn Fn(PathBuf)>) -> Self {
+        // Ícone oficial do programa (embutido no GResource em
+        // icons/scalable/apps/), não um documento genérico: a tela
+        // vazia é a cara do programa, igual instalado ou não. Menor
+        // que os ~128px da StatusPage: presença sem comer a tela.
+        let icon = gtk::Image::from_icon_name("io.bigpdfview.BigPDFView");
+        icon.set_pixel_size(72);
+        icon.set_halign(gtk::Align::Center);
+
+        let title = gtk::Label::new(Some(&tr("No document open")));
+        title.add_css_class("title-2");
+        title.set_halign(gtk::Align::Center);
+        title.set_wrap(true);
+        title.set_justify(gtk::Justification::Center);
+
+        let description = gtk::Label::new(Some(&tr(
+            "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window.",
+        )));
+        description.add_css_class("dim-label");
+        description.set_halign(gtk::Align::Center);
+        description.set_wrap(true);
+        description.set_justify(gtk::Justification::Center);
+        description.set_max_width_chars(52);
+
         let open_button = gtk::Button::with_label(&tr("Open PDF…"));
         open_button.add_css_class("suggested-action");
         open_button.add_css_class("pill");
@@ -41,49 +69,52 @@ impl EmptyState {
         recents_box.set_margin_start(6);
         recents_box.set_margin_end(6);
 
-        // Card centralizado com rolagem própria: a lista rola aqui
-        // dentro quando passa da altura, sem empurrar o resto da
-        // tela nem esticar a janela.
+        // Card com rolagem própria que cresce com a janela: a lista
+        // mostra o máximo de recentes que couber e rola aqui dentro
+        // quando passa da altura, sem empurrar o resto da tela.
         let recents_scroll = gtk::ScrolledWindow::new();
         recents_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
         recents_scroll.set_min_content_height(140);
-        recents_scroll.set_max_content_height(220);
-        recents_scroll.set_propagate_natural_height(false);
+        recents_scroll.set_vexpand(true);
         recents_scroll.set_child(Some(&recents_box));
         let recents_card = gtk::Frame::new(None);
         recents_card.add_css_class("card");
+        recents_card.set_vexpand(true);
         recents_card.set_child(Some(&recents_scroll));
 
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 16);
+        // Título colado no quadro: respiro pequeno entre os dois,
+        // maior só antes do bloco dos recentes.
+        let recents = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        recents.set_vexpand(true);
+        recents.append(&recents_label);
+        recents.append(&recents_card);
+
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
         content.set_hexpand(true);
+        content.set_vexpand(true);
+        content.append(&icon);
+        content.append(&title);
+        content.append(&description);
         content.append(&open_button);
-        content.append(&recents_label);
-        content.append(&recents_card);
+        content.append(&recents);
 
         // Largura sensata e centralizada: em janela larga o card não
-        // espalha; em janela estreita ele encolhe sem cortar.
+        // espalha; em janela estreita ele encolhe sem cortar. Na
+        // vertical ocupa a janela toda para os recentes crescerem.
         let clamp = adw::Clamp::new();
-        clamp.set_maximum_size(560);
-        clamp.set_tightening_threshold(420);
+        clamp.set_maximum_size(620);
+        clamp.set_tightening_threshold(480);
+        clamp.set_vexpand(true);
         clamp.set_child(Some(&content));
 
-        // Ícone oficial do programa (embutido no GResource em
-        // icons/scalable/apps/), não um documento genérico: a tela
-        // vazia é a cara do programa, igual instalado ou não.
-        let status_page = adw::StatusPage::builder()
-            .icon_name("io.bigpdfview.BigPDFView")
-            .title(tr("No document open"))
-            .description(tr(
-                "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window.",
-            ))
-            .child(&clamp)
-            .build();
-
-        let root = gtk::ScrolledWindow::builder()
-            .hexpand(true)
-            .vexpand(true)
-            .child(&status_page)
-            .build();
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        root.set_hexpand(true);
+        root.set_vexpand(true);
+        root.set_margin_top(24);
+        root.set_margin_bottom(24);
+        root.set_margin_start(18);
+        root.set_margin_end(18);
+        root.append(&clamp);
 
         let empty_state = Self {
             root,

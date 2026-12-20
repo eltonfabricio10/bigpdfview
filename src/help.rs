@@ -1,0 +1,227 @@
+//! Menu Ajuda: atalhos do teclado e como usar. Os atalhos
+//! configuráveis são lidos das configurações na hora de abrir a
+//! janela — a lista mostra a tecla que a pessoa realmente usa,
+//! não a padrão. O "como usar" é curto e prático, com o passo a
+//! passo da impressão frente e verso manual, que é o objetivo do
+//! programa.
+
+use gtk4 as gtk;
+use gtk4::prelude::*;
+use libadwaita as adw;
+use libadwaita::prelude::AdwDialogExt;
+
+use crate::i18n::tr;
+use crate::session::{current_app_settings, default_shortcuts};
+
+fn help_dialog(
+    parent: &adw::ApplicationWindow,
+    title: &str,
+    content: &gtk::Box,
+    width: i32,
+    height: i32,
+) {
+    let header = adw::HeaderBar::new();
+    header.set_title_widget(Some(&gtk::Label::new(Some(title))));
+
+    let clamp = adw::Clamp::new();
+    clamp.set_maximum_size(560);
+    clamp.set_tightening_threshold(420);
+    clamp.set_child(Some(content));
+
+    let scroll = gtk::ScrolledWindow::new();
+    scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    scroll.set_child(Some(&clamp));
+
+    let toolbar = adw::ToolbarView::new();
+    toolbar.add_top_bar(&header);
+    toolbar.set_content(Some(&scroll));
+
+    let dialog = adw::Dialog::builder()
+        .content_width(width)
+        .content_height(height)
+        .child(&toolbar)
+        .build();
+    dialog.present(Some(parent.upcast_ref::<gtk::Widget>()));
+}
+
+fn section_box(title: &str) -> gtk::Box {
+    let label = gtk::Label::new(Some(title));
+    label.set_xalign(0.0);
+    label.add_css_class("heading");
+    let section = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    section.append(&label);
+    section
+}
+
+fn body_label(text: &str) -> gtk::Label {
+    let label = gtk::Label::new(Some(text));
+    label.set_xalign(0.0);
+    label.set_wrap(true);
+    label
+}
+
+/// Nome legível da tecla gravada nas configurações ("PageDown"
+/// vira "Page Down", "Plus" vira "+"). Pura, para testar.
+pub(crate) fn pretty_shortcut(value: &str) -> String {
+    value
+        .split('+')
+        .map(|fragment| match fragment.trim() {
+            "PageDown" => "Page Down".to_string(),
+            "PageUp" => "Page Up".to_string(),
+            "Plus" => "+".to_string(),
+            "Minus" => "−".to_string(),
+            "Home" => "Home".to_string(),
+            "End" => "End".to_string(),
+            other => other.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+
+fn shortcut_row(action: &str, keys: &str) -> gtk::Box {
+    let action_label = gtk::Label::new(Some(action));
+    action_label.set_xalign(0.0);
+    action_label.set_hexpand(true);
+    action_label.set_wrap(true);
+    let keys_label = gtk::Label::new(Some(keys));
+    keys_label.add_css_class("monospace");
+    keys_label.add_css_class("dim-label");
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    row.append(&action_label);
+    row.append(&keys_label);
+    row
+}
+
+pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
+    let settings = current_app_settings();
+    let defaults = default_shortcuts();
+    let configured = |action: &str| -> String {
+        let value = settings
+            .shortcuts
+            .get(action)
+            .or_else(|| defaults.get(action))
+            .cloned()
+            .unwrap_or_default();
+        pretty_shortcut(&value)
+    };
+
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 18);
+    content.set_margin_top(18);
+    content.set_margin_bottom(18);
+    content.set_margin_start(18);
+    content.set_margin_end(18);
+
+    let document = section_box(&tr("Document"));
+    document.append(&shortcut_row(&tr("Open file"), &configured("open_file")));
+    document.append(&shortcut_row(&tr("Print"), &configured("print")));
+    document.append(&shortcut_row(&tr("Close tab"), "Ctrl + W"));
+    content.append(&document);
+
+    let navigation = section_box(&tr("Navigation"));
+    navigation.append(&shortcut_row(&tr("Next page"), &configured("next_page")));
+    navigation.append(&shortcut_row(
+        &tr("Previous page"),
+        &configured("previous_page"),
+    ));
+    navigation.append(&shortcut_row(&tr("First page"), &configured("first_page")));
+    navigation.append(&shortcut_row(&tr("Last page"), &configured("last_page")));
+    navigation.append(&shortcut_row(&tr("Scroll down"), "↓"));
+    navigation.append(&shortcut_row(&tr("Scroll up"), "↑"));
+    content.append(&navigation);
+
+    let view = section_box(&tr("Zoom and view"));
+    view.append(&shortcut_row(&tr("Zoom +"), &configured("zoom_in")));
+    view.append(&shortcut_row(&tr("Zoom -"), &configured("zoom_out")));
+    view.append(&shortcut_row(&tr("Actual size"), "Ctrl + 0"));
+    view.append(&shortcut_row(&tr("Fit width"), &configured("fit_width")));
+    view.append(&shortcut_row(&tr("Fit page"), &configured("fit_page")));
+    view.append(&shortcut_row(
+        &tr("Rotate left"),
+        &configured("rotate_left"),
+    ));
+    view.append(&shortcut_row(
+        &tr("Rotate right"),
+        &configured("rotate_right"),
+    ));
+    content.append(&view);
+
+    let tabs = section_box(&tr("Tabs"));
+    tabs.append(&shortcut_row(&tr("List of tabs"), &configured("tab_list")));
+    tabs.append(&shortcut_row(&tr("Next tab"), "Ctrl + Tab"));
+    tabs.append(&shortcut_row(&tr("Previous tab"), "Ctrl + Shift + Tab"));
+    content.append(&tabs);
+
+    let search = section_box(&tr("Search and text"));
+    search.append(&shortcut_row(&tr("Search"), &configured("focus_search")));
+    search.append(&shortcut_row(&tr("Next match"), "F3"));
+    search.append(&shortcut_row(&tr("Previous match"), "Shift + F3"));
+    search.append(&shortcut_row(&tr("Copy selected text"), "Ctrl + C"));
+    search.append(&shortcut_row(&tr("Select all text"), "Ctrl + A"));
+    search.append(&shortcut_row(&tr("Close search or menu"), "Esc"));
+    content.append(&search);
+
+    let note = body_label(&tr(
+        "The shortcuts above follow your settings. You can change them in Settings, in the Keyboard shortcuts section.",
+    ));
+    note.add_css_class("dim-label");
+    note.add_css_class("caption");
+    content.append(&note);
+
+    help_dialog(parent, &tr("Keyboard shortcuts"), &content, 520, 640);
+}
+
+pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 18);
+    content.set_margin_top(18);
+    content.set_margin_bottom(18);
+    content.set_margin_start(18);
+    content.set_margin_end(18);
+
+    let sections: [(String, String); 6] = [
+        (
+            tr("Opening documents"),
+            tr("Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."),
+        ),
+        (
+            tr("Tabs and last session"),
+            tr("Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."),
+        ),
+        (
+            tr("Thumbnails"),
+            tr("The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."),
+        ),
+        (
+            tr("Search, copy and OCR"),
+            tr("Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."),
+        ),
+        (
+            tr("Printing"),
+            tr("Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."),
+        ),
+        (
+            tr("Manual double-sided printing"),
+            tr("If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."),
+        ),
+    ];
+    for (title, body) in sections {
+        let section = section_box(&title);
+        section.append(&body_label(&body));
+        content.append(&section);
+    }
+
+    help_dialog(parent, &tr("How to use"), &content, 560, 680);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pretty_shortcut;
+
+    #[test]
+    fn shortcut_names_read_like_keys() {
+        assert_eq!(pretty_shortcut("Ctrl+Shift+L"), "Ctrl + Shift + L");
+        assert_eq!(pretty_shortcut("PageDown"), "Page Down");
+        assert_eq!(pretty_shortcut("Plus"), "+");
+        assert_eq!(pretty_shortcut("Minus"), "−");
+        assert_eq!(pretty_shortcut("Ctrl+O"), "Ctrl + O");
+    }
+}

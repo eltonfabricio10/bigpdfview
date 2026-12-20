@@ -147,15 +147,6 @@ msgstr "Ctrl+C 和 Ctrl+A 为固定快捷键（复制和全选），不能用于
 msgid "Each action must have a different key combination."
 msgstr "每个操作必须使用不同的组合键。"
 
-msgid "Enter a number between 0.05 and 1.00."
-msgstr "请输入 0.05 到 1.00 之间的数字。"
-
-msgid "The zoom increment must be a finite number."
-msgstr "缩放增量必须是有限的数字。"
-
-msgid "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again."
-msgstr "增量已调整到允许范围（0.05–1.00）。请检查数值，然后再次点击“保存”。"
-
 msgid "Could not save the settings: {error}"
 msgstr "无法保存设置：{error}"
 
@@ -225,9 +216,6 @@ msgstr "主屏幕上的最近文档："
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "主屏幕上显示的最近文档数量（默认：50）。"
 
-msgid "Zoom increment:"
-msgstr "缩放增量："
-
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
 
@@ -273,6 +261,18 @@ msgstr "向右旋转"
 msgid "List of tabs"
 msgstr "标签页列表"
 
+msgid "Click a shortcut and press the new key combination. Esc cancels."
+msgstr "单击一个快捷键，然后按下新的组合键。Esc 取消。"
+
+msgid "Click and press the new key combination"
+msgstr "单击并按下新的组合键"
+
+msgid "Press the key…"
+msgstr "请按键…"
+
+msgid "This combination is already used by \"{action}\". Choose another one."
+msgstr "此组合已被 \\\"{action}\\\" 使用。请选择其他组合。"
+
 msgid "The document is already open; showing its tab."
 msgstr "该文档已经打开，正在显示其标签页。"
 
@@ -294,17 +294,17 @@ msgstr "无法打开文件选择器：{error}"
 msgid "Close tab"
 msgstr "关闭标签页"
 
-msgid "Open PDF…"
-msgstr "打开 PDF…"
-
-msgid "Recent documents"
-msgstr "最近的文档"
-
 msgid "No document open"
 msgstr "没有打开的文档"
 
 msgid "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window."
 msgstr "打开一个 PDF 开始阅读，或选择一个最近的文档。您也可以将 PDF 拖到此窗口中。"
+
+msgid "Open PDF…"
+msgstr "打开 PDF…"
+
+msgid "Recent documents"
+msgstr "最近的文档"
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "暂无最近的文档。打开一个 PDF 后，它会出现在这里。"
@@ -551,6 +551,90 @@ msgstr "无法将图片写入目标文件夹：{error}"
 msgid "Could not finish writing the image: {error}"
 msgstr "无法完成图片写入：{error}"
 
+msgid "Navigation"
+msgstr "导航"
+
+msgid "Scroll down"
+msgstr "向下滚动"
+
+msgid "Scroll up"
+msgstr "向上滚动"
+
+msgid "Zoom and view"
+msgstr "缩放和视图"
+
+msgid "Actual size"
+msgstr "实际大小"
+
+msgid "Tabs"
+msgstr "标签页"
+
+msgid "Next tab"
+msgstr "下一个标签页"
+
+msgid "Previous tab"
+msgstr "上一个标签页"
+
+msgid "Search and text"
+msgstr "搜索和文本"
+
+msgid "Next match"
+msgstr "下一个匹配项"
+
+msgid "Previous match"
+msgstr "上一个匹配项"
+
+msgid "Copy selected text"
+msgstr "复制所选文本"
+
+msgid "Select all text"
+msgstr "选择全部文本"
+
+msgid "Close search or menu"
+msgstr "关闭搜索或菜单"
+
+msgid "The shortcuts above follow your settings. You can change them in Settings, in the Keyboard shortcuts section."
+msgstr "以上快捷键遵循您的设置。您可以在“设置”的“键盘快捷键”部分更改它们。"
+
+msgid "Opening documents"
+msgstr "打开文档"
+
+msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
+msgstr "使用“打开”按钮、将文件拖入窗口，或从空白屏幕上的最近文档打开 PDF。每个文档在自己的标签页中打开，程序会记住每个文档的页码、缩放和缩略图栏宽度。"
+
+msgid "Tabs and last session"
+msgstr "标签页和上次会话"
+
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "单击标签页、使用 Ctrl+Tab 或标签栏末尾的标签列表来切换标签页。关闭程序时，打开的标签页会被保存，下次按相同顺序重新打开——您可以在“设置”中关闭此功能。"
+
+msgid "Thumbnails"
+msgstr "缩略图"
+
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
+msgstr "缩略图栏跟随文档，单击缩略图可跳转到该页。拖动分隔线可放大或缩小缩略图，随时隐藏或显示该栏：程序尊重您的选择。"
+
+msgid "Search, copy and OCR"
+msgstr "搜索、复制和 OCR"
+
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
+msgstr "按 Ctrl+F 搜索文本。要复制，请用鼠标选择文本并按 Ctrl+C。如果 PDF 是没有文本的扫描图像，程序会提供 OCR 来识别文本，以便搜索和复制。"
+
+msgid "Printing"
+msgstr "打印"
+
+msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
+msgstr "按 Ctrl+P 并选择打印机和选项。预览会准确显示页面的输出效果。如果您选择的选项打印机无法自行完成，程序会在此处准备页面，并在打印前提醒您。"
+
+msgid "Manual double-sided printing"
+msgstr "手动双面打印"
+
+msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
+msgstr "如果您的打印机不能自动双面打印，请在打印窗口中选择手动双面：\n1. 程序先打印奇数页。\n2. 当它提示时，取出打印好的纸叠，放回打印机纸盒，不要打乱顺序。\n3. 确认后，它会在每张纸的背面打印偶数页。\\n先做一个小测试，了解您的打印机需要纸叠以何种方式放入。"
+
+msgid "How to use"
+msgstr "使用方法"
+
 msgid "Menu"
 msgstr "菜单"
 
@@ -565,9 +649,6 @@ msgstr "在文档中搜索"
 
 msgid "Go to page..."
 msgstr "转到页面..."
-
-msgid "Copy selected text"
-msgstr "复制所选文本"
 
 msgid "Select all on page"
 msgstr "选择页面上的全部内容"
@@ -1823,9 +1904,6 @@ msgstr "打开 PDF 以查看其属性。"
 msgid "Reading was interrupted before it finished."
 msgstr "读取在完成前被中断。"
 
-msgid "Thumbnails"
-msgstr "缩略图"
-
 msgid "Hide panel"
 msgstr "隐藏面板"
 
@@ -1879,12 +1957,6 @@ msgstr "显示文档搜索"
 
 msgid "Search the whole document"
 msgstr "搜索整个文档"
-
-msgid "Previous match"
-msgstr "上一个匹配项"
-
-msgid "Next match"
-msgstr "下一个匹配项"
 
 msgid "Match case"
 msgstr "区分大小写"

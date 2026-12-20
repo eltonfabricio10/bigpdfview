@@ -368,9 +368,8 @@ pub(crate) fn build_settings_dialog(
     let thumbnail_ids = view.thumbnail_ids;
     let resume_switch = view.resume_switch.clone();
     let recents_spin = view.recents_spin.clone();
-    let zoom_entry = view.zoom_entry.clone();
-    let zoom_error = view.zoom_error.clone();
-    let shortcut_entries = shortcuts.entries.clone();
+    let shortcut_buttons = shortcuts.buttons.clone();
+    let shortcut_values = shortcuts.values.clone();
     let shortcut_error = shortcuts.error.clone();
     let shortcut_actions = shortcuts.actions;
     content.append(&settings_sections);
@@ -397,7 +396,8 @@ pub(crate) fn build_settings_dialog(
         dialog: dialog.clone(),
         controller: controller.clone(),
         settings: settings.clone(),
-        shortcut_entries: shortcut_entries.clone(),
+        shortcut_buttons: shortcut_buttons.clone(),
+        shortcut_values: shortcut_values.clone(),
         shortcut_actions,
         layout_combo: layout_combo.clone(),
         layout_ids,
@@ -407,7 +407,6 @@ pub(crate) fn build_settings_dialog(
         theme_ids,
         menu_combo: menu_combo.clone(),
         menu_ids,
-        zoom_entry: zoom_entry.clone(),
         thumbnail_combo: thumbnail_combo.clone(),
         thumbnail_ids,
         ocr_combo: ocr.combo.clone(),
@@ -416,7 +415,6 @@ pub(crate) fn build_settings_dialog(
         recents_spin: recents_spin.clone(),
         on_saved: on_saved.clone(),
         shortcut_error: shortcut_error.clone(),
-        zoom_error: zoom_error.clone(),
         settings_error: settings_error.clone(),
     };
     save_button.connect_clicked(move |_| save_settings(&save_ctx));
@@ -444,7 +442,8 @@ struct SettingsSave {
     dialog: gtk::Window,
     controller: Option<Rc<ViewerController>>,
     settings: AppSettings,
-    shortcut_entries: Vec<gtk::Entry>,
+    shortcut_buttons: Vec<gtk::Button>,
+    shortcut_values: Rc<RefCell<Vec<String>>>,
     shortcut_actions: [(&'static str, String); 14],
     layout_combo: gtk::DropDown,
     layout_ids: [&'static str; 3],
@@ -454,7 +453,6 @@ struct SettingsSave {
     theme_ids: [&'static str; 3],
     menu_combo: gtk::DropDown,
     menu_ids: [&'static str; 2],
-    zoom_entry: gtk::Entry,
     thumbnail_combo: gtk::DropDown,
     thumbnail_ids: [&'static str; 3],
     ocr_combo: gtk::DropDown,
@@ -463,7 +461,6 @@ struct SettingsSave {
     recents_spin: gtk::SpinButton,
     on_saved: Rc<dyn Fn()>,
     shortcut_error: gtk::Label,
-    zoom_error: gtk::Label,
     settings_error: gtk::Label,
 }
 
@@ -472,13 +469,13 @@ fn save_settings(ctx: &SettingsSave) {
     let dialog = ctx.dialog.clone();
     let controller_for_save = ctx.controller.clone();
     let settings_for_save = ctx.settings.clone();
-    let shortcut_entries_for_save = ctx.shortcut_entries.clone();
+    let shortcut_buttons_for_save = ctx.shortcut_buttons.clone();
+    let shortcut_values_for_save = ctx.shortcut_values.clone();
     let layout_combo_for_save = ctx.layout_combo.clone();
     let zoom_mode_combo_for_save = ctx.zoom_mode_combo.clone();
     let zoom_mode_ids_for_save = ctx.zoom_mode_ids;
     let theme_combo_for_save = ctx.theme_combo.clone();
     let menu_combo_for_save = ctx.menu_combo.clone();
-    let zoom_entry_for_save = ctx.zoom_entry.clone();
     let thumbnail_combo_for_save = ctx.thumbnail_combo.clone();
     let ocr_combo_for_save = ctx.ocr_combo.clone();
     let ocr_ids_for_save = ctx.ocr_ids.clone();
@@ -486,7 +483,6 @@ fn save_settings(ctx: &SettingsSave) {
     let recents_spin_for_save = ctx.recents_spin.clone();
     let on_saved_for_save = ctx.on_saved.clone();
     let shortcut_error_for_save = ctx.shortcut_error.clone();
-    let zoom_error_for_save = ctx.zoom_error.clone();
     let settings_error_for_save = ctx.settings_error.clone();
     let layout_ids_for_save = ctx.layout_ids;
     let theme_ids_for_save = ctx.theme_ids;
@@ -495,8 +491,9 @@ fn save_settings(ctx: &SettingsSave) {
     let shortcut_actions = ctx.shortcut_actions.clone();
     let mut normalized_shortcuts = std::collections::HashSet::new();
     let mut shortcut_values = Vec::with_capacity(shortcut_actions.len());
-    for entry in &shortcut_entries_for_save {
-        let value = entry.text().to_string().trim().to_string();
+    for (index, value) in shortcut_values_for_save.borrow().iter().enumerate() {
+        let entry = &shortcut_buttons_for_save[index];
+        let value = value.trim().to_string();
         let Some(normalized) = normalized_shortcut(&value) else {
             shortcut_error_for_save.set_text(&tr(
                 "Use a valid key, such as Ctrl+O, PageDown or Home. Esc and Tab are reserved (close and move between controls).",
@@ -523,21 +520,6 @@ fn save_settings(ctx: &SettingsSave) {
         shortcut_values.push(value);
     }
     shortcut_error_for_save.set_visible(false);
-
-    let zoom_text = zoom_entry_for_save.text().to_string().replace(',', ".");
-    let Ok(zoom_step) = zoom_text.parse::<f64>() else {
-        zoom_error_for_save.set_text(&tr("Enter a number between 0.05 and 1.00."));
-        zoom_error_for_save.set_visible(true);
-        zoom_entry_for_save.grab_focus();
-        return;
-    };
-    if !zoom_step.is_finite() {
-        zoom_error_for_save.set_text(&tr("The zoom increment must be a finite number."));
-        zoom_error_for_save.set_visible(true);
-        zoom_entry_for_save.grab_focus();
-        return;
-    }
-    zoom_error_for_save.set_visible(false);
 
     let mut next_settings = settings_for_save.clone();
     let selected_layout_index = layout_combo_for_save.selected() as usize;
@@ -570,21 +552,6 @@ fn save_settings(ctx: &SettingsSave) {
         .copied()
         .unwrap_or("hamburger")
         .to_string();
-    // B55: the old code clamped silently. Show the adjustment and
-    // put the clamped value back in the field so the user sees it.
-    let clamped_zoom_step = crate::session::normalize_zoom_step(zoom_step);
-    if clamped_zoom_step != zoom_step {
-        // Avisar e fechar no mesmo clique escondia o ajuste:
-        // mostra o valor corrigido e espera o segundo Salvar.
-        zoom_error_for_save.set_text(&tr(
-            "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again.",
-        ));
-        zoom_error_for_save.set_visible(true);
-        zoom_entry_for_save.set_text(&clamped_zoom_step.to_string());
-        zoom_entry_for_save.grab_focus();
-        return;
-    }
-    next_settings.zoom_step = clamped_zoom_step;
     next_settings.ocr_language = ocr_ids_for_save
         .get(ocr_combo_for_save.selected() as usize)
         .map(|value| crate::ocr_language::normalize(value))
@@ -658,14 +625,12 @@ struct ViewSection {
     thumbnail_ids: [&'static str; 3],
     resume_switch: gtk::Switch,
     recents_spin: gtk::SpinButton,
-    zoom_entry: gtk::Entry,
-    zoom_error: gtk::Label,
 }
 
 /// Seção "Visualização do documento": layout, tema, menu,
 /// miniaturas, reabrir último, recentes e incremento do zoom.
 fn build_view_section(settings: &AppSettings) -> ViewSection {
-    let view_section = gtk::Frame::new(Some(&tr("Document view")));
+    let view_section = crate::ui_helpers::section_frame(&tr("Document view"));
     let view_options = gtk::Box::new(gtk::Orientation::Vertical, 14);
     view_options.set_margin_top(16);
     view_options.set_margin_bottom(16);
@@ -812,20 +777,6 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     recents_row.append(&recents_spin);
     view_options.append(&recents_row);
 
-    let zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let zoom_label = gtk::Label::new(Some(&tr("Zoom increment:")));
-    zoom_label.set_xalign(0.0);
-    let zoom_entry = gtk::Entry::new();
-    zoom_entry.set_text(&settings.zoom_step.to_string());
-    zoom_row.append(&zoom_label);
-    zoom_row.append(&zoom_entry);
-    view_options.append(&zoom_row);
-    let zoom_error = gtk::Label::new(None);
-    zoom_error.set_xalign(0.0);
-    zoom_error.set_wrap(true);
-    zoom_error.add_css_class("error");
-    zoom_error.set_visible(false);
-    view_options.append(&zoom_error);
     view_section.set_child(Some(&view_options));
 
     ViewSection {
@@ -842,22 +793,86 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
         thumbnail_ids,
         resume_switch,
         recents_spin,
-        zoom_entry,
-        zoom_error,
     }
 }
 
-/// Controles da seção de atalhos.
+/// Controles da seção de atalhos: um botão por ação, que captura
+/// a combinação apertada (pedido do Elton: escolher com a própria
+/// tecla, não digitando o nome dela). Os valores vivem em
+/// `values`, na mesma ordem das ações, e o Salvar lê daí.
 struct ShortcutsSection {
     section: gtk::Frame,
-    entries: Vec<gtk::Entry>,
+    buttons: Vec<gtk::Button>,
+    values: Rc<RefCell<Vec<String>>>,
     error: gtk::Label,
     actions: [(&'static str, String); 14],
 }
 
+/// Combinação apertada virando o texto gravado ("Ctrl+Shift+L").
+/// Só modificador, Esc/Tab e tecla fora da validação existente
+/// devolvem None — a captura continua esperando. Pura, testável.
+fn format_captured_shortcut(
+    key_name: &str,
+    ctrl: bool,
+    alt: bool,
+    shift: bool,
+    super_key: bool,
+) -> Option<String> {
+    let key = match key_name {
+        "Page_Down" => "PageDown".to_string(),
+        "Page_Up" => "PageUp".to_string(),
+        "plus" | "equal" | "KP_Add" => "Plus".to_string(),
+        "minus" | "KP_Subtract" => "Minus".to_string(),
+        "space" => "Space".to_string(),
+        "BackSpace" => "Backspace".to_string(),
+        other if other.len() == 1 => other.to_ascii_uppercase(),
+        other => other.to_string(),
+    };
+    let mut parts: Vec<&str> = Vec::new();
+    if ctrl {
+        parts.push("Ctrl");
+    }
+    if alt {
+        parts.push("Alt");
+    }
+    // O Shift do "+" já faz parte da tecla.
+    if shift && key != "Plus" {
+        parts.push("Shift");
+    }
+    if super_key {
+        parts.push("Super");
+    }
+    parts.push(&key);
+    let value = parts.join("+");
+    normalized_shortcut(&value).map(|_| value)
+}
+
+/// Tecla que é só modificador: apertar Ctrl sozinho não fecha a
+/// captura, espera a tecla de verdade.
+fn is_modifier_key(key_name: &str) -> bool {
+    matches!(
+        key_name,
+        "Control_L"
+            | "Control_R"
+            | "Alt_L"
+            | "Alt_R"
+            | "Shift_L"
+            | "Shift_R"
+            | "Super_L"
+            | "Super_R"
+            | "Meta_L"
+            | "Meta_R"
+            | "Hyper_L"
+            | "Hyper_R"
+            | "ISO_Level3_Shift"
+            | "Caps_Lock"
+            | "Num_Lock"
+    )
+}
+
 /// Seção "Atalhos de teclado": uma entrada por ação.
 fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
-    let shortcuts_section = gtk::Frame::new(Some(&tr("Keyboard shortcuts")));
+    let shortcuts_section = crate::ui_helpers::section_frame(&tr("Keyboard shortcuts"));
     let shortcut_grid = gtk::Grid::new();
     shortcut_grid.set_row_spacing(12);
     shortcut_grid.set_column_spacing(16);
@@ -884,31 +899,160 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
         ("rotate_right", tr("Rotate right")),
         ("tab_list", tr("List of tabs")),
     ];
-    let shortcut_entries = shortcut_actions
-        .iter()
-        .enumerate()
-        .map(|(index, (action, label))| {
-            let action_label = gtk::Label::new(Some(label.as_str()));
-            action_label.set_xalign(0.0);
-            let entry = gtk::Entry::new();
-            if let Some(value) = settings.shortcuts.get(*action) {
-                entry.set_text(value);
-            }
-            shortcut_grid.attach(&action_label, 0, index as i32, 1, 1);
-            shortcut_grid.attach(&entry, 1, index as i32, 1, 1);
-            entry
-        })
-        .collect::<Vec<_>>();
+    let hint = gtk::Label::new(Some(&tr(
+        "Click a shortcut and press the new key combination. Esc cancels.",
+    )));
+    hint.set_xalign(0.0);
+    hint.set_wrap(true);
+    hint.add_css_class("dim-label");
+    hint.add_css_class("caption");
+    shortcut_grid.attach(&hint, 0, 0, 2, 1);
+
     let shortcut_error = gtk::Label::new(None);
     shortcut_error.set_xalign(0.0);
     shortcut_error.set_wrap(true);
     shortcut_error.add_css_class("error");
     shortcut_error.set_visible(false);
-    shortcut_grid.attach(&shortcut_error, 0, shortcut_actions.len() as i32, 2, 1);
+
+    let values = Rc::new(RefCell::new(
+        shortcut_actions
+            .iter()
+            .map(|(action, _)| settings.shortcuts.get(*action).cloned().unwrap_or_default())
+            .collect::<Vec<_>>(),
+    ));
+    // Qual botão está capturando (índice), para um clique novo
+    // cancelar a captura anterior sem perder o valor dela.
+    let capturing: Rc<RefCell<Option<usize>>> = Rc::new(RefCell::new(None));
+    let buttons: Rc<RefCell<Vec<gtk::Button>>> = Rc::new(RefCell::new(Vec::new()));
+
+    for (index, (_, label)) in shortcut_actions.iter().enumerate() {
+        let action_label = gtk::Label::new(Some(label.as_str()));
+        action_label.set_xalign(0.0);
+        let button =
+            gtk::Button::with_label(&crate::help::pretty_shortcut(&values.borrow()[index]));
+        button.set_hexpand(true);
+        button.set_tooltip_text(Some(&tr("Click and press the new key combination")));
+        shortcut_grid.attach(&action_label, 0, index as i32 + 1, 1, 1);
+        shortcut_grid.attach(&button, 1, index as i32 + 1, 1, 1);
+        buttons.borrow_mut().push(button);
+    }
+
+    for (index, button) in buttons.borrow().iter().enumerate() {
+        let values_click = values.clone();
+        let capturing_click = capturing.clone();
+        let buttons_click = buttons.clone();
+        button.connect_clicked(move |button| {
+            // Cancela a captura anterior, se houver, devolvendo o
+            // rótulo do valor guardado dela.
+            if let Some(previous) = capturing_click.borrow_mut().take() {
+                if let Some(previous_button) = buttons_click.borrow().get(previous) {
+                    previous_button.set_label(&crate::help::pretty_shortcut(
+                        &values_click.borrow()[previous],
+                    ));
+                }
+            }
+            *capturing_click.borrow_mut() = Some(index);
+            button.set_label(&tr("Press the key…"));
+            button.grab_focus();
+        });
+
+        let values_key = values.clone();
+        let capturing_key = capturing.clone();
+        let error_key = shortcut_error.clone();
+        let actions_key = shortcut_actions.clone();
+        let key_controller = gtk::EventControllerKey::new();
+        key_controller.connect_key_pressed(move |controller, keyval, _, state| {
+            let button = controller
+                .widget()
+                .and_then(|widget| widget.downcast::<gtk::Button>().ok());
+            if *capturing_key.borrow() != Some(index) {
+                return gtk::glib::Propagation::Proceed;
+            }
+            let key_name = keyval.name().map(|name| name.to_string()).unwrap_or_default();
+            if key_name == "Escape" {
+                *capturing_key.borrow_mut() = None;
+                if let Some(button) = &button {
+                    button.set_label(&crate::help::pretty_shortcut(
+                        &values_key.borrow()[index],
+                    ));
+                }
+                return gtk::glib::Propagation::Stop;
+            }
+            if is_modifier_key(&key_name) {
+                return gtk::glib::Propagation::Stop;
+            }
+            let captured = format_captured_shortcut(
+                &key_name,
+                state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
+                state.contains(gtk::gdk::ModifierType::ALT_MASK),
+                state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
+                state.contains(gtk::gdk::ModifierType::SUPER_MASK),
+            );
+            let Some(captured) = captured else {
+                error_key.set_text(&tr(
+                    "Use a valid key, such as Ctrl+O, PageDown or Home. Esc and Tab are reserved (close and move between controls).",
+                ));
+                error_key.set_visible(true);
+                return gtk::glib::Propagation::Stop;
+            };
+            let normalized = normalized_shortcut(&captured).unwrap_or_default();
+            if normalized == "ctrl+c" || normalized == "ctrl+a" {
+                error_key.set_text(&tr(
+                    "Ctrl+C and Ctrl+A are fixed (copy and select all) and cannot be used by another action.",
+                ));
+                error_key.set_visible(true);
+                return gtk::glib::Propagation::Stop;
+            }
+            let conflict = values_key
+                .borrow()
+                .iter()
+                .enumerate()
+                .find(|(other, value)| {
+                    *other != index && normalized_shortcut(value).as_deref() == Some(&normalized)
+                })
+                .map(|(other, _)| actions_key[other].1.clone());
+            if let Some(conflict) = conflict {
+                error_key.set_text(&trf(
+                    "This combination is already used by \"{action}\". Choose another one.",
+                    &[("action", conflict)],
+                ));
+                error_key.set_visible(true);
+                return gtk::glib::Propagation::Stop;
+            }
+            error_key.set_visible(false);
+            if let Some(button) = &button {
+                button.set_label(&crate::help::pretty_shortcut(&captured));
+            }
+            values_key.borrow_mut()[index] = captured;
+            *capturing_key.borrow_mut() = None;
+            gtk::glib::Propagation::Stop
+        });
+        button.add_controller(key_controller);
+    }
+
+    // Rótulo sempre reflete o valor guardado fora da captura:
+    // depois de capturar/cancelar, o foco muda e o texto acerta.
+    for (index, button) in buttons.borrow().iter().enumerate() {
+        let values_focus = values.clone();
+        let capturing_focus = capturing.clone();
+        let focus_controller = gtk::EventControllerFocus::new();
+        let button_focus = button.clone();
+        focus_controller.connect_leave(move |_| {
+            if *capturing_focus.borrow() == Some(index) {
+                *capturing_focus.borrow_mut() = None;
+            }
+            button_focus.set_label(&crate::help::pretty_shortcut(&values_focus.borrow()[index]));
+        });
+        button.add_controller(focus_controller);
+    }
+
+    shortcut_grid.attach(&shortcut_error, 0, shortcut_actions.len() as i32 + 1, 2, 1);
     shortcuts_section.set_child(Some(&shortcut_grid));
+    let buttons = buttons.borrow().clone();
     ShortcutsSection {
         section: shortcuts_section,
-        entries: shortcut_entries,
+        buttons,
+        values,
         error: shortcut_error,
         actions: shortcut_actions,
     }
@@ -916,7 +1060,10 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
 
 #[cfg(test)]
 mod tests {
-    use super::{gtk, is_dialog_cancelled, properties_dialog_size, split_system_detail};
+    use super::{
+        format_captured_shortcut, gtk, is_dialog_cancelled, is_modifier_key,
+        properties_dialog_size, split_system_detail,
+    };
 
     fn rows(count: usize, value_len: usize) -> Vec<(String, String)> {
         (0..count)
@@ -952,6 +1099,47 @@ mod tests {
         }
         let real = gtk::glib::Error::new(gtk::gio::IOErrorEnum::NotFound, "missing");
         assert!(!is_dialog_cancelled(&real));
+    }
+
+    #[test]
+    fn captured_keys_become_stored_shortcuts() {
+        assert_eq!(
+            format_captured_shortcut("l", true, false, true, false).as_deref(),
+            Some("Ctrl+Shift+L")
+        );
+        assert_eq!(
+            format_captured_shortcut("Page_Down", false, false, false, false).as_deref(),
+            Some("PageDown")
+        );
+        // "=" é o "+" sem Shift: grava Plus, sem Shift duplicado.
+        assert_eq!(
+            format_captured_shortcut("equal", false, false, false, false).as_deref(),
+            Some("Plus")
+        );
+        assert_eq!(
+            format_captured_shortcut("plus", false, false, true, false).as_deref(),
+            Some("Plus")
+        );
+        assert_eq!(
+            format_captured_shortcut("F9", false, false, false, false).as_deref(),
+            Some("F9")
+        );
+        // Esc/Tab reservados e tecla desconhecida não viram atalho.
+        assert_eq!(
+            format_captured_shortcut("Escape", false, false, false, false),
+            None
+        );
+        assert_eq!(
+            format_captured_shortcut("Tab", true, false, false, false),
+            None
+        );
+        assert_eq!(
+            format_captured_shortcut("Dead_Grave", false, false, false, false),
+            None
+        );
+        assert!(is_modifier_key("Control_L"));
+        assert!(is_modifier_key("Shift_R"));
+        assert!(!is_modifier_key("l"));
     }
 
     #[test]

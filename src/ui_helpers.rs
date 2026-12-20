@@ -59,6 +59,20 @@ fn install_close_button_css() {
     });
 }
 
+/// Quadro de seção das Configurações com o título respirando:
+/// o rótulo padrão do Frame nasce colado na borda esquerda
+/// (apontamento do Elton em "Visualização do documento"), então
+/// o título é um rótulo próprio, alinhado com o conteúdo (16px).
+pub(crate) fn section_frame(title: &str) -> gtk::Frame {
+    let label = gtk::Label::new(Some(title));
+    label.add_css_class("heading");
+    label.set_margin_start(16);
+    label.set_margin_end(8);
+    let frame = gtk::Frame::new(None);
+    frame.set_label_widget(Some(&label));
+    frame
+}
+
 pub(crate) fn action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon_name);
     set_button_icon_size(&button, ICON_PIXEL_SIZE);

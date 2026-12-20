@@ -227,7 +227,10 @@ pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
             gtk::glib::timeout_add_local(std::time::Duration::from_millis(150), move || {
                 if refit_generation.load(std::sync::atomic::Ordering::Relaxed) == generation {
                     if let Some(controller) = refit_controller.upgrade() {
-                        if crate::navigation::refit_if_needed(&controller) {
+                        if crate::navigation::refit_if_needed(
+                            &controller,
+                            crate::navigation::RefitAnchor::PreservePoint,
+                        ) {
                             controller.notify_state_changed();
                         }
                     }
@@ -343,14 +346,14 @@ pub(crate) fn wire_navigation_buttons(
         let Some(zoom_out_controller) = zoom_out_controller.upgrade() else {
             return;
         };
-        zoom_out_controller.change_zoom(-crate::session::current_zoom_step());
+        zoom_out_controller.change_zoom(-crate::session::ZOOM_STEP);
     });
     let zoom_in_controller = Rc::downgrade(controller);
     zoom_in.connect_clicked(move |_| {
         let Some(zoom_in_controller) = zoom_in_controller.upgrade() else {
             return;
         };
-        zoom_in_controller.change_zoom(crate::session::current_zoom_step());
+        zoom_in_controller.change_zoom(crate::session::ZOOM_STEP);
     });
 }
 

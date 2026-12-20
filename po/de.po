@@ -147,15 +147,6 @@ msgstr "Strg+C und Strg+A sind fest belegt (Kopieren und Alles auswählen) und k
 msgid "Each action must have a different key combination."
 msgstr "Jede Aktion muss eine andere Tastenkombination haben."
 
-msgid "Enter a number between 0.05 and 1.00."
-msgstr "Geben Sie eine Zahl zwischen 0,05 und 1,00 ein."
-
-msgid "The zoom increment must be a finite number."
-msgstr "Der Zoomschritt muss eine endliche Zahl sein."
-
-msgid "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again."
-msgstr "Der Schritt wurde an den zulässigen Bereich angepasst (0,05–1,00). Prüfen Sie den Wert und klicken Sie erneut auf Speichern."
-
 msgid "Could not save the settings: {error}"
 msgstr "Die Einstellungen konnten nicht gespeichert werden: {error}"
 
@@ -225,9 +216,6 @@ msgstr "Zuletzt verwendete Dokumente auf der Startseite:"
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "Wie viele zuletzt verwendete Dokumente auf der Startseite erscheinen (Standard: 50)."
 
-msgid "Zoom increment:"
-msgstr "Zoomschritt:"
-
 msgid "Keyboard shortcuts"
 msgstr "Tastaturkürzel"
 
@@ -273,6 +261,18 @@ msgstr "Nach rechts drehen"
 msgid "List of tabs"
 msgstr "Registerkartenliste"
 
+msgid "Click a shortcut and press the new key combination. Esc cancels."
+msgstr "Klicken Sie auf eine Tastenkombination und drücken Sie die neue Kombination. Esc bricht ab."
+
+msgid "Click and press the new key combination"
+msgstr "Klicken und die neue Tastenkombination drücken"
+
+msgid "Press the key…"
+msgstr "Taste drücken…"
+
+msgid "This combination is already used by \"{action}\". Choose another one."
+msgstr "Diese Kombination wird bereits von \\\"{action}\\\" verwendet. Wählen Sie eine andere."
+
 msgid "The document is already open; showing its tab."
 msgstr "Das Dokument ist bereits geöffnet; seine Registerkarte wird angezeigt."
 
@@ -294,17 +294,17 @@ msgstr "Die Dateiauswahl konnte nicht geöffnet werden: {error}"
 msgid "Close tab"
 msgstr "Registerkarte schließen"
 
-msgid "Open PDF…"
-msgstr "PDF öffnen…"
-
-msgid "Recent documents"
-msgstr "Zuletzt verwendete Dokumente"
-
 msgid "No document open"
 msgstr "Kein Dokument geöffnet"
 
 msgid "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window."
 msgstr "Öffnen Sie ein PDF, um mit dem Lesen zu beginnen, oder wählen Sie ein zuletzt verwendetes Dokument. Sie können ein PDF auch in dieses Fenster ziehen."
+
+msgid "Open PDF…"
+msgstr "PDF öffnen…"
+
+msgid "Recent documents"
+msgstr "Zuletzt verwendete Dokumente"
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "Noch keine zuletzt verwendeten Dokumente. Öffnen Sie ein PDF, dann erscheint es hier."
@@ -553,6 +553,90 @@ msgstr "Das Bild konnte nicht in den Zielordner geschrieben werden: {error}"
 msgid "Could not finish writing the image: {error}"
 msgstr "Das Schreiben des Bildes konnte nicht abgeschlossen werden: {error}"
 
+msgid "Navigation"
+msgstr "Navigation"
+
+msgid "Scroll down"
+msgstr "Nach unten scrollen"
+
+msgid "Scroll up"
+msgstr "Nach oben scrollen"
+
+msgid "Zoom and view"
+msgstr "Zoom und Ansicht"
+
+msgid "Actual size"
+msgstr "Originalgröße"
+
+msgid "Tabs"
+msgstr "Registerkarten"
+
+msgid "Next tab"
+msgstr "Nächste Registerkarte"
+
+msgid "Previous tab"
+msgstr "Vorherige Registerkarte"
+
+msgid "Search and text"
+msgstr "Suche und Text"
+
+msgid "Next match"
+msgstr "Nächster Treffer"
+
+msgid "Previous match"
+msgstr "Vorheriger Treffer"
+
+msgid "Copy selected text"
+msgstr "Ausgewählten Text kopieren"
+
+msgid "Select all text"
+msgstr "Gesamten Text auswählen"
+
+msgid "Close search or menu"
+msgstr "Suche oder Menü schließen"
+
+msgid "The shortcuts above follow your settings. You can change them in Settings, in the Keyboard shortcuts section."
+msgstr "Die obigen Tastenkombinationen folgen Ihren Einstellungen. Sie können sie in den Einstellungen im Bereich Tastenkombinationen ändern."
+
+msgid "Opening documents"
+msgstr "Dokumente öffnen"
+
+msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
+msgstr "Öffnen Sie ein PDF mit der Schaltfläche Öffnen, indem Sie die Datei in das Fenster ziehen oder über die zuletzt verwendeten Dokumente auf dem leeren Bildschirm. Jedes Dokument öffnet sich in seiner eigenen Registerkarte, und das Programm merkt sich Seite, Zoom und Breite der Miniaturansicht-Leiste für jedes."
+
+msgid "Tabs and last session"
+msgstr "Registerkarten und letzte Sitzung"
+
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "Wechseln Sie die Registerkarte per Klick, mit Strg+Tab oder über die Liste der Registerkarten am Ende der Leiste. Beim Schließen des Programms werden die offenen Registerkarten gespeichert und beim nächsten Mal in derselben Reihenfolge wieder geöffnet — in den Einstellungen lässt sich das abschalten."
+
+msgid "Thumbnails"
+msgstr "Miniaturansichten"
+
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
+msgstr "Die Miniaturansicht-Leiste folgt dem Dokument, und ein Klick auf eine Miniaturansicht springt zu dieser Seite. Ziehen Sie den Trenner, um die Miniaturansichten größer oder kleiner zu machen, und blenden Sie die Leiste ein oder aus, wann Sie wollen: Das Programm respektiert Ihre Wahl."
+
+msgid "Search, copy and OCR"
+msgstr "Suche, Kopieren und OCR"
+
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
+msgstr "Drücken Sie Strg+F, um im Text zu suchen. Zum Kopieren wählen Sie den Text mit der Maus aus und drücken Strg+C. Ist das PDF ein gescanntes Bild ohne Text, bietet das Programm OCR an, um den Text zu erkennen, damit Sie suchen und kopieren können."
+
+msgid "Printing"
+msgstr "Drucken"
+
+msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
+msgstr "Drücken Sie Strg+P und wählen Sie Drucker und Optionen. Die Vorschau zeigt genau, wie die Seiten herauskommen. Wenn Sie Optionen wählen, die der Drucker nicht allein kann, bereitet das Programm die Seiten hier vor und warnt Sie vor dem Drucken."
+
+msgid "Manual double-sided printing"
+msgstr "Manueller beidseitiger Druck"
+
+msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
+msgstr "Wenn Ihr Drucker nicht von selbst beidseitig druckt, wählen Sie im Druckdialog den manuellen beidseitigen Druck:\n1. Das Programm druckt zuerst die ungeraden Seiten.\n2. Wenn es darum bittet, nehmen Sie den gedruckten Stapel und legen Sie ihn zurück in das Papierfach, ohne die Reihenfolge zu verändern.\n3. Bestätigen Sie, und es druckt die geraden Seiten auf die Rückseite jedes Blatts.\\nMachen Sie zuerst einen kleinen Test, um zu lernen, wie Ihr Drucker den Stapel haben möchte."
+
+msgid "How to use"
+msgstr "So geht es"
+
 msgid "Menu"
 msgstr "Menü"
 
@@ -567,9 +651,6 @@ msgstr "Im Dokument suchen"
 
 msgid "Go to page..."
 msgstr "Gehe zu Seite..."
-
-msgid "Copy selected text"
-msgstr "Ausgewählten Text kopieren"
 
 msgid "Select all on page"
 msgstr "Alles auf der Seite auswählen"
@@ -1828,9 +1909,6 @@ msgstr "Öffnen Sie ein PDF, um seine Eigenschaften zu sehen."
 msgid "Reading was interrupted before it finished."
 msgstr "Das Lesen wurde unterbrochen, bevor es abgeschlossen war."
 
-msgid "Thumbnails"
-msgstr "Miniaturansichten"
-
 msgid "Hide panel"
 msgstr "Leiste ausblenden"
 
@@ -1884,12 +1962,6 @@ msgstr "Dokumentsuche anzeigen"
 
 msgid "Search the whole document"
 msgstr "Das ganze Dokument durchsuchen"
-
-msgid "Previous match"
-msgstr "Vorheriger Treffer"
-
-msgid "Next match"
-msgstr "Nächster Treffer"
 
 msgid "Match case"
 msgstr "Groß-/Kleinschreibung beachten"

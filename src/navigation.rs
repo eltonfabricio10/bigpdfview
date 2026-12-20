@@ -7,14 +7,9 @@ use crate::keyboard::KeyAction;
 use crate::layout::{CONTINUOUS_BOTTOM_MARGIN, CONTINUOUS_SIDE_MARGIN, CONTINUOUS_TOP_MARGIN};
 use crate::viewer_state::{apply_render_request, sanitize_scale, LayoutMode, ZoomMode};
 
-fn zoom_step_from_settings() -> f64 {
-    // Configurações em memória: nenhuma leitura de disco por tecla.
-    crate::session::current_zoom_step()
-}
-
 #[cfg(test)]
 pub(crate) fn scroll_zoom_step(delta_y: f64, state: ModifierType) -> f64 {
-    scroll_zoom_direction(delta_y, state) * zoom_step_from_settings()
+    scroll_zoom_direction(delta_y, state) * crate::session::ZOOM_STEP
 }
 
 /// Wheel zoom direction (+1 in, -1 out, 0 not a zoom gesture) without
@@ -35,7 +30,7 @@ pub(crate) fn scroll_zoom_direction(delta_y: f64, state: ModifierType) -> f64 {
 }
 
 pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction) {
-    let zoom_step = zoom_step_from_settings();
+    let zoom_step = crate::session::ZOOM_STEP;
     match action {
         KeyAction::NextPage => {
             let page = controller.runtime.state.borrow().page_index + 1;
@@ -363,25 +358,53 @@ pub(crate) fn fit_scale(
     Some(sanitize_scale(scale))
 }
 
+/// Como a rolagem se posiciona quando a escala de ajuste muda.
+/// Trocar de modo pelo botão/tecla ancora no topo da página atual
+/// (Página mostra a folha inteira, Largura começa do topo dela);
+/// reajustar porque a janela mudou preserva o ponto de leitura.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RefitAnchor {
+    PreservePoint,
+    PageTop,
+}
+
 fn set_zoom_mode(controller: &ViewerController, mode: ZoomMode) {
-    {
+    let already = {
         let mut state = controller.runtime.state.borrow_mut();
+        let already = state.zoom_mode == mode;
         state.zoom_mode = mode;
-        state.fit_target_scale = None;
+        if !already {
+            state.fit_target_scale = None;
+        }
+        already
+    };
+    if already {
+        // Clicar no modo já ativo não muda nada: sem salto de
+        // rolagem nem de zoom. Só reaplica se a janela mudou e o
+        // reajuste ainda não assentou.
+        refit_if_needed(controller, RefitAnchor::PreservePoint);
+        return;
     }
     // Se a página ainda não foi apresentada (dimensões desconhecidas),
     // o modo fica registrado e a apresentação reajusta.
-    if !refit_if_needed(controller) {
-        // Já estava na escala certa (ou ainda carregando): em modo
-        // contínuo, o botão de ajustar leva ao topo da página atual.
+    if !refit_if_needed(controller, RefitAnchor::PageTop) {
+        // A escala manual já era a do ajuste: só posiciona a página
+        // atual inteira/do topo, sem renderizar de novo.
         let (layout_mode, page_index, scale) = {
             let state = controller.runtime.state.borrow();
             (state.layout_mode, state.page_index, state.scale)
         };
         if layout_mode == LayoutMode::Continuous {
             scroll_continuous_to_page(controller, page_index, scale);
+        } else {
+            reset_scroll_to_origin(controller);
         }
     }
+}
+
+fn reset_scroll_to_origin(controller: &ViewerController) {
+    controller.set_scroll_value_programmatic(0.0);
+    controller.widgets.scrolled.hadjustment().set_value(0.0);
 }
 
 pub(crate) fn fit_width(controller: &ViewerController) {
@@ -407,7 +430,33 @@ fn scroll_continuous_to_page(controller: &ViewerController, page_index: i32, sca
 /// modo manual, sem dimensões da página ou com a área ainda não
 /// alocada; e não repete o pedido se o motor já reduziu a escala
 /// por orçamento de memória (o alvo é o mesmo).
-pub(crate) fn refit_if_needed(controller: &ViewerController) -> bool {
+/// Rolagem nova no contínuo a partir da âncora: o topo da página
+/// atual na escala nova, mais o deslocamento dentro dela quando é
+/// para preservar o ponto de leitura. Escalar a rolagem inteira
+/// pela razão dos zooms acumulava o vão entre páginas (que não
+/// escala) página a página — na página 300, "Página" caía várias
+/// páginas antes da atual e a tela parecia vazia/errada.
+fn anchored_scroll(
+    anchor: RefitAnchor,
+    old_page_top: f64,
+    scroll_before: f64,
+    old_scale: f64,
+    new_page_top: f64,
+    new_scale: f64,
+) -> f64 {
+    match anchor {
+        RefitAnchor::PageTop => new_page_top,
+        RefitAnchor::PreservePoint => {
+            if old_scale > 0.0 {
+                new_page_top + (scroll_before - old_page_top) * new_scale / old_scale
+            } else {
+                new_page_top
+            }
+        }
+    }
+}
+
+pub(crate) fn refit_if_needed(controller: &ViewerController, anchor: RefitAnchor) -> bool {
     let (path, page_index, scale, rotation, layout_mode, target) = {
         let state = controller.runtime.state.borrow();
         let Some(path) = state.path.clone() else {
@@ -445,24 +494,42 @@ pub(crate) fn refit_if_needed(controller: &ViewerController) -> bool {
         )
     };
     controller.runtime.state.borrow_mut().fit_target_scale = Some(target);
-    // No contínuo, manter aproximadamente o mesmo ponto de leitura:
-    // as posições das páginas escalam junto com o zoom.
+    // Âncoras calculadas na geometria de cada escala, antes do
+    // pedido trocar a escala do estado.
     let scroll_before = controller.widgets.scrolled.vadjustment().value();
+    let continuous_anchor = (layout_mode == LayoutMode::Continuous).then(|| {
+        (
+            controller.continuous_geometry(scale).page_top(page_index),
+            controller.continuous_geometry(target).page_top(page_index),
+        )
+    });
     controller.request_render(path, page_index, target, rotation);
-    if layout_mode == LayoutMode::Continuous && scale > 0.0 {
+    if let Some((old_page_top, new_page_top)) = continuous_anchor {
         let adjustment = controller.widgets.scrolled.vadjustment();
         let lower = adjustment.lower();
         let max_value = (adjustment.upper() - adjustment.page_size()).max(lower);
         controller.set_scroll_value_programmatic(
-            (scroll_before * target / scale).clamp(lower, max_value),
+            anchored_scroll(
+                anchor,
+                old_page_top,
+                scroll_before,
+                scale,
+                new_page_top,
+                target,
+            )
+            .clamp(lower, max_value),
         );
+    } else if anchor == RefitAnchor::PageTop {
+        // Página única/duas: a folha ajustada nasce do topo, nunca
+        // com a rolagem velha apontando para fora do canvas novo.
+        reset_scroll_to_origin(controller);
     }
     true
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{arrow_scroll_target, fit_scale};
+    use super::{anchored_scroll, arrow_scroll_target, fit_scale, RefitAnchor};
     use crate::viewer_state::{LayoutMode, ZoomMode};
 
     #[test]
@@ -584,5 +651,50 @@ mod tests {
             LayoutMode::SinglePage
         )
         .is_none());
+    }
+
+    #[test]
+    fn fit_anchor_lands_on_the_current_page_even_far_into_the_document() {
+        // Página 300 no contínuo: topo em 300 × (792×1,33 + vão).
+        // Escalar a rolagem inteira pela razão dos zooms (o defeito)
+        // caía várias páginas antes, porque o vão não escala.
+        let gap = 24.0;
+        let old_top = 300.0 * (792.0 * 1.33 + gap);
+        let new_top = 300.0 * (792.0 * 0.68 + gap);
+        // Trocar para "Página": topo exato da página atual.
+        assert_eq!(
+            anchored_scroll(RefitAnchor::PageTop, old_top, old_top, 1.33, new_top, 0.68),
+            new_top
+        );
+        // Redimensionar lendo no meio da página: o mesmo ponto dela.
+        let mid = old_top + 400.0;
+        let landed = anchored_scroll(
+            RefitAnchor::PreservePoint,
+            old_top,
+            mid,
+            1.33,
+            new_top,
+            0.68,
+        );
+        assert!((landed - (new_top + 400.0 * 0.68 / 1.33)).abs() < 0.001);
+        // E o caminho velho (proporcional) errava por páginas:
+        assert!(mid * 0.68 / 1.33 < new_top - 792.0 * 0.68);
+    }
+
+    #[test]
+    fn fit_page_landscape_page_fits_both_dimensions() {
+        // Página deitada (842x595, já girada) em área 800x600.
+        let scale = fit_scale(
+            ZoomMode::FitPage,
+            842.0,
+            595.0,
+            800,
+            600,
+            LayoutMode::Continuous,
+        )
+        .expect("fit scale");
+        assert!(842.0 * scale <= 800.0);
+        assert!(595.0 * scale <= 600.0);
+        assert!(scale > 0.0);
     }
 }

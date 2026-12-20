@@ -147,15 +147,6 @@ msgstr "Ctrl+C と Ctrl+A は固定です（コピーとすべて選択）。別
 msgid "Each action must have a different key combination."
 msgstr "各操作には異なるキーの組み合わせが必要です。"
 
-msgid "Enter a number between 0.05 and 1.00."
-msgstr "0.05 から 1.00 の間の数値を入力してください。"
-
-msgid "The zoom increment must be a finite number."
-msgstr "ズームの増分は有限の数値でなければなりません。"
-
-msgid "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again."
-msgstr "増分を許容範囲（0.05–1.00）に調整しました。値を確認して、もう一度「保存」をクリックしてください。"
-
 msgid "Could not save the settings: {error}"
 msgstr "設定を保存できませんでした: {error}"
 
@@ -225,9 +216,6 @@ msgstr "ホーム画面の最近の文書:"
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "ホーム画面に表示する最近の文書の数（既定: 50）。"
 
-msgid "Zoom increment:"
-msgstr "ズームの増分:"
-
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
@@ -273,6 +261,18 @@ msgstr "右に回転"
 msgid "List of tabs"
 msgstr "タブの一覧"
 
+msgid "Click a shortcut and press the new key combination. Esc cancels."
+msgstr "ショートカットをクリックして、新しいキーの組み合わせを押してください。Escでキャンセルします。"
+
+msgid "Click and press the new key combination"
+msgstr "クリックして新しいキーの組み合わせを押す"
+
+msgid "Press the key…"
+msgstr "キーを押してください…"
+
+msgid "This combination is already used by \"{action}\". Choose another one."
+msgstr "この組み合わせはすでに \\\"{action}\\\" で使われています。別のものを選んでください。"
+
 msgid "The document is already open; showing its tab."
 msgstr "その文書はすでに開いています。そのタブを表示しています。"
 
@@ -294,17 +294,17 @@ msgstr "ファイル選択を開けませんでした: {error}"
 msgid "Close tab"
 msgstr "タブを閉じる"
 
-msgid "Open PDF…"
-msgstr "PDF を開く…"
-
-msgid "Recent documents"
-msgstr "最近の文書"
-
 msgid "No document open"
 msgstr "開いている文書はありません"
 
 msgid "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window."
 msgstr "PDF を開いて読み始めるか、最近の文書を選んでください。PDF をこのウィンドウにドラッグすることもできます。"
+
+msgid "Open PDF…"
+msgstr "PDF を開く…"
+
+msgid "Recent documents"
+msgstr "最近の文書"
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "最近の文書はまだありません。PDF を開くと、ここに表示されます。"
@@ -551,6 +551,90 @@ msgstr "保存先フォルダーに画像を書き込めませんでした: {err
 msgid "Could not finish writing the image: {error}"
 msgstr "画像の書き込みを完了できませんでした: {error}"
 
+msgid "Navigation"
+msgstr "ナビゲーション"
+
+msgid "Scroll down"
+msgstr "下へスクロール"
+
+msgid "Scroll up"
+msgstr "上へスクロール"
+
+msgid "Zoom and view"
+msgstr "ズームと表示"
+
+msgid "Actual size"
+msgstr "実際のサイズ"
+
+msgid "Tabs"
+msgstr "タブ"
+
+msgid "Next tab"
+msgstr "次のタブ"
+
+msgid "Previous tab"
+msgstr "前のタブ"
+
+msgid "Search and text"
+msgstr "検索とテキスト"
+
+msgid "Next match"
+msgstr "次の一致"
+
+msgid "Previous match"
+msgstr "前の一致"
+
+msgid "Copy selected text"
+msgstr "選択したテキストをコピー"
+
+msgid "Select all text"
+msgstr "すべてのテキストを選択"
+
+msgid "Close search or menu"
+msgstr "検索またはメニューを閉じる"
+
+msgid "The shortcuts above follow your settings. You can change them in Settings, in the Keyboard shortcuts section."
+msgstr "上のショートカットは設定に従います。設定の「キーボードショートカット」で変更できます。"
+
+msgid "Opening documents"
+msgstr "ドキュメントを開く"
+
+msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
+msgstr "「開く」ボタン、ファイルをウィンドウにドラッグ、または空の画面の最近のドキュメントからPDFを開きます。各ドキュメントは独自のタブで開き、プログラムはそれぞれのページ、ズーム、サムネイルバーの幅を覚えます。"
+
+msgid "Tabs and last session"
+msgstr "タブと前回のセッション"
+
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "タブをクリック、Ctrl+Tab、またはタブバーの端にあるタブ一覧から切り替えます。プログラムを閉じると開いていたタブが保存され、次回同じ順序で開き直します。設定でオフにできます。"
+
+msgid "Thumbnails"
+msgstr "サムネイル"
+
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
+msgstr "サムネイルバーはドキュメントに追随し、サムネイルをクリックするとそのページへ移動します。仕切りをドラッグしてサムネイルを大きくしたり小さくしたりでき、バーはいつでも隠したり表示したりできます。プログラムはあなたの選択を尊重します。"
+
+msgid "Search, copy and OCR"
+msgstr "検索、コピー、OCR"
+
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
+msgstr "Ctrl+Fでテキストを検索します。コピーするには、マウスでテキストを選択してCtrl+Cを押します。PDFがテキストのないスキャン画像の場合、プログラムはOCRでテキストを認識し、検索とコピーができるようにします。"
+
+msgid "Printing"
+msgstr "印刷"
+
+msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
+msgstr "Ctrl+Pを押してプリンターとオプションを選んでください。プレビューにはページがどう出るか正確に表示されます。プリンターだけではできないオプションを選ぶと、プログラムがここでページを準備し、印刷前に知らせます。"
+
+msgid "Manual double-sided printing"
+msgstr "手動両面印刷"
+
+msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
+msgstr "プリンターが自動で両面印刷できない場合は、印刷ウィンドウで手動両面を選んでください。\n1. プログラムはまず奇数ページを印刷します。\n2. 指示が出たら、印刷された束を取り、順序を崩さずにプリンターのトレイに戻します。\n3. 確認すると、各用紙の裏に偶数ページを印刷します。\\nまず小さなテストをして、プリンターが束をどの向きで欲しがるか確認してください。"
+
+msgid "How to use"
+msgstr "使い方"
+
 msgid "Menu"
 msgstr "メニュー"
 
@@ -565,9 +649,6 @@ msgstr "文書内を検索"
 
 msgid "Go to page..."
 msgstr "ページへ移動..."
-
-msgid "Copy selected text"
-msgstr "選択したテキストをコピー"
 
 msgid "Select all on page"
 msgstr "ページ上をすべて選択"
@@ -1823,9 +1904,6 @@ msgstr "プロパティを見るには PDF を開いてください。"
 msgid "Reading was interrupted before it finished."
 msgstr "読み取りが完了前に中断されました。"
 
-msgid "Thumbnails"
-msgstr "サムネイル"
-
 msgid "Hide panel"
 msgstr "パネルを隠す"
 
@@ -1879,12 +1957,6 @@ msgstr "文書検索を表示"
 
 msgid "Search the whole document"
 msgstr "文書全体を検索"
-
-msgid "Previous match"
-msgstr "前の一致"
-
-msgid "Next match"
-msgstr "次の一致"
 
 msgid "Match case"
 msgstr "大文字と小文字を区別"

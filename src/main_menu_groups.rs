@@ -522,6 +522,24 @@ pub(crate) fn build_ajuda_sair_groups(
         },
     );
     doc_sensitive_items.push(close_all_item);
+    let shortcuts_window = ctx.window.clone();
+    append_menu_item_with_icon(
+        &ajuda_box,
+        "bigpdfview-keyboard-symbolic",
+        &tr("Keyboard shortcuts"),
+        move || {
+            crate::help::show_shortcuts_dialog(&shortcuts_window);
+        },
+    );
+    let how_to_window = ctx.window.clone();
+    append_menu_item_with_icon(
+        &ajuda_box,
+        "bigpdfview-help-circle-symbolic",
+        &tr("How to use"),
+        move || {
+            crate::help::show_how_to_use_dialog(&how_to_window);
+        },
+    );
     let about_window = ctx.window.clone();
     let help_about_item = append_menu_item_with_icon(
         &ajuda_box,

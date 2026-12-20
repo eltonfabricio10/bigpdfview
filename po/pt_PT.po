@@ -147,15 +147,6 @@ msgstr "Ctrl+C e Ctrl+A são fixos (copiar e selecionar tudo) e não podem ser u
 msgid "Each action must have a different key combination."
 msgstr "Cada ação tem de ter uma combinação de teclas diferente."
 
-msgid "Enter a number between 0.05 and 1.00."
-msgstr "Introduza um número entre 0,05 e 1,00."
-
-msgid "The zoom increment must be a finite number."
-msgstr "O incremento do zoom tem de ser um número finito."
-
-msgid "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again."
-msgstr "O incremento foi ajustado para o intervalo permitido (0,05–1,00). Verifique o valor e clique novamente em Guardar."
-
 msgid "Could not save the settings: {error}"
 msgstr "Não foi possível guardar as definições: {error}"
 
@@ -225,9 +216,6 @@ msgstr "Documentos recentes no ecrã inicial:"
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "Quantos documentos recentes aparecem no ecrã inicial (predefinição: 50)."
 
-msgid "Zoom increment:"
-msgstr "Incremento do zoom:"
-
 msgid "Keyboard shortcuts"
 msgstr "Atalhos de teclado"
 
@@ -273,6 +261,18 @@ msgstr "Rodar para a direita"
 msgid "List of tabs"
 msgstr "Lista de separadores"
 
+msgid "Click a shortcut and press the new key combination. Esc cancels."
+msgstr "Clique num atalho e prima a nova combinação de teclas. Esc cancela."
+
+msgid "Click and press the new key combination"
+msgstr "Clique e prima a nova combinação de teclas"
+
+msgid "Press the key…"
+msgstr "Prima a tecla…"
+
+msgid "This combination is already used by \"{action}\". Choose another one."
+msgstr "Esta combinação já é usada por \\\"{action}\\\". Escolha outra."
+
 msgid "The document is already open; showing its tab."
 msgstr "O documento já está aberto; a apresentar o respetivo separador."
 
@@ -294,17 +294,17 @@ msgstr "Não foi possível abrir o seletor de ficheiros: {error}"
 msgid "Close tab"
 msgstr "Fechar separador"
 
-msgid "Open PDF…"
-msgstr "Abrir PDF…"
-
-msgid "Recent documents"
-msgstr "Documentos recentes"
-
 msgid "No document open"
 msgstr "Nenhum documento aberto"
 
 msgid "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window."
 msgstr "Abra um PDF para começar a ler ou escolha um documento recente. Também pode arrastar um PDF para esta janela."
+
+msgid "Open PDF…"
+msgstr "Abrir PDF…"
+
+msgid "Recent documents"
+msgstr "Documentos recentes"
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "Ainda não há documentos recentes. Abra um PDF e ele aparece aqui."
@@ -553,6 +553,90 @@ msgstr "Não foi possível escrever a imagem na pasta de destino: {error}"
 msgid "Could not finish writing the image: {error}"
 msgstr "Não foi possível concluir a escrita da imagem: {error}"
 
+msgid "Navigation"
+msgstr "Navegação"
+
+msgid "Scroll down"
+msgstr "Deslocar para baixo"
+
+msgid "Scroll up"
+msgstr "Deslocar para cima"
+
+msgid "Zoom and view"
+msgstr "Zoom e visualização"
+
+msgid "Actual size"
+msgstr "Tamanho real"
+
+msgid "Tabs"
+msgstr "Separadores"
+
+msgid "Next tab"
+msgstr "Separador seguinte"
+
+msgid "Previous tab"
+msgstr "Separador anterior"
+
+msgid "Search and text"
+msgstr "Pesquisa e texto"
+
+msgid "Next match"
+msgstr "Ocorrência seguinte"
+
+msgid "Previous match"
+msgstr "Ocorrência anterior"
+
+msgid "Copy selected text"
+msgstr "Copiar o texto selecionado"
+
+msgid "Select all text"
+msgstr "Selecionar todo o texto"
+
+msgid "Close search or menu"
+msgstr "Fechar a pesquisa ou o menu"
+
+msgid "The shortcuts above follow your settings. You can change them in Settings, in the Keyboard shortcuts section."
+msgstr "Os atalhos acima seguem as suas definições. Pode alterá-los nas Definições, na secção Atalhos de teclado."
+
+msgid "Opening documents"
+msgstr "Abrir documentos"
+
+msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
+msgstr "Abra um PDF pelo botão Abrir, arrastando o ficheiro para a janela ou pelos documentos recentes no ecrã vazio. Cada documento abre no seu separador, e o programa lembra a página, o zoom e a largura da barra de miniaturas de cada um."
+
+msgid "Tabs and last session"
+msgstr "Separadores e última sessão"
+
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "Mude de separador clicando nele, com Ctrl+Tab ou pela lista de separadores no fim da barra de separadores. Ao fechar o programa, os separadores abertos são guardados e reabertos da próxima vez, na mesma ordem — pode desligar isto nas Definições."
+
+msgid "Thumbnails"
+msgstr "Miniaturas"
+
+msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice."
+msgstr "A barra de miniaturas acompanha o documento e clicar numa miniatura salta para essa página. Arraste o divisor para deixar as miniaturas maiores ou menores, e oculte ou mostre a barra quando quiser: o programa respeita a sua escolha."
+
+msgid "Search, copy and OCR"
+msgstr "Pesquisa, cópia e OCR"
+
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C. If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it."
+msgstr "Prima Ctrl+F para pesquisar no texto. Para copiar, selecione o texto com o rato e prima Ctrl+C. Se o PDF for uma imagem digitalizada, sem texto, o programa oferece o OCR para reconhecer o texto e poder pesquisar e copiar."
+
+msgid "Printing"
+msgstr "Impressão"
+
+msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
+msgstr "Prima Ctrl+P e escolha a impressora e as opções. A pré-visualização mostra exatamente como as páginas vão sair. Se escolher opções que a impressora não faz sozinha, o programa prepara as páginas aqui e avisa antes de imprimir."
+
+msgid "Manual double-sided printing"
+msgstr "Impressão frente e verso manual"
+
+msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
+msgstr "Se a sua impressora não imprime dos dois lados sozinha, escolha frente e verso manual na janela de impressão:\n1. O programa imprime primeiro as páginas ímpares.\n2. Quando ele pedir, pegue na pilha impressa e coloque-a de volta no tabuleiro da impressora, sem baralhar a ordem.\n3. Confirme, e ele imprime as páginas pares no verso de cada folha.\\nFaça um teste pequeno antes para aprender de que forma a sua impressora quer a pilha."
+
+msgid "How to use"
+msgstr "Como usar"
+
 msgid "Menu"
 msgstr "Menu"
 
@@ -567,9 +651,6 @@ msgstr "Procurar no documento"
 
 msgid "Go to page..."
 msgstr "Ir para a página..."
-
-msgid "Copy selected text"
-msgstr "Copiar o texto selecionado"
 
 msgid "Select all on page"
 msgstr "Selecionar tudo na página"
@@ -1828,9 +1909,6 @@ msgstr "Abra um PDF para ver as respetivas propriedades."
 msgid "Reading was interrupted before it finished."
 msgstr "A leitura foi interrompida antes de terminar."
 
-msgid "Thumbnails"
-msgstr "Miniaturas"
-
 msgid "Hide panel"
 msgstr "Ocultar painel"
 
@@ -1884,12 +1962,6 @@ msgstr "Mostrar a procura no documento"
 
 msgid "Search the whole document"
 msgstr "Procurar em todo o documento"
-
-msgid "Previous match"
-msgstr "Ocorrência anterior"
-
-msgid "Next match"
-msgstr "Ocorrência seguinte"
 
 msgid "Match case"
 msgstr "Distinguir maiúsculas de minúsculas"
