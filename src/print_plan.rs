@@ -10,6 +10,7 @@
 //! guiar a virada da pilha e avisar o custo do caminho escolhido
 //! antes de enviar.
 
+use crate::i18n::{ntr, tr, trf};
 use crate::printing::{
     Duplex, PageSet, PrintColor, PrintOptions, PrintOrientation, PrintScale, SheetOrder,
 };
@@ -37,8 +38,13 @@ pub fn selected_pages(
         None => (1, total),
     };
     if start > end || start > total || end > total || end < 1 {
-        return Err(format!(
-            "Intervalo de páginas inválido: {start}–{end} para um documento de {total} páginas."
+        return Err(trf(
+            "Invalid page range: {start}–{end} for a document with {total} pages.",
+            &[
+                ("start", start.to_string()),
+                ("end", end.to_string()),
+                ("total", total.to_string()),
+            ],
         ));
     }
     let pages: Vec<u32> = (start..=end)
@@ -49,7 +55,7 @@ pub fn selected_pages(
         })
         .collect();
     if pages.is_empty() {
-        return Err("O intervalo selecionado não contém páginas para imprimir.".to_string());
+        return Err(tr("The selected range contains no pages to print."));
     }
     Ok(pages)
 }
@@ -302,38 +308,55 @@ impl PrintSummary {
 
     /// Frase curta em português para a interface mostrar, ex.:
     /// "12 páginas em 6 folhas, 2 cópias = 12 folhas de papel".
-    pub fn describe_pt(&self) -> String {
-        let pages = if self.selected_pages == 1 {
-            "1 página".to_string()
-        } else {
-            format!("{} páginas", self.selected_pages)
-        };
+    pub fn describe(&self) -> String {
+        let pages = ntr(
+            "{count} page",
+            "{count} pages",
+            u64::from(self.selected_pages),
+            &[("count", self.selected_pages.to_string())],
+        );
         let sheets_one_copy = self.physical_sheets_one_copy();
-        let sheets = if sheets_one_copy == 1 {
-            "1 folha".to_string()
-        } else {
-            format!("{sheets_one_copy} folhas")
-        };
-        let mut text = format!("{pages} em {sheets}");
+        let sheets = ntr(
+            "{count} sheet",
+            "{count} sheets",
+            u64::from(sheets_one_copy),
+            &[("count", sheets_one_copy.to_string())],
+        );
+        let mut text = trf(
+            "{pages} in {sheets}",
+            &[("pages", pages), ("sheets", sheets)],
+        );
         if self.copies > 1 {
-            text.push_str(&format!(
-                ", {} cópias = {} folhas de papel",
-                self.copies, self.total_physical_sheets
+            text.push_str(&trf(
+                ", {copies} copies = {total} sheets of paper",
+                &[
+                    ("copies", self.copies.to_string()),
+                    ("total", self.total_physical_sheets.to_string()),
+                ],
             ));
         }
         if self.passes > 1 {
             let sheets_word = |count: u32| {
-                if count == 1 {
-                    "1 folha".to_string()
-                } else {
-                    format!("{count} folhas")
-                }
+                ntr(
+                    "{count} sheet",
+                    "{count} sheets",
+                    u64::from(count),
+                    &[("count", count.to_string())],
+                )
             };
-            text.push_str(&format!(
-                ", em {} passadas (frente: {}, verso: {})",
-                self.passes,
-                sheets_word(self.sheets_per_pass.first().copied().unwrap_or(0)),
-                sheets_word(self.sheets_per_pass.get(1).copied().unwrap_or(0))
+            text.push_str(&trf(
+                ", in {passes} passes (front: {front}, back: {back})",
+                &[
+                    ("passes", self.passes.to_string()),
+                    (
+                        "front",
+                        sheets_word(self.sheets_per_pass.first().copied().unwrap_or(0)),
+                    ),
+                    (
+                        "back",
+                        sheets_word(self.sheets_per_pass.get(1).copied().unwrap_or(0)),
+                    ),
+                ],
             ));
         }
         text
@@ -407,15 +430,6 @@ pub enum ManualPassKind {
     Back,
 }
 
-impl ManualPassKind {
-    pub fn label_pt(self) -> &'static str {
-        match self {
-            ManualPassKind::Front => "frente",
-            ManualPassKind::Back => "verso",
-        }
-    }
-}
-
 /// Como uma passada é enviada ao CUPS no caminho rápido.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PassSubmission {
@@ -455,7 +469,7 @@ pub struct ManualPassPlan {
     /// envio já sai na ordem certa, sem `outputorder`.
     pub submission: PassSubmission,
     /// Instrução curta em português para a interface guiar a pessoa.
-    pub instruction_pt: String,
+    pub instruction: String,
 }
 
 impl ManualPassPlan {
@@ -546,27 +560,22 @@ pub fn manual_duplex_plan(
                 reverse_output: kind == ManualPassKind::Back,
             }
         };
-        let instruction_pt = match kind {
+        let instruction = match kind {
             ManualPassKind::Front => {
                 if !has_back {
-                    "Imprima esta passada: é uma folha só, sem verso para virar.".to_string()
+                    tr("Print this pass: it is a single sheet, with no back to flip.")
                 } else {
-                    "Imprima a frente de todas as folhas. Depois, vire a pilha \
-                     inteira (sem embaralhar) e coloque de volta na bandeja \
-                     para imprimir o verso."
-                        .to_string()
+                    tr("Print the front of every sheet. Then flip the whole stack (without shuffling it) and put it back in the tray to print the back.")
                 }
             }
-            ManualPassKind::Back => "Com a pilha virada na bandeja, imprima o verso. Confira a \
-                 primeira folha: o verso tem de casar com a frente dela."
-                .to_string(),
+            ManualPassKind::Back => tr("With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."),
         };
         ManualPassPlan {
             kind,
             sheets,
             pages_in_print_order,
             submission,
-            instruction_pt,
+            instruction,
         }
     };
 
@@ -613,11 +622,11 @@ pub struct PrintPathDecision {
     pub kind: PrintPathKind,
     /// Motivo curto em português (ex.: "envio direto, sem renderizar"
     /// ou "renderização local por causa de: escala de cinza").
-    pub reason_pt: String,
+    pub reason: String,
     /// Avisos honestos sobre o caminho (ex.: rotação no envio direto
     /// gira a folha junto; a prévia mostra o conteúdo girado na
     /// folha). Vazio quando não há o que avisar.
-    pub notes_pt: Vec<String>,
+    pub notes: Vec<String>,
 }
 
 /// Motivos que exigem renderização local, em português.
@@ -636,26 +645,26 @@ pub struct PrintPathDecision {
 /// PDF original. Cinza e N-up nativos do CUPS por capacidade da
 /// fila são uma fase futura; hoje a composição local é o que garante
 /// que a prévia é o que sai, em qualquer fila.
-pub fn raster_reasons(options: &PrintOptions) -> Vec<&'static str> {
+pub fn raster_reasons(options: &PrintOptions) -> Vec<String> {
     let options = options.normalized();
     let mut reasons = Vec::new();
     if options.pages_per_sheet > 1 {
-        reasons.push("várias páginas por folha");
+        reasons.push(tr("multiple pages per sheet"));
     }
     if options.color == PrintColor::Grayscale {
-        reasons.push("escala de cinza");
+        reasons.push(tr("grayscale"));
     }
     if options.margin_mm > 0.0 {
-        reasons.push("margens");
+        reasons.push(tr("margins"));
     }
     if matches!(options.scale, PrintScale::Percent(percent) if percent != 100) {
-        reasons.push("escala personalizada");
+        reasons.push(tr("custom scale"));
     }
     if options.document_encrypted {
-        reasons.push("documento protegido por senha");
+        reasons.push(tr("password-protected document"));
     }
     if options.preserve_page_sizes {
-        reasons.push("preservar o tamanho de cada página");
+        reasons.push(tr("preserving each page's size"));
     }
     reasons
 }
@@ -687,85 +696,57 @@ pub fn print_path_for_file(
     let reasons = raster_reasons(&options);
     let mut notes = Vec::new();
     if options.rotation != 0 && reasons.is_empty() && options.print_to_file.is_none() {
-        notes.push(
-            "No envio direto, a rotação gira a folha junto (é o que o CUPS \
-             entende por orientação); a pré-visualização mostra o conteúdo \
-             girado dentro da folha. O sentido exato do giro só a \
-             impressora real confirma."
-                .to_string(),
-        );
+        notes.push(tr("In direct sending, rotation turns the sheet along with it (that is what CUPS understands by orientation); the preview shows the content rotated inside the sheet. Only a real printer confirms the exact direction of the turn."));
     }
     if options.print_to_file.is_some() {
         if crate::printing::print_to_file_is_plain_copy(&options, page_sizes) {
             if options.document_encrypted {
-                notes.push(
-                    "A cópia mantém a senha/proteção do original: o arquivo \
-                     salvo continua protegido."
-                        .to_string(),
-                );
+                notes.push(tr("The copy keeps the original password/protection: the saved file stays protected."));
             }
             return PrintPathDecision {
                 kind: PrintPathKind::PlainCopyToFile,
-                reason_pt: "salvar como PDF copiando o original: nenhuma opção \
-                            altera o conteúdo"
-                    .to_string(),
-                notes_pt: notes,
+                reason: tr("saving as PDF by copying the original: no option changes the content"),
+                notes,
             };
         }
         if options.document_encrypted {
-            notes.push(
-                "Atenção: o arquivo gerado NÃO terá a senha/proteção do \
-                 original. Quem receber o arquivo novo abre sem senha."
-                    .to_string(),
-            );
+            notes.push(tr("Warning: the generated file will NOT have the original password/protection. Whoever receives the new file opens it without a password."));
         }
         let mut file_reasons = reasons.clone();
         if file_reasons.is_empty() {
-            file_reasons.push(
-                "papel, orientação, escala, rotação ou seleção \
-                               diferentes do documento",
-            );
+            file_reasons.push(tr(
+                "paper, orientation, scale, rotation or selection different from the document",
+            ));
         }
         return PrintPathDecision {
             kind: PrintPathKind::RenderedToFile,
-            reason_pt: format!(
-                "salvar como PDF gerando um arquivo novo por causa de: {}",
-                file_reasons.join(", ")
+            reason: trf(
+                "saving as PDF by generating a new file because of: {reasons}",
+                &[("reasons", file_reasons.join(", "))],
             ),
-            notes_pt: notes,
+            notes,
         };
     }
     if options.document_encrypted {
-        notes.push(
-            "O documento está protegido por senha: as páginas são compostas \
-             aqui, já abertas, e só o resultado vai para a impressora — o \
-             arquivo cifrado original nunca é enviado. Em documento grande, \
-             preparar pode demorar um pouco mais."
-                .to_string(),
-        );
+        notes.push(tr("The document is password-protected: the pages are composed here, already opened, and only the result goes to the printer — the original encrypted file is never sent. In a large document, preparing may take a little longer."));
     }
     if matches!(options.scale, PrintScale::Percent(percent) if percent != 100) {
-        notes.push(
-            "A escala personalizada é aplicada aqui, na composição, para sair \
-             exatamente no percentual escolhido; em documento grande, \
-             preparar pode demorar um pouco mais."
-                .to_string(),
-        );
+        notes.push(tr("The custom scale is applied here, in the composition, so it comes out exactly at the chosen percentage; in a large document, preparing may take a little longer."));
     }
     if reasons.is_empty() {
         PrintPathDecision {
             kind: PrintPathKind::DirectToCups,
-            reason_pt: "envio direto do PDF original à impressora, sem renderizar".to_string(),
-            notes_pt: notes,
+            reason: tr("direct sending of the original PDF to the printer, without rendering"),
+            notes,
         }
     } else {
         PrintPathDecision {
             kind: PrintPathKind::RenderedThenCups,
-            reason_pt: format!(
-                "renderização local antes de enviar por causa de: {}",
-                reasons.join(", ")
+            reason: trf(
+                "local rendering before sending because of: {reasons}",
+                &[("reasons", reasons.join(", "))],
             ),
-            notes_pt: notes,
+            notes,
         }
     }
 }
@@ -839,7 +820,7 @@ mod tests {
             assert_eq!(geometry.cells.len(), per_sheet as usize);
             let margin = 10.0 * 72.0 / 25.4;
             for cell in &geometry.cells {
-                assert!(cell.x >= margin, "célula fora da margem: {cell:?}");
+                assert!(cell.x >= margin, "cell outside the margin: {cell:?}");
                 assert!(cell.y >= margin);
                 assert!(cell.x + cell.width <= geometry.sheet_width - margin + 0.001);
                 assert!(cell.y + cell.height <= geometry.sheet_height - margin + 0.001);
@@ -852,7 +833,7 @@ mod tests {
                         && b.x < a.x + a.width
                         && a.y < b.y + b.height
                         && b.y < a.y + a.height;
-                    assert!(!overlap, "células sobrepostas: {a:?} {b:?}");
+                    assert!(!overlap, "overlapping cells: {a:?} {b:?}");
                 }
             }
         }
@@ -916,7 +897,7 @@ mod tests {
         assert_eq!(summary.composed_sheets_per_copy, 13);
         assert_eq!(summary.sheets_per_pass, vec![7]);
         assert_eq!(summary.total_physical_sheets, 14);
-        assert!(summary.describe_pt().contains("13 páginas em 7 folhas"));
+        assert!(summary.describe().contains("13 pages in 7 sheets"));
 
         let manual = print_summary(&options(), 13, true).expect("summary");
         assert_eq!(manual.sheets_per_pass, vec![7, 6]);
@@ -1104,44 +1085,40 @@ mod tests {
                     pages_per_sheet: 2,
                     ..options()
                 },
-                "várias páginas por folha",
+                "multiple pages per sheet",
             ),
             (
                 PrintOptions {
                     color: PrintColor::Grayscale,
                     ..options()
                 },
-                "escala de cinza",
+                "grayscale",
             ),
             (
                 PrintOptions {
                     margin_mm: 5.0,
                     ..options()
                 },
-                "margens",
+                "margins",
             ),
             (
                 PrintOptions {
                     scale: PrintScale::Percent(80),
                     ..options()
                 },
-                "escala personalizada",
+                "custom scale",
             ),
             (
                 PrintOptions {
                     document_encrypted: true,
                     ..options()
                 },
-                "documento protegido por senha",
+                "password-protected document",
             ),
         ] {
             let decision = print_path(&opts);
             assert_eq!(decision.kind, PrintPathKind::RenderedThenCups);
-            assert!(
-                decision.reason_pt.contains(reason),
-                "{}",
-                decision.reason_pt
-            );
+            assert!(decision.reason.contains(reason), "{}", decision.reason);
             assert!(needs_raster(&opts));
         }
         let _ = PAPER_A4;
@@ -1157,14 +1134,14 @@ mod tests {
         let decision = print_path(&percent);
         assert_eq!(decision.kind, PrintPathKind::RenderedThenCups);
         assert!(
-            decision.reason_pt.contains("escala personalizada"),
+            decision.reason.contains("custom scale"),
             "{}",
-            decision.reason_pt
+            decision.reason
         );
         assert!(decision
-            .notes_pt
+            .notes
             .iter()
-            .any(|note| note.contains("percentual escolhido")));
+            .any(|note| note.contains("chosen percentage")));
         assert_eq!(
             print_path(&PrintOptions {
                 scale: PrintScale::Percent(100),
@@ -1182,9 +1159,9 @@ mod tests {
         let decision = print_path(&encrypted);
         assert_eq!(decision.kind, PrintPathKind::RenderedThenCups);
         assert!(decision
-            .notes_pt
+            .notes
             .iter()
-            .any(|note| note.contains("nunca é enviado")));
+            .any(|note| note.contains("never sent")));
 
         // Salvar gerando arquivo novo desprotege e avisa; cópia pura
         // preserva e diz que preserva (não diz que desprotegeu).
@@ -1194,22 +1171,22 @@ mod tests {
         let decision = print_path_for_file(&save_rendered, Some(&[(595.0, 842.0)]));
         assert_eq!(decision.kind, PrintPathKind::RenderedToFile);
         assert!(decision
-            .notes_pt
+            .notes
             .iter()
-            .any(|note| note.contains("NÃO terá a senha")));
+            .any(|note| note.contains("will NOT have the original password")));
 
         let mut save_copy = encrypted;
         save_copy.print_to_file = Some(std::path::PathBuf::from("/tmp/saida.pdf"));
         let decision = print_path_for_file(&save_copy, Some(&[(595.0, 842.0)]));
         assert_eq!(decision.kind, PrintPathKind::PlainCopyToFile);
         assert!(decision
-            .notes_pt
+            .notes
             .iter()
-            .any(|note| note.contains("mantém a senha")));
+            .any(|note| note.contains("keeps the original password")));
         assert!(!decision
-            .notes_pt
+            .notes
             .iter()
-            .any(|note| note.contains("NÃO terá")));
+            .any(|note| note.contains("will NOT have")));
     }
 
     #[test]

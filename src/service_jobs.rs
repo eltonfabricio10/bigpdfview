@@ -351,29 +351,29 @@ pub(crate) struct PageImageJob {
 pub(crate) fn cancel_job(job: Job) {
     match job.kind {
         JobKind::Thumbnail(job) => {
-            let _ = job.reply.send(Err("Miniatura cancelada.".to_string()));
+            let _ = job.reply.send(Err(crate::i18n::tr("Thumbnail cancelled.")));
             (job.wake)();
         }
         JobKind::Outline(job) => {
             let _ = job
                 .reply
-                .send(Err("Leitura do sumário cancelada.".to_string()));
+                .send(Err(crate::i18n::tr("Reading the outline cancelled.")));
             (job.wake)();
         }
         JobKind::Properties(job) => {
             let _ = job
                 .reply
-                .send(Err("Leitura das propriedades cancelada.".to_string()));
+                .send(Err(crate::i18n::tr("Reading the properties cancelled.")));
             (job.wake)();
         }
         JobKind::PageSizes(job) => {
             if let Some(reply) = job.reply {
-                let _ = reply.send(Err("Leitura dos tamanhos cancelada.".to_string()));
+                let _ = reply.send(Err(crate::i18n::tr("Reading the page sizes cancelled.")));
             }
         }
         JobKind::Open { reply, wake, .. } => {
             let _ = reply.send(Err(OpenError::Invalid {
-                message: "A abertura do documento foi cancelada.".to_string(),
+                message: crate::i18n::tr("Opening the document was cancelled."),
                 detail: None,
             }));
             if let Some(wake) = wake {
@@ -382,45 +382,45 @@ pub(crate) fn cancel_job(job: Job) {
         }
         JobKind::Inspect { reply, .. } => {
             let _ = reply.send(Err(OpenError::Invalid {
-                message: "O serviço de PDF foi encerrado.".to_string(),
+                message: crate::i18n::tr("The PDF service has shut down."),
                 detail: None,
             }));
         }
         JobKind::PrintSheets(job) => {
             if let Some(reply) = job.reply {
-                let _ = reply.send(Err("Impressão cancelada pelo usuário.".to_string()));
+                let _ = reply.send(Err(crate::i18n::tr("Printing cancelled by the user.")));
             }
         }
         JobKind::PrintPreview(job) => {
-            let _ = job.reply.send(Err("Prévia cancelada.".to_string()));
+            let _ = job.reply.send(Err(crate::i18n::tr("Preview cancelled.")));
             if let Some(wake) = job.wake {
                 wake();
             }
         }
         JobKind::TextSurvey { reply, wake, .. } => {
-            let _ = reply.send(Err("Amostragem de texto cancelada.".to_string()));
+            let _ = reply.send(Err(crate::i18n::tr("Text sampling cancelled.")));
             wake();
         }
         JobKind::PageInfo(job) => {
             for (reply, wake) in job.replies {
-                let _ = reply.send(Err("Leitura da página cancelada.".to_string()));
+                let _ = reply.send(Err(crate::i18n::tr("Reading the page cancelled.")));
                 wake();
             }
         }
         JobKind::SelectedText(job) => {
-            let _ = job.reply.send(Err("Cópia cancelada.".to_string()));
+            let _ = job.reply.send(Err(crate::i18n::tr("Copying cancelled.")));
             (job.wake)();
         }
         JobKind::PageImage(job) => {
             let _ = job
                 .reply
-                .send(Err("Geração da imagem cancelada.".to_string()));
+                .send(Err(crate::i18n::tr("Image generation cancelled.")));
             (job.wake)();
         }
         JobKind::Render(_) | JobKind::Search(_) | JobKind::ForgetDocument { .. } => {}
         #[cfg(test)]
         JobKind::PanicForTest(reply) => {
-            let _ = reply.send(Err("cancelado".to_string()));
+            let _ = reply.send(Err("cancelled".to_string()));
         }
     }
 }
@@ -436,15 +436,15 @@ pub(crate) fn cancel_job(job: Job) {
 /// pânico no serviço (quem esperava não fica esperando para sempre).
 pub(crate) type PanicResponder = Box<dyn FnOnce(&crate::service_queue::Shared)>;
 
-/// Resposta de erro simples a quem pediu: mensagem em português e
+/// Resposta de erro simples a quem pediu: mensagem já traduzida e
 /// acorde da interface, quando há.
 fn error_responder<T: Send + 'static>(
     reply: std::sync::mpsc::Sender<Result<T, String>>,
     wake: Option<WakeFn>,
-    message: &'static str,
+    message: String,
 ) -> Option<PanicResponder> {
     Some(Box::new(move |_| {
-        let _ = reply.send(Err(message.to_string()));
+        let _ = reply.send(Err(message));
         if let Some(wake) = wake {
             wake();
         }
@@ -463,8 +463,7 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
                     owner,
                     ServiceEvent::Render(RenderResult::Error(RenderError {
                         generation,
-                        message: "A página não pôde ser exibida (falha interna ao ler o PDF). Tente de novo; se continuar, feche e reabra o documento."
-                            .to_string(),
+                        message: crate::i18n::tr("The page could not be displayed (internal failure while reading the PDF). Try again; if it continues, close and reopen the document."),
                     })),
                 );
             }))
@@ -486,8 +485,7 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
                         query,
                         pivot_page: pivot,
                         result: Err(
-                            "A busca foi interrompida por uma falha interna ao ler o PDF. Tente de novo."
-                                .to_string(),
+                            crate::i18n::tr("The search was interrupted by an internal failure while reading the PDF. Try again."),
                         ),
                     },
                 );
@@ -496,25 +494,24 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
         JobKind::Thumbnail(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),
-            "A miniatura não pôde ser gerada (falha interna ao ler o PDF).",
+            crate::i18n::tr("The thumbnail could not be generated (internal failure while reading the PDF)."),
         ),
         JobKind::Outline(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),
-            "O sumário não pôde ser lido (falha interna ao ler o PDF).",
+            crate::i18n::tr("The outline could not be read (internal failure while reading the PDF)."),
         ),
         JobKind::Properties(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),
-            "As propriedades não puderam ser lidas (falha interna ao ler o PDF).",
+            crate::i18n::tr("The properties could not be read (internal failure while reading the PDF)."),
         ),
         JobKind::PageSizes(job) => {
             let (reply, path) = (job.reply.clone(), job.path.clone());
             Some(Box::new(move |shared| match reply {
                 Some(reply) => {
                     let _ = reply.send(Err(
-                        "Os tamanhos das páginas não puderam ser lidos (falha interna ao ler o PDF)."
-                            .to_string(),
+                        crate::i18n::tr("The page sizes could not be read (internal failure while reading the PDF)."),
                     ));
                 }
                 None => {
@@ -535,8 +532,7 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
             Some(Box::new(move |_| {
                 let _ = reply.send(Err(OpenError::Invalid {
                     message:
-                        "O documento não pôde ser aberto (falha interna ao ler o PDF). Tente de novo."
-                            .to_string(),
+                        crate::i18n::tr("The document could not be opened (internal failure while reading the PDF). Try again."),
                     detail: None,
                 }));
                 if let Some(wake) = wake {
@@ -549,8 +545,7 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
             Some(Box::new(move |_| {
                 let _ = reply.send(Err(OpenError::Invalid {
                     message:
-                        "O documento não pôde ser inspecionado para impressão (falha interna ao ler o PDF)."
-                            .to_string(),
+                        crate::i18n::tr("The document could not be inspected for printing (internal failure while reading the PDF)."),
                     detail: None,
                 }));
             }))
@@ -558,24 +553,24 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
         JobKind::PrintSheets(job) => error_responder(
             job.reply.clone()?,
             None,
-            "A renderização para impressão foi interrompida por uma falha interna ao ler o PDF.",
+            crate::i18n::tr("Rendering for printing was interrupted by an internal failure while reading the PDF."),
         ),
         JobKind::PrintPreview(job) => error_responder(
             job.reply.clone(),
             job.wake.clone(),
-            "A prévia não pôde ser gerada (falha interna ao ler o PDF).",
+            crate::i18n::tr("The preview could not be generated (internal failure while reading the PDF)."),
         ),
         JobKind::TextSurvey { reply, wake, .. } => error_responder(
             reply.clone(),
             Some(wake.clone()),
-            "O documento não pôde ser lido (falha interna ao ler o PDF).",
+            crate::i18n::tr("The document could not be read (internal failure while reading the PDF)."),
         ),
         JobKind::PageInfo(job) => {
             let replies = job.replies.clone();
             Some(Box::new(move |_| {
                 for (reply, wake) in replies {
                     let _ = reply.send(Err(
-                        "A página não pôde ser lida (falha interna ao ler o PDF).".to_string(),
+                        crate::i18n::tr("The page could not be read (internal failure while reading the PDF)."),
                     ));
                     wake();
                 }
@@ -584,12 +579,12 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
         JobKind::SelectedText(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),
-            "O texto não pôde ser copiado (falha interna ao ler o PDF).",
+            crate::i18n::tr("The text could not be copied (internal failure while reading the PDF)."),
         ),
         JobKind::PageImage(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),
-            "A imagem da página não pôde ser gerada (falha interna ao ler o PDF).",
+            crate::i18n::tr("The page image could not be generated (internal failure while reading the PDF)."),
         ),
         JobKind::ForgetDocument { .. } => None,
         #[cfg(test)]

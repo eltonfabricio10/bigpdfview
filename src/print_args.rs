@@ -11,6 +11,7 @@
 //! Funções puras, sem executar nada, para os testes capturarem o
 //! argv exato de cada modo.
 
+use crate::i18n::{tr, trf};
 use crate::printing::{Duplex, PageSet, PrintColor, PrintOptions, PrintOrientation, PrintScale};
 use std::path::Path;
 
@@ -289,57 +290,43 @@ pub fn translate_lp_error(stderr: &str, printer: Option<&str>) -> String {
         .find(|line| !line.is_empty())
         .unwrap_or("");
     let lower = detail.to_lowercase();
-    let printer_name = printer.unwrap_or("padrão");
     if lower.contains("does not exist")
         || lower.contains("unknown destination")
         || lower.contains("unknown printer")
         || (lower.contains("not found") && lower.contains("printer"))
     {
-        return format!(
-            "A impressora \"{printer_name}\" não existe ou não está mais \
-             disponível. Abra o diálogo de impressão, escolha outra \
-             impressora e tente de novo."
-        );
+        return match printer {
+            Some(printer) => trf("The printer \"{printer}\" does not exist or is no longer available. Open the print dialog, choose another printer and try again.", &[("printer", printer.to_string())]),
+            None => tr("The default printer does not exist or is no longer available. Open the print dialog, choose another printer and try again."),
+        };
     }
     if lower.contains("no default destination") || lower.contains("no default printer") {
-        return "Não há impressora padrão definida no sistema. Abra o diálogo \
-                de impressão e escolha uma impressora pelo nome."
-            .to_string();
+        return tr("There is no default printer set in the system. Open the print dialog and choose a printer by name.");
     }
     if lower.contains("connection refused")
         || lower.contains("unable to connect")
         || lower.contains("server-error")
         || lower.contains("service unavailable")
     {
-        return "Não foi possível falar com o serviço de impressão (CUPS). \
-                Verifique se ele está ativo e tente de novo; você ainda \
-                pode salvar como PDF."
-            .to_string();
+        return tr("Could not talk to the printing service (CUPS). Check that it is running and try again; you can still save as PDF.");
     }
     if lower.contains("not accepting jobs") {
-        return format!(
-            "A impressora \"{printer_name}\" não está aceitando trabalhos \
-             agora (pode estar pausada). Verifique a impressora e tente \
-             de novo."
-        );
+        return match printer {
+            Some(printer) => trf("The printer \"{printer}\" is not accepting jobs right now (it may be paused). Check the printer and try again.", &[("printer", printer.to_string())]),
+            None => tr("The default printer is not accepting jobs right now (it may be paused). Check the printer and try again."),
+        };
     }
     if lower.contains("disabled") || lower.contains("paused") {
-        return format!(
-            "A impressora \"{printer_name}\" está pausada ou desativada. \
-             Reative a impressora e tente de novo."
-        );
+        return match printer {
+            Some(printer) => trf("The printer \"{printer}\" is paused or disabled. Re-enable the printer and try again.", &[("printer", printer.to_string())]),
+            None => tr("The default printer is paused or disabled. Re-enable the printer and try again."),
+        };
     }
     if detail.is_empty() {
-        return "O envio para a impressora falhou sem explicação do sistema. \
-                Verifique se a impressora está ligada e tente de novo."
-            .to_string();
+        return tr("Sending to the printer failed with no explanation from the system. Check that the printer is on and try again.");
     }
     let short: String = detail.chars().take(160).collect();
-    format!(
-        "Não foi possível enviar para a impressora. Verifique se ela está \
-         ligada, com papel e sem erro, e tente de novo. Detalhe do \
-         sistema: {short}"
-    )
+    trf("Could not send to the printer. Check that it is on, has paper and shows no error, and try again. System detail: {detail}", &[("detail", short)])
 }
 
 #[cfg(test)]
@@ -549,11 +536,11 @@ mod tests {
         );
         assert_eq!(parse_lp_request_id(""), None);
         assert_eq!(parse_lp_request_id("request id is "), None);
-        assert_eq!(parse_lp_request_id("lixo qualquer"), None);
+        assert_eq!(parse_lp_request_id("random junk"), None);
         assert!(is_valid_cups_job_id("HP-Sala_2-45"));
         assert!(!is_valid_cups_job_id("-45"));
-        assert!(!is_valid_cups_job_id("com espaco-1"));
-        assert!(!is_valid_cups_job_id("SemNumero"));
+        assert!(!is_valid_cups_job_id("with space-1"));
+        assert!(!is_valid_cups_job_id("NoNumber"));
         assert_eq!(
             cancel_arguments("Escritorio-123"),
             Some(vec!["Escritorio-123".to_string()])
@@ -562,23 +549,23 @@ mod tests {
     }
 
     #[test]
-    fn lp_errors_are_translated_to_portuguese() {
+    fn lp_errors_are_translated_for_the_user() {
         let error = translate_lp_error(
             "lp: Error - The printer or class does not exist.",
             Some("Escritorio"),
         );
-        assert!(error.contains("não existe"), "{error}");
+        assert!(error.contains("does not exist"), "{error}");
         assert!(error.contains("Escritorio"), "{error}");
-        assert!(!error.contains("does not exist"), "{error}");
+        assert!(!error.contains("lp: Error"), "{error}");
 
         let error = translate_lp_error("lp: No default destination.", None);
-        assert!(error.contains("impressora padrão"), "{error}");
+        assert!(error.contains("default printer"), "{error}");
 
         let error = translate_lp_error("lp: Connection refused", Some("HP"));
         assert!(error.contains("CUPS"), "{error}");
 
-        let error = translate_lp_error("lp: algo estranho aconteceu", Some("HP"));
-        assert!(error.contains("Não foi possível enviar"), "{error}");
-        assert!(error.contains("Detalhe do sistema:"), "{error}");
+        let error = translate_lp_error("lp: something strange happened", Some("HP"));
+        assert!(error.contains("Could not send to the printer"), "{error}");
+        assert!(error.contains("System detail:"), "{error}");
     }
 }

@@ -14,6 +14,7 @@ use libadwaita as adw;
 
 use crate::document_actions::OpenDocumentContext;
 use crate::document_tabs::DocumentTabManager;
+use crate::i18n::tr;
 use crate::main_menu_groups::{
     build_ajuda_sair_groups, build_arquivo_group, build_editar_group, build_exibir_group,
 };
@@ -44,7 +45,7 @@ pub(crate) struct MainMenu {
     pub(crate) file_print_item: gtk::Button,
     pub(crate) fit_width_item: gtk::Button,
     pub(crate) fit_page_item: gtk::Button,
-    pub(crate) layout_items: Vec<(gtk::Button, &'static str, crate::viewer_state::LayoutMode)>,
+    pub(crate) layout_items: Vec<(gtk::Button, String, crate::viewer_state::LayoutMode)>,
     pub(crate) view_sidebar_item: gtk::Button,
     pub(crate) view_auxiliary_sidebar_item: gtk::Button,
     pub(crate) settings_item: gtk::Button,
@@ -142,7 +143,7 @@ pub(crate) fn create_hamburger_button() -> (gtk::MenuButton, gtk::Box, gtk::Popo
     }
     button.set_has_frame(false);
     button.set_always_show_arrow(false);
-    button.set_tooltip_text(Some("Menu"));
+    button.set_tooltip_text(Some(&tr("Menu")));
 
     let menu_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
     menu_box.set_margin_start(6);

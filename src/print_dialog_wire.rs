@@ -7,6 +7,7 @@
 // ComboBoxText é o controle aprovado do diálogo (depreciado no GTK).
 #![allow(deprecated)]
 
+use crate::i18n::{tr, trf};
 use crate::print_choice::{
     manual_copies_warning, remembered_from_choice, validate_choice, DialogChoice,
 };
@@ -100,10 +101,7 @@ impl PrintDialog {
                     this.user_changed();
                     if auto_fit {
                         this.controls.pages.scale_combo.set_active_id(Some("fit"));
-                        this.shell.dialog_status.set_text(
-                            "Escala trocada para “Ajustar à página”: em tamanho real, \
-                     várias páginas por folha sairiam cortadas.",
-                        );
+                        this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."));
                     }
                 });
         }
@@ -172,8 +170,9 @@ impl PrintDialog {
                 && self.apply_remembered(printer)
                 && self.shell.dialog_status.text().is_empty()
             {
-                self.shell.dialog_status.set_text(&format!(
-                    "Opções lembradas da impressora {printer} aplicadas."
+                self.shell.dialog_status.set_text(&trf(
+                    "Remembered options for printer {printer} applied.",
+                    &[("printer", printer.clone())],
                 ));
             }
         }
@@ -233,7 +232,7 @@ impl PrintDialog {
                 .choose_file_button
                 .connect_clicked(move |_| {
                     let file_dialog = gtk::FileChooserNative::builder()
-                        .title("Salvar PDF")
+                        .title(tr("Save PDF"))
                         .action(gtk::FileChooserAction::Save)
                         .transient_for(&window)
                         .modal(true)
@@ -244,7 +243,7 @@ impl PrintDialog {
                         let _ = file_dialog.set_current_folder(Some(&folder));
                     }
                     let filter = gtk::FileFilter::new();
-                    filter.set_name(Some("Documentos PDF"));
+                    filter.set_name(Some(&tr("PDF documents")));
                     filter.add_mime_type("application/pdf");
                     filter.add_pattern("*.pdf");
                     file_dialog.add_filter(&filter);
@@ -300,7 +299,7 @@ impl PrintDialog {
             Ok(printers) if !printers.is_empty() => {
                 for printer in &printers {
                     let label = if printer.is_default {
-                        format!("{} (padrão)", printer.name)
+                        trf("{printer} (default)", &[("printer", printer.name.clone())])
                     } else {
                         printer.name.clone()
                     };
@@ -312,7 +311,7 @@ impl PrintDialog {
                 self.controls
                     .destination
                     .destination_combo
-                    .append(Some("file"), "Salvar como PDF…");
+                    .append(Some("file"), &tr("Save as PDF…"));
                 self.controls.destination.discovery_label.set_visible(false);
                 self.controls
                     .destination
@@ -343,16 +342,12 @@ impl PrintDialog {
                 self.controls
                     .destination
                     .destination_combo
-                    .append(Some("none"), "Nenhuma impressora encontrada");
+                    .append(Some("none"), &tr("No printer found"));
                 self.controls
                     .destination
                     .destination_combo
-                    .append(Some("file"), "Salvar como PDF…");
-                self.controls.destination.discovery_label.set_text(
-                    "Nenhuma impressora foi encontrada. Verifique se ela está \
-                 ligada e conectada e toque em “Procurar de novo”; você \
-                 ainda pode salvar como PDF.",
-                );
+                    .append(Some("file"), &tr("Save as PDF…"));
+                self.controls.destination.discovery_label.set_text(&tr("No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."));
                 self.controls.destination.discovery_label.set_visible(true);
                 self.controls
                     .destination
@@ -368,11 +363,11 @@ impl PrintDialog {
                 self.controls
                     .destination
                     .destination_combo
-                    .append(Some("default"), "Impressora padrão do sistema");
+                    .append(Some("default"), &tr("System default printer"));
                 self.controls
                     .destination
                     .destination_combo
-                    .append(Some("file"), "Salvar como PDF…");
+                    .append(Some("file"), &tr("Save as PDF…"));
                 self.controls.destination.discovery_label.set_text(&error);
                 self.controls.destination.discovery_label.set_visible(true);
                 self.controls
@@ -402,7 +397,7 @@ impl PrintDialog {
         self.controls
             .destination
             .discovery_label
-            .set_text("Procurando impressoras…");
+            .set_text(&tr("Searching for printers…"));
         self.controls.destination.discovery_label.set_visible(true);
         self.controls
             .destination
@@ -451,8 +446,9 @@ impl PrintDialog {
                 .insert(printer.clone(), remembered_from_choice(&choice));
             settings.last_printer = Some(printer.clone());
             if let Err(error) = crate::session::save_current_app_settings(&settings) {
-                self.controller.show_toast(&format!(
-                    "Não foi possível lembrar as opções desta impressora: {error}"
+                self.controller.show_toast(&trf(
+                    "Could not remember this printer's options: {error}",
+                    &[("error", error.to_string())],
                 ));
             }
         }
@@ -475,7 +471,7 @@ impl PrintDialog {
             Err(error) => {
                 self.shell
                     .dialog_status
-                    .set_text(&format!("Falha na impressão: {error}"));
+                    .set_text(&trf("Printing failed: {error}", &[("error", error)]));
             }
         }
     }
@@ -505,27 +501,18 @@ impl PrintDialog {
                     .as_deref()
                 {
                     Some("searching") => {
-                        this.shell.dialog_status.set_text(
-                            "Aguarde um instante: ainda estamos procurando as impressoras. \
-                         Você já pode escolher “Salvar como PDF…” se preferir.",
-                        );
+                        this.shell.dialog_status.set_text(&tr("Wait a moment: we are still searching for printers. You can already choose “Save as PDF…” if you prefer."));
                         return;
                     }
                     Some("none") => {
-                        this.shell.dialog_status.set_text(
-                            "Nenhuma impressora foi encontrada. Toque em “Procurar de novo” \
-                         ou escolha “Salvar como PDF…”.",
-                        );
+                        this.shell.dialog_status.set_text(&tr("No printer was found. Tap “Search again” or choose “Save as PDF…”."));
                         return;
                     }
                     _ => {}
                 }
                 let choice = this.collect_choice();
                 if !choice.is_file() && !this.cups_available {
-                    this.shell.dialog_status.set_text(
-                        "Impressão indisponível: o comando lp não foi encontrado. \
-                     Escolha salvar como PDF.",
-                    );
+                    this.shell.dialog_status.set_text(&tr("Printing unavailable: the lp command was not found. Choose to save as PDF."));
                     return;
                 }
                 // Validação antes de fechar: opção inválida ou
@@ -550,11 +537,11 @@ impl PrintDialog {
                         .unwrap_or(0);
                     if let Some(warning) = manual_copies_warning(plan.copies, front_sheets) {
                         let confirm = adw::AlertDialog::builder()
-                            .heading("Imprimir várias cópias no frente e verso manual?")
+                            .heading(tr("Print several copies in manual two-sided printing?"))
                             .body(warning)
                             .build();
-                        confirm.add_response("back", "Voltar");
-                        confirm.add_response("print", "Imprimir assim mesmo");
+                        confirm.add_response("back", &tr("Back"));
+                        confirm.add_response("print", &tr("Print anyway"));
                         confirm
                             .set_response_appearance("print", adw::ResponseAppearance::Suggested);
                         confirm.set_default_response(Some("back"));

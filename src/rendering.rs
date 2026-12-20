@@ -331,13 +331,15 @@ pub(crate) fn request_render(
     controller.set_render_spinner(true);
     let total = controller.runtime.state.borrow().page_count;
     if total > 0 {
-        controller.show_routine_status(&format!(
-            "Carregando página {} de {}…",
-            page_index + 1,
-            total
+        controller.show_routine_status(&crate::i18n::trf(
+            "Loading page {page} of {total}…",
+            &[
+                ("page", (page_index + 1).to_string()),
+                ("total", total.to_string()),
+            ],
         ));
     } else {
-        controller.show_routine_status("Carregando a primeira página…");
+        controller.show_routine_status(&crate::i18n::tr("Loading the first page…"));
     }
     let count = controller.runtime.state.borrow().page_count;
     if count > 0 {
@@ -404,9 +406,18 @@ fn present_cached_page(
     // Status enxuto, sem jargão de desenvolvedor.
     let total = controller.runtime.state.borrow().page_count;
     if total > 0 {
-        controller.show_routine_status(&format!("Página {} de {}", page_index + 1, total));
+        controller.show_routine_status(&crate::i18n::trf(
+            "Page {page} of {total}",
+            &[
+                ("page", (page_index + 1).to_string()),
+                ("total", total.to_string()),
+            ],
+        ));
     } else {
-        controller.show_routine_status(&format!("Página {}", page_index + 1));
+        controller.show_routine_status(&crate::i18n::trf(
+            "Page {page}",
+            &[("page", (page_index + 1).to_string())],
+        ));
     }
     // B20: a cached navigation still persists the view, so reopening
     // the document resumes on this page. Debounced (B24): the write
@@ -457,12 +468,12 @@ fn schedule_render_timeout_notice(controller: &ViewerController, generation: u64
                 }
             };
             if timed_out {
-                controller.show_toast(
-                    "A página está demorando mais que o esperado para carregar. Se ela não aparecer, feche e reabra o aplicativo.",
-                );
-                controller.show_status(
-                    "A página está demorando mais que o esperado para carregar (30 s).",
-                );
+                controller.show_toast(&crate::i18n::tr(
+                    "The page is taking longer than expected to load. If it does not appear, close and reopen the app.",
+                ));
+                controller.show_status(&crate::i18n::tr(
+                    "The page is taking longer than expected to load (30 s).",
+                ));
             }
         }
         gtk4::glib::ControlFlow::Break
@@ -500,8 +511,11 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
         Err(error) => {
             controller.set_render_spinner(false);
             controller.show_error_dialog(
-                "Não foi possível exibir a página",
-                &format!("Não foi possível exibir a página: {error}"),
+                &crate::i18n::tr("Could not display the page"),
+                &crate::i18n::trf(
+                    "Could not display the page: {error}",
+                    &[("error", error.to_string())],
+                ),
             );
             return;
         }
@@ -651,10 +665,12 @@ fn finish_present_page(
     ));
     // Status para o usuário, não telemetria: nada de cache/hits/
     // evictions sobrescrevendo mensagens úteis.
-    controller.show_routine_status(&format!(
-        "Página {} de {}",
-        page.page_index + 1,
-        page.page_count
+    controller.show_routine_status(&crate::i18n::trf(
+        "Page {page} of {total}",
+        &[
+            ("page", (page.page_index + 1).to_string()),
+            ("total", page.page_count.to_string()),
+        ],
     ));
     // Abertura/restauração em contínuo: posicionar a rolagem na
     // página restaurada. Sem isto a rolagem fica no topo, o
@@ -905,9 +921,9 @@ pub(crate) fn drain_events(controller: &ViewerController) {
             match controller.services.poppler.restart_worker() {
                 Ok(()) => {
                     *controller.runtime.worker_restarted_at.borrow_mut() = Some(Instant::now());
-                    controller.show_toast(
-                        "O serviço de PDF foi interrompido e reiniciado. Carregando a página novamente…",
-                    );
+                    controller.show_toast(&crate::i18n::tr(
+                        "The PDF service was interrupted and restarted. Loading the page again…",
+                    ));
                     let (path, page_index, scale, rotation) = {
                         let state = controller.runtime.state.borrow();
                         (
@@ -923,9 +939,10 @@ pub(crate) fn drain_events(controller: &ViewerController) {
                 }
                 Err(error) => {
                     controller.show_error_dialog(
-                        "Não foi possível exibir a página",
-                        &format!(
-                            "O serviço de PDF foi interrompido e não pôde ser reiniciado: {error}"
+                        &crate::i18n::tr("Could not display the page"),
+                        &crate::i18n::trf(
+                            "The PDF service was interrupted and could not be restarted: {error}",
+                            &[("error", error.to_string())],
                         ),
                     );
                 }
@@ -961,8 +978,12 @@ pub(crate) fn drain_events(controller: &ViewerController) {
                     controller.runtime.search_generation.load(Ordering::Relaxed);
                 let current_path = controller.runtime.state.borrow().path.clone();
                 if generation == current_generation && current_path.as_ref() == Some(&path) {
-                    controller.show_routine_status(&format!(
-                        "Buscando página {current_page} de {total_pages}…"
+                    controller.show_routine_status(&crate::i18n::trf(
+                        "Searching page {current_page} of {total_pages}…",
+                        &[
+                            ("current_page", current_page.to_string()),
+                            ("total_pages", total_pages.to_string()),
+                        ],
                     ));
                 }
             }
@@ -1070,7 +1091,7 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
         + 1;
     let state = controller.runtime.state.borrow();
     let Some(path) = state.path.clone() else {
-        controller.show_toast("Abra um PDF antes de iniciar a busca.");
+        controller.show_toast(&crate::i18n::tr("Open a PDF before starting a search."));
         return;
     };
     let query = controller.widgets.search_entry.text().trim().to_string();
@@ -1099,7 +1120,9 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
         controller.widgets.search_next_button.set_sensitive(false);
         controller.widgets.area.queue_draw();
         controller.set_search_count_label("");
-        controller.show_status("Digite uma palavra ou frase para buscar no PDF.");
+        controller.show_status(&crate::i18n::tr(
+            "Type a word or phrase to search in the PDF.",
+        ));
         controller.notify_state_changed();
         return;
     }
@@ -1128,8 +1151,8 @@ pub(crate) fn search_current_page(controller: &ViewerController) {
         .search_previous_button
         .set_sensitive(false);
     controller.widgets.search_next_button.set_sensitive(false);
-    controller.set_search_count_label("buscando…");
-    controller.show_routine_status("Buscando no documento…");
+    controller.set_search_count_label(&crate::i18n::tr("searching…"));
+    controller.show_routine_status(&crate::i18n::tr("Searching the document…"));
     controller.widgets.area.queue_draw();
 
     // Busca fatiada no serviço Poppler, atrás da página principal:
@@ -1222,10 +1245,13 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
                 .search_next_button
                 .set_sensitive(total > 0);
             if total == 0 {
-                controller.set_search_count_label("0 de 0");
-                controller.show_status(&format!(
-                    "Nenhuma ocorrência encontrada para \"{}\" neste documento.",
-                    response.query,
+                controller.set_search_count_label(&crate::i18n::trf(
+                    "{current} of {total}",
+                    &[("current", "0".to_string()), ("total", "0".to_string())],
+                ));
+                controller.show_status(&crate::i18n::trf(
+                    "No matches found for \"{query}\" in this document.",
+                    &[("query", response.query.clone())],
                 ));
                 controller.widgets.area.queue_draw();
                 controller.notify_state_changed();
@@ -1241,8 +1267,9 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
                     .first()
                     .map(|entry| entry.page_index + 1)
                     .unwrap_or(1);
-                controller.show_status(&format!(
-                    "Ocorrência 1 de {total} (página {page}; exibindo só os primeiros resultados). Refine a busca para reduzir ocorrências."
+                controller.show_status(&crate::i18n::trf(
+                    "Match 1 of {total} (page {page}; showing only the first results). Refine the search to reduce matches.",
+                    &[("total", total.to_string()), ("page", page.to_string())],
                 ));
             }
         }
@@ -1260,8 +1287,12 @@ fn complete_document_search(controller: &ViewerController, response: crate::app:
             controller.widgets.search_next_button.set_sensitive(false);
             controller.widgets.area.queue_draw();
             controller.set_search_count_label("");
-            controller.show_status(&format!("A busca falhou: {error}"));
-            controller.show_toast(&format!("A busca falhou: {error}"));
+            let message = crate::i18n::trf(
+                "The search failed: {error}",
+                &[("error", error.to_string())],
+            );
+            controller.show_status(&message);
+            controller.show_toast(&message);
             controller.notify_state_changed();
         }
     }

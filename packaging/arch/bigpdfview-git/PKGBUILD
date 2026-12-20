@@ -1,4 +1,4 @@
-# Maintainer: Elton Fabricio <eltonfabricio10@users.noreply.github.com>
+# Maintainer: Elton Fabricio
 # Variante -git: compila do último commit do main. Checksum SKIP é
 # o correto aqui (a fonte muda a cada commit; quem fixa a versão é
 # o pkgver() dinâmico abaixo).
@@ -7,15 +7,14 @@ pkgver=0.1.0.r0.g0000000
 pkgrel=1
 pkgdesc="Leitor de PDF rápido para Linux, focado em imprimir com as configurações desejadas (GTK4/libadwaita/Poppler) — versão de desenvolvimento"
 arch=('x86_64' 'aarch64')
-url="https://github.com/eltonfabricio10/bigpdfview"
 license=('GPL-2.0-or-later')
 depends=('gtk4' 'libadwaita' 'poppler-glib' 'cairo' 'cups')
 optdepends=('tesseract: OCR de documentos escaneados (só-imagem)'
             'tesseract-data-por: OCR em português')
-makedepends=('rust' 'pkgconf' 'git')
+makedepends=('rust' 'pkgconf' 'git' 'python')
 provides=('bigpdfview')
 conflicts=('bigpdfview')
-source=("$pkgname::git+$url.git")
+source=("$pkgname::git+https://github.com/eltonfabricio10/bigpdfview.git")
 sha256sums=('SKIP')
 
 pkgver() {
@@ -34,13 +33,14 @@ build() {
 package() {
   cd "$pkgname"
   install -Dm755 target/release/bigpdfview "$pkgdir/usr/bin/bigpdfview"
-  install -Dm644 data/io.github.eltonfabricio10.BigPdfView.desktop \
-    "$pkgdir/usr/share/applications/io.github.eltonfabricio10.BigPdfView.desktop"
+  install -Dm644 data/io.bigpdfview.BigPdfView.desktop \
+    "$pkgdir/usr/share/applications/io.bigpdfview.BigPdfView.desktop"
   for _size in 16 24 32 48 64 128 256 512; do
-    install -Dm644 "data/icons/hicolor/${_size}x${_size}/apps/io.github.eltonfabricio10.BigPdfView.png" \
-      "$pkgdir/usr/share/icons/hicolor/${_size}x${_size}/apps/io.github.eltonfabricio10.BigPdfView.png"
+    install -Dm644 "data/icons/hicolor/${_size}x${_size}/apps/io.bigpdfview.BigPdfView.png" \
+      "$pkgdir/usr/share/icons/hicolor/${_size}x${_size}/apps/io.bigpdfview.BigPdfView.png"
   done
-  install -Dm644 data/icons/hicolor/scalable/apps/io.github.eltonfabricio10.BigPdfView.svg \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.eltonfabricio10.BigPdfView.svg"
+  install -Dm644 data/icons/hicolor/scalable/apps/io.bigpdfview.BigPdfView.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.bigpdfview.BigPdfView.svg"
+  python3 scripts/compile-translations.py "$pkgdir/usr/share/locale"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

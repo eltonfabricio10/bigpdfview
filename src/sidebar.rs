@@ -10,6 +10,7 @@ use std::time::Duration;
 use crate::app::ViewerController;
 use crate::cache::LruCache;
 use crate::document_tabs::DocumentTabManager;
+use crate::i18n::{ntr, tr, trf};
 use crate::viewer_state::RenderKey;
 
 const THUMBNAIL_CACHE_BYTES: usize = 24 * 1024 * 1024;
@@ -284,7 +285,7 @@ fn request_thumbnail_render_retry(
                         prefetch,
                     },
                     attempts,
-                    "A miniatura foi refeita.",
+                    &tr("The thumbnail was redone."),
                 );
             }
             return false;
@@ -322,7 +323,7 @@ fn request_thumbnail_render_retry(
                         }
                     }
                 } else if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
-                    label.set_text("Miniatura indisponível");
+                    label.set_text(&tr("Thumbnail unavailable"));
                 }
                 false
             }
@@ -366,7 +367,7 @@ fn request_thumbnail_render_retry(
                             prefetch,
                         },
                         attempts,
-                        "A miniatura não respondeu.",
+                        &tr("The thumbnail did not respond."),
                     );
                 }
                 false
@@ -397,13 +398,14 @@ fn retry_or_give_up(
     error: &str,
 ) {
     let Some(delay) = thumbnail_retry_delay(attempts) else {
-        request.label.set_text("Miniatura indisponível");
+        request.label.set_text(&tr("Thumbnail unavailable"));
         request.label.set_tooltip_text(Some(error));
         return;
     };
-    request
-        .label
-        .set_text(&format!("{} · carregando…", request.page_index + 1));
+    request.label.set_text(&trf(
+        "{page} · loading…",
+        &[("page", (request.page_index + 1).to_string())],
+    ));
     request.label.set_tooltip_text(None);
     let thumbnail = thumbnail.clone();
     let page_index = request.page_index;
@@ -458,7 +460,10 @@ fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Obj
     preview.set_size_request(sizing.frame_width, sizing.frame_height);
     label.set_text(&format!("{}", page_index + 1));
     label.set_tooltip_text(None);
-    content.set_tooltip_text(Some(&format!("Ir para a página {}", page_index + 1)));
+    content.set_tooltip_text(Some(&trf(
+        "Go to page {page}",
+        &[("page", (page_index + 1).to_string())],
+    )));
 
     let scale = f64::from(sizing.max_edge) / 1000.0;
     let cached = path.as_ref().and_then(|path| {
@@ -557,7 +562,7 @@ fn build_thumbnail_list(
     list_view.set_single_click_activate(true);
     list_view.set_vexpand(true);
 
-    let placeholder = gtk4::Label::new(Some("Abra um PDF para ver as miniaturas."));
+    let placeholder = gtk4::Label::new(Some(&tr("Open a PDF to see the thumbnails.")));
     placeholder.set_xalign(0.0);
     placeholder.set_wrap(true);
     placeholder.add_css_class("dim-label");
@@ -701,7 +706,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
         if count > 0 {
             thumbnail.model.splice(0, count, &[]);
         }
-        thumbnail.placeholder.set_text("Carregando miniaturas…");
+        thumbnail.placeholder.set_text(&tr("Loading thumbnails…"));
         thumbnail.placeholder.set_visible(true);
         thumbnail.scrolled.set_visible(false);
         return;
@@ -775,10 +780,10 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
     thumbnail.placeholder.set_visible(!has_pages);
     thumbnail.scrolled.set_visible(has_pages);
     if !has_pages {
-        thumbnail.placeholder.set_text(if path.is_some() {
-            "Este PDF não contém páginas disponíveis."
+        thumbnail.placeholder.set_text(&if path.is_some() {
+            tr("This PDF contains no available pages.")
         } else {
-            "Abra um PDF para ver as miniaturas."
+            tr("Open a PDF to see the thumbnails.")
         });
         return;
     }
@@ -840,16 +845,16 @@ fn populate_outline_list(
         list.remove(&child);
     }
     if controller.runtime.first_page_pending.get() {
-        append_sidebar_message(list, "Carregando a estrutura do documento…", 4);
+        append_sidebar_message(list, &tr("Loading the document structure…"), 4);
         return;
     }
 
     let Some(path) = controller.runtime.state.borrow().path.clone() else {
-        append_sidebar_message(list, "Abra um documento para carregar o sumário.", 4);
+        append_sidebar_message(list, &tr("Open a document to load the outline."), 4);
         return;
     };
 
-    append_sidebar_message(list, "Carregando a estrutura do documento…", 4);
+    append_sidebar_message(list, &tr("Loading the document structure…"), 4);
     // Sumário pelo serviço (cacheado no documento aberto); resposta
     // por evento, geração velha descartada na fila.
     let receiver: crate::ui_dispatch::ReplyReceiver<Vec<crate::engine::OutlineEntry>> =
@@ -879,7 +884,7 @@ fn populate_outline_list(
                     }
                     append_sidebar_message(
                         &list,
-                        "A leitura do sumário foi interrompida antes de terminar.",
+                        &tr("Reading the outline was interrupted before it finished."),
                         4,
                     );
                 }
@@ -911,7 +916,7 @@ fn populate_outline_result(
 ) {
     match result {
         Ok(entries) if entries.is_empty() => {
-            append_sidebar_message(list, "Este PDF não tem um sumário navegável.", 4);
+            append_sidebar_message(list, &tr("This PDF has no navigable outline."), 4);
         }
         Ok(entries) => {
             let current_page = controller.runtime.state.borrow().page_index;
@@ -922,7 +927,7 @@ fn populate_outline_result(
             if total >= 10_000 {
                 append_sidebar_message(
                     list,
-                    "Sumário muito grande: mostrando até 10 mil itens.",
+                    &tr("Outline is very large: showing up to 10,000 items."),
                     4,
                 );
             }
@@ -930,7 +935,10 @@ fn populate_outline_result(
         Err(error) => {
             append_sidebar_message(
                 list,
-                &format!("Não foi possível carregar o sumário: {error}"),
+                &trf(
+                    "Could not load the outline: {error}",
+                    &[("error", error.to_string())],
+                ),
                 4,
             );
         }
@@ -969,7 +977,10 @@ fn append_outline_chunk(
         page.set_xalign(1.0);
         row_box.append(&page);
         button.set_child(Some(&row_box));
-        button.set_tooltip_text(Some(&format!("Ir para a página {}", entry.page_index + 1)));
+        button.set_tooltip_text(Some(&trf(
+            "Go to page {page}",
+            &[("page", (entry.page_index + 1).to_string())],
+        )));
         let page_index = entry.page_index;
         let outline_manager = manager.clone();
         button.connect_clicked(move |_| {
@@ -988,9 +999,11 @@ fn append_outline_chunk(
     }
     if end < entries.len() {
         let row = gtk4::ListBoxRow::new();
-        let button = gtk4::Button::with_label(&format!(
-            "Mostrar mais do sumário (restam {} itens)",
-            entries.len() - end
+        let button = gtk4::Button::with_label(&ntr(
+            "Show more of the outline ({count} item remaining)",
+            "Show more of the outline ({count} items remaining)",
+            (entries.len() - end) as u64,
+            &[("count", (entries.len() - end).to_string())],
         ));
         button.set_halign(gtk4::Align::Fill);
         button.set_hexpand(true);
@@ -1020,7 +1033,7 @@ fn populate_properties_result(list: &gtk4::ListBox, result: Result<Vec<(String, 
 
     match result {
         Ok(properties) if properties.is_empty() => {
-            append_sidebar_message(list, "Nenhuma propriedade disponível.", 6);
+            append_sidebar_message(list, &tr("No properties available."), 6);
         }
         Ok(properties) => {
             for (name, value) in properties {
@@ -1049,7 +1062,10 @@ fn populate_properties_result(list: &gtk4::ListBox, result: Result<Vec<(String, 
         }
         Err(error) => append_sidebar_message(
             list,
-            &format!("Não foi possível ler as propriedades: {error}"),
+            &trf(
+                "Could not read the properties: {error}",
+                &[("error", error.to_string())],
+            ),
             6,
         ),
     }
@@ -1065,16 +1081,16 @@ fn populate_properties_list(
         list.remove(&child);
     }
     if controller.runtime.first_page_pending.get() {
-        append_sidebar_message(list, "Carregando propriedades…", 6);
+        append_sidebar_message(list, &tr("Loading properties…"), 6);
         return;
     }
 
     let path = controller.runtime.state.borrow().path.clone();
     let Some(path) = path else {
-        append_sidebar_message(list, "Abra um PDF para ver suas propriedades.", 6);
+        append_sidebar_message(list, &tr("Open a PDF to see its properties."), 6);
         return;
     };
-    append_sidebar_message(list, "Carregando propriedades…", 6);
+    append_sidebar_message(list, &tr("Loading properties…"), 6);
 
     // Propriedades pelo serviço (cacheadas no documento aberto);
     // resposta por evento, geração velha descartada na fila.
@@ -1098,7 +1114,7 @@ fn populate_properties_list(
                 if let Some(list) = weak_list.upgrade() {
                     populate_properties_result(
                         &list,
-                        Err("A leitura foi interrompida antes de terminar.".to_string()),
+                        Err(tr("Reading was interrupted before it finished.")),
                     );
                 }
                 false
@@ -1179,7 +1195,7 @@ fn build_thumbnail_panel(
     panel_header.set_margin_end(6);
     panel_header.set_margin_top(6);
     panel_header.set_margin_bottom(6);
-    let panel_title = gtk4::Label::new(Some("Miniaturas"));
+    let panel_title = gtk4::Label::new(Some(&tr("Thumbnails")));
     panel_title.set_xalign(0.0);
     panel_title.set_hexpand(true);
     panel_header.append(&panel_title);
@@ -1190,7 +1206,7 @@ fn build_thumbnail_panel(
     );
     smaller_thumbnails_button.set_has_frame(false);
     smaller_thumbnails_button.set_size_request(28, 28);
-    smaller_thumbnails_button.set_tooltip_text(Some("Miniaturas menores"));
+    smaller_thumbnails_button.set_tooltip_text(Some(&tr("Smaller thumbnails")));
     panel_header.append(&smaller_thumbnails_button);
     let larger_thumbnails_button = gtk4::Button::from_icon_name("bigpdfview-plus-symbolic");
     crate::ui_helpers::set_button_icon_size(
@@ -1199,13 +1215,13 @@ fn build_thumbnail_panel(
     );
     larger_thumbnails_button.set_has_frame(false);
     larger_thumbnails_button.set_size_request(28, 28);
-    larger_thumbnails_button.set_tooltip_text(Some("Miniaturas maiores"));
+    larger_thumbnails_button.set_tooltip_text(Some(&tr("Larger thumbnails")));
     panel_header.append(&larger_thumbnails_button);
     let close_button = gtk4::Button::from_icon_name("bigpdfview-x-symbolic");
     crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
     close_button.set_has_frame(false);
     close_button.set_size_request(28, 28);
-    close_button.set_tooltip_text(Some("Ocultar painel"));
+    close_button.set_tooltip_text(Some(&tr("Hide panel")));
     panel_header.append(&close_button);
     sidebar_root.append(&panel_header);
     sidebar_root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
@@ -1240,14 +1256,14 @@ fn build_auxiliary_shell() -> (gtk4::Box, gtk4::Stack) {
     auxiliary_header.set_margin_end(8);
     auxiliary_header.set_margin_top(6);
     auxiliary_header.set_margin_bottom(6);
-    let auxiliary_title = gtk4::Label::new(Some("Sumário"));
+    let auxiliary_title = gtk4::Label::new(Some(&tr("Outline")));
     auxiliary_title.set_xalign(0.0);
     auxiliary_title.set_hexpand(true);
     auxiliary_header.append(&auxiliary_title);
     let auxiliary_close = gtk4::Button::from_icon_name("bigpdfview-x-symbolic");
     crate::ui_helpers::set_button_icon_size(&auxiliary_close, crate::ui_helpers::ICON_PIXEL_SIZE);
     auxiliary_close.set_has_frame(false);
-    auxiliary_close.set_tooltip_text(Some("Ocultar painel auxiliar"));
+    auxiliary_close.set_tooltip_text(Some(&tr("Hide side panel")));
     auxiliary_header.append(&auxiliary_close);
     auxiliary_sidebar.append(&auxiliary_header);
     auxiliary_sidebar.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
@@ -1262,10 +1278,10 @@ fn build_auxiliary_shell() -> (gtk4::Box, gtk4::Stack) {
     let auxiliary_title_for_stack = auxiliary_title.clone();
     auxiliary_stack.connect_visible_child_notify(move |stack| {
         let title = match stack.visible_child_name().as_deref() {
-            Some("properties") => "Detalhes",
-            _ => "Sumário",
+            Some("properties") => tr("Details"),
+            _ => tr("Outline"),
         };
-        auxiliary_title_for_stack.set_text(title);
+        auxiliary_title_for_stack.set_text(&title);
     });
     auxiliary_scrolled.set_child(Some(&auxiliary_stack));
     auxiliary_sidebar.append(&auxiliary_scrolled);
@@ -1298,10 +1314,7 @@ fn wire_thumbnail_size_buttons(
                     .upgrade()
                     .and_then(|manager| manager.borrow().active_controller())
                 {
-                    controller.show_error_dialog(
-                        "Não foi possível salvar o tamanho das miniaturas",
-                        &error,
-                    );
+                    controller.show_error_dialog(&tr("Could not save the thumbnail size"), &error);
                 }
                 return;
             }
@@ -1325,12 +1338,12 @@ fn build_auxiliary_sections(
     let outline_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
     outline_header.set_halign(gtk4::Align::Fill);
     outline_header.set_hexpand(true);
-    let outline_label = gtk4::Label::new(Some("Sumário do PDF"));
+    let outline_label = gtk4::Label::new(Some(&tr("PDF outline")));
     outline_label.set_halign(gtk4::Align::Start);
     outline_label.set_hexpand(true);
-    outline_label.set_markup("<b>Sumário do PDF</b>");
+    outline_label.set_markup(&format!("<b>{}</b>", tr("PDF outline")));
     outline_header.append(&outline_label);
-    let refresh_outline = gtk4::Button::with_label("Atualizar");
+    let refresh_outline = gtk4::Button::with_label(&tr("Refresh"));
     outline_header.append(&refresh_outline);
 
     let outline_list = gtk4::ListBox::new();
@@ -1359,7 +1372,7 @@ fn build_auxiliary_sections(
     let outline_section = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
     outline_section.append(&outline_header);
     outline_section.append(&outline_list);
-    auxiliary_stack.add_titled(&outline_section, Some("outline"), "Sumário");
+    auxiliary_stack.add_titled(&outline_section, Some("outline"), &tr("Outline"));
 
     let properties_list = gtk4::ListBox::new();
     properties_list.set_selection_mode(gtk4::SelectionMode::None);
@@ -1367,12 +1380,12 @@ fn build_auxiliary_sections(
     let properties_generation = Arc::new(AtomicU64::new(0));
     populate_properties_list(&properties_list, controller, properties_generation.clone());
     let properties_section = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
-    let properties_title = gtk4::Label::new(Some("<b>Detalhes do documento</b>"));
+    let properties_title = gtk4::Label::new(Some(&format!("<b>{}</b>", tr("Document details"))));
     properties_title.set_use_markup(true);
     properties_title.set_xalign(0.0);
     properties_section.append(&properties_title);
     properties_section.append(&properties_list);
-    auxiliary_stack.add_titled(&properties_section, Some("properties"), "Detalhes");
+    auxiliary_stack.add_titled(&properties_section, Some("properties"), &tr("Details"));
     let auxiliary_switcher = gtk4::StackSwitcher::new();
     auxiliary_switcher.set_stack(Some(auxiliary_stack));
     auxiliary_switcher.set_halign(gtk4::Align::Center);

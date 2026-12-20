@@ -97,7 +97,7 @@ impl PopplerService {
     pub fn global() -> Arc<Self> {
         static GLOBAL: OnceLock<Arc<PopplerService>> = OnceLock::new();
         GLOBAL
-            .get_or_init(|| Arc::new(PopplerService::new().expect("iniciar o serviço Poppler")))
+            .get_or_init(|| Arc::new(PopplerService::new().expect("start the Poppler service")))
             .clone()
     }
 
@@ -113,7 +113,9 @@ impl PopplerService {
             return Ok(());
         }
         if self.shared.lock_queue().stopped {
-            return Err(std::io::Error::other("o serviço Poppler foi encerrado"));
+            return Err(std::io::Error::other(crate::i18n::tr(
+                "the Poppler service has shut down",
+            )));
         }
         // Marca antes de subir a thread para dois identificadores não
         // subirem duas threads donas ao mesmo tempo.
@@ -150,8 +152,12 @@ impl PopplerService {
         if self.worker_alive() {
             return Ok(());
         }
-        self.ensure_worker()
-            .map_err(|error| format!("Não foi possível reiniciar o serviço de PDF: {error}"))
+        self.ensure_worker().map_err(|error| {
+            crate::i18n::trf(
+                "Could not restart the PDF service: {error}",
+                &[("error", error.to_string())],
+            )
+        })
     }
 
     /// Registra uma aba/painel como dono de respostas, com o acorde que
@@ -470,7 +476,7 @@ impl PopplerService {
         let mut queue = self.shared.lock_queue();
         queue.note_generation(key, WorkKind::Thumbnail, generation);
         if queue.stopped {
-            let _ = sender.send(Err("O serviço de PDF foi encerrado.".to_string()));
+            let _ = sender.send(Err(crate::i18n::tr("The PDF service has shut down.")));
             return receiver;
         }
         queue.push(Job::thumbnail(
@@ -531,7 +537,7 @@ impl PopplerService {
         let mut queue = self.shared.lock_queue();
         queue.note_generation(key, WorkKind::Outline, generation);
         if queue.stopped {
-            let _ = sender.send(Err("O serviço de PDF foi encerrado.".to_string()));
+            let _ = sender.send(Err(crate::i18n::tr("The PDF service has shut down.")));
             return receiver;
         }
         for job in queue
@@ -557,7 +563,7 @@ impl PopplerService {
         let mut queue = self.shared.lock_queue();
         queue.note_generation(key, WorkKind::Properties, generation);
         if queue.stopped {
-            let _ = sender.send(Err("O serviço de PDF foi encerrado.".to_string()));
+            let _ = sender.send(Err(crate::i18n::tr("The PDF service has shut down.")));
             return receiver;
         }
         for job in queue
@@ -764,7 +770,7 @@ impl PopplerService {
             queue.note_generation(key, WorkKind::Open, generation);
             if queue.stopped {
                 let _ = sender.send(Err(OpenError::Invalid {
-                    message: "O serviço de PDF foi encerrado.".to_string(),
+                    message: crate::i18n::tr("The PDF service has shut down."),
                     detail: None,
                 }));
                 return receiver;
@@ -833,7 +839,7 @@ impl PopplerService {
             let mut queue = self.shared.lock_queue();
             queue.note_generation(key, WorkKind::PrintPreview, generation);
             if queue.stopped {
-                let _ = sender.send(Err("O serviço de PDF foi encerrado.".to_string()));
+                let _ = sender.send(Err(crate::i18n::tr("The PDF service has shut down.")));
                 return receiver;
             }
             cancelled = queue.take_where(|job| {
@@ -929,7 +935,7 @@ impl PopplerService {
         &self,
         priority: Priority,
         make_job: impl FnOnce(mpsc::Sender<T>) -> JobKind,
-        error: impl Fn(&str) -> T,
+        error: impl Fn(String) -> T,
     ) -> T {
         let _ = self.restart_worker();
         if priority == Priority::Print {
@@ -938,15 +944,17 @@ impl PopplerService {
         let (sender, receiver) = mpsc::channel();
         let job = Job::blocking(priority, make_job(sender));
         if !self.shared.submit(job) {
-            return error("O serviço de PDF foi encerrado.");
+            return error(crate::i18n::tr("The PDF service has shut down."));
         }
         match receiver.recv_timeout(BLOCKING_TIMEOUT) {
             Ok(result) => result,
-            Err(mpsc::RecvTimeoutError::Timeout) => error(
-                "O serviço de PDF está demorando demais para responder (documento muito pesado ou travado). Tente de novo; se continuar, feche e reabra o aplicativo.",
-            ),
+            Err(mpsc::RecvTimeoutError::Timeout) => error(crate::i18n::tr(
+                "The PDF service is taking too long to respond (document too heavy or stuck). Try again; if it continues, close and reopen the app.",
+            )),
             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                error("O serviço de PDF foi interrompido. Tente de novo.")
+                error(crate::i18n::tr(
+                    "The PDF service was interrupted. Try again.",
+                ))
             }
         }
     }
@@ -971,7 +979,7 @@ impl PopplerService {
             },
             |message| {
                 Err(OpenError::Invalid {
-                    message: message.to_string(),
+                    message,
                     detail: None,
                 })
             },
@@ -993,7 +1001,7 @@ impl PopplerService {
             },
             |message| {
                 Err(OpenError::Invalid {
-                    message: message.to_string(),
+                    message,
                     detail: None,
                 })
             },
@@ -1009,7 +1017,7 @@ impl PopplerService {
             move |sender| {
                 JobKind::PageSizes(crate::service_work::PageSizesJob::blocking(path, sender))
             },
-            |message| Err(message.to_string()),
+            Err,
         )
     }
 
@@ -1032,7 +1040,7 @@ impl PopplerService {
             .shared
             .submit(Job::blocking(Priority::Print, JobKind::PrintSheets(job)))
         {
-            return Err("O serviço de PDF foi encerrado.".to_string());
+            return Err(crate::i18n::tr("The PDF service has shut down."));
         }
         loop {
             match receiver.recv_timeout(Duration::from_millis(50)) {
@@ -1043,7 +1051,7 @@ impl PopplerService {
                     }
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err("A renderização para impressão foi interrompida.".to_string());
+                    return Err(crate::i18n::tr("Rendering for printing was interrupted."));
                 }
             }
         }
@@ -1073,7 +1081,7 @@ impl PopplerService {
                     wake: None,
                 })
             },
-            |message| Err(message.to_string()),
+            Err,
         )
     }
 
@@ -1102,7 +1110,7 @@ impl PopplerService {
 }
 
 /// Valida o PDF abrindo-o no serviço (uma parse só, documento fica no
-/// cache para a primeira página). Mensagem pronta em português.
+/// cache para a primeira página). Mensagem pronta no idioma do usuário.
 /// A abertura usa `open_and_validate` direto (precisa distinguir
 /// senha); esta forma fica para os testes do caminho interno.
 #[cfg(test)]

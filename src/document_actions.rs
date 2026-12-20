@@ -81,9 +81,11 @@ pub(crate) fn open_paths_with_feedback(
     for path in paths {
         if context.tab_manager.borrow().has_open_path(&path) {
             context.tab_manager.borrow().activate_path(&path);
-            context.toast_overlay.add_toast(adw::Toast::new(
-                "O documento já está aberto; mostrei a aba dele.",
-            ));
+            context
+                .toast_overlay
+                .add_toast(adw::Toast::new(&crate::i18n::tr(
+                    "The document is already open; showing its tab.",
+                )));
             continue;
         }
         match open_document_in_new_tab(context, path.clone()) {
@@ -94,7 +96,7 @@ pub(crate) fn open_paths_with_feedback(
     if !errors.is_empty() {
         crate::dialogs::show_error_dialog(
             &context.window,
-            "Não foi possível abrir o PDF",
+            &crate::i18n::tr("Could not open the PDF"),
             &errors.join("\n"),
         );
     }
@@ -113,7 +115,7 @@ pub(crate) fn open_document_in_new_tab(
     let filename = path
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
-        .unwrap_or_else(|| "Documento".to_string());
+        .unwrap_or_else(|| crate::i18n::tr("Document"));
     let new_controller = create_document_controller(DocumentControllerParams {
         app: context.app.clone(),
         window: &context.window,
@@ -147,9 +149,11 @@ pub(crate) fn show_open_dialog(
     controller: Option<Rc<ViewerController>>,
     last_directory: Option<PathBuf>,
 ) {
-    let dialog = gtk4::FileDialog::builder().title("Abrir PDF").build();
+    let dialog = gtk4::FileDialog::builder()
+        .title(crate::i18n::tr("Open PDF"))
+        .build();
     let filter = gtk4::FileFilter::new();
-    filter.set_name(Some("Documentos PDF"));
+    filter.set_name(Some(&crate::i18n::tr("PDF documents")));
     filter.add_mime_type("application/pdf");
     filter.add_pattern("*.pdf");
     let filters = gtk4::gio::ListStore::new::<gtk4::FileFilter>();
@@ -177,7 +181,9 @@ pub(crate) fn show_open_dialog(
                 if paths.is_empty() {
                     context
                         .toast_overlay
-                        .add_toast(adw::Toast::new("Nenhum arquivo PDF foi selecionado."));
+                        .add_toast(adw::Toast::new(&crate::i18n::tr(
+                            "No PDF file was selected.",
+                        )));
                     return;
                 }
                 for path in &paths {
@@ -191,8 +197,11 @@ pub(crate) fn show_open_dialog(
             Err(error) => {
                 crate::dialogs::show_error_dialog(
                     &context.window,
-                    "Abrir PDF",
-                    &format!("Não foi possível abrir o seletor de arquivos: {error}"),
+                    &crate::i18n::tr("Open PDF"),
+                    &crate::i18n::trf(
+                        "Could not open the file picker: {error}",
+                        &[("error", error.to_string())],
+                    ),
                 );
             }
         },

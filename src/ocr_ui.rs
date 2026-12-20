@@ -5,6 +5,7 @@
 //! passa a valer para copiar e buscar.
 
 use crate::app::ViewerController;
+use crate::i18n::{tr, trf};
 use gtk4::prelude::*;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -40,14 +41,14 @@ pub(crate) fn refresh_banner(controller: &Rc<ViewerController>) {
         // Nomeia a página sendo reconhecida, não a atual: navegar
         // durante o OCR não muda o que está sendo feito.
         let ocr_page = daily.ocr_page.unwrap_or(page_index);
-        controller.widgets.ocr_banner_label.set_text(&format!(
-            "Reconhecendo o texto da página {}… Você pode continuar lendo; aviso quando terminar.",
-            ocr_page + 1
+        controller.widgets.ocr_banner_label.set_text(&trf(
+            "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes.",
+            &[("page", (ocr_page + 1).to_string())],
         ));
         controller
             .widgets
             .ocr_banner_button
-            .set_label("Cancelar OCR");
+            .set_label(&tr("Cancel OCR"));
         controller.widgets.ocr_banner_dismiss.set_visible(false);
         controller.widgets.ocr_banner.set_visible(true);
         return;
@@ -67,13 +68,13 @@ pub(crate) fn refresh_banner(controller: &Rc<ViewerController>) {
     }
     let offer = page_needs_ocr && !dismissed && survey == Some(true) && !already_recognized;
     if offer {
-        controller.widgets.ocr_banner_label.set_text(
-            "Este documento parece escaneado: praticamente nada dele tem texto para copiar ou buscar. O OCR reconhece o texto sem alterar o arquivo.",
-        );
+        controller.widgets.ocr_banner_label.set_text(&tr(
+            "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file.",
+        ));
         controller
             .widgets
             .ocr_banner_button
-            .set_label("Reconhecer texto (OCR)");
+            .set_label(&tr("Recognize text (OCR)"));
         controller.widgets.ocr_banner_dismiss.set_visible(true);
         controller.widgets.ocr_banner.set_visible(true);
     } else {
@@ -136,7 +137,7 @@ fn request_text_survey(controller: &Rc<ViewerController>, path: PathBuf) {
 pub(crate) fn banner_button_clicked(controller: &Rc<ViewerController>) {
     if let Some(cancel) = &controller.runtime.daily.borrow().ocr_cancel {
         cancel.store(true, Ordering::Relaxed);
-        controller.show_status("Cancelando o OCR…");
+        controller.show_status(&tr("Canceling OCR…"));
         return;
     }
     start_ocr(controller);
@@ -150,7 +151,9 @@ pub(crate) fn banner_dismiss_clicked(controller: &ViewerController) {
         controller.runtime.daily.borrow_mut().dismiss_ocr(path);
     }
     controller.widgets.ocr_banner.set_visible(false);
-    controller.show_status("Tudo bem. O OCR continua no menu, quando quiser.");
+    controller.show_status(&tr(
+        "All right. OCR remains in the menu whenever you want it.",
+    ));
 }
 
 /// Reconhecer o texto da página atual (banner ou menu).
@@ -162,7 +165,7 @@ pub(crate) fn start_ocr(controller: &Rc<ViewerController>) {
         (state.path.clone(), state.page_index)
     };
     let Some(path) = path else {
-        controller.show_toast("Abra um PDF antes de reconhecer texto (OCR).");
+        controller.show_toast(&tr("Open a PDF before recognizing text (OCR)."));
         return;
     };
     crate::page_interaction::with_copy_permission(controller, path, page_index, |controller| {
@@ -176,26 +179,28 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
         (state.path.clone(), state.page_index, state.rotation)
     };
     let Some(path) = path else {
-        controller.show_toast("Abra um PDF antes de reconhecer texto (OCR).");
+        controller.show_toast(&tr("Open a PDF before recognizing text (OCR)."));
         return;
     };
     if controller.runtime.daily.borrow().ocr_cancel.is_some() {
-        controller.show_toast("Já há um OCR em andamento. Aguarde terminar ou cancele no aviso.");
+        controller.show_toast(&tr(
+            "OCR is already running. Wait for it to finish or cancel it in the notice.",
+        ));
         return;
     }
     if let Some(existing) = controller.runtime.daily.borrow().ocr_for(&path, page_index) {
         if !existing.is_empty() {
-            controller.show_toast(
-                "Esta página já foi reconhecida. Selecione o texto para copiar ou busque no documento.",
-            );
+            controller.show_toast(&tr(
+                "This page has already been recognized. Select the text to copy it or search in the document.",
+            ));
             return;
         }
     }
     // Tesseract ausente é explicação clara, nunca falha calada.
     let Some(tesseract) = crate::ocr::find_tesseract() else {
         controller.show_error_dialog(
-            "Reconhecimento de texto (OCR) indisponível",
-            crate::ocr::TESSERACT_MISSING_MESSAGE,
+            &tr("Text recognition (OCR) unavailable"),
+            &crate::ocr::tesseract_missing_message(),
         );
         return;
     };
@@ -208,9 +213,9 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
         daily.ocr_page = Some(page_index);
     }
     refresh_banner(controller);
-    controller.show_status(&format!(
-        "Preparando a página {} para o OCR…",
-        page_index + 1
+    controller.show_status(&trf(
+        "Preparing page {page} for OCR…",
+        &[("page", (page_index + 1).to_string())],
     ));
 
     // Render em 300 dpi pelo serviço (atrás da página na tela:
@@ -241,14 +246,17 @@ fn start_ocr_allowed(controller: &Rc<ViewerController>) {
                 if let Some(controller) = weak.upgrade() {
                     finish_ocr_error(
                         &controller,
-                        &format!("Não foi possível preparar a página para o OCR: {error}"),
+                        &trf(
+                            "Could not prepare the page for OCR: {error}",
+                            &[("error", error.to_string())],
+                        ),
                     );
                 }
                 false
             }
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                 if let Some(controller) = weak.upgrade() {
-                    finish_ocr_error(&controller, "O OCR foi interrompido antes de começar.");
+                    finish_ocr_error(&controller, &tr("OCR was interrupted before it started."));
                 }
                 false
             }
@@ -302,7 +310,7 @@ fn run_tesseract_thread(
             }
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                 if let Some(controller) = weak.upgrade() {
-                    finish_ocr_error(&controller, "O OCR foi interrompido.");
+                    finish_ocr_error(&controller, &tr("OCR was interrupted."));
                 }
                 false
             }
@@ -316,9 +324,7 @@ fn run_tesseract_thread(
             let result = (|| -> Result<OcrOutcome, String> {
                 let languages = crate::ocr::available_languages(&tesseract);
                 let language = crate::ocr::choose_language(&languages).ok_or_else(|| {
-                    "O Tesseract está instalado, mas sem idioma de reconhecimento. \
-                     Instale o português com: sudo apt install tesseract-ocr-por"
-                        .to_string()
+                    tr("Tesseract is installed, but with no recognition language. Install Portuguese with: sudo apt install tesseract-ocr-por")
                 })?;
                 let png = crate::ocr::encode_png(image)?;
                 // Pasta privada desta execução (nome imprevisível,
@@ -327,15 +333,30 @@ fn run_tesseract_thread(
                 // escaneada, link plantado não é seguido. Some ao
                 // terminar ou cancelar, com tudo dentro.
                 let temp_dir = crate::temp_file::PrivateTempDir::create("bigpdfview-ocr-")
-                    .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
+                    .map_err(|error| {
+                        trf(
+                            "Could not prepare OCR: {error}",
+                            &[("error", error.to_string())],
+                        )
+                    })?;
                 let (png_path, mut png_file) =
-                    crate::temp_file::create_private_temp(temp_dir.path(), "pagina-", ".png")
-                        .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
+                    crate::temp_file::create_private_temp(temp_dir.path(), "page-", ".png")
+                        .map_err(|error| {
+                        trf(
+                            "Could not prepare OCR: {error}",
+                            &[("error", error.to_string())],
+                        )
+                    })?;
                 {
                     use std::io::Write;
                     png_file
                         .write_all(&png)
-                        .map_err(|error| format!("Não foi possível preparar o OCR: {error}"))?;
+                        .map_err(|error| {
+                        trf(
+                            "Could not prepare OCR: {error}",
+                            &[("error", error.to_string())],
+                        )
+                    })?;
                 }
                 drop(png_file);
                 let tsv = crate::ocr::run_tesseract(&tesseract, &png_path, &language, &cancel)?;
@@ -355,8 +376,9 @@ fn run_tesseract_thread(
         crate::ui_dispatch::unregister(token);
         finish_ocr_error(
             controller,
-            "Não foi possível iniciar o reconhecimento de texto neste computador. \
-             Feche programas pesados e tente de novo.",
+            &tr(
+                "Could not start text recognition on this computer. Close heavy programs and try again.",
+            ),
         );
     }
 }
@@ -372,27 +394,30 @@ fn finish_ocr(controller: &Rc<ViewerController>, outcome: OcrOutcome) {
     refresh_banner(controller);
     if word_count == 0 {
         controller.show_error_dialog(
-            "Nenhum texto reconhecido",
-            "O OCR terminou, mas não reconheceu texto nesta página. \
-             Se ela é uma foto ou desenho, isso é esperado. \
-             Se é documento escaneado, confira se a página está legível e tente de novo pelo menu.",
+            &tr("No text recognized"),
+            &tr("OCR finished, but did not recognize any text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."),
         );
-        controller.show_status("OCR terminou sem reconhecer texto nesta página.");
+        controller.show_status(&tr("OCR finished without recognizing text on this page."));
         return;
     }
-    let language_note = if outcome.language == "por" {
-        String::new()
+    let status = if outcome.language == "por" {
+        trf(
+            "Text on page {page} recognized. Select to copy or search in the document.",
+            &[("page", (outcome.page_index + 1).to_string())],
+        )
     } else {
-        format!(
-            " (idioma usado: {}; para português, instale tesseract-ocr-por)",
-            outcome.language
+        trf(
+            "Text on page {page} recognized (language used: {language}; for Portuguese, install tesseract-ocr-por). Select to copy or search in the document.",
+            &[
+                ("page", (outcome.page_index + 1).to_string()),
+                ("language", outcome.language.clone()),
+            ],
         )
     };
-    controller.show_status(&format!(
-        "Texto da página {} reconhecido{language_note}. Selecione para copiar ou busque no documento.",
-        outcome.page_index + 1
+    controller.show_status(&status);
+    controller.show_toast(&tr(
+        "Text recognized. Now you can copy and search on this page.",
     ));
-    controller.show_toast("Texto reconhecido. Agora dá para copiar e buscar nesta página.");
 }
 
 fn finish_ocr_error(controller: &Rc<ViewerController>, message: &str) {
@@ -402,11 +427,11 @@ fn finish_ocr_error(controller: &Rc<ViewerController>, message: &str) {
         daily.ocr_page = None;
     }
     refresh_banner(controller);
-    if message == "OCR cancelado." {
-        controller.show_status("OCR cancelado. A página continua como estava.");
-        controller.show_toast("OCR cancelado.");
+    if message == tr("OCR cancelled.") {
+        controller.show_status(&tr("OCR cancelled. The page remains as it was."));
+        controller.show_toast(&tr("OCR cancelled."));
     } else {
-        controller.show_error_dialog("Reconhecimento de texto (OCR)", message);
-        controller.show_status("O OCR não foi concluído.");
+        controller.show_error_dialog(&tr("Text recognition (OCR)"), message);
+        controller.show_status(&tr("OCR was not completed."));
     }
 }

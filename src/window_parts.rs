@@ -16,6 +16,7 @@ use crate::document_actions::{
     open_paths_with_feedback, show_open_dialog, split_dropped_paths, OpenDocumentContext,
 };
 use crate::document_tabs::DocumentTabManager;
+use crate::i18n::{tr, trf};
 use crate::keyboard::KeyAction;
 use crate::session::{
     last_directory_for_home_path, last_window_geometry_for_home_path,
@@ -74,18 +75,21 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
 
     let sidebar_button = action_button(
         "bigpdfview-layout-sidebar-symbolic",
-        "Alternar painel de miniaturas",
+        &tr("Toggle thumbnail panel"),
     );
     header.pack_start(&sidebar_button);
-    let open_button = action_button("bigpdfview-folder-open-symbolic", "Abrir um documento PDF");
+    let open_button = action_button(
+        "bigpdfview-folder-open-symbolic",
+        &tr("Open a PDF document"),
+    );
     header.pack_start(&open_button);
     let properties_button =
-        action_button("bigpdfview-file-info-symbolic", "Propriedades do documento");
+        action_button("bigpdfview-file-info-symbolic", &tr("Document properties"));
     header.pack_end(&hamburger_button);
     header.pack_end(&properties_button);
     let print_button = action_button(
         "bigpdfview-printer-symbolic",
-        "Enviar o PDF atual para a impressora padrão",
+        &tr("Send the current PDF to the default printer"),
     );
     print_button.set_sensitive(false);
     header.pack_end(&print_button);
@@ -144,18 +148,21 @@ pub(crate) fn resume_last_document(
             if fell_back {
                 // Último documento sumiu: abrir outro em silêncio
                 // confunde — avisa qual abriu e por quê.
-                toast_overlay.add_toast(adw::Toast::new(&format!(
-                    "O último documento não foi encontrado; abri o recente {}.",
-                    path.file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "documento".to_string())
+                toast_overlay.add_toast(adw::Toast::new(&trf(
+                    "The last document was not found; I opened the recent {name}.",
+                    &[(
+                        "name",
+                        path.file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| tr("document")),
+                    )],
                 )));
             }
             let title_text = path
                 .file_name()
                 .and_then(|name| name.to_str())
-                .unwrap_or("Documento")
-                .to_string();
+                .map(str::to_string)
+                .unwrap_or_else(|| tr("Document"));
             tab_manager.borrow().add_tab_with_path(
                 &initial.widgets.root,
                 &title_text,
@@ -368,13 +375,13 @@ pub(crate) fn install_drop_target(
         if pdfs.is_empty() {
             drop_context
                 .toast_overlay
-                .add_toast(adw::Toast::new("Solte um arquivo PDF para abrir."));
+                .add_toast(adw::Toast::new(&tr("Drop a PDF file to open it.")));
             return false;
         }
         if !rejected.is_empty() {
-            drop_context.toast_overlay.add_toast(adw::Toast::new(
-                "Só arquivos PDF são abertos; os demais foram ignorados.",
-            ));
+            drop_context.toast_overlay.add_toast(adw::Toast::new(&tr(
+                "Only PDF files are opened; the others were ignored.",
+            )));
         }
         open_paths_with_feedback(&drop_context, pdfs) > 0
     });
@@ -454,7 +461,8 @@ pub(crate) fn install_window_keys(
                 if let Some(controller) = active_controller(&keys_tab_manager) {
                     controller.submit_print();
                 } else {
-                    keys_toast_overlay.add_toast(adw::Toast::new("Abra um PDF antes de imprimir."));
+                    keys_toast_overlay
+                        .add_toast(adw::Toast::new(&tr("Open a PDF before printing.")));
                 }
                 gtk::glib::Propagation::Stop
             }
@@ -464,10 +472,11 @@ pub(crate) fn install_window_keys(
                         controller.show_search();
                     } else {
                         keys_toast_overlay
-                            .add_toast(adw::Toast::new("Abra um PDF antes de buscar."));
+                            .add_toast(adw::Toast::new(&tr("Open a PDF before searching.")));
                     }
                 } else {
-                    keys_toast_overlay.add_toast(adw::Toast::new("Abra um PDF antes de buscar."));
+                    keys_toast_overlay
+                        .add_toast(adw::Toast::new(&tr("Open a PDF before searching.")));
                 }
                 gtk::glib::Propagation::Stop
             }

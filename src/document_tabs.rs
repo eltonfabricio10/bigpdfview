@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::rc::Weak;
 
 use crate::app::ViewerController;
+use crate::i18n::tr;
 
 type ActiveControllerHook = Rc<dyn Fn(Rc<ViewerController>)>;
 type ActiveControllerHooks = Rc<RefCell<Vec<ActiveControllerHook>>>;
@@ -69,7 +70,7 @@ fn update_active_header(controller: &ViewerController) {
         let title = path
             .file_name()
             .map(|name| name.to_string_lossy().to_string())
-            .unwrap_or_else(|| "PDF document".to_string());
+            .unwrap_or_else(|| tr("PDF document"));
         controller.chrome.title.set_text(&title);
     } else {
         controller.chrome.title.set_text("BigPdfView");
@@ -204,7 +205,7 @@ impl DocumentTabManager {
 
         let close_button = gtk4::Button::builder()
             .icon_name("bigpdfview-x-symbolic")
-            .tooltip_text("Fechar aba")
+            .tooltip_text(tr("Close tab"))
             .has_frame(false)
             .focus_on_click(false)
             .build();

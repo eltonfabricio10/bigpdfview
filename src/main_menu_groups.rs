@@ -9,6 +9,7 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 
 use crate::document_actions::{open_paths_with_feedback, show_open_dialog};
+use crate::i18n::tr;
 use crate::session::load_recent_documents;
 use crate::ui_commands::{dispatch_ui_command, UiCommand};
 use crate::window::active_controller;
@@ -31,7 +32,7 @@ pub(crate) fn build_arquivo_group(
     let file_open_item = append_menu_item_full(
         &arquivo_box,
         Some("bigpdfview-folder-open-symbolic"),
-        "Abrir PDF...",
+        &tr("Open PDF..."),
         menu_shortcuts.get("open_file").map(String::as_str),
         move || {
             show_open_dialog(
@@ -45,7 +46,7 @@ pub(crate) fn build_arquivo_group(
     let file_print_item = append_menu_item_full(
         &arquivo_box,
         Some("bigpdfview-printer-symbolic"),
-        "Imprimir",
+        &tr("Print"),
         menu_shortcuts.get("print").map(String::as_str),
         move || {
             if let Some(controller) = active_controller(&menu_print_manager) {
@@ -73,14 +74,14 @@ pub(crate) fn build_arquivo_group(
             if recents.is_empty() {
                 return;
             }
-            append_menu_section_label(&recents_box, "Recentes");
+            append_menu_section_label(&recents_box, &tr("Recent"));
             for path in recents {
                 // Nome + pasta: dois "boleto.pdf" de pastas
                 // diferentes precisam ser distinguíveis.
                 let name = path
                     .file_name()
                     .map(|name| name.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "Documento".to_string());
+                    .unwrap_or_else(|| tr("Document"));
                 let label = match path.parent() {
                     Some(parent) => format!("{name} — {}", parent.display()),
                     None => name,
@@ -125,7 +126,7 @@ pub(crate) fn build_editar_group(
     let edit_focus_item = append_menu_item_full(
         &editar_box,
         Some("bigpdfview-search-symbolic"),
-        "Buscar no documento",
+        &tr("Search in document"),
         menu_shortcuts.get("focus_search").map(String::as_str),
         move || {
             if let Some(controller) = active_controller(&menu_search_manager) {
@@ -137,7 +138,7 @@ pub(crate) fn build_editar_group(
     let jump_page_item = append_menu_item_with_icon(
         &editar_box,
         "bigpdfview-corner-up-right-symbolic",
-        "Ir para página...",
+        &tr("Go to page..."),
         move || {
             if let Some(controller) = active_controller(&jump_page_manager) {
                 dispatch_ui_command(controller, UiCommand::JumpToPage);
@@ -149,7 +150,7 @@ pub(crate) fn build_editar_group(
     let copy_item = append_menu_item_full(
         &editar_box,
         Some("bigpdfview-copy-symbolic"),
-        "Copiar texto selecionado",
+        &tr("Copy selected text"),
         Some("Ctrl+C"),
         move || {
             if let Some(controller) = active_controller(&copy_manager) {
@@ -161,7 +162,7 @@ pub(crate) fn build_editar_group(
     let select_all_item = append_menu_item_full(
         &editar_box,
         Some("bigpdfview-text-select-symbolic"),
-        "Selecionar tudo da página",
+        &tr("Select all on page"),
         Some("Ctrl+A"),
         move || {
             if let Some(controller) = active_controller(&select_all_manager) {
@@ -173,7 +174,7 @@ pub(crate) fn build_editar_group(
     let ocr_item = append_menu_item_with_icon(
         &editar_box,
         "bigpdfview-scan-text-symbolic",
-        "Reconhecer texto da página (OCR)",
+        &tr("Recognize page text (OCR)"),
         move || {
             if let Some(controller) = active_controller(&ocr_manager) {
                 crate::ocr_ui::start_ocr(&controller);
@@ -184,7 +185,7 @@ pub(crate) fn build_editar_group(
     let extract_item = append_menu_item_with_icon(
         &editar_box,
         "bigpdfview-file-export-symbolic",
-        "Extrair páginas...",
+        &tr("Extract pages..."),
         move || {
             if let Some(controller) = active_controller(&extract_manager) {
                 crate::export_ui::show_extract_dialog(&controller);
@@ -195,7 +196,7 @@ pub(crate) fn build_editar_group(
     let image_item = append_menu_item_with_icon(
         &editar_box,
         "bigpdfview-photo-symbolic",
-        "Salvar página como imagem...",
+        &tr("Save page as image..."),
         move || {
             if let Some(controller) = active_controller(&image_manager) {
                 crate::export_ui::show_page_image_dialog(&controller);
@@ -209,7 +210,7 @@ pub(crate) fn build_editar_group(
     let settings_item = append_menu_item_with_icon(
         &editar_box,
         "bigpdfview-settings-symbolic",
-        "Configurações",
+        &tr("Settings"),
         move || {
             // Configurações não precisam de documento: abrem com o
             // controlador ativo quando houver, sem ele caso contrário.
@@ -248,34 +249,33 @@ pub(crate) fn build_exibir_group(
     doc_sensitive_items: &mut Vec<gtk::Button>,
 ) -> (
     gtk::Box,
-    Vec<(gtk::Button, &'static str, crate::viewer_state::LayoutMode)>,
+    Vec<(gtk::Button, String, crate::viewer_state::LayoutMode)>,
     gtk::Button,
     gtk::Button,
     gtk::Button,
     gtk::Button,
 ) {
     let exibir_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let mut layout_items: Vec<(gtk::Button, &'static str, crate::viewer_state::LayoutMode)> =
-        Vec::new();
+    let mut layout_items: Vec<(gtk::Button, String, crate::viewer_state::LayoutMode)> = Vec::new();
     for (icon, label, mode) in [
         (
             "bigpdfview-file-symbolic",
-            "Página única",
+            tr("Single page"),
             crate::viewer_state::LayoutMode::SinglePage,
         ),
         (
             "bigpdfview-layout-rows-symbolic",
-            "Contínuo",
+            tr("Continuous"),
             crate::viewer_state::LayoutMode::Continuous,
         ),
         (
             "bigpdfview-columns-2-symbolic",
-            "Duas páginas",
+            tr("Two pages"),
             crate::viewer_state::LayoutMode::TwoPage,
         ),
     ] {
         let manager = ctx.tab_manager.clone();
-        let item = append_menu_item_with_icon(&exibir_box, icon, label, move || {
+        let item = append_menu_item_with_icon(&exibir_box, icon, &label, move || {
             if let Some(controller) = active_controller(&manager) {
                 controller.set_layout_mode(mode);
             }
@@ -287,7 +287,7 @@ pub(crate) fn build_exibir_group(
     let fit_width_item = append_menu_item_full(
         &exibir_box,
         Some("bigpdfview-arrows-horizontal-symbolic"),
-        "Ajustar à largura",
+        &tr("Fit to width"),
         menu_shortcuts.get("fit_width").map(String::as_str),
         move || {
             if let Some(controller) = active_controller(&fit_w_manager) {
@@ -300,7 +300,7 @@ pub(crate) fn build_exibir_group(
     let fit_page_item = append_menu_item_full(
         &exibir_box,
         Some("bigpdfview-frame-symbolic"),
-        "Ajustar à página",
+        &tr("Fit to page"),
         menu_shortcuts.get("fit_page").map(String::as_str),
         move || {
             if let Some(controller) = active_controller(&fit_p_manager) {
@@ -315,7 +315,7 @@ pub(crate) fn build_exibir_group(
     zoom_row.set_margin_end(10);
     zoom_row.set_margin_top(4);
     zoom_row.set_margin_bottom(4);
-    let zoom_label = gtk::Label::new(Some("Zoom"));
+    let zoom_label = gtk::Label::new(Some(&tr("Zoom")));
     zoom_label.add_css_class("dim-label");
     zoom_row.append(&zoom_label);
     for (scale, label) in [
@@ -351,7 +351,7 @@ pub(crate) fn build_exibir_group(
     let view_sidebar_item = append_menu_item_with_icon(
         &exibir_box,
         "bigpdfview-layout-sidebar-symbolic",
-        "Alternar miniaturas",
+        &tr("Toggle thumbnails"),
         move || {
             toggle_sidebar_visibility(&menu_sidebar);
         },
@@ -361,7 +361,7 @@ pub(crate) fn build_exibir_group(
     let view_auxiliary_sidebar_item = append_menu_item_with_icon(
         &exibir_box,
         "bigpdfview-file-info-symbolic",
-        "Alternar sumário e detalhes",
+        &tr("Toggle outline and details"),
         move || {
             let visible = !auxiliary_sidebar.is_visible();
             auxiliary_sidebar.set_visible(visible);
@@ -395,7 +395,7 @@ pub(crate) fn build_ajuda_sair_groups(
     let file_close_item = append_menu_item_with_icon(
         &sair_box,
         "bigpdfview-x-symbolic",
-        "Fechar documento",
+        &tr("Close document"),
         move || {
             if let Some(controller) = active_controller(&file_close_manager) {
                 dispatch_ui_command(controller, UiCommand::CloseActiveDocument);
@@ -407,18 +407,22 @@ pub(crate) fn build_ajuda_sair_groups(
     let help_about_item = append_menu_item_with_icon(
         &ajuda_box,
         "bigpdfview-info-circle-symbolic",
-        "Sobre",
+        &tr("About"),
         move || {
             crate::dialogs::show_about_dialog(&about_window);
         },
     );
     let quit_window = ctx.window.clone();
-    let quit_item =
-        append_menu_item_with_icon(&sair_box, "bigpdfview-logout-symbolic", "Sair", move || {
+    let quit_item = append_menu_item_with_icon(
+        &sair_box,
+        "bigpdfview-logout-symbolic",
+        &tr("Quit"),
+        move || {
             // Fechar a janela (não quit direto): a confirmação de
             // trabalho em andamento vale também pelo menu.
             quit_window.close();
-        });
+        },
+    );
 
     (ajuda_box, sair_box, help_about_item, quit_item)
 }

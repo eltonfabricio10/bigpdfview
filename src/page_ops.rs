@@ -12,6 +12,7 @@
 //! PDF (origem embaixo) e é convertida aqui, na borda.
 
 use crate::engine::ThumbnailImage;
+use crate::i18n::{tr, trf};
 use gtk4::glib::translate::ToGlibPtr;
 use poppler::{Document, Permissions, SelectionStyle};
 use std::ffi::CStr;
@@ -54,10 +55,9 @@ pub struct PageTextInfo {
 /// Mensagem única de cópia proibida (respeitar sempre a permissão
 /// do PDF): copiar, OCR, extrair páginas e salvar imagem bloqueiam
 /// com este aviso, sem contornar.
-pub const COPY_DENIED_MESSAGE: &str = "Este documento foi protegido pelo autor contra cópia. \
-     Por isso o BigPdfView não copia o texto, não reconhece com OCR, não extrai páginas \
-     nem salva a página como imagem. Você continua podendo ler e imprimir o documento \
-     normalmente.";
+pub fn copy_denied_message() -> String {
+    crate::i18n::tr("This document was protected by its author against copying. That is why BigPdfView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual.")
+}
 
 /// Teto de links guardados por página: página com dezenas de
 /// milhares de links não vira dezenas de milhares de objetos na
@@ -178,11 +178,17 @@ pub fn image_coverage(page_size: (f64, f64), areas: &[(f64, f64, f64, f64)]) -> 
 fn page_or_error(document: &Document, page_index: i32) -> Result<poppler::Page, String> {
     let page_count = document.n_pages();
     if page_index < 0 || page_index >= page_count {
-        return Err(format!("A página {} não existe.", page_index + 1));
+        return Err(trf(
+            "Page {page} does not exist.",
+            &[("page", (page_index + 1).to_string())],
+        ));
     }
-    document
-        .page(page_index)
-        .ok_or_else(|| format!("A página {} não existe.", page_index + 1))
+    document.page(page_index).ok_or_else(|| {
+        trf(
+            "Page {page} does not exist.",
+            &[("page", (page_index + 1).to_string())],
+        )
+    })
 }
 
 pub(crate) fn copy_allowed(document: &Document) -> bool {
@@ -390,7 +396,7 @@ pub(crate) fn render_page_image(
         _ => (page_width, page_height),
     };
     if !scale.is_finite() || scale <= 0.0 || rotated_width <= 0.0 || rotated_height <= 0.0 {
-        return Err("A página do PDF tem dimensões inválidas.".to_string());
+        return Err(tr("The PDF page has invalid dimensions."));
     }
     // Arredonda (não teto): 792 pt a 150 dpi são 1650 px exatos,
     // e o teto da conta em ponto flutuante daria 1651.
@@ -399,12 +405,11 @@ pub(crate) fn render_page_image(
     let pixel_bytes = (width as usize)
         .checked_mul(height as usize)
         .and_then(|pixels| pixels.checked_mul(4))
-        .ok_or_else(|| "A página é grande demais para gerar a imagem.".to_string())?;
+        .ok_or_else(|| tr("The page is too large to generate the image."))?;
     if width <= 0 || height <= 0 || pixel_bytes > 128 * 1024 * 1024 {
-        return Err(
-            "A página é grande demais para gerar a imagem nessa resolução. Escolha uma resolução menor."
-                .to_string(),
-        );
+        return Err(tr(
+            "The page is too large to generate the image at this resolution. Choose a lower resolution.",
+        ));
     }
     // Direto no vetor entregue, sem cópia da superfície no fim.
     let (stride, pixels) = crate::pixel_buffer::render_to_pixels(width, height, |context| {

@@ -81,26 +81,29 @@ pub(crate) struct CachedPageMetadata {
 /// qual passada do manual) e como cancelar.
 fn print_sending_status(options: &PrintOptions) -> String {
     if options.print_to_file.is_some() {
-        return "Salvando o PDF… Clique no botão da impressora para cancelar.".to_string();
+        return crate::i18n::tr("Saving the PDF… Click the printer button to cancel.");
     }
-    let printer = options.printer.as_deref().unwrap_or("padrão");
+    let printer = options
+        .printer
+        .clone()
+        .unwrap_or_else(|| crate::i18n::tr("default"));
+    let args = [("printer", printer)];
     match options.manual_duplex_pass {
-        Some(ManualPassKind::Front) => format!(
-            "Enviando a frente do frente e verso manual para a impressora \
-             {printer}… Clique no botão da impressora para cancelar."
+        Some(ManualPassKind::Front) => crate::i18n::trf(
+            "Sending the front side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel.",
+            &args,
         ),
-        Some(ManualPassKind::Back) => format!(
-            "Enviando o verso do frente e verso manual para a impressora \
-             {printer}… Clique no botão da impressora para cancelar."
+        Some(ManualPassKind::Back) => crate::i18n::trf(
+            "Sending the back side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel.",
+            &args,
         ),
-        None if needs_raster(options) => format!(
-            "Preparando as páginas (renderização local) e enviando para a \
-             impressora {printer}… Em documento grande pode demorar. Clique \
-             no botão da impressora para cancelar."
+        None if needs_raster(options) => crate::i18n::trf(
+            "Preparing the pages (local rendering) and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel.",
+            &args,
         ),
-        None => format!(
-            "Enviando o PDF direto para a impressora {printer}, sem \
-             renderizar… Clique no botão da impressora para cancelar."
+        None => crate::i18n::trf(
+            "Sending the PDF directly to the {printer} printer, without rendering… Click the printer button to cancel.",
+            &args,
         ),
     }
 }
@@ -579,7 +582,7 @@ impl ViewerController {
     pub(crate) fn clear_document_after_close(&self) {
         self.shutdown();
         self.clear_document_state();
-        self.show_status("Documento fechado");
+        self.show_status(&crate::i18n::tr("Document closed"));
     }
 
     /// Clears every piece of document state (B12): both close paths —
@@ -666,7 +669,9 @@ impl ViewerController {
             .set_icon_name("bigpdfview-printer-symbolic");
         self.chrome
             .print_button
-            .set_tooltip_text(Some("Enviar o PDF atual para a impressora"));
+            .set_tooltip_text(Some(&crate::i18n::tr(
+                "Send the current PDF to the printer",
+            )));
         self.chrome.toolbar_host.set_sensitive(false);
         self.runtime.sticky_status_page.set(None);
         self.widgets.search_previous_button.set_sensitive(false);
@@ -688,7 +693,7 @@ impl ViewerController {
         // The removed controller has already been cleared and its workers stopped.
         self.chrome.print_button.set_sensitive(false);
         self.chrome.title.set_text("BigPdfView");
-        self.show_status("Abra um PDF para começar");
+        self.show_status(&crate::i18n::tr("Open a PDF to get started"));
     }
 
     pub(crate) fn set_page_spin_value(&self, value: f64) {
@@ -699,11 +704,11 @@ impl ViewerController {
 
     pub(crate) fn sync_layout_toggle_label(&self) {
         let label = match self.runtime.state.borrow().layout_mode {
-            crate::viewer_state::LayoutMode::SinglePage => "Página única",
-            crate::viewer_state::LayoutMode::Continuous => "Contínuo",
-            crate::viewer_state::LayoutMode::TwoPage => "Duas páginas",
+            crate::viewer_state::LayoutMode::SinglePage => crate::i18n::tr("Single page"),
+            crate::viewer_state::LayoutMode::Continuous => crate::i18n::tr("Continuous"),
+            crate::viewer_state::LayoutMode::TwoPage => crate::i18n::tr("Two pages"),
         };
-        self.widgets.layout_toggle.set_label(label);
+        self.widgets.layout_toggle.set_label(&label);
     }
 
     pub(crate) fn handle_key_action(&self, action: KeyAction) {
@@ -869,18 +874,18 @@ impl ViewerController {
                 .set_icon_name("bigpdfview-player-stop-symbolic");
             self.chrome
                 .print_button
-                .set_tooltip_text(Some("Cancelar a impressão em andamento"));
+                .set_tooltip_text(Some(&crate::i18n::tr("Cancel printing in progress")));
             self.chrome.print_button.set_sensitive(true);
         } else {
             self.chrome
                 .print_button
                 .set_icon_name("bigpdfview-printer-symbolic");
             let tooltip = if self.services.printer.has_active_job() {
-                "Imprimir este documento (outra aba está imprimindo; entra na fila)"
+                crate::i18n::tr("Print this document (another tab is printing; it will queue)")
             } else {
-                "Enviar o PDF atual para a impressora"
+                crate::i18n::tr("Send the current PDF to the printer")
             };
-            self.chrome.print_button.set_tooltip_text(Some(tooltip));
+            self.chrome.print_button.set_tooltip_text(Some(&tooltip));
             self.chrome
                 .print_button
                 .set_sensitive(self.runtime.state.borrow().path.is_some());
@@ -939,9 +944,9 @@ impl ViewerController {
         self.chrome.toolbar_host.set_sensitive(true);
         let filename = path
             .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("Documento PDF");
-        self.chrome.title.set_text(filename);
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| crate::i18n::tr("PDF document"));
+        self.chrome.title.set_text(&filename);
 
         {
             // Configurações em memória, sem reler o disco.
@@ -991,7 +996,7 @@ impl ViewerController {
         }
         self.sync_layout_toggle_label();
         self.runtime.sticky_status_page.set(None);
-        self.show_routine_status("Carregando a primeira página…");
+        self.show_routine_status(&crate::i18n::tr("Loading the first page…"));
         self.set_render_spinner(true);
         self.cancel_pending_zoom();
         self.runtime
@@ -1145,10 +1150,12 @@ impl ViewerController {
 
     pub(crate) fn show_document_properties(&self) {
         let Some(path) = self.runtime.state.borrow().path.clone() else {
-            self.show_toast("Abra um PDF antes de consultar suas propriedades.");
+            self.show_toast(&crate::i18n::tr(
+                "Open a PDF before viewing its properties.",
+            ));
             return;
         };
-        self.show_routine_status("Lendo propriedades do PDF…");
+        self.show_routine_status(&crate::i18n::tr("Reading PDF properties…"));
         // Pelo serviço (cacheado no documento aberto); a resposta
         // acorda a interface por evento, sem timer de espera. Dono
         // próprio para não colidir com o painel de propriedades.
@@ -1176,8 +1183,11 @@ impl ViewerController {
                     if let Some(window) = weak_window.upgrade() {
                         crate::dialogs::show_error_dialog(
                             &window,
-                            "Propriedades do documento",
-                            &format!("Não foi possível ler as propriedades: {error}"),
+                            &crate::i18n::tr("Document properties"),
+                            &crate::i18n::trf(
+                                "Could not read the properties: {error}",
+                                &[("error", error.to_string())],
+                            ),
                         );
                     }
                     false
@@ -1187,8 +1197,10 @@ impl ViewerController {
                     if let Some(window) = weak_window.upgrade() {
                         crate::dialogs::show_error_dialog(
                             &window,
-                            "Propriedades do documento",
-                            "A leitura das propriedades foi interrompida antes de terminar.",
+                            &crate::i18n::tr("Document properties"),
+                            &crate::i18n::tr(
+                                "Reading the properties was interrupted before it finished.",
+                            ),
                         );
                     }
                     false
@@ -1208,8 +1220,8 @@ impl ViewerController {
         if self.runtime.state.borrow().path.is_none() {
             // Sem documento: feedback claro e visível (Ctrl+P no
             // estado vazio não pode ser um nada silencioso).
-            self.show_toast("Abra um PDF antes de imprimir.");
-            self.show_status("Abra um PDF antes de imprimir.");
+            self.show_toast(&crate::i18n::tr("Open a PDF before printing."));
+            self.show_status(&crate::i18n::tr("Open a PDF before printing."));
             return;
         }
         if let Some(controller) = self.runtime.weak_self.borrow().upgrade() {
@@ -1227,7 +1239,7 @@ impl ViewerController {
         expectation: PrintExpectation,
     ) -> Result<(), String> {
         let Some(path) = self.runtime.state.borrow().path.clone() else {
-            return Err("Abra um PDF antes de imprimir.".to_string());
+            return Err(crate::i18n::tr("Open a PDF before printing."));
         };
         let status = print_sending_status(&options);
         self.services
@@ -1253,9 +1265,9 @@ impl ViewerController {
     /// na fila do CUPS, cancela lá também pelo identificador.
     pub(crate) fn cancel_print(&self) {
         if self.services.printer.cancel_current() {
-            self.show_status("Cancelando a impressão…");
+            self.show_status(&crate::i18n::tr("Cancelling printing…"));
         } else {
-            self.show_toast("Nenhuma impressão em andamento.");
+            self.show_toast(&crate::i18n::tr("No printing in progress."));
         }
     }
 
@@ -1284,10 +1296,13 @@ impl ViewerController {
                 self.widgets.page_total.set_text("/ 0");
             }
             self.set_render_spinner(false);
-            let message = format!("Não foi possível exibir a página: {}", error.message);
+            let message = crate::i18n::trf(
+                "Could not display the page: {message}",
+                &[("message", error.message.clone())],
+            );
             if self.runtime.state.borrow().page_count <= 0 {
                 // Nem a primeira página abriu: erro sério, em diálogo.
-                self.show_error_dialog("Não foi possível abrir o PDF", &message);
+                self.show_error_dialog(&crate::i18n::tr("Could not open the PDF"), &message);
             } else {
                 self.show_toast(&message);
             }
@@ -1358,7 +1373,7 @@ impl ViewerController {
             let state = self.runtime.state.borrow();
             let total = state.search_results.len();
             if total == 0 {
-                self.show_status("Nenhuma ocorrência encontrada neste documento.");
+                self.show_status(&crate::i18n::tr("No matches found in this document."));
                 return;
             }
             let normalized_index = index % total;
@@ -1418,12 +1433,20 @@ impl ViewerController {
         }
 
         let state = self.runtime.state.borrow();
-        self.set_search_count_label(&format!("{} de {}", state.search_global_index + 1, total));
-        self.show_status(&format!(
-            "Ocorrência {} de {} no documento (página {}).",
-            state.search_global_index + 1,
-            total,
-            target_page + 1,
+        self.set_search_count_label(&crate::i18n::trf(
+            "{current} of {total}",
+            &[
+                ("current", (state.search_global_index + 1).to_string()),
+                ("total", total.to_string()),
+            ],
+        ));
+        self.show_status(&crate::i18n::trf(
+            "Match {current} of {total} in the document (page {page}).",
+            &[
+                ("current", (state.search_global_index + 1).to_string()),
+                ("total", total.to_string()),
+                ("page", (target_page + 1).to_string()),
+            ],
         ));
         self.widgets.area.queue_draw();
         self.notify_state_changed();
@@ -1733,7 +1756,7 @@ pub(crate) fn create_document_controller(
 
 pub fn run() {
     let app = adw::Application::builder()
-        .application_id("io.github.eltonfabricio10.BigPdfView")
+        .application_id("io.bigpdfview.BigPdfView")
         .build();
     // Ícones Tabler embutidos: registrados antes de qualquer janela,
     // para o tema nunca mostrar ícone quebrado ou de outro tema.
@@ -1741,7 +1764,7 @@ pub fn run() {
     app.connect_startup(|_| {
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::IconTheme::for_display(&display)
-                .add_resource_path("/io/github/eltonfabricio10/BigPdfView/icons");
+                .add_resource_path("/io/bigpdfview/BigPdfView/icons");
         }
         crate::session::with_current_app_settings(|settings| apply_theme(&settings.theme))
     });
@@ -1768,8 +1791,8 @@ pub fn run() {
         };
         let Some(tab_manager) = controller.services.tab_manager.upgrade() else {
             controller.show_error_dialog(
-                "Não foi possível abrir o PDF",
-                "O gerenciador de abas não está disponível.",
+                &crate::i18n::tr("Could not open the PDF"),
+                &crate::i18n::tr("The tab manager is not available."),
             );
             return;
         };
@@ -1779,21 +1802,21 @@ pub fn run() {
         let mut open_errors: Vec<String> = Vec::new();
         for file in files {
             let Some(path) = file.path() else {
-                open_errors.push("Somente arquivos PDF locais são aceitos.".to_string());
+                open_errors.push(crate::i18n::tr("Only local PDF files are accepted."));
                 continue;
             };
             if !path
                 .extension()
                 .is_some_and(|extension| extension.as_encoded_bytes().eq_ignore_ascii_case(b"pdf"))
             {
-                open_errors.push(format!(
-                    "Somente arquivos PDF são aceitos: {}",
-                    path.display()
+                open_errors.push(crate::i18n::trf(
+                    "Only PDF files are accepted: {path}",
+                    &[("path", path.display().to_string())],
                 ));
                 continue;
             }
             if tab_manager.borrow().has_open_path(&path) {
-                controller.show_toast("O documento já está aberto.");
+                controller.show_toast(&crate::i18n::tr("The document is already open."));
                 continue;
             }
             if let Err(error) = crate::document_actions::open_document_in_new_tab(
@@ -1815,7 +1838,10 @@ pub fn run() {
             }
         }
         if !open_errors.is_empty() {
-            controller.show_error_dialog("Não foi possível abrir o PDF", &open_errors.join("\n"));
+            controller.show_error_dialog(
+                &crate::i18n::tr("Could not open the PDF"),
+                &open_errors.join("\n"),
+            );
         }
     });
     app.run();
@@ -1842,8 +1868,11 @@ pub(crate) fn apply_theme(theme: &str) {
 
 pub(crate) fn new_worker_pair() -> Result<(Arc<PopplerService>, Rc<PrintService>), String> {
     let poppler = PopplerService::global();
-    let printer = PrintService::new()
-        .map(Rc::new)
-        .map_err(|error| format!("Não foi possível iniciar o serviço de impressão: {error}"))?;
+    let printer = PrintService::new().map(Rc::new).map_err(|error| {
+        crate::i18n::trf(
+            "Could not start the print service: {error}",
+            &[("error", error.to_string())],
+        )
+    })?;
     Ok((poppler, printer))
 }

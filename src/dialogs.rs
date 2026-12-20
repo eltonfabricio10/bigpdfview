@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::app::ViewerController;
+use crate::i18n::{tr, trf};
 use crate::session::AppSettings;
 
 pub(crate) type MenuStyleApplier = Rc<dyn Fn(&str)>;
@@ -71,7 +72,7 @@ pub(crate) fn show_error_dialog(parent: &impl IsA<gtk::Widget>, heading: &str, b
         .heading(heading)
         .body(body)
         .build();
-    dialog.add_response("ok", "Entendi");
+    dialog.add_response("ok", &tr("Got it"));
     dialog.set_default_response(Some("ok"));
     dialog.set_close_response("ok");
     dialog.present(Some(parent));
@@ -83,15 +84,13 @@ pub(crate) fn show_error_dialog(parent: &impl IsA<gtk::Widget>, heading: &str, b
 pub(crate) fn show_about_dialog(parent: &libadwaita::ApplicationWindow) {
     let dialog = libadwaita::AboutDialog::builder()
         .application_name("BigPdfView")
-        .application_icon("io.github.eltonfabricio10.BigPdfView")
+        .application_icon("io.bigpdfview.BigPdfView")
         .version(env!("CARGO_PKG_VERSION"))
         .developer_name("Elton Fabrício")
         .license_type(gtk::License::Gpl20)
-        .comments(
-            "Visualizador de PDF leve, com excelente suporte a impressão, \
-             renderização rápida e cópia de texto. Licença: GPL-2.0-or-later.",
-        )
-        .website("https://github.com/eltonfabricio10/bigpdfview")
+        .comments(tr(
+            "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later.",
+        ))
         .build();
     dialog.present(Some(parent.upcast_ref::<gtk::Widget>()));
 }
@@ -208,7 +207,7 @@ pub(crate) fn build_document_properties_dialog(
     properties: &[(String, String)],
 ) -> gtk::Window {
     let dialog = gtk::Window::new();
-    dialog.set_title(Some("Propriedades do documento"));
+    dialog.set_title(Some(&tr("Document properties")));
     dialog.set_transient_for(Some(parent));
     dialog.set_modal(true);
     // Altura compacta, proporcional às linhas: todas as 10 linhas
@@ -261,7 +260,7 @@ pub(crate) fn build_document_properties_dialog(
     scrolled.set_child(Some(&rows));
     content.append(&scrolled);
 
-    let close_button = gtk::Button::with_label("Fechar");
+    let close_button = gtk::Button::with_label(&tr("Close"));
     let dialog_for_close = dialog.clone();
     close_button.connect_clicked(move |_| {
         dialog_for_close.close();
@@ -282,7 +281,7 @@ pub(crate) fn build_settings_dialog(
     on_saved: std::rc::Rc<dyn Fn()>,
 ) -> gtk::Window {
     let dialog = gtk::Window::new();
-    dialog.set_title(Some("Preferências"));
+    dialog.set_title(Some(&tr("Preferences")));
     dialog.set_transient_for(Some(parent));
     dialog.set_modal(true);
     let (max_width, max_height) = parent
@@ -310,9 +309,9 @@ pub(crate) fn build_settings_dialog(
     content.set_margin_end(18);
     content.set_margin_bottom(18);
 
-    let title = gtk::Label::new(Some("Configurações do BigPdfView"));
+    let title = gtk::Label::new(Some(&tr("BigPdfView settings")));
     title.set_xalign(0.0);
-    title.set_markup("<b>Configurações do BigPdfView</b>");
+    title.set_markup(&format!("<b>{}</b>", tr("BigPdfView settings")));
     content.append(&title);
 
     let settings_sections = gtk::Box::new(gtk::Orientation::Vertical, 18);
@@ -352,8 +351,8 @@ pub(crate) fn build_settings_dialog(
     actions_row.set_margin_bottom(16);
     actions_row.set_margin_start(18);
     actions_row.set_margin_end(18);
-    let cancel_button = gtk::Button::with_label("Cancelar");
-    let save_button = gtk::Button::with_label("Salvar");
+    let cancel_button = gtk::Button::with_label(&tr("Cancel"));
+    let save_button = gtk::Button::with_label(&tr("Save"));
     save_button.add_css_class("suggested-action");
     actions_row.append(&cancel_button);
     actions_row.append(&save_button);
@@ -408,7 +407,7 @@ struct SettingsSave {
     controller: Option<Rc<ViewerController>>,
     settings: AppSettings,
     shortcut_entries: Vec<gtk::Entry>,
-    shortcut_actions: [(&'static str, &'static str); 13],
+    shortcut_actions: [(&'static str, String); 13],
     layout_combo: gtk::DropDown,
     layout_ids: [&'static str; 3],
     zoom_mode_combo: gtk::DropDown,
@@ -451,32 +450,30 @@ fn save_settings(ctx: &SettingsSave) {
     let theme_ids_for_save = ctx.theme_ids;
     let menu_ids_for_save = ctx.menu_ids;
     let thumbnail_ids_for_save = ctx.thumbnail_ids;
-    let shortcut_actions = ctx.shortcut_actions;
+    let shortcut_actions = ctx.shortcut_actions.clone();
     let mut normalized_shortcuts = std::collections::HashSet::new();
     let mut shortcut_values = Vec::with_capacity(shortcut_actions.len());
     for entry in &shortcut_entries_for_save {
         let value = entry.text().to_string().trim().to_string();
         let Some(normalized) = normalized_shortcut(&value) else {
-            shortcut_error_for_save.set_text(
-                "Use uma tecla válida, como Ctrl+O, PageDown ou Home. \
-                 Esc e Tab são reservados (fechar e navegar entre controles).",
-            );
+            shortcut_error_for_save.set_text(&tr(
+                "Use a valid key, such as Ctrl+O, PageDown or Home. Esc and Tab are reserved (close and move between controls).",
+            ));
             shortcut_error_for_save.set_visible(true);
             entry.grab_focus();
             return;
         };
         if normalized == "ctrl+c" || normalized == "ctrl+a" {
-            shortcut_error_for_save.set_text(
-                "Ctrl+C e Ctrl+A são fixos (copiar e selecionar tudo) \
-                 e não podem ser usados por outra ação.",
-            );
+            shortcut_error_for_save.set_text(&tr(
+                "Ctrl+C and Ctrl+A are fixed (copy and select all) and cannot be used by another action.",
+            ));
             shortcut_error_for_save.set_visible(true);
             entry.grab_focus();
             return;
         }
         if !normalized_shortcuts.insert(normalized) {
             shortcut_error_for_save
-                .set_text("Cada ação precisa ter uma combinação de teclas diferente.");
+                .set_text(&tr("Each action must have a different key combination."));
             shortcut_error_for_save.set_visible(true);
             entry.grab_focus();
             return;
@@ -487,13 +484,13 @@ fn save_settings(ctx: &SettingsSave) {
 
     let zoom_text = zoom_entry_for_save.text().to_string().replace(',', ".");
     let Ok(zoom_step) = zoom_text.parse::<f64>() else {
-        zoom_error_for_save.set_text("Informe um número entre 0,05 e 1,00.");
+        zoom_error_for_save.set_text(&tr("Enter a number between 0.05 and 1.00."));
         zoom_error_for_save.set_visible(true);
         zoom_entry_for_save.grab_focus();
         return;
     };
     if !zoom_step.is_finite() {
-        zoom_error_for_save.set_text("O incremento do zoom precisa ser um número finito.");
+        zoom_error_for_save.set_text(&tr("The zoom increment must be a finite number."));
         zoom_error_for_save.set_visible(true);
         zoom_entry_for_save.grab_focus();
         return;
@@ -537,10 +534,9 @@ fn save_settings(ctx: &SettingsSave) {
     if clamped_zoom_step != zoom_step {
         // Avisar e fechar no mesmo clique escondia o ajuste:
         // mostra o valor corrigido e espera o segundo Salvar.
-        zoom_error_for_save.set_text(
-            "O incremento foi ajustado para o intervalo permitido (0,05–1,00). \
-             Confira o valor e clique em Salvar de novo.",
-        );
+        zoom_error_for_save.set_text(&tr(
+            "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again.",
+        ));
         zoom_error_for_save.set_visible(true);
         zoom_entry_for_save.set_text(&clamped_zoom_step.to_string());
         zoom_entry_for_save.grab_focus();
@@ -556,8 +552,9 @@ fn save_settings(ctx: &SettingsSave) {
     // Persiste e troca a cópia em memória (dono único) juntas;
     // sem HOME, recusa em vez de gravar em "./.local/..." (B55).
     if let Err(error) = crate::session::save_current_app_settings(&next_settings) {
-        settings_error_for_save.set_text(&format!(
-            "Não foi possível salvar as configurações: {error}"
+        settings_error_for_save.set_text(&trf(
+            "Could not save the settings: {error}",
+            &[("error", error.to_string())],
         ));
         settings_error_for_save.set_visible(true);
         return;
@@ -565,9 +562,9 @@ fn save_settings(ctx: &SettingsSave) {
     if let Err(error) =
         crate::session::remember_resume_last_document(resume_switch_for_save.is_active())
     {
-        settings_error_for_save.set_text(&format!(
-            "As configurações foram salvas, mas a opção de reabrir o último \
-             documento não: {error}"
+        settings_error_for_save.set_text(&trf(
+            "The settings were saved, but the option to reopen the last document was not: {error}",
+            &[("error", error.to_string())],
         ));
         settings_error_for_save.set_visible(true);
         return;
@@ -592,7 +589,7 @@ fn save_settings(ctx: &SettingsSave) {
                 &next_settings.default_zoom_mode,
             ));
         }
-        controller.show_status("Configurações salvas e aplicadas.");
+        controller.show_status(&tr("Settings saved and applied."));
     } else {
         crate::app::apply_theme(&next_settings.theme);
     }
@@ -622,7 +619,7 @@ struct ViewSection {
 /// Seção "Visualização do documento": layout, tema, menu,
 /// miniaturas, reabrir último, recentes e incremento do zoom.
 fn build_view_section(settings: &AppSettings) -> ViewSection {
-    let view_section = gtk::Frame::new(Some("Visualização do documento"));
+    let view_section = gtk::Frame::new(Some(&tr("Document view")));
     let view_options = gtk::Box::new(gtk::Orientation::Vertical, 14);
     view_options.set_margin_top(16);
     view_options.set_margin_bottom(16);
@@ -630,12 +627,13 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.set_margin_end(16);
 
     let layout_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let layout_label = gtk::Label::new(Some("Layout padrão:"));
+    let layout_label = gtk::Label::new(Some(&tr("Default layout:")));
     layout_label.set_width_chars(30);
     layout_label.set_xalign(0.0);
     let layout_ids = ["single", "continuous", "two-page"];
-    let layout_labels = ["Página única", "Contínuo", "Duas páginas"];
-    let layout_model = gtk::StringList::new(&layout_labels);
+    let layout_labels = [tr("Single page"), tr("Continuous"), tr("Two pages")];
+    let layout_model =
+        gtk::StringList::new(&layout_labels.iter().map(String::as_str).collect::<Vec<_>>());
     let layout_combo = gtk::DropDown::new(Some(layout_model.clone()), None::<gtk::Expression>);
     layout_combo.set_selected(
         layout_ids
@@ -648,12 +646,17 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&layout_row);
 
     let zoom_mode_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let zoom_mode_label = gtk::Label::new(Some("Ajuste padrão:"));
+    let zoom_mode_label = gtk::Label::new(Some(&tr("Default fit:")));
     zoom_mode_label.set_width_chars(30);
     zoom_mode_label.set_xalign(0.0);
     let zoom_mode_ids = ["fit-page", "fit-width", "manual"];
-    let zoom_mode_labels = ["Página inteira", "Largura da página", "Tamanho real (100%)"];
-    let zoom_mode_model = gtk::StringList::new(&zoom_mode_labels);
+    let zoom_mode_labels = [tr("Whole page"), tr("Page width"), tr("Actual size (100%)")];
+    let zoom_mode_model = gtk::StringList::new(
+        &zoom_mode_labels
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+    );
     let zoom_mode_combo =
         gtk::DropDown::new(Some(zoom_mode_model.clone()), None::<gtk::Expression>);
     zoom_mode_combo.set_selected(
@@ -670,12 +673,13 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
 
     // B40: theme choice (the old code forced dark with no option).
     let theme_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let theme_label = gtk::Label::new(Some("Tema:"));
+    let theme_label = gtk::Label::new(Some(&tr("Theme:")));
     theme_label.set_width_chars(30);
     theme_label.set_xalign(0.0);
     let theme_ids = ["system", "light", "dark"];
-    let theme_labels = ["Seguir o sistema", "Claro", "Escuro"];
-    let theme_model = gtk::StringList::new(&theme_labels);
+    let theme_labels = [tr("Follow the system"), tr("Light"), tr("Dark")];
+    let theme_model =
+        gtk::StringList::new(&theme_labels.iter().map(String::as_str).collect::<Vec<_>>());
     let theme_combo = gtk::DropDown::new(Some(theme_model.clone()), None::<gtk::Expression>);
     theme_combo.set_selected(
         theme_ids
@@ -688,15 +692,16 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&theme_row);
 
     let menu_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let menu_label = gtk::Label::new(Some("Menu do programa:"));
+    let menu_label = gtk::Label::new(Some(&tr("Program menu:")));
     menu_label.set_width_chars(30);
     menu_label.set_xalign(0.0);
     let menu_ids = ["hamburger", "menubar"];
     let menu_labels = [
-        "Botão de menu (hambúrguer)",
-        "Barra de menu clássica (Arquivo, Editar…)",
+        tr("Menu button (hamburger)"),
+        tr("Classic menu bar (File, Edit…)"),
     ];
-    let menu_model = gtk::StringList::new(&menu_labels);
+    let menu_model =
+        gtk::StringList::new(&menu_labels.iter().map(String::as_str).collect::<Vec<_>>());
     let menu_combo = gtk::DropDown::new(Some(menu_model.clone()), None::<gtk::Expression>);
     menu_combo.set_selected(
         menu_ids
@@ -709,12 +714,17 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&menu_row);
 
     let thumbnail_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let thumbnail_label = gtk::Label::new(Some("Tamanho das miniaturas:"));
+    let thumbnail_label = gtk::Label::new(Some(&tr("Thumbnail size:")));
     thumbnail_label.set_width_chars(30);
     thumbnail_label.set_xalign(0.0);
     let thumbnail_ids = ["small", "medium", "large"];
-    let thumbnail_labels = ["Pequenas", "Médias", "Grandes"];
-    let thumbnail_model = gtk::StringList::new(&thumbnail_labels);
+    let thumbnail_labels = [tr("Small"), tr("Medium"), tr("Large")];
+    let thumbnail_model = gtk::StringList::new(
+        &thumbnail_labels
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+    );
     let thumbnail_combo =
         gtk::DropDown::new(Some(thumbnail_model.clone()), None::<gtk::Expression>);
     thumbnail_combo.set_selected(
@@ -730,7 +740,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&thumbnail_row);
 
     let resume_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let resume_label = gtk::Label::new(Some("Reabrir o último documento ao iniciar"));
+    let resume_label = gtk::Label::new(Some(&tr("Reopen the last document on startup")));
     resume_label.set_xalign(0.0);
     resume_label.set_hexpand(true);
     let resume_switch = gtk::Switch::new();
@@ -740,7 +750,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&resume_row);
 
     let recents_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let recents_label = gtk::Label::new(Some("Documentos recentes na tela inicial:"));
+    let recents_label = gtk::Label::new(Some(&tr("Recent documents on the home screen:")));
     recents_label.set_xalign(0.0);
     recents_label.set_hexpand(true);
     let recents_spin = gtk::SpinButton::with_range(
@@ -749,15 +759,15 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
         1.0,
     );
     recents_spin.set_value(crate::session::normalize_recent_limit(settings.recent_limit) as f64);
-    recents_spin.set_tooltip_text(Some(
-        "Quantos documentos recentes aparecem na tela inicial (padrão: 50).",
-    ));
+    recents_spin.set_tooltip_text(Some(&tr(
+        "How many recent documents appear on the home screen (default: 50).",
+    )));
     recents_row.append(&recents_label);
     recents_row.append(&recents_spin);
     view_options.append(&recents_row);
 
     let zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let zoom_label = gtk::Label::new(Some("Incremento do zoom:"));
+    let zoom_label = gtk::Label::new(Some(&tr("Zoom increment:")));
     zoom_label.set_xalign(0.0);
     let zoom_entry = gtk::Entry::new();
     zoom_entry.set_text(&settings.zoom_step.to_string());
@@ -795,12 +805,12 @@ struct ShortcutsSection {
     section: gtk::Frame,
     entries: Vec<gtk::Entry>,
     error: gtk::Label,
-    actions: [(&'static str, &'static str); 13],
+    actions: [(&'static str, String); 13],
 }
 
 /// Seção "Atalhos de teclado": uma entrada por ação.
 fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
-    let shortcuts_section = gtk::Frame::new(Some("Atalhos de teclado"));
+    let shortcuts_section = gtk::Frame::new(Some(&tr("Keyboard shortcuts")));
     let shortcut_grid = gtk::Grid::new();
     shortcut_grid.set_row_spacing(12);
     shortcut_grid.set_column_spacing(16);
@@ -810,27 +820,27 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
     shortcut_grid.set_margin_start(16);
     shortcut_grid.set_margin_end(16);
     let shortcut_actions = [
-        ("open_file", "Abrir arquivo"),
-        ("focus_search", "Procurar"),
-        ("print", "Imprimir"),
-        ("next_page", "Próxima página"),
-        ("previous_page", "Página anterior"),
+        ("open_file", tr("Open file")),
+        ("focus_search", tr("Search")),
+        ("print", tr("Print")),
+        ("next_page", tr("Next page")),
+        ("previous_page", tr("Previous page")),
         // B54: first/last page were hard-coded (Home/End) with no
         // setting key, so they could not be remapped.
-        ("first_page", "Primeira página"),
-        ("last_page", "Última página"),
-        ("zoom_in", "Zoom +"),
-        ("zoom_out", "Zoom -"),
-        ("fit_width", "Ajustar à largura"),
-        ("fit_page", "Ajustar à página"),
-        ("rotate_left", "Girar à esquerda"),
-        ("rotate_right", "Girar à direita"),
+        ("first_page", tr("First page")),
+        ("last_page", tr("Last page")),
+        ("zoom_in", tr("Zoom +")),
+        ("zoom_out", tr("Zoom -")),
+        ("fit_width", tr("Fit width")),
+        ("fit_page", tr("Fit page")),
+        ("rotate_left", tr("Rotate left")),
+        ("rotate_right", tr("Rotate right")),
     ];
     let shortcut_entries = shortcut_actions
         .iter()
         .enumerate()
         .map(|(index, (action, label))| {
-            let action_label = gtk::Label::new(Some(label));
+            let action_label = gtk::Label::new(Some(label.as_str()));
             action_label.set_xalign(0.0);
             let entry = gtk::Entry::new();
             if let Some(value) = settings.shortcuts.get(*action) {
@@ -862,7 +872,7 @@ mod tests {
 
     fn rows(count: usize, value_len: usize) -> Vec<(String, String)> {
         (0..count)
-            .map(|i| (format!("Campo {i}"), "x".repeat(value_len)))
+            .map(|i| (format!("Field {i}"), "x".repeat(value_len)))
             .collect()
     }
 
@@ -871,7 +881,7 @@ mod tests {
         // 10 linhas curtas em janela alta: compacto, sem gigante.
         let (width, height) = properties_dialog_size(1080, 900, &rows(10, 20));
         assert_eq!(width, 560);
-        assert!(height <= 400, "altura {height}");
+        assert!(height <= 400, "height {height}");
         // Janela baixa: teto proporcional, rolagem alcança o resto.
         let (_, height) = properties_dialog_size(800, 420, &rows(10, 200));
         assert_eq!(height, 356);

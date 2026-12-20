@@ -5,6 +5,7 @@ use gtk4::prelude::*;
 
 use crate::app::ViewerController;
 use crate::dialogs::close_on_escape;
+use crate::i18n::{tr, trf};
 
 pub(crate) enum UiCommand {
     FocusSearch,
@@ -69,21 +70,21 @@ fn close_active_document(controller: &ViewerController) {
         // Sem aba correspondente (não deveria acontecer): limpa o
         // estado como antes, sem deixar documento fantasma.
         controller.clear_document_state();
-        controller.show_status("Documento fechado.");
+        controller.show_status(&tr("Document closed."));
     }
 }
 
 fn show_jump_to_page_dialog(controller: Rc<ViewerController>) {
     let page_count = controller.runtime.state.borrow().page_count;
     if page_count <= 0 {
-        controller.show_toast("Abra um documento para navegar para uma página.");
+        controller.show_toast(&tr("Open a document to go to a page."));
         return;
     }
     let current = controller.runtime.state.borrow().page_index + 1;
     let dialog = gtk::Window::new();
     dialog.set_transient_for(Some(&controller.chrome.window));
     dialog.set_modal(true);
-    dialog.set_title(Some("Pular para página"));
+    dialog.set_title(Some(&tr("Go to page")));
     dialog.set_default_size(320, -1);
     close_on_escape(&dialog);
 
@@ -92,8 +93,9 @@ fn show_jump_to_page_dialog(controller: Rc<ViewerController>) {
     root.set_margin_bottom(16);
     root.set_margin_start(16);
     root.set_margin_end(16);
-    let label = gtk::Label::new(Some(&format!(
-        "Informe o número da página (1 a {page_count}):"
+    let label = gtk::Label::new(Some(&trf(
+        "Enter the page number (1 to {page_count}):",
+        &[("page_count", page_count.to_string())],
     )));
     label.set_xalign(0.0);
     root.append(&label);
@@ -103,8 +105,8 @@ fn show_jump_to_page_dialog(controller: Rc<ViewerController>) {
 
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
-    let cancel_button = gtk::Button::with_label("Cancelar");
-    let go_button = gtk::Button::with_label("Ir");
+    let cancel_button = gtk::Button::with_label(&tr("Cancel"));
+    let go_button = gtk::Button::with_label(&tr("Go"));
     go_button.add_css_class("suggested-action");
     actions.append(&cancel_button);
     actions.append(&go_button);

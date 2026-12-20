@@ -17,6 +17,7 @@ use gtk4::prelude::*;
 use gtk4::Snapshot;
 
 use crate::app::ViewerController;
+use crate::i18n::tr;
 use crate::layout::{rotated_size, search_highlight_rects, snap_pixel};
 use crate::page_texture::{preview_key, render_scale_for, CachedPage};
 use crate::viewer_state::{LayoutMode, RenderKey};
@@ -322,7 +323,7 @@ fn paint_continuous(
 ) {
     let page_count = controller.runtime.state.borrow().page_count.max(0);
     if page_count <= 0 {
-        placeholder_text(snapshot, width, height, "Carregando documento…");
+        placeholder_text(snapshot, width, height, &tr("Loading document…"));
         return;
     }
     // Geometria em cache: nenhum recálculo por quadro.
@@ -357,7 +358,7 @@ fn paint_single_or_two(
         (state.layout_mode, pages)
     };
     if pages.is_empty() {
-        placeholder_text(snapshot, width, height, "Carregando documento…");
+        placeholder_text(snapshot, width, height, &tr("Loading document…"));
         return;
     }
     let rotation = controller.runtime.state.borrow().rotation;
@@ -387,7 +388,7 @@ fn paint_single_or_two(
         x += page_width + gutter;
     }
     if !any_image {
-        placeholder_text(snapshot, width, height, "Carregando documento…");
+        placeholder_text(snapshot, width, height, &tr("Loading document…"));
     }
 }
 
@@ -411,12 +412,7 @@ pub(crate) fn paint(controller: &ViewerController, snapshot: &Snapshot, width: i
         f64::from(height),
     );
     let Some(path) = path else {
-        placeholder_text(
-            snapshot,
-            width,
-            height,
-            "Abra um PDF para começar a leitura",
-        );
+        placeholder_text(snapshot, width, height, &tr("Open a PDF to start reading"));
         return;
     };
     let display_scale = controller.display_scale();

@@ -9,6 +9,7 @@
 
 use crate::app::ViewerController;
 use crate::engine::OpenError;
+use crate::i18n::{tr, trf};
 use gtk4 as gtk;
 use gtk4::prelude::*;
 use std::cell::{Cell, RefCell};
@@ -43,7 +44,7 @@ fn handle_password_result(
     let result = match result {
         Some(Ok(result)) => result,
         Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => Err(OpenError::Invalid {
-            message: "A abertura foi interrompida antes de terminar. Tente de novo.".to_string(),
+            message: tr("Opening was interrupted before it finished. Try again."),
             detail: None,
         }),
         _ => return true,
@@ -67,7 +68,7 @@ fn handle_password_result(
             controller.open_document_validated(path.to_path_buf());
         }
         Err(OpenError::WrongPassword) | Err(OpenError::NeedsPassword) => {
-            error_label.set_text("Senha incorreta. Confira a senha e tente de novo.");
+            error_label.set_text(&tr("Incorrect password. Check the password and try again."));
             error_label.set_visible(true);
             entry.select_region(0, -1);
             entry.grab_focus();
@@ -75,7 +76,7 @@ fn handle_password_result(
         Err(error) => {
             finished.set(true);
             dialog.close();
-            controller.show_error_dialog("Não foi possível abrir o PDF", &error.to_string());
+            controller.show_error_dialog(&tr("Could not open the PDF"), &error.to_string());
             // Sem documento aberto, a aba não fica vazia.
             on_cancel_after_error(&controller);
         }
@@ -98,7 +99,7 @@ fn build_password_widgets(controller: &Rc<ViewerController>, filename: &str) -> 
     let dialog = gtk::Window::new();
     dialog.set_transient_for(Some(&controller.chrome.window));
     dialog.set_modal(true);
-    dialog.set_title(Some("PDF protegido por senha"));
+    dialog.set_title(Some(&tr("Password-protected PDF")));
     dialog.set_default_size(380, -1);
 
     let root = gtk::Box::new(gtk::Orientation::Vertical, 12);
@@ -106,8 +107,9 @@ fn build_password_widgets(controller: &Rc<ViewerController>, filename: &str) -> 
     root.set_margin_bottom(16);
     root.set_margin_start(16);
     root.set_margin_end(16);
-    let label = gtk::Label::new(Some(&format!(
-        "O documento \"{filename}\" está protegido por senha.\nDigite a senha para abrir:"
+    let label = gtk::Label::new(Some(&trf(
+        "The document \"{filename}\" is password-protected.\nEnter the password to open it:",
+        &[("filename", filename.to_string())],
     )));
     label.set_xalign(0.0);
     label.set_wrap(true);
@@ -115,7 +117,7 @@ fn build_password_widgets(controller: &Rc<ViewerController>, filename: &str) -> 
 
     let entry = gtk::PasswordEntry::new();
     entry.set_show_peek_icon(true);
-    entry.set_placeholder_text(Some("Senha do PDF"));
+    entry.set_placeholder_text(Some(&tr("PDF password")));
     root.append(&entry);
 
     let error_label = gtk::Label::new(None);
@@ -128,7 +130,7 @@ fn build_password_widgets(controller: &Rc<ViewerController>, filename: &str) -> 
     // Estado "abrindo…" enquanto a senha é conferida no serviço.
     let opening_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let opening_spinner = gtk::Spinner::new();
-    let opening_label = gtk::Label::new(Some("Abrindo o documento…"));
+    let opening_label = gtk::Label::new(Some(&tr("Opening the document…")));
     opening_row.append(&opening_spinner);
     opening_row.append(&opening_label);
     opening_row.set_visible(false);
@@ -136,8 +138,8 @@ fn build_password_widgets(controller: &Rc<ViewerController>, filename: &str) -> 
 
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
-    let cancel_button = gtk::Button::with_label("Cancelar");
-    let open_button = gtk::Button::with_label("Abrir documento");
+    let cancel_button = gtk::Button::with_label(&tr("Cancel"));
+    let open_button = gtk::Button::with_label(&tr("Open document"));
     open_button.add_css_class("suggested-action");
     actions.append(&cancel_button);
     actions.append(&open_button);
@@ -162,7 +164,7 @@ pub(crate) fn show_password_dialog(
     let filename = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "documento.pdf".to_string());
+        .unwrap_or_else(|| tr("document.pdf"));
     let widgets = build_password_widgets(controller, &filename);
     let PasswordWidgets {
         dialog,
@@ -201,7 +203,7 @@ pub(crate) fn show_password_dialog(
             }
             let password = entry.text().to_string();
             if password.is_empty() {
-                error_label.set_text("Digite a senha do PDF para abrir o documento.");
+                error_label.set_text(&tr("Enter the PDF password to open the document."));
                 error_label.set_visible(true);
                 entry.grab_focus();
                 return;

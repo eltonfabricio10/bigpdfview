@@ -108,7 +108,7 @@ fn validate_pdf_content_rejects_a_corrupt_file() {
     let path = directory.join("fake.pdf");
     fs::write(&path, b"not a pdf at all").expect("write fake pdf");
     let error = validate_pdf_content(&path).expect_err("corrupt file accepted");
-    assert!(error.contains("não é um PDF válido"), "unexpected: {error}");
+    assert!(error.contains("not a valid PDF"), "unexpected: {error}");
     let _ = fs::remove_dir_all(&directory);
 }
 
@@ -162,7 +162,7 @@ fn password_path_needs_wrong_and_right_password() {
         fs::write(&path, &bytes).expect("write decoded fixture");
 
         let error = validate_pdf_content(&path).expect_err("encrypted accepted");
-        assert!(error.contains("protegido por senha"), "unexpected: {error}");
+        assert!(error.contains("password-protected"), "unexpected: {error}");
 
         let service = service_with_owner(1);
         assert_eq!(
@@ -185,7 +185,7 @@ fn password_path_needs_wrong_and_right_password() {
                 ServiceEvent::Render(RenderResult::Page(page)) => rendered = Some(page),
                 ServiceEvent::Render(RenderResult::Error(error)) => {
                     assert!(
-                        error.message.contains("protegido por senha"),
+                        error.message.contains("password-protected"),
                         "render failed: {}",
                         error.message
                     );
@@ -507,7 +507,7 @@ fn metadata_and_navigation_do_not_reparse_the_document() {
             .recv_timeout(Duration::from_secs(15))
             .expect("properties reply")
             .expect("properties");
-        assert!(properties.iter().any(|(name, _)| name == "Páginas"));
+        assert!(properties.iter().any(|(name, _)| name == "Pages"));
         let opens = service.opens_for_path(&path) - opens_before;
         service.shutdown();
         let _ = fs::remove_file(&path);
@@ -1119,7 +1119,7 @@ fn daily_copy_denied_blocks_page_image_and_extract() {
         .expect("image reply")
         .expect_err("imagem de cópia proibida tem que bloquear");
     assert!(
-        image_error.contains("protegido pelo autor contra cópia"),
+        image_error.contains("protected by its author"),
         "{image_error}"
     );
     service.shutdown();
@@ -1143,9 +1143,7 @@ fn daily_copy_denied_blocks_page_image_and_extract() {
     .expect_err("extrair cópia proibida tem que bloquear");
     assert_eq!(failure.kind, crate::printing::PrintErrorKind::CopyDenied);
     assert!(
-        failure
-            .message
-            .contains("protegido pelo autor contra cópia"),
+        failure.message.contains("protected by its author"),
         "{}",
         failure.message
     );
@@ -1367,7 +1365,7 @@ fn daily_ocr_with_faithful_tesseract_double() {
     let cancel = std::sync::atomic::AtomicBool::new(true);
     let error =
         crate::ocr::run_tesseract(&slow, &png_path, "por", &cancel).expect_err("cancelled ocr");
-    assert_eq!(error, "OCR cancelado.");
+    assert_eq!(error, "OCR cancelled.");
     let _ = fs::remove_dir_all(&directory);
 }
 
@@ -1433,7 +1431,7 @@ fn print_preview_coalesces_and_last_generation_wins() {
     let mut cancelled = 0;
     for receiver in &receivers[..3] {
         match receiver.recv_timeout(Duration::from_secs(30)) {
-            Ok(Err(error)) if error.contains("cancelada") => cancelled += 1,
+            Ok(Err(error)) if error.contains("cancelled") => cancelled += 1,
             Ok(Ok(_)) => {}
             other => panic!("prévia antiga respondeu estranho: {other:?}"),
         }

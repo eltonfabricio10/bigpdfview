@@ -9,6 +9,7 @@
 //! o que não dá para fazer como escolhido vira mensagem clara em
 //! português e o diálogo continua aberto para corrigir.
 
+use crate::i18n::{tr, trf};
 use crate::printing::{
     manual_duplex_plan, print_summary, validate_print_options, Duplex, ManualDuplexPlan, PageSet,
     PrintColor, PrintOptions, PrintOrientation, PrintScale, PrintSummary, SheetOrder,
@@ -50,12 +51,12 @@ impl DuplexChoice {
     }
 
     /// Rótulo para leigo: diz quem vira a folha, não o nome técnico.
-    pub(crate) fn label_pt(self) -> &'static str {
+    pub(crate) fn label(self) -> String {
         match self {
-            DuplexChoice::OneSided => "Um lado só",
-            DuplexChoice::AutomaticLongEdge => "Frente e verso (a impressora vira, como livro)",
-            DuplexChoice::AutomaticShortEdge => "Frente e verso (a impressora vira, como bloco)",
-            DuplexChoice::Manual => "Frente e verso manual (você vira a pilha)",
+            DuplexChoice::OneSided => tr("One side only"),
+            DuplexChoice::AutomaticLongEdge => tr("Two-sided (the printer flips it, like a book)"),
+            DuplexChoice::AutomaticShortEdge => tr("Two-sided (the printer flips it, like a pad)"),
+            DuplexChoice::Manual => tr("Manual two-sided (you flip the stack)"),
         }
     }
 
@@ -145,43 +146,32 @@ pub(crate) fn validate_choice(
     let options = &choice.options;
     if let Some((from, to)) = options.page_range {
         if from > to {
-            return Err(format!(
-                "Intervalo de páginas inválido: a página inicial ({from}) é maior \
-                 que a final ({to}). Corrija o intervalo para imprimir."
-            ));
+            return Err(trf("Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print.", &[("from", from.to_string()), ("to", to.to_string())]));
         }
     }
     validate_print_options(options, page_count as i32)?;
     if choice.is_file() {
         if let Some(path) = &options.print_to_file {
             if path.as_os_str().is_empty() {
-                return Err("Escolha o arquivo de destino para salvar o PDF.".to_string());
+                return Err(tr("Choose the destination file to save the PDF."));
             }
         }
         // Cópias e frente e verso não existem em arquivo: avisar e
         // não enviar, em vez de ignorar a escolha em silêncio.
-        let mut incompatible = Vec::new();
-        if options.copies > 1 {
-            incompatible.push(format!("{} cópias", options.copies));
+        let copies_incompatible = options.copies > 1;
+        let duplex_incompatible = choice.duplex != DuplexChoice::OneSided;
+        if copies_incompatible && duplex_incompatible {
+            return Err(trf("{copies} copies and two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer.", &[("copies", options.copies.to_string())]));
         }
-        if choice.duplex != DuplexChoice::OneSided {
-            incompatible.push("frente e verso".to_string());
+        if copies_incompatible {
+            return Err(trf("{copies} copies does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer.", &[("copies", options.copies.to_string())]));
         }
-        if !incompatible.is_empty() {
-            return Err(format!(
-                "{} não se aplica a salvar como PDF. Volte para um lado só e \
-                 1 cópia, ou escolha uma impressora.",
-                incompatible.join(" e ")
-            ));
+        if duplex_incompatible {
+            return Err(tr("two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."));
         }
     }
     if choice.duplex.is_automatic() && automatic_duplex_supported == Some(false) {
-        return Err(
-            "Esta impressora não anuncia frente e verso automático: se enviar \
-             assim, pode sair um lado só sem aviso. Use “Frente e verso manual \
-             (você vira a pilha)” ou “Um lado só”."
-                .to_string(),
-        );
+        return Err(tr("This printer does not announce automatic two-sided printing: if you send it like this, it may come out one side only without warning. Use “Manual two-sided (you flip the stack)” or “One side only”."));
     }
     // Resumo e plano recusam seleção vazia/inválida com mensagem
     // clara (ex.: páginas pares num documento de 1 página).
@@ -206,12 +196,7 @@ pub(crate) fn manual_copies_warning(copies: u32, front_sheets_one_copy: u32) -> 
         return None;
     }
     let total_front = copies * front_sheets_one_copy.max(1);
-    Some(format!(
-        "Atenção: são {copies} cópias no frente e verso manual. A pilha da \
-         frente terá {total_front} folhas com as cópias juntas; depois do \
-         verso, você precisará separar as cópias e conferir a ordem. Para \
-         pilha grande, o caminho seguro é imprimir 1 cópia por vez."
-    ))
+    Some(trf("Warning: there are {copies} copies in manual two-sided printing. The front stack will have {total_front} sheets with the copies together; after the back, you will need to separate the copies and check the order. For a large stack, the safe way is to print 1 copy at a time.", &[("copies", copies.to_string()), ("total_front", total_front.to_string())]))
 }
 
 /// Avisos honestos sobre a escolha, para mostrar no diálogo antes
@@ -228,32 +213,27 @@ pub(crate) fn choice_warnings(choice: &DialogChoice, validated: &ValidatedChoice
             warnings.push(warning);
         }
         if !plan.needs_flip() {
-            warnings.push(
-                "É uma folha só: não há verso para virar, imprime numa passada só.".to_string(),
-            );
+            warnings.push(tr(
+                "It is a single sheet: there is no back to flip, it prints in a single pass.",
+            ));
         }
     }
     if choice.options.pages_per_sheet > 1 && choice.options.scale == PrintScale::ActualSize {
-        warnings.push(
-            "Tamanho real (100%) com várias páginas por folha corta o conteúdo \
-             de cada página. Para encolher as páginas na folha, use “Ajustar \
-             à página”."
-                .to_string(),
-        );
+        warnings.push(tr("Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."));
     }
     warnings
 }
 
 /// Lado da folha composta na prévia do manual: folhas alternam
 /// frente/verso. Fora do manual, não há lado para dizer.
-pub(crate) fn preview_sheet_side(manual: bool, sheet_index: u32) -> Option<&'static str> {
+pub(crate) fn preview_sheet_side(manual: bool, sheet_index: u32) -> Option<String> {
     if !manual {
         return None;
     }
     Some(if sheet_index.is_multiple_of(2) {
-        "frente"
+        tr("front")
     } else {
-        "verso"
+        tr("back")
     })
 }
 
@@ -315,14 +295,11 @@ mod tests {
             DuplexChoice::Manual,
         ] {
             assert_eq!(DuplexChoice::from_id(duplex.id()), duplex);
-            assert!(!duplex.label_pt().is_empty());
+            assert!(!duplex.label().is_empty());
         }
         assert!(DuplexChoice::Manual.is_manual());
         assert_eq!(DuplexChoice::Manual.options_duplex(), Duplex::OneSided);
-        assert_eq!(
-            DuplexChoice::from_id("desconhecido"),
-            DuplexChoice::OneSided
-        );
+        assert_eq!(DuplexChoice::from_id("unknown"), DuplexChoice::OneSided);
     }
 
     #[test]
@@ -338,9 +315,9 @@ mod tests {
         choice.options.page_range = Some((5, 2));
         let error = validate_choice(&choice, 10, None)
             .err()
-            .expect("intervalo invertido deve ser recusado");
-        assert!(error.contains("inicial (5)"), "{error}");
-        assert!(error.contains("final (2)"), "{error}");
+            .expect("inverted range must be refused");
+        assert!(error.contains("first page (5)"), "{error}");
+        assert!(error.contains("last (2)"), "{error}");
     }
 
     #[test]
@@ -357,16 +334,16 @@ mod tests {
         manual.duplex = DuplexChoice::Manual;
         let error = validate_choice(&manual, 4, None)
             .err()
-            .expect("manual em arquivo deve ser recusado");
-        assert!(error.contains("frente e verso"), "{error}");
+            .expect("manual in a file must be refused");
+        assert!(error.contains("two-sided"), "{error}");
 
         let mut copies = choice();
         copies.options.print_to_file = Some(PathBuf::from("/tmp/saida.pdf"));
         copies.options.copies = 3;
         let error = validate_choice(&copies, 4, None)
             .err()
-            .expect("cópias em arquivo devem ser recusadas");
-        assert!(error.contains("3 cópias"), "{error}");
+            .expect("copies in a file must be refused");
+        assert!(error.contains("3 copies"), "{error}");
     }
 
     #[test]
@@ -376,8 +353,8 @@ mod tests {
         choice.options.duplex = Duplex::LongEdge;
         let error = validate_choice(&choice, 4, Some(false))
             .err()
-            .expect("automático sem suporte deve ser recusado");
-        assert!(error.contains("manual"), "{error}");
+            .expect("automatic without support must be refused");
+        assert!(error.contains("Manual two-sided"), "{error}");
         // Sem confirmação (None) ou com suporte, passa; o manual
         // passa sempre, mesmo sem duplex automático.
         assert!(validate_choice(&choice, 4, None).is_ok());
@@ -392,13 +369,13 @@ mod tests {
         let mut choice = choice();
         choice.duplex = DuplexChoice::Manual;
         choice.options.page_range = Some((1, 1));
-        let validated = validate_choice(&choice, 5, Some(false)).expect("página atual manual");
-        let plan = validated.manual_plan.as_ref().expect("plano manual");
+        let validated = validate_choice(&choice, 5, Some(false)).expect("manual current page");
+        let plan = validated.manual_plan.as_ref().expect("manual plan");
         assert!(!plan.needs_flip());
         assert_eq!(validated.summary.passes, 1);
         assert!(choice_warnings(&choice, &validated)
             .iter()
-            .any(|warning| warning.contains("folha só")));
+            .any(|warning| warning.contains("single sheet")));
     }
 
     #[test]
@@ -406,19 +383,19 @@ mod tests {
         let mut choice = choice();
         choice.duplex = DuplexChoice::Manual;
         choice.options.page_range = Some((2, 4));
-        let validated = validate_choice(&choice, 5, None).expect("intervalo manual");
-        let text = validated.summary.describe_pt();
-        assert!(text.contains("3 páginas em 2 folhas"), "{text}");
-        assert!(text.contains("frente: 2 folhas, verso: 1 folha"), "{text}");
+        let validated = validate_choice(&choice, 5, None).expect("manual range");
+        let text = validated.summary.describe();
+        assert!(text.contains("3 pages in 2 sheets"), "{text}");
+        assert!(text.contains("front: 2 sheets, back: 1 sheet"), "{text}");
     }
 
     #[test]
     fn manual_with_copies_warns_before_sending() {
         assert_eq!(manual_copies_warning(1, 10), None);
-        let warning = manual_copies_warning(3, 10).expect("aviso de cópias");
-        assert!(warning.contains("3 cópias"), "{warning}");
-        assert!(warning.contains("30 folhas"), "{warning}");
-        assert!(warning.contains("1 cópia por vez"), "{warning}");
+        let warning = manual_copies_warning(3, 10).expect("copies warning");
+        assert!(warning.contains("3 copies"), "{warning}");
+        assert!(warning.contains("30 sheets"), "{warning}");
+        assert!(warning.contains("1 copy at a time"), "{warning}");
     }
 
     #[test]
@@ -441,9 +418,9 @@ mod tests {
 
     #[test]
     fn preview_sheet_side_alternates_only_in_manual() {
-        assert_eq!(preview_sheet_side(true, 0), Some("frente"));
-        assert_eq!(preview_sheet_side(true, 1), Some("verso"));
-        assert_eq!(preview_sheet_side(true, 2), Some("frente"));
+        assert_eq!(preview_sheet_side(true, 0).as_deref(), Some("front"));
+        assert_eq!(preview_sheet_side(true, 1).as_deref(), Some("back"));
+        assert_eq!(preview_sheet_side(true, 2).as_deref(), Some("front"));
         assert_eq!(preview_sheet_side(false, 1), None);
     }
 

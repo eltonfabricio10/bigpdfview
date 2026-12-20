@@ -9,6 +9,7 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 
 use crate::document_tabs::DocumentTabManager;
+use crate::i18n::{tr, trf};
 use crate::session::remember_last_document;
 use crate::window::active_controller;
 
@@ -213,7 +214,7 @@ fn make_refresh_menu_state(
     tab_manager: &Rc<RefCell<DocumentTabManager>>,
     sidebar: &gtk::Box,
     document_paned: &gtk::Paned,
-    layout_items: &[(gtk::Button, &'static str, crate::viewer_state::LayoutMode)],
+    layout_items: &[(gtk::Button, String, crate::viewer_state::LayoutMode)],
     fit_width_item: &gtk::Button,
     fit_page_item: &gtk::Button,
     view_sidebar_item: &gtk::Button,
@@ -245,20 +246,20 @@ fn make_refresh_menu_state(
             }
         }
         if let Some(label) = crate::main_menu::menu_title_label(&view_sidebar_item) {
-            label.set_text(if state_sidebar.is_visible() {
-                "Ocultar miniaturas"
+            label.set_text(&if state_sidebar.is_visible() {
+                tr("Hide thumbnails")
             } else {
-                "Mostrar miniaturas"
+                tr("Show thumbnails")
             });
         }
         if let Some(label) = crate::main_menu::menu_title_label(&view_auxiliary_sidebar_item) {
             let visible = state_auxiliary
                 .end_child()
                 .is_some_and(|child| child.is_visible());
-            label.set_text(if visible {
-                "Ocultar sumário e detalhes"
+            label.set_text(&if visible {
+                tr("Hide outline and details")
             } else {
-                "Mostrar sumário e detalhes"
+                tr("Show outline and details")
             });
         }
         let Some(controller) = active_controller(&state_manager) else {
@@ -271,24 +272,24 @@ fn make_refresh_menu_state(
         for (item, label, mode) in &layout_items {
             if let Some(title) = crate::main_menu::menu_title_label(item) {
                 title.set_text(&if *mode == layout_mode {
-                    format!("✓ {label}")
+                    trf("✓ {label}", &[("label", label.clone())])
                 } else {
-                    label.to_string()
+                    label.clone()
                 });
             }
         }
         if let Some(title) = crate::main_menu::menu_title_label(&fit_width_item) {
-            title.set_text(if zoom_mode == crate::viewer_state::ZoomMode::FitWidth {
-                "✓ Ajustar à largura"
+            title.set_text(&if zoom_mode == crate::viewer_state::ZoomMode::FitWidth {
+                trf("✓ {label}", &[("label", tr("Fit to width"))])
             } else {
-                "Ajustar à largura"
+                tr("Fit to width")
             });
         }
         if let Some(title) = crate::main_menu::menu_title_label(&fit_page_item) {
-            title.set_text(if zoom_mode == crate::viewer_state::ZoomMode::FitPage {
-                "✓ Ajustar à página"
+            title.set_text(&if zoom_mode == crate::viewer_state::ZoomMode::FitPage {
+                trf("✓ {label}", &[("label", tr("Fit to page"))])
             } else {
-                "Ajustar à página"
+                tr("Fit to page")
             });
         }
     });
@@ -318,13 +319,13 @@ pub(crate) fn install_menu_presentation(
     // hambúrguer: duas apresentações dos mesmos grupos. A troca é
     // imediata ao salvar as Configurações, sem reiniciar.
     let (arquivo_button, arquivo_pop_box, arquivo_popover) =
-        crate::main_menu::create_menu_button("Arquivo");
+        crate::main_menu::create_menu_button(&tr("File"));
     let (editar_button, editar_pop_box, editar_popover) =
-        crate::main_menu::create_menu_button("Editar");
+        crate::main_menu::create_menu_button(&tr("Edit"));
     let (exibir_button, exibir_pop_box, exibir_popover) =
-        crate::main_menu::create_menu_button("Exibir");
+        crate::main_menu::create_menu_button(&tr("View"));
     let (ajuda_button, ajuda_pop_box, ajuda_popover) =
-        crate::main_menu::create_menu_button("Ajuda");
+        crate::main_menu::create_menu_button(&tr("Help"));
     let menu_bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     menu_bar.set_margin_start(6);
     menu_bar.append(&arquivo_button);

@@ -2,6 +2,7 @@ use gtk4::gdk::ModifierType;
 use gtk4::prelude::*;
 
 use crate::app::ViewerController;
+use crate::i18n::tr;
 use crate::keyboard::KeyAction;
 use crate::layout::{CONTINUOUS_BOTTOM_MARGIN, CONTINUOUS_SIDE_MARGIN, CONTINUOUS_TOP_MARGIN};
 use crate::viewer_state::{apply_render_request, sanitize_scale, LayoutMode, ZoomMode};
@@ -58,7 +59,7 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
         KeyAction::RotateLeft => rotate_page(controller, -90),
         KeyAction::RotateRight => rotate_page(controller, 90),
         KeyAction::OpenFile => {
-            controller.show_status("Abra um PDF pelo botão da barra de ferramentas ou pelo menu.");
+            controller.show_status(&tr("Open a PDF with the toolbar button or from the menu."));
         }
         KeyAction::Print => controller.submit_print(),
         KeyAction::FocusSearch => {

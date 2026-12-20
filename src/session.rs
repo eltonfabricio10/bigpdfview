@@ -35,9 +35,12 @@ fn try_persist_session_file(path: &Path, contents: &[u8]) -> Result<(), String> 
     })();
 
     result.map_err(|error| {
-        format!(
-            "Não foi possível salvar o arquivo de sessão {}: {error}",
-            path.display()
+        crate::i18n::trf(
+            "Could not save the session file {path}: {error}",
+            &[
+                ("path", path.display().to_string()),
+                ("error", error.to_string()),
+            ],
         )
     })
 }
@@ -495,8 +498,7 @@ pub fn save_current_app_settings(settings: &AppSettings) -> Result<(), String> {
     // Sem HOME não há onde salvar: recusar em vez de gravar em
     // "./.local/share/bigpdfview" (B55).
     let home = env::var("HOME").map_err(|_| {
-        "Não foi possível determinar a pasta de início (HOME) para salvar as configurações."
-            .to_string()
+        crate::i18n::tr("Could not determine the home folder (HOME) to save the settings.")
     })?;
     try_save_app_settings_for_home(Path::new(&home), settings)?;
     CURRENT_SETTINGS.with(|slot| *slot.borrow_mut() = Some(settings.clone()));
@@ -589,7 +591,7 @@ pub fn remember_resume_last_document(should_resume: bool) -> Result<(), String> 
     let home = env::var("HOME")
         .ok()
         .filter(|home| !home.trim().is_empty())
-        .ok_or_else(|| "pasta pessoal não encontrada".to_string())?;
+        .ok_or_else(|| crate::i18n::tr("home folder not found"))?;
     remember_resume_last_document_for_home(Path::new(&home), should_resume)
 }
 

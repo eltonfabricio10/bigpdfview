@@ -3,6 +3,7 @@
 use gtk4 as gtk;
 use gtk4::prelude::*;
 
+use crate::i18n::tr;
 use crate::ui_helpers::action_button;
 
 pub(crate) struct ToolbarPart {
@@ -45,7 +46,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     toolbar.set_margin_start(8);
     toolbar.set_margin_end(8);
 
-    let previous_button = action_button("bigpdfview-chevron-left-symbolic", "Página anterior");
+    let previous_button = action_button("bigpdfview-chevron-left-symbolic", &tr("Previous page"));
     previous_button.set_sensitive(false);
     let page_spin = gtk::SpinButton::with_range(1.0, 1.0, 1.0);
     page_spin.set_sensitive(false);
@@ -58,34 +59,36 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     page_indicator.add_named(&page_spin, Some("page"));
     page_indicator.set_visible_child_name("empty");
     let page_total = gtk::Label::new(Some("/ 0"));
-    let next_button = action_button("bigpdfview-chevron-right-symbolic", "Próxima página");
+    let next_button = action_button("bigpdfview-chevron-right-symbolic", &tr("Next page"));
     next_button.set_sensitive(false);
     let search_open_button = action_button(
         "bigpdfview-list-search-symbolic",
-        "Mostrar busca no documento",
+        &tr("Show document search"),
     );
     let search_entry = gtk::SearchEntry::new();
-    search_entry.set_placeholder_text(Some("Buscar no documento"));
+    search_entry.set_placeholder_text(Some(&tr("Search in document")));
     search_entry.set_hexpand(true);
-    let search_button = action_button("bigpdfview-search-symbolic", "Buscar no documento inteiro");
-    let prev_match = action_button("bigpdfview-chevron-up-symbolic", "Ocorrência anterior");
-    let next_match = action_button("bigpdfview-chevron-down-symbolic", "Próxima ocorrência");
-    let search_case_sensitive =
-        gtk::CheckButton::with_label("Diferenciar maiúsculas de minúsculas");
-    search_case_sensitive.set_tooltip_text(Some("Diferenciar maiúsculas de minúsculas"));
-    let search_whole_words = gtk::CheckButton::with_label("Palavras inteiras");
-    let search_highlight_all = gtk::CheckButton::with_label("Destacar tudo");
-    search_whole_words.set_tooltip_text(Some("Encontrar somente palavras inteiras"));
-    search_highlight_all.set_tooltip_text(Some("Destacar todas as ocorrências na página"));
+    let search_button = action_button(
+        "bigpdfview-search-symbolic",
+        &tr("Search the whole document"),
+    );
+    let prev_match = action_button("bigpdfview-chevron-up-symbolic", &tr("Previous match"));
+    let next_match = action_button("bigpdfview-chevron-down-symbolic", &tr("Next match"));
+    let search_case_sensitive = gtk::CheckButton::with_label(&tr("Match case"));
+    search_case_sensitive.set_tooltip_text(Some(&tr("Match case")));
+    let search_whole_words = gtk::CheckButton::with_label(&tr("Whole words"));
+    let search_highlight_all = gtk::CheckButton::with_label(&tr("Highlight all"));
+    search_whole_words.set_tooltip_text(Some(&tr("Find whole words only")));
+    search_highlight_all.set_tooltip_text(Some(&tr("Highlight all matches on the page")));
     prev_match.set_sensitive(false);
     next_match.set_sensitive(false);
-    let zoom_out = action_button("bigpdfview-zoom-out-symbolic", "Reduzir zoom");
+    let zoom_out = action_button("bigpdfview-zoom-out-symbolic", &tr("Zoom out"));
     let (zoom_button, zoom_menu_box, _zoom_popover) = crate::main_menu::create_menu_button("—");
     zoom_button.set_has_frame(true);
-    zoom_button.set_tooltip_text(Some("Escolher nível de zoom"));
+    zoom_button.set_tooltip_text(Some(&tr("Choose zoom level")));
     zoom_button.set_size_request(88, -1);
     zoom_button.set_sensitive(false);
-    let zoom_in = action_button("bigpdfview-zoom-in-symbolic", "Ampliar zoom");
+    let zoom_in = action_button("bigpdfview-zoom-in-symbolic", &tr("Zoom in"));
     // Ícone igual nos dois era indistinguível: rótulo curto junto.
     let fit_width = gtk::Button::new();
     fit_width.set_child(Some(&{
@@ -93,30 +96,32 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         let icon = gtk::Image::from_icon_name("bigpdfview-arrows-horizontal-symbolic");
         icon.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
         row.append(&icon);
-        row.append(&gtk::Label::new(Some("Largura")));
+        row.append(&gtk::Label::new(Some(&tr("Width"))));
         row
     }));
     fit_width.set_has_frame(false);
-    fit_width.set_tooltip_text(Some("Ajustar à largura (modo persistente)"));
+    fit_width.set_tooltip_text(Some(&tr("Fit to width (persistent mode)")));
     let fit_page = gtk::Button::new();
     fit_page.set_child(Some(&{
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         let icon = gtk::Image::from_icon_name("bigpdfview-frame-symbolic");
         icon.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
         row.append(&icon);
-        row.append(&gtk::Label::new(Some("Página")));
+        row.append(&gtk::Label::new(Some(&tr("Page"))));
         row
     }));
     fit_page.set_has_frame(false);
-    fit_page.set_tooltip_text(Some("Ajustar à página inteira (modo persistente)"));
-    let layout_toggle = gtk::Button::with_label("Página única");
-    layout_toggle.set_tooltip_text(Some("Alternar entre página única, contínuo e duas páginas"));
+    fit_page.set_tooltip_text(Some(&tr("Fit to whole page (persistent mode)")));
+    let layout_toggle = gtk::Button::with_label(&tr("Single page"));
+    layout_toggle.set_tooltip_text(Some(&tr(
+        "Switch between single page, continuous and two pages",
+    )));
     let rotate_left = action_button(
         "bigpdfview-rotate-counterclockwise-symbolic",
-        "Girar à esquerda",
+        &tr("Rotate left"),
     );
-    let rotate_right = action_button("bigpdfview-rotate-clockwise-symbolic", "Girar à direita");
-    let close_search_button = action_button("bigpdfview-x-symbolic", "Fechar busca (Esc)");
+    let rotate_right = action_button("bigpdfview-rotate-clockwise-symbolic", &tr("Rotate right"));
+    let close_search_button = action_button("bigpdfview-x-symbolic", &tr("Close search (Esc)"));
     let search_count_label = gtk::Label::new(None);
     search_count_label.add_css_class("dim-label");
 

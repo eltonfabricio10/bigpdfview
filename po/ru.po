@@ -1,0 +1,1963 @@
+# BigPdfView translation: Русский
+# Copyright (C) 2026 Elton Fabricio
+# This file is distributed under the same license as the BigPdfView package.
+msgid ""
+msgstr ""
+"Project-Id-Version: BigPdfView 1.0.1\n"
+"PO-Revision-Date: 2026-12-19 20:50-0300\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+
+msgid "Saving the PDF… Click the printer button to cancel."
+msgstr "Сохранение PDF… Нажмите кнопку принтера, чтобы отменить."
+
+msgid "default"
+msgstr "по умолчанию"
+
+msgid "Sending the front side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel."
+msgstr "Отправка лицевой стороны ручной двусторонней печати на принтер {printer}… Нажмите кнопку принтера, чтобы отменить."
+
+msgid "Sending the back side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel."
+msgstr "Отправка оборотной стороны ручной двусторонней печати на принтер {printer}… Нажмите кнопку принтера, чтобы отменить."
+
+msgid "Preparing the pages (local rendering) and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
+msgstr "Подготовка страниц (локальный рендеринг) и отправка на принтер {printer}… Большой документ может занять некоторое время. Нажмите кнопку принтера, чтобы отменить."
+
+msgid "Sending the PDF directly to the {printer} printer, without rendering… Click the printer button to cancel."
+msgstr "Отправка PDF напрямую на принтер {printer}, без рендеринга… Нажмите кнопку принтера, чтобы отменить."
+
+msgid "Document closed"
+msgstr "Документ закрыт"
+
+msgid "Send the current PDF to the printer"
+msgstr "Отправить текущий PDF на принтер"
+
+msgid "Open a PDF to get started"
+msgstr "Откройте PDF, чтобы начать"
+
+msgid "Single page"
+msgstr "Одна страница"
+
+msgid "Continuous"
+msgstr "Непрерывно"
+
+msgid "Two pages"
+msgstr "Две страницы"
+
+msgid "Cancel printing in progress"
+msgstr "Отменить текущую печать"
+
+msgid "Print this document (another tab is printing; it will queue)"
+msgstr "Напечатать этот документ (другая вкладка печатается; задание встанет в очередь)"
+
+msgid "PDF document"
+msgstr "Документ PDF"
+
+msgid "Loading the first page…"
+msgstr "Загрузка первой страницы…"
+
+msgid "Open a PDF before viewing its properties."
+msgstr "Откройте PDF, прежде чем просматривать его свойства."
+
+msgid "Reading PDF properties…"
+msgstr "Чтение свойств PDF…"
+
+msgid "Document properties"
+msgstr "Свойства документа"
+
+msgid "Could not read the properties: {error}"
+msgstr "Не удалось прочитать свойства: {error}"
+
+msgid "Reading the properties was interrupted before it finished."
+msgstr "Чтение свойств было прервано до завершения."
+
+msgid "Open a PDF before printing."
+msgstr "Откройте PDF перед печатью."
+
+msgid "Cancelling printing…"
+msgstr "Отмена печати…"
+
+msgid "No printing in progress."
+msgstr "Печать сейчас не выполняется."
+
+msgid "Could not display the page: {message}"
+msgstr "Не удалось отобразить страницу: {message}"
+
+msgid "Could not open the PDF"
+msgstr "Не удалось открыть PDF"
+
+msgid "No matches found in this document."
+msgstr "В этом документе совпадений не найдено."
+
+msgid "{current} of {total}"
+msgstr "{current} из {total}"
+
+msgid "Match {current} of {total} in the document (page {page})."
+msgstr "Совпадение {current} из {total} в документе (страница {page})."
+
+msgid "The tab manager is not available."
+msgstr "Менеджер вкладок недоступен."
+
+msgid "Only local PDF files are accepted."
+msgstr "Принимаются только локальные файлы PDF."
+
+msgid "Only PDF files are accepted: {path}"
+msgstr "Принимаются только файлы PDF: {path}"
+
+msgid "The document is already open."
+msgstr "Документ уже открыт."
+
+msgid "Could not start the print service: {error}"
+msgstr "Не удалось запустить службу печати: {error}"
+
+msgid "Got it"
+msgstr "Понятно"
+
+msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
+msgstr "Лёгкая программа просмотра PDF с отличной поддержкой печати, быстрым рендерингом и копированием текста. Лицензия: GPL-2.0-or-later."
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "Preferences"
+msgstr "Параметры"
+
+msgid "BigPdfView settings"
+msgstr "Настройки BigPdfView"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Use a valid key, such as Ctrl+O, PageDown or Home. Esc and Tab are reserved (close and move between controls)."
+msgstr "Используйте допустимую клавишу, например Ctrl+O, PageDown или Home. Esc и Tab зарезервированы (закрытие и перемещение между элементами управления)."
+
+msgid "Ctrl+C and Ctrl+A are fixed (copy and select all) and cannot be used by another action."
+msgstr "Ctrl+C и Ctrl+A закреплены (копирование и выделение всего) и не могут использоваться другим действием."
+
+msgid "Each action must have a different key combination."
+msgstr "У каждого действия должно быть своё сочетание клавиш."
+
+msgid "Enter a number between 0.05 and 1.00."
+msgstr "Введите число от 0,05 до 1,00."
+
+msgid "The zoom increment must be a finite number."
+msgstr "Шаг масштабирования должен быть конечным числом."
+
+msgid "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again."
+msgstr "Шаг был скорректирован до допустимого диапазона (0,05–1,00). Проверьте значение и снова нажмите «Сохранить»."
+
+msgid "Could not save the settings: {error}"
+msgstr "Не удалось сохранить настройки: {error}"
+
+msgid "The settings were saved, but the option to reopen the last document was not: {error}"
+msgstr "Настройки сохранены, но параметр повторного открытия последнего документа — нет: {error}"
+
+msgid "Settings saved and applied."
+msgstr "Настройки сохранены и применены."
+
+msgid "Document view"
+msgstr "Просмотр документа"
+
+msgid "Default layout:"
+msgstr "Компоновка по умолчанию:"
+
+msgid "Default fit:"
+msgstr "Подгонка по умолчанию:"
+
+msgid "Whole page"
+msgstr "Вся страница"
+
+msgid "Page width"
+msgstr "Ширина страницы"
+
+msgid "Actual size (100%)"
+msgstr "Фактический размер (100%)"
+
+msgid "Theme:"
+msgstr "Тема:"
+
+msgid "Follow the system"
+msgstr "Как в системе"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "Program menu:"
+msgstr "Меню программы:"
+
+msgid "Menu button (hamburger)"
+msgstr "Кнопка меню («гамбургер»)"
+
+msgid "Classic menu bar (File, Edit…)"
+msgstr "Классическая строка меню (Файл, Правка…)"
+
+msgid "Thumbnail size:"
+msgstr "Размер миниатюр:"
+
+msgid "Small"
+msgstr "Мелкие"
+
+msgid "Medium"
+msgstr "Средние"
+
+msgid "Large"
+msgstr "Крупные"
+
+msgid "Reopen the last document on startup"
+msgstr "Открывать последний документ при запуске"
+
+msgid "Recent documents on the home screen:"
+msgstr "Недавние документы на начальном экране:"
+
+msgid "How many recent documents appear on the home screen (default: 50)."
+msgstr "Сколько недавних документов показывается на начальном экране (по умолчанию: 50)."
+
+msgid "Zoom increment:"
+msgstr "Шаг масштабирования:"
+
+msgid "Keyboard shortcuts"
+msgstr "Сочетания клавиш"
+
+msgid "Open file"
+msgstr "Открыть файл"
+
+msgid "Search"
+msgstr "Поиск"
+
+msgid "Print"
+msgstr "Печать"
+
+msgid "Next page"
+msgstr "Следующая страница"
+
+msgid "Previous page"
+msgstr "Предыдущая страница"
+
+msgid "First page"
+msgstr "Первая страница"
+
+msgid "Last page"
+msgstr "Последняя страница"
+
+msgid "Zoom +"
+msgstr "Масштаб +"
+
+msgid "Zoom -"
+msgstr "Масштаб −"
+
+msgid "Fit width"
+msgstr "По ширине"
+
+msgid "Fit page"
+msgstr "По размеру страницы"
+
+msgid "Rotate left"
+msgstr "Повернуть влево"
+
+msgid "Rotate right"
+msgstr "Повернуть вправо"
+
+msgid "The document is already open; showing its tab."
+msgstr "Документ уже открыт; показана его вкладка."
+
+msgid "Document"
+msgstr "Документ"
+
+msgid "Open PDF"
+msgstr "Открыть PDF"
+
+msgid "PDF documents"
+msgstr "Документы PDF"
+
+msgid "No PDF file was selected."
+msgstr "Файл PDF не выбран."
+
+msgid "Could not open the file picker: {error}"
+msgstr "Не удалось открыть окно выбора файла: {error}"
+
+msgid "Close tab"
+msgstr "Закрыть вкладку"
+
+msgid "Open PDF…"
+msgstr "Открыть PDF…"
+
+msgid "Recent documents"
+msgstr "Недавние документы"
+
+msgid "No document open"
+msgstr "Нет открытых документов"
+
+msgid "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window."
+msgstr "Откройте PDF, чтобы начать чтение, или выберите недавний документ. PDF также можно перетащить в это окно."
+
+msgid "No recent documents yet. Open a PDF and it will appear here."
+msgstr "Недавних документов пока нет. Откройте PDF, и он появится здесь."
+
+msgid "Recent documents ({count})"
+msgstr "Недавние документы ({count})"
+
+msgid "Open {path}"
+msgstr "Открыть {path}"
+
+msgid "This PDF is password-protected."
+msgstr "Этот PDF защищён паролем."
+
+msgid "The password provided does not open this PDF. Check it and try again."
+msgstr "Указанный пароль не открывает этот PDF. Проверьте его и попробуйте снова."
+
+msgid "The file is not a valid PDF or is corrupted: {message}"
+msgstr "Файл не является допустимым PDF или повреждён: {message}"
+
+msgid "Could not read the PDF: {error}"
+msgstr "Не удалось прочитать PDF: {error}"
+
+msgid "The file is empty or is not a valid PDF."
+msgstr "Файл пуст или не является допустимым PDF."
+
+msgid "The file is not a valid PDF (it does not start with %PDF-)."
+msgstr "Файл не является допустимым PDF (не начинается с %PDF-)."
+
+msgid "{path} is not a readable local PDF file."
+msgstr "{path} не является читаемым локальным файлом PDF."
+
+msgid "The selected file does not have a PDF extension."
+msgstr "У выбранного файла нет расширения PDF."
+
+msgid "Could not check the PDF: {error}"
+msgstr "Не удалось проверить PDF: {error}"
+
+msgid "The PDF file is empty."
+msgstr "Файл PDF пуст."
+
+msgid "The PDF exceeds the operational limit of {limit} MiB."
+msgstr "PDF превышает рабочий предел в {limit} МиБ."
+
+msgid "Page {page} does not exist."
+msgstr "Страницы {page} не существует."
+
+msgid "The PDF page has invalid dimensions."
+msgstr "У страницы PDF недопустимые размеры."
+
+msgid "Section"
+msgstr "Раздел"
+
+msgid "Title"
+msgstr "Заголовок"
+
+msgid "Author"
+msgstr "Автор"
+
+msgid "Subject"
+msgstr "Тема"
+
+msgid "Created by"
+msgstr "Создано в"
+
+msgid "Produced by"
+msgstr "Произведено в"
+
+msgid "Pages"
+msgstr "Страниц"
+
+msgid "Page size"
+msgstr "Размер страницы"
+
+msgid "PDF version"
+msgstr "Версия PDF"
+
+msgid "File size"
+msgstr "Размер файла"
+
+msgid "File"
+msgstr "Файл"
+
+msgid "Letter"
+msgstr "Letter"
+
+msgid "Legal"
+msgstr "Legal"
+
+msgid "1 byte"
+msgid_plural "{count} bytes"
+msgstr[0] "{count} байт"
+msgstr[1] "{count} байта"
+msgstr[2] "{count} байтов"
+
+msgid "{size} KB"
+msgstr "{size} КБ"
+
+msgid "."
+msgstr ","
+
+msgid "{size} MB"
+msgstr "{size} МБ"
+
+msgid "The page dimensions exceed the supported limits."
+msgstr "Размеры страницы превышают поддерживаемые пределы."
+
+msgid "The page is too large to render safely (limit of {limit} MiB)."
+msgstr "Страница слишком велика для безопасного рендеринга (предел {limit} МиБ)."
+
+msgid "Prefetch skipped: page too large."
+msgstr "Предзагрузка пропущена: страница слишком велика."
+
+msgid "The page is too large to render safely."
+msgstr "Страница слишком велика для безопасного рендеринга."
+
+msgid "Open a PDF before extracting pages."
+msgstr "Откройте PDF, прежде чем извлекать страницы."
+
+msgid "The document is still loading. Try again in a moment."
+msgstr "Документ ещё загружается. Попробуйте снова через мгновение."
+
+msgid "Extract pages"
+msgstr "Извлечь страницы"
+
+msgid "Save a range of pages as a new PDF (document with {count} page). The original is not changed."
+msgid_plural "Save a range of pages as a new PDF (document with {count} pages). The original is not changed."
+msgstr[0] "Сохранить диапазон страниц как новый PDF (документ из {count} страницы). Оригинал не изменяется."
+msgstr[1] "Сохранить диапазон страниц как новый PDF (документ из {count} страниц). Оригинал не изменяется."
+msgstr[2] "Сохранить диапазон страниц как новый PDF (документ из {count} страниц). Оригинал не изменяется."
+
+msgid "From page"
+msgstr "Со страницы"
+
+msgid "to page"
+msgstr "по страницу"
+
+msgid "Warning: this document is password-protected. The extracted PDF will NOT have that protection: anyone who receives the new file can open it without a password."
+msgstr "Внимание: этот документ защищён паролем. В извлечённом PDF этой защиты НЕ будет: любой, кто получит новый файл, сможет открыть его без пароля."
+
+msgid "Could not check whether this document is password-protected. If it is, the extracted PDF will not have that protection."
+msgstr "Не удалось проверить, защищён ли этот документ паролем. Если защищён, в извлечённом PDF этой защиты не будет."
+
+msgid "Choose file and extract"
+msgstr "Выбрать файл и извлечь"
+
+msgid "The last page was smaller than the first. I swapped it to pages {from} to {to}; check and click again."
+msgstr "Последняя страница была меньше первой. Я поменял диапазон на страницы с {from} по {to}; проверьте и нажмите ещё раз."
+
+msgid "document"
+msgstr "документ"
+
+msgid "{stem}-page-{from}.pdf"
+msgstr "{stem}-stranitsa-{from}.pdf"
+
+msgid "{stem}-pages-{from}-{to}.pdf"
+msgstr "{stem}-stranitsy-{from}-{to}.pdf"
+
+msgid "Save extracted pages as PDF"
+msgstr "Сохранить извлечённые страницы как PDF"
+
+msgid "Could not open the file chooser: {error}"
+msgstr "Не удалось открыть окно выбора файла: {error}"
+
+msgid "Extracting pages…"
+msgstr "Извлечение страниц…"
+
+msgid "Pages extracted to the new PDF."
+msgstr "Страницы извлечены в новый PDF."
+
+msgid "Could not extract the pages"
+msgstr "Не удалось извлечь страницы"
+
+msgid "Page extraction was not completed."
+msgstr "Извлечение страниц не завершено."
+
+msgid "Extraction was interrupted before it finished. Try again."
+msgstr "Извлечение было прервано до завершения. Попробуйте снова."
+
+msgid "Could not start the extraction on this computer. Close heavy programs and try again."
+msgstr "Не удалось запустить извлечение на этом компьютере. Закройте тяжёлые программы и попробуйте снова."
+
+msgid "Open a PDF before saving the page as an image."
+msgstr "Откройте PDF, прежде чем сохранять страницу как изображение."
+
+msgid "Save page as image"
+msgstr "Сохранить страницу как изображение"
+
+msgid "Save page {page} as a PNG image. The original PDF is not changed."
+msgstr "Сохранить страницу {page} как изображение PNG. Оригинальный PDF не изменяется."
+
+msgid "Normal size (150 dpi) — for sharing"
+msgstr "Обычный размер (150 dpi) — чтобы поделиться"
+
+msgid "Large size (300 dpi) — for printing/OCR"
+msgstr "Крупный размер (300 dpi) — для печати/OCR"
+
+msgid "Small size (96 dpi) — light file"
+msgstr "Малый размер (96 dpi) — лёгкий файл"
+
+msgid "Choose file and save"
+msgstr "Выбрать файл и сохранить"
+
+msgid "{stem}-page-{page}.png"
+msgstr "{stem}-stranitsa-{page}.png"
+
+msgid "Save page as PNG image"
+msgstr "Сохранить страницу как изображение PNG"
+
+msgid "The destination file is the document itself. Choose another name so you do not lose the original."
+msgstr "Файл назначения — сам документ. Выберите другое имя, чтобы не потерять оригинал."
+
+msgid "Generating the page image…"
+msgstr "Создание изображения страницы…"
+
+msgid "Image saved ({width} × {height} pixels): {path}"
+msgstr "Изображение сохранено ({width} × {height} пикс.): {path}"
+
+msgid "Page image saved."
+msgstr "Изображение страницы сохранено."
+
+msgid "Could not save the image"
+msgstr "Не удалось сохранить изображение"
+
+msgid "Could not generate the page image: {error}"
+msgstr "Не удалось создать изображение страницы: {error}"
+
+msgid "Image generation was interrupted before it finished. Try again."
+msgstr "Создание изображения было прервано до завершения. Попробуйте снова."
+
+msgid "The page image was not saved."
+msgstr "Изображение страницы не сохранено."
+
+msgid "Replace the existing file?"
+msgstr "Заменить существующий файл?"
+
+msgid "A file with that name already exists:\n\n{path}\n\nReplace the current file with the new one?"
+msgstr "Файл с таким именем уже существует:\n\n{path}\n\nЗаменить текущий файл новым?"
+
+msgid "Replace file"
+msgstr "Заменить файл"
+
+msgid "The destination folder does not exist: {path}."
+msgstr "Папка назначения не существует: {path}."
+
+msgid "Could not write the image to the destination folder: {error}"
+msgstr "Не удалось записать изображение в папку назначения: {error}"
+
+msgid "Could not finish writing the image: {error}"
+msgstr "Не удалось завершить запись изображения: {error}"
+
+msgid "Menu"
+msgstr "Меню"
+
+msgid "Open PDF..."
+msgstr "Открыть PDF..."
+
+msgid "Recent"
+msgstr "Недавние"
+
+msgid "Search in document"
+msgstr "Поиск в документе"
+
+msgid "Go to page..."
+msgstr "Перейти к странице..."
+
+msgid "Copy selected text"
+msgstr "Копировать выделенный текст"
+
+msgid "Select all on page"
+msgstr "Выделить всё на странице"
+
+msgid "Recognize page text (OCR)"
+msgstr "Распознать текст страницы (OCR)"
+
+msgid "Extract pages..."
+msgstr "Извлечь страницы..."
+
+msgid "Save page as image..."
+msgstr "Сохранить страницу как изображение..."
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Fit to width"
+msgstr "По ширине"
+
+msgid "Fit to page"
+msgstr "По размеру страницы"
+
+msgid "Zoom"
+msgstr "Масштаб"
+
+msgid "Toggle thumbnails"
+msgstr "Показать/скрыть миниатюры"
+
+msgid "Toggle outline and details"
+msgstr "Показать/скрыть оглавление и сведения"
+
+msgid "Close document"
+msgstr "Закрыть документ"
+
+msgid "About"
+msgstr "О программе"
+
+msgid "Quit"
+msgstr "Выход"
+
+msgid "Open a PDF with the toolbar button or from the menu."
+msgstr "Откройте PDF кнопкой на панели инструментов или из меню."
+
+msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
+msgstr "Распознавание текста (OCR) использует программу Tesseract, которая не установлена на этом компьютере. Чтобы установить её в Ubuntu/Debian, выполните в терминале: sudo apt install tesseract-ocr tesseract-ocr-rus — затем вернитесь сюда и попробуйте снова. Документ останется открытым как обычно."
+
+msgid "Could not prepare OCR: {error}"
+msgstr "Не удалось подготовить OCR: {error}"
+
+msgid "Could not start Tesseract: {error}. {missing}"
+msgstr "Не удалось запустить Tesseract: {error}. {missing}"
+
+msgid "OCR cancelled."
+msgstr "OCR отменено."
+
+msgid "OCR took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
+msgstr "OCR заняло слишком много времени и было прервано. Попробуйте снова; если это повторяется, страница может быть слишком тяжёлой."
+
+msgid "OCR was interrupted: {error}"
+msgstr "OCR было прервано: {error}"
+
+msgid "no detail"
+msgstr "без подробностей"
+
+msgid "Tesseract could not recognize the text on this page: {detail}"
+msgstr "Tesseract не смог распознать текст на этой странице: {detail}"
+
+msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
+msgstr "Распознавание текста страницы {page}… Можете продолжать чтение; я сообщу, когда оно завершится."
+
+msgid "Cancel OCR"
+msgstr "Отменить OCR"
+
+msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
+msgstr "Этот документ, похоже, отсканирован: почти нигде в нём нет текста, который можно скопировать или найти. OCR распознаёт текст, не изменяя файл."
+
+msgid "Recognize text (OCR)"
+msgstr "Распознать текст (OCR)"
+
+msgid "Canceling OCR…"
+msgstr "Отмена OCR…"
+
+msgid "All right. OCR remains in the menu whenever you want it."
+msgstr "Хорошо. OCR останется в меню, когда понадобится."
+
+msgid "Open a PDF before recognizing text (OCR)."
+msgstr "Откройте PDF, прежде чем распознавать текст (OCR)."
+
+msgid "OCR is already running. Wait for it to finish or cancel it in the notice."
+msgstr "OCR уже выполняется. Дождитесь завершения или отмените его в уведомлении."
+
+msgid "This page has already been recognized. Select the text to copy it or search in the document."
+msgstr "Эта страница уже распознана. Выделите текст, чтобы скопировать его, или выполните поиск в документе."
+
+msgid "Text recognition (OCR) unavailable"
+msgstr "Распознавание текста (OCR) недоступно"
+
+msgid "Preparing page {page} for OCR…"
+msgstr "Подготовка страницы {page} к OCR…"
+
+msgid "Could not prepare the page for OCR: {error}"
+msgstr "Не удалось подготовить страницу к OCR: {error}"
+
+msgid "OCR was interrupted before it started."
+msgstr "OCR было прервано до начала."
+
+msgid "OCR was interrupted."
+msgstr "OCR было прервано."
+
+msgid "Tesseract is installed, but with no recognition language. Install Portuguese with: sudo apt install tesseract-ocr-por"
+msgstr "Tesseract установлен, но без языка распознавания. Установите русский язык командой: sudo apt install tesseract-ocr-rus"
+
+msgid "Could not start text recognition on this computer. Close heavy programs and try again."
+msgstr "Не удалось запустить распознавание текста на этом компьютере. Закройте тяжёлые программы и попробуйте снова."
+
+msgid "No text recognized"
+msgstr "Текст не распознан"
+
+msgid "OCR finished, but did not recognize any text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
+msgstr "OCR завершилось, но не распознало текст на этой странице. Если это фотография или рисунок, так и должно быть. Если это отсканированный документ, проверьте, что страница читаема, и попробуйте снова из меню."
+
+msgid "OCR finished without recognizing text on this page."
+msgstr "OCR завершилось, не распознав текст на этой странице."
+
+msgid "Text on page {page} recognized. Select to copy or search in the document."
+msgstr "Текст страницы {page} распознан. Выделите, чтобы скопировать, или выполните поиск в документе."
+
+msgid "Text on page {page} recognized (language used: {language}; for Portuguese, install tesseract-ocr-por). Select to copy or search in the document."
+msgstr "Текст страницы {page} распознан (использованный язык: {language}; для русского языка установите tesseract-ocr-rus). Выделите, чтобы скопировать, или выполните поиск в документе."
+
+msgid "Text recognized. Now you can copy and search on this page."
+msgstr "Текст распознан. Теперь на этой странице можно копировать и искать."
+
+msgid "OCR cancelled. The page remains as it was."
+msgstr "OCR отменено. Страница осталась прежней."
+
+msgid "Text recognition (OCR)"
+msgstr "Распознавание текста (OCR)"
+
+msgid "OCR was not completed."
+msgstr "OCR не завершено."
+
+msgid "Opening {filename}…"
+msgstr "Открытие {filename}…"
+
+msgid "Opening was interrupted before it finished. Try again."
+msgstr "Открытие было прервано до завершения. Попробуйте снова."
+
+msgid "Opening of {filename} cancelled."
+msgstr "Открытие {filename} отменено."
+
+msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
+msgstr "Выделен текст со страниц {first}–{last}. Нажмите Ctrl+C, чтобы скопировать."
+
+msgid "Text selected. Press Ctrl+C to copy."
+msgstr "Текст выделен. Нажмите Ctrl+C, чтобы скопировать."
+
+msgid "Open address: {uri}"
+msgstr "Открыть адрес: {uri}"
+
+msgid "Go to page {page}"
+msgstr "Перейти к странице {page}"
+
+msgid "Internal link: page {page}."
+msgstr "Внутренняя ссылка: страница {page}."
+
+msgid "Open external address?"
+msgstr "Открыть внешний адрес?"
+
+msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
+msgstr "Эта ссылка ведёт за пределы документа:\n\n{uri}\n\nОткрыть её в браузере (или почтовой программе)?"
+
+msgid "Open address"
+msgstr "Открыть адрес"
+
+msgid "Open request recorded: {uri}"
+msgstr "Запрос на открытие зарегистрирован: {uri}"
+
+msgid "Could not open the address"
+msgstr "Не удалось открыть адрес"
+
+msgid "The system could not open the address: {error}"
+msgstr "Система не смогла открыть адрес: {error}"
+
+msgid "Open a PDF before selecting text."
+msgstr "Откройте PDF, прежде чем выделять текст."
+
+msgid "The page is still loading. Try again in a moment."
+msgstr "Страница ещё загружается. Попробуйте снова через мгновение."
+
+msgid "Whole page selected. Press Ctrl+C to copy."
+msgstr "Выделена вся страница. Нажмите Ctrl+C, чтобы скопировать."
+
+msgid "Select a piece of text first: drag the mouse over the page."
+msgstr "Сначала выделите фрагмент текста: проведите мышью по странице."
+
+msgid "Copying is not allowed in this PDF"
+msgstr "Копирование в этом PDF запрещено"
+
+msgid "Copying is not allowed in this PDF (author protection)."
+msgstr "Копирование в этом PDF запрещено (защита автора)."
+
+msgid "Checking the document permission…"
+msgstr "Проверка разрешения документа…"
+
+msgid "Could not check the permission"
+msgstr "Не удалось проверить разрешение"
+
+msgid "Could not check whether this PDF allows copying, so nothing was done: {error}. Try again in a moment."
+msgstr "Не удалось проверить, разрешает ли этот PDF копирование, поэтому ничего не сделано: {error}. Попробуйте снова через мгновение."
+
+msgid "Could not check whether this PDF allows copying, so nothing was done. Try again in a moment."
+msgstr "Не удалось проверить, разрешает ли этот PDF копирование, поэтому ничего не сделано. Попробуйте снова через мгновение."
+
+msgid "No text in that selection to copy."
+msgstr "В этом выделении нет текста для копирования."
+
+msgid "Text copied. Paste it anywhere with Ctrl+V."
+msgstr "Текст скопирован. Вставьте его куда угодно сочетанием Ctrl+V."
+
+msgid "Text copied."
+msgstr "Текст скопирован."
+
+msgid "Could not copy the text: {error}"
+msgstr "Не удалось скопировать текст: {error}"
+
+msgid "Could not copy the text right now. Try again in a moment."
+msgstr "Не удалось скопировать текст сейчас. Попробуйте снова через мгновение."
+
+msgid "No text in that selection. Drag over the words you want to copy."
+msgstr "В этом выделении нет текста. Проведите по словам, которые хотите скопировать."
+
+msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
+msgstr "В этом выделении нет текста. Если страница отсканирована, используйте распознавание текста (OCR)."
+
+msgid "This document was protected by its author against copying. That is why BigPdfView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgstr "Автор защитил этот документ от копирования. Поэтому BigPdfView не копирует текст, не распознаёт его через OCR, не извлекает страницы и не сохраняет страницу как изображение. Читать и печатать документ можно как обычно."
+
+msgid "The page is too large to generate the image."
+msgstr "Страница слишком велика для создания изображения."
+
+msgid "The page is too large to generate the image at this resolution. Choose a lower resolution."
+msgstr "Страница слишком велика для создания изображения в этом разрешении. Выберите меньшее разрешение."
+
+msgid "Loading document…"
+msgstr "Загрузка документа…"
+
+msgid "Open a PDF to start reading"
+msgstr "Откройте PDF, чтобы начать чтение"
+
+msgid "Incorrect password. Check the password and try again."
+msgstr "Неверный пароль. Проверьте пароль и попробуйте снова."
+
+msgid "Password-protected PDF"
+msgstr "PDF, защищённый паролем"
+
+msgid "The document \"{filename}\" is password-protected.\nEnter the password to open it:"
+msgstr "Документ «{filename}» защищён паролем.\nВведите пароль, чтобы открыть его:"
+
+msgid "PDF password"
+msgstr "Пароль PDF"
+
+msgid "Opening the document…"
+msgstr "Открытие документа…"
+
+msgid "Open document"
+msgstr "Открыть документ"
+
+msgid "document.pdf"
+msgstr "document.pdf"
+
+msgid "Enter the PDF password to open the document."
+msgstr "Введите пароль PDF, чтобы открыть документ."
+
+msgid "the Poppler service has shut down"
+msgstr "служба Poppler завершила работу"
+
+msgid "Could not restart the PDF service: {error}"
+msgstr "Не удалось перезапустить службу PDF: {error}"
+
+msgid "The PDF service has shut down."
+msgstr "Служба PDF завершила работу."
+
+msgid "The PDF service is taking too long to respond (document too heavy or stuck). Try again; if it continues, close and reopen the app."
+msgstr "Служба PDF слишком долго не отвечает (документ слишком тяжёлый или завис). Попробуйте снова; если это продолжится, закройте и снова откройте приложение."
+
+msgid "The PDF service was interrupted. Try again."
+msgstr "Работа службы PDF была прервана. Попробуйте снова."
+
+msgid "Rendering for printing was interrupted."
+msgstr "Рендеринг для печати был прерван."
+
+msgid "The printer \"{printer}\" does not exist or is no longer available. Open the print dialog, choose another printer and try again."
+msgstr "Принтер «{printer}» не существует или больше недоступен. Откройте диалог печати, выберите другой принтер и попробуйте снова."
+
+msgid "The default printer does not exist or is no longer available. Open the print dialog, choose another printer and try again."
+msgstr "Принтер по умолчанию не существует или больше недоступен. Откройте диалог печати, выберите другой принтер и попробуйте снова."
+
+msgid "There is no default printer set in the system. Open the print dialog and choose a printer by name."
+msgstr "В системе не задан принтер по умолчанию. Откройте диалог печати и выберите принтер по имени."
+
+msgid "Could not talk to the printing service (CUPS). Check that it is running and try again; you can still save as PDF."
+msgstr "Не удалось связаться со службой печати (CUPS). Проверьте, что она работает, и попробуйте снова; сохранить как PDF по-прежнему можно."
+
+msgid "The printer \"{printer}\" is not accepting jobs right now (it may be paused). Check the printer and try again."
+msgstr "Принтер «{printer}» сейчас не принимает задания (возможно, он на паузе). Проверьте принтер и попробуйте снова."
+
+msgid "The default printer is not accepting jobs right now (it may be paused). Check the printer and try again."
+msgstr "Принтер по умолчанию сейчас не принимает задания (возможно, он на паузе). Проверьте принтер и попробуйте снова."
+
+msgid "The printer \"{printer}\" is paused or disabled. Re-enable the printer and try again."
+msgstr "Принтер «{printer}» на паузе или отключён. Снова включите принтер и попробуйте ещё раз."
+
+msgid "The default printer is paused or disabled. Re-enable the printer and try again."
+msgstr "Принтер по умолчанию на паузе или отключён. Снова включите принтер и попробуйте ещё раз."
+
+msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
+msgstr "Отправка на принтер не удалась без объяснения от системы. Проверьте, что принтер включён, и попробуйте снова."
+
+msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again. System detail: {detail}"
+msgstr "Не удалось отправить на принтер. Проверьте, что он включён, в нём есть бумага и нет ошибок, и попробуйте снова. Подробности системы: {detail}"
+
+msgid "One side only"
+msgstr "Только одна сторона"
+
+msgid "Two-sided (the printer flips it, like a book)"
+msgstr "Двусторонняя (принтер переворачивает, как книгу)"
+
+msgid "Two-sided (the printer flips it, like a pad)"
+msgstr "Двусторонняя (принтер переворачивает, как блокнот)"
+
+msgid "Manual two-sided (you flip the stack)"
+msgstr "Ручная двусторонняя (вы переворачиваете стопку)"
+
+msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
+msgstr "Недопустимый диапазон страниц: первая страница ({from}) больше последней ({to}). Исправьте диапазон, чтобы печатать."
+
+msgid "Choose the destination file to save the PDF."
+msgstr "Выберите файл назначения для сохранения PDF."
+
+msgid "{copies} copies and two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
+msgstr "{copies} копий и двусторонняя печать не применимы к сохранению в PDF. Вернитесь к одной стороне и 1 копии или выберите принтер."
+
+msgid "{copies} copies does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
+msgstr "{copies} копий не применимо к сохранению в PDF. Вернитесь к одной стороне и 1 копии или выберите принтер."
+
+msgid "two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
+msgstr "двусторонняя печать не применима к сохранению в PDF. Вернитесь к одной стороне и 1 копии или выберите принтер."
+
+msgid "This printer does not announce automatic two-sided printing: if you send it like this, it may come out one side only without warning. Use “Manual two-sided (you flip the stack)” or “One side only”."
+msgstr "Этот принтер не заявляет автоматическую двустороннюю печать: если отправить так, может без предупреждения напечататься только одна сторона. Используйте «Ручная двусторонняя (вы переворачиваете стопку)» или «Только одна сторона»."
+
+msgid "Warning: there are {copies} copies in manual two-sided printing. The front stack will have {total_front} sheets with the copies together; after the back, you will need to separate the copies and check the order. For a large stack, the safe way is to print 1 copy at a time."
+msgstr "Внимание: при ручной двусторонней печати задано копий: {copies}. В лицевой стопке будет листов: {total_front}, копии вместе; после оборотной стороны копии придётся разделить и проверить порядок. Для большой стопки безопаснее печатать по 1 копии за раз."
+
+msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
+msgstr "Это один лист: оборотной стороны для переворота нет, печать пройдёт за один проход."
+
+msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
+msgstr "Фактический размер (100%) при нескольких страницах на листе обрезает содержимое каждой страницы. Чтобы уменьшить страницы на листе, используйте «По размеру страницы»."
+
+msgid "front"
+msgstr "лицевая сторона"
+
+msgid "back"
+msgstr "оборотная сторона"
+
+msgid "You cannot print like this: {error}"
+msgstr "Так печатать нельзя: {error}"
+
+msgid "Sending: {reason}."
+msgstr "Отправка: {reason}."
+
+msgid "Sheet {sheet} of {total} ({side})"
+msgstr "Лист {sheet} из {total} ({side})"
+
+msgid "Sheet {sheet} of {total}"
+msgstr "Лист {sheet} из {total}"
+
+msgid "Sheet –"
+msgstr "Лист –"
+
+msgid "Save PDF"
+msgstr "Сохранить PDF"
+
+msgid "Print the front"
+msgstr "Напечатать лицевую сторону"
+
+msgid "This printer does not announce automatic two-sided printing, so the choice was changed to manual (you flip the stack)."
+msgstr "Этот принтер не заявляет автоматическую двустороннюю печать, поэтому выбор изменён на ручную (вы переворачиваете стопку)."
+
+msgid "Two-sided printing does not apply to saving as PDF: leave “One side only” or choose a printer."
+msgstr "Двусторонняя печать не применима к сохранению в PDF: оставьте «Только одна сторона» или выберите принтер."
+
+msgid "This printer does not announce automatic two-sided printing. Manual works on any printer: you flip the stack."
+msgstr "Этот принтер не заявляет автоматическую двустороннюю печать. Ручная работает на любом принтере: вы переворачиваете стопку."
+
+msgid "It was not possible to confirm whether this printer flips the sheet by itself. If you choose automatic and it comes out one side only, use manual."
+msgstr "Не удалось подтвердить, переворачивает ли этот принтер лист сам. Если выберете автоматическую и напечатается только одна сторона, используйте ручную."
+
+msgid "The remembered options asked for automatic two-sided printing, but this printer does not announce it: changed to manual (you flip the stack)."
+msgstr "Запомненные параметры требовали автоматической двусторонней печати, но этот принтер её не заявляет: изменено на ручную (вы переворачиваете стопку)."
+
+msgid "Sheet preview"
+msgstr "Предпросмотр листа"
+
+msgid "Previous sheet"
+msgstr "Предыдущий лист"
+
+msgid "Next sheet"
+msgstr "Следующий лист"
+
+msgid "Printing to a printer unavailable: the lp (CUPS) command was not found. Install the cups-client package to print; you can still save as PDF."
+msgstr "Печать на принтере недоступна: команда lp (CUPS) не найдена. Установите пакет cups-client для печати; сохранить как PDF по-прежнему можно."
+
+msgid "Destination"
+msgstr "Назначение"
+
+msgid "Searching for printers…"
+msgstr "Поиск принтеров…"
+
+msgid "Save as PDF…"
+msgstr "Сохранить как PDF…"
+
+msgid "Search again"
+msgstr "Искать снова"
+
+msgid "{stem}-printing.pdf"
+msgstr "{stem}-pechat.pdf"
+
+msgid "document-printing.pdf"
+msgstr "document-pechat.pdf"
+
+msgid "Choose…"
+msgstr "Выбрать…"
+
+msgid "All pages"
+msgstr "Все страницы"
+
+msgid "Current page"
+msgstr "Текущая страница"
+
+msgid "Custom range"
+msgstr "Произвольный диапазон"
+
+msgid "Even pages"
+msgstr "Чётные страницы"
+
+msgid "Odd pages"
+msgstr "Нечётные страницы"
+
+msgid "To page"
+msgstr "По страницу"
+
+msgid "Copies"
+msgstr "Копии"
+
+msgid "Collate copies"
+msgstr "Разбирать по копиям"
+
+msgid "Collate"
+msgstr "Разбор по копиям"
+
+msgid "Collated: the whole document comes out, then the next copy. Not collated: all copies of page 1 come out, then those of page 2…"
+msgstr "С разбором: выходит весь документ, затем следующая копия. Без разбора: выходят все копии страницы 1, затем страницы 2…"
+
+msgid "Paper"
+msgstr "Бумага"
+
+msgid "Orientation"
+msgstr "Ориентация"
+
+msgid "Automatic (follows the page)"
+msgstr "Автоматически (по странице)"
+
+msgid "Portrait"
+msgstr "Книжная"
+
+msgid "Landscape"
+msgstr "Альбомная"
+
+msgid "Scale"
+msgstr "Масштаб"
+
+msgid "Fit to page (enlarges or shrinks)"
+msgstr "По размеру страницы (увеличивает или уменьшает)"
+
+msgid "Custom"
+msgstr "Произвольный"
+
+msgid "Scale (%)"
+msgstr "Масштаб (%)"
+
+msgid "Margin (mm)"
+msgstr "Поле (мм)"
+
+msgid "Page order"
+msgstr "Порядок страниц"
+
+msgid "Rows first"
+msgstr "Сначала по строкам"
+
+msgid "Columns first"
+msgstr "Сначала по столбцам"
+
+msgid "Color"
+msgstr "Цвет"
+
+msgid "In color"
+msgstr "В цвете"
+
+msgid "Grayscale"
+msgstr "Оттенки серого"
+
+msgid "Two-sided"
+msgstr "Двусторонняя печать"
+
+msgid "Manual works on any printer: it prints the front, you flip the whole stack and the program prints the back."
+msgstr "Ручная работает на любом принтере: печатается лицевая сторона, вы переворачиваете всю стопку, и программа печатает оборотную."
+
+msgid "Rotation"
+msgstr "Поворот"
+
+msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
+msgstr "Не удалось найти принтеры. Проверьте, что служба печати (CUPS) работает, и попробуйте снова; сохранить как PDF по-прежнему можно."
+
+msgid "Could not generate the preview: {error}"
+msgstr "Не удалось создать предпросмотр: {error}"
+
+msgid "Preview unavailable: {blocked}"
+msgstr "Предпросмотр недоступен: {blocked}"
+
+msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
+msgstr "Масштаб изменён на «По размеру страницы»: в фактическом размере несколько страниц на листе вышли бы обрезанными."
+
+msgid "Remembered options for printer {printer} applied."
+msgstr "Применены запомненные параметры принтера {printer}."
+
+msgid "{printer} (default)"
+msgstr "{printer} (по умолчанию)"
+
+msgid "No printer found"
+msgstr "Принтеры не найдены"
+
+msgid "No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."
+msgstr "Принтер не найден. Проверьте, что он включён и подключён, и нажмите «Искать снова»; сохранить как PDF по-прежнему можно."
+
+msgid "System default printer"
+msgstr "Системный принтер по умолчанию"
+
+msgid "Could not remember this printer's options: {error}"
+msgstr "Не удалось запомнить параметры этого принтера: {error}"
+
+msgid "Printing failed: {error}"
+msgstr "Ошибка печати: {error}"
+
+msgid "Wait a moment: we are still searching for printers. You can already choose “Save as PDF…” if you prefer."
+msgstr "Подождите мгновение: мы ещё ищем принтеры. Если хотите, уже можно выбрать «Сохранить как PDF…»."
+
+msgid "No printer was found. Tap “Search again” or choose “Save as PDF…”."
+msgstr "Принтер не найден. Нажмите «Искать снова» или выберите «Сохранить как PDF…»."
+
+msgid "Printing unavailable: the lp command was not found. Choose to save as PDF."
+msgstr "Печать недоступна: команда lp не найдена. Выберите сохранение в PDF."
+
+msgid "Print several copies in manual two-sided printing?"
+msgstr "Печатать несколько копий вручную с двух сторон?"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Print anyway"
+msgstr "Всё равно печатать"
+
+msgid "Could not create the file in the destination folder: {error}."
+msgstr "Не удалось создать файл в папке назначения: {error}."
+
+msgid "Could not reserve a temporary file in the destination folder."
+msgstr "Не удалось зарезервировать временный файл в папке назначения."
+
+msgid "Could not finish writing the PDF file: {error}."
+msgstr "Не удалось завершить запись файла PDF: {error}."
+
+msgid "The destination file is the document itself (or a shortcut to it). Choose another name so you do not lose the original."
+msgstr "Файл назначения — сам документ (или ссылка на него). Выберите другое имя, чтобы не потерять оригинал."
+
+msgid "Copies and two-sided printing do not apply to saving as PDF. Turn those options off or choose a printer."
+msgstr "Копии и двусторонняя печать не применимы к сохранению в PDF. Отключите эти параметры или выберите принтер."
+
+msgid "The destination is a folder, not a file: {path}."
+msgstr "Назначение — папка, а не файл: {path}."
+
+msgid "A file with that name already exists: {path}. Confirm to replace it or choose another name."
+msgstr "Файл с таким именем уже существует: {path}. Подтвердите замену или выберите другое имя."
+
+msgid "Printing cancelled by the user."
+msgstr "Печать отменена пользователем."
+
+msgid "Could not save the PDF file: {error}."
+msgstr "Не удалось сохранить файл PDF: {error}."
+
+msgid "PDF file saved ({bytes} bytes): {path}.{note}"
+msgstr "Файл PDF сохранён ({bytes} байтов): {path}.{note}"
+
+msgid " The original password/protection was kept."
+msgstr " Пароль/защита оригинала сохранены."
+
+msgid "PDF file generated: {path}.{note}"
+msgstr "Файл PDF создан: {path}.{note}"
+
+msgid " Warning: the generated file does not have the original password/protection."
+msgstr " Внимание: в созданном файле нет пароля/защиты оригинала."
+
+msgid "Printing failed"
+msgstr "Ошибка печати"
+
+msgid "The printing service was interrupted. Restart the application to try again. If a manual two-sided job was in progress, check the stack at the printer: the pass that had already been sent may have printed."
+msgstr "Служба печати была прервана. Перезапустите приложение, чтобы попробовать снова. Если выполнялась ручная двусторонняя печать, проверьте стопку у принтера: уже отправленный проход мог напечататься."
+
+msgid "Printing failed: service interrupted."
+msgstr "Ошибка печати: служба прервана."
+
+msgid "Could not print: {error}"
+msgstr "Не удалось напечатать: {error}"
+
+msgid "Save as PDF cancelled; the destination file was not changed."
+msgstr "Сохранение в PDF отменено; файл назначения не изменён."
+
+msgid "Save as PDF cancelled."
+msgstr "Сохранение в PDF отменено."
+
+msgid "Failed to save as PDF"
+msgstr "Не удалось сохранить в PDF"
+
+msgid "Could not save: {error}"
+msgstr "Не удалось сохранить: {error}"
+
+msgid "Failed to save as PDF: {error}"
+msgstr "Не удалось сохранить в PDF: {error}"
+
+msgid "Front sent. Flip the stack and confirm to print the back."
+msgstr "Лицевая сторона отправлена. Переверните стопку и подтвердите печать оборотной стороны."
+
+msgid "It is a single sheet, with no back to flip."
+msgstr "Это один лист, оборотной стороны для переворота нет."
+
+msgid "Manual two-sided printing interrupted"
+msgstr "Ручная двусторонняя печать прервана"
+
+msgid "Failure in the front of the manual two-sided job"
+msgstr "Ошибка лицевой стороны ручной двусторонней печати"
+
+msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
+msgstr "{error}\n\nОборотная сторона не отправлена, переворачивать ничего не нужно. Проверьте стопку у принтера перед повторной попыткой, чтобы не продублировать уже вышедшие листы."
+
+msgid "Manual two-sided printing finished: both passes were sent."
+msgstr "Ручная двусторонняя печать завершена: оба прохода отправлены."
+
+msgid "Back cancelled"
+msgstr "Оборотная сторона отменена"
+
+msgid "Failure in the back of the manual two-sided job"
+msgstr "Ошибка оборотной стороны ручной двусторонней печати"
+
+msgid "{error}\n\nThe front has already printed and the stack is still flipped in the tray. You can try printing the back again, without reprinting the front."
+msgstr "{error}\n\nЛицевая сторона уже напечатана, а стопка всё ещё перевёрнута в лотке. Можно снова попробовать напечатать оборотную сторону, не перепечатывая лицевую."
+
+msgid "Try printing the back again"
+msgstr "Снова попробовать напечатать оборотную сторону"
+
+msgid "Cancel in the queue"
+msgstr "Отменить в очереди"
+
+msgid "\n\nThe sheets were composed here before sending, as the preview showed."
+msgstr "\n\nЛисты были скомпонованы здесь перед отправкой, как показывал предпросмотр."
+
+msgid "\n\nThe PDF was sent directly, without rendering."
+msgstr "\n\nPDF был отправлен напрямую, без рендеринга."
+
+msgid "Manual two-sided printing"
+msgstr "Ручная двусторонняя печать"
+
+msgid "{heading}\n\n{message}{path_note}"
+msgstr "{heading}\n\n{message}{path_note}"
+
+msgid "Cancel printing"
+msgstr "Отменить печать"
+
+msgid "Could not start cancelling the job in the queue."
+msgstr "Не удалось начать отмену задания в очереди."
+
+msgid "Cancelling the job in the printer queue…"
+msgstr "Отмена задания в очереди принтера…"
+
+msgid "Replace the file?"
+msgstr "Заменить файл?"
+
+msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
+msgstr "Файл с именем «{file_name}» уже существует:\n{path}\n\nЗамена удалит его текущее содержимое. Если хотите, сохраните текущий файл и сохраните под другим именем."
+
+msgid "Keep the current file"
+msgstr "Оставить текущий файл"
+
+msgid "Replace"
+msgstr "Заменить"
+
+msgid "File kept, not replaced: {file_name}."
+msgstr "Файл оставлен без замены: {file_name}."
+
+msgid "Save as PDF cancelled; current file kept."
+msgstr "Сохранение в PDF отменено; текущий файл оставлен."
+
+msgid "The back was not sent: {error} The stack is still flipped; try again when you are ready."
+msgstr "Оборотная сторона не отправлена: {error} Стопка всё ещё перевёрнута; попробуйте снова, когда будете готовы."
+
+msgid "Could not send the front: {error}"
+msgstr "Не удалось отправить лицевую сторону: {error}"
+
+msgid "Flip the stack to print the back"
+msgstr "Переверните стопку, чтобы напечатать оборотную сторону"
+
+msgid " (job {job_id})"
+msgstr " (задание {job_id})"
+
+msgid ", {copies} copies"
+msgstr ", копий: {copies}"
+
+msgid "The front was sent to printer {printer}{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr "Лицевая сторона отправлена на принтер {printer}{job}: листов на копию: {front_sheets}{copies_text}. Дождитесь, пока принтер закончит печатать лицевую сторону, прежде чем переворачивать."
+
+msgid "The front was sent to the default printer{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr "Лицевая сторона отправлена на принтер по умолчанию{job}: листов на копию: {front_sheets}{copies_text}. Дождитесь, пока принтер закончит печатать лицевую сторону, прежде чем переворачивать."
+
+msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
+msgstr "\n\n1. Возьмите всю вышедшую стопку, не перемешивая её и не меняя порядок листов.\n2. Переверните всю стопку сразу (не по листу) и положите обратно во входной лоток чистой стороной туда, где печатает ваш принтер.\n3. Нажмите «Я перевернул, печатать оборотную сторону»: оборотная сторона (листов на копию: {back_sheets}) выйдет в обратном порядке, чтобы совпасть с перевёрнутой стопкой."
+
+msgid "\n\nThe total is odd: the last sheet keeps only the front, with no back, as it should be."
+msgstr "\n\nИтого нечётное число: на последнем листе останется только лицевая сторона, без оборотной, как и должно быть."
+
+msgid "\n\n{warning}"
+msgstr "\n\n{warning}"
+
+msgid "\n\nThe exact direction of the flip (by the side, like a book, or by the top, like a pad) depends on how your printer delivers and pulls the paper. Check the first finished sheet: if the back comes out upside down, flip the stack the other way next time."
+msgstr "\n\nТочное направление переворота (сбоку, как книгу, или сверху, как блокнот) зависит от того, как ваш принтер выдаёт и затягивает бумагу. Проверьте первый готовый лист: если оборотная сторона выйдет вверх ногами, в следующий раз переверните стопку в другую сторону."
+
+msgid "\n\n{note}"
+msgstr "\n\n{note}"
+
+msgid "Cancel (only the front was sent)"
+msgstr "Отмена (отправлена только лицевая сторона)"
+
+msgid "I flipped it, print the back"
+msgstr "Я перевернул, печатать оборотную сторону"
+
+msgid "Manual two-sided printing cancelled between passes: only the front was sent, the back was not printed."
+msgstr "Ручная двусторонняя печать отменена между проходами: отправлена только лицевая сторона, оборотная не напечатана."
+
+msgid "Back not printed"
+msgstr "Оборотная сторона не напечатана"
+
+msgid "You cancelled between passes: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr "Вы отменили между проходами: на принтер отправлена только лицевая сторона, оборотная не напечатана. В стопке останется только лицевая сторона."
+
+msgid "Invalid page range: {start}–{end} for a document with {total} pages."
+msgstr "Недопустимый диапазон страниц: {start}–{end} для документа из {total} страниц."
+
+msgid "The selected range contains no pages to print."
+msgstr "В выбранном диапазоне нет страниц для печати."
+
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} страница"
+msgstr[1] "{count} страницы"
+msgstr[2] "{count} страниц"
+
+msgid "{count} sheet"
+msgid_plural "{count} sheets"
+msgstr[0] "{count} лист"
+msgstr[1] "{count} листа"
+msgstr[2] "{count} листов"
+
+msgid "{pages} in {sheets}"
+msgstr "{pages} на {sheets}"
+
+msgid ", {copies} copies = {total} sheets of paper"
+msgstr ", копий: {copies} = листов бумаги: {total}"
+
+msgid ", in {passes} passes (front: {front}, back: {back})"
+msgstr ", за проходов: {passes} (лицевая: {front}, оборотная: {back})"
+
+msgid "Print this pass: it is a single sheet, with no back to flip."
+msgstr "Напечатайте этот проход: это один лист, оборотной стороны для переворота нет."
+
+msgid "Print the front of every sheet. Then flip the whole stack (without shuffling it) and put it back in the tray to print the back."
+msgstr "Напечатайте лицевую сторону всех листов. Затем переверните всю стопку (не перемешивая) и положите обратно в лоток, чтобы напечатать оборотную сторону."
+
+msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
+msgstr "С перевёрнутой стопкой в лотке напечатайте оборотную сторону. Проверьте первый лист: оборотная сторона должна совпадать со своей лицевой."
+
+msgid "multiple pages per sheet"
+msgstr "несколько страниц на листе"
+
+msgid "grayscale"
+msgstr "оттенки серого"
+
+msgid "margins"
+msgstr "поля"
+
+msgid "custom scale"
+msgstr "произвольный масштаб"
+
+msgid "password-protected document"
+msgstr "документ, защищённый паролем"
+
+msgid "preserving each page's size"
+msgstr "сохранение размера каждой страницы"
+
+msgid "In direct sending, rotation turns the sheet along with it (that is what CUPS understands by orientation); the preview shows the content rotated inside the sheet. Only a real printer confirms the exact direction of the turn."
+msgstr "При прямой отправке поворот поворачивает и сам лист (так CUPS понимает ориентацию); предпросмотр показывает содержимое повёрнутым внутри листа. Точное направление поворота подтвердит только настоящий принтер."
+
+msgid "The copy keeps the original password/protection: the saved file stays protected."
+msgstr "Копия сохраняет пароль/защиту оригинала: сохранённый файл остаётся защищённым."
+
+msgid "saving as PDF by copying the original: no option changes the content"
+msgstr "сохранение в PDF копированием оригинала: ни один параметр не меняет содержимое"
+
+msgid "Warning: the generated file will NOT have the original password/protection. Whoever receives the new file opens it without a password."
+msgstr "Внимание: в созданном файле НЕ будет пароля/защиты оригинала. Любой, кто получит новый файл, откроет его без пароля."
+
+msgid "paper, orientation, scale, rotation or selection different from the document"
+msgstr "бумага, ориентация, масштаб, поворот или выбор, отличающиеся от документа"
+
+msgid "saving as PDF by generating a new file because of: {reasons}"
+msgstr "сохранение в PDF с созданием нового файла из-за: {reasons}"
+
+msgid "The document is password-protected: the pages are composed here, already opened, and only the result goes to the printer — the original encrypted file is never sent. In a large document, preparing may take a little longer."
+msgstr "Документ защищён паролем: страницы компонуются здесь, уже открытые, и на принтер идёт только результат — исходный зашифрованный файл никогда не отправляется. В большом документе подготовка может занять немного больше времени."
+
+msgid "The custom scale is applied here, in the composition, so it comes out exactly at the chosen percentage; in a large document, preparing may take a little longer."
+msgstr "Произвольный масштаб применяется здесь, при компоновке, чтобы результат был ровно в выбранном проценте; в большом документе подготовка может занять немного больше времени."
+
+msgid "direct sending of the original PDF to the printer, without rendering"
+msgstr "прямая отправка оригинального PDF на принтер, без рендеринга"
+
+msgid "local rendering before sending because of: {reasons}"
+msgstr "локальный рендеринг перед отправкой из-за: {reasons}"
+
+msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
+msgstr "Печать недоступна: команда lp (CUPS) не найдена. Установите пакет cups-client для печати на принтере. Документ по-прежнему можно сохранить как файл PDF."
+
+msgid "Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF."
+msgstr "Не удалось найти принтеры: команда lpstat (CUPS) не найдена. Установите пакет cups-client для печати на принтере; сохранить как PDF по-прежнему можно."
+
+msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
+msgstr "Поиск принтеров занял слишком много времени (больше {seconds} секунд) и был остановлен. Проверьте, что служба печати (CUPS) работает, и попробуйте снова; сохранить как PDF по-прежнему можно."
+
+msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF. System detail: {error}"
+msgstr "Не удалось найти принтеры. Проверьте, что служба печати (CUPS) работает, и попробуйте снова; сохранить как PDF по-прежнему можно. Подробности системы: {error}"
+
+msgid "{base} System detail: {detail}"
+msgstr "{base} Подробности системы: {detail}"
+
+msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
+msgstr "Недопустимое число страниц на листе: {count}. Используйте 1, 2, 4, 6, 9 или 16."
+
+msgid "Invalid scale: {percent}%. Use 10% to 400%."
+msgstr "Недопустимый масштаб: {percent}%. Используйте от 10% до 400%."
+
+msgid "Invalid margin: use 0 to 50 mm."
+msgstr "Недопустимое поле: используйте от 0 до 50 мм."
+
+msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
+msgstr "Недопустимый поворот: {degrees}°. Используйте 0°, 90°, 180° или 270°."
+
+msgid "Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."
+msgstr "Сохранение размера каждой страницы (извлечение страниц) не сочетается с несколькими страницами на листе или с полем: каждая страница выходит на своём листе, в своём размере."
+
+msgid "The PDF contains no printable pages."
+msgstr "В PDF нет страниц для печати."
+
+msgid "The PDF is password-protected and has not been opened with the password yet. Open the document, enter the password and try again."
+msgstr "PDF защищён паролем и ещё не был открыт с ним. Откройте документ, введите пароль и попробуйте снова."
+
+msgid "The PDF is password-protected and has not been opened with the password yet. Open the document, enter the password and try printing again."
+msgstr "PDF защищён паролем и ещё не был открыт с ним. Откройте документ, введите пароль и попробуйте напечатать снова."
+
+msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
+msgstr "Сохранённый пароль не открывает этот PDF. Откройте документ, введите правильный пароль и попробуйте напечатать снова."
+
+msgid "Could not open the PDF for printing. It may be corrupted. System detail: {detail}"
+msgstr "Не удалось открыть PDF для печати. Возможно, он повреждён. Подробности системы: {detail}"
+
+msgid "the file or folder was not found"
+msgstr "файл или папка не найдены"
+
+msgid "no permission to access the file or folder"
+msgstr "нет разрешения на доступ к файлу или папке"
+
+msgid "a file with that name already exists"
+msgstr "файл с таким именем уже существует"
+
+msgid "there is no free space on the disk"
+msgstr "на диске нет свободного места"
+
+msgid "the disk or folder is read-only"
+msgstr "диск или папка доступны только для чтения"
+
+msgid "file system failure ({detail})"
+msgstr "сбой файловой системы ({detail})"
+
+msgid "failed to generate the print file ({detail})"
+msgstr "не удалось создать файл печати ({detail})"
+
+msgid "Operation cancelled by the user."
+msgstr "Операция отменена пользователем."
+
+msgid "Time limit of {seconds} seconds exceeded."
+msgstr "Превышен предел времени в {seconds} секунд."
+
+msgid "Could not start the print command: {error}."
+msgstr "Не удалось запустить команду печати: {error}."
+
+msgid "Failed to wait for the print command: {error}."
+msgstr "Не удалось дождаться команды печати: {error}."
+
+msgid "Failed to print the front of the manual two-sided job: {error}"
+msgstr "Не удалось напечатать лицевую сторону ручной двусторонней печати: {error}"
+
+msgid "Failed to print the back of the manual two-sided job: {error}"
+msgstr "Не удалось напечатать оборотную сторону ручной двусторонней печати: {error}"
+
+msgid "Preview cancelled."
+msgstr "Предпросмотр отменён."
+
+msgid "There is no print job in the queue to cancel."
+msgstr "В очереди нет задания печати для отмены."
+
+msgid "The printing service is shutting down."
+msgstr "Служба печати завершает работу."
+
+msgid "There are too many print jobs in the queue. Wait for one to finish before sending another."
+msgstr "В очереди слишком много заданий печати. Дождитесь завершения одного, прежде чем отправлять другое."
+
+msgid "The printing service is unavailable."
+msgstr "Служба печати недоступна."
+
+msgid "Invalid job identifier; it could not be cancelled."
+msgstr "Недопустимый идентификатор задания; отменить его не удалось."
+
+msgid "Could not cancel: the cancel (CUPS) command was not found. Cancel from the system's print queue."
+msgstr "Не удалось отменить: команда cancel (CUPS) не найдена. Отмените через системную очередь печати."
+
+msgid "Could not cancel job {job_id}: {error}"
+msgstr "Не удалось отменить задание {job_id}: {error}"
+
+msgid "Job {job_id} cancelled in the printer queue."
+msgstr "Задание {job_id} отменено в очереди принтера."
+
+msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
+msgstr "Задания {job_id} больше нет в очереди: оно уже напечатано или уже было отменено."
+
+msgid "Could not cancel job {job_id}. Cancel from the system's print queue. System detail: {detail}"
+msgstr "Не удалось отменить задание {job_id}. Отмените через системную очередь печати. Подробности системы: {detail}"
+
+msgid "Failed to create the temporary file for printing: {error}."
+msgstr "Не удалось создать временный файл для печати: {error}."
+
+msgid "Failed to generate the print version: {error}"
+msgstr "Не удалось создать версию для печати: {error}"
+
+msgid "Failed to send the processed version: {error}"
+msgstr "Не удалось отправить обработанную версию: {error}"
+
+msgid "Processed pages ({count} sheet(s)) sent to the printer."
+msgstr "Обработанные страницы ({count} лист(ов)) отправлены на принтер."
+
+msgid "PDF sent directly to the printer, without rendering."
+msgstr "PDF отправлен напрямую на принтер, без рендеринга."
+
+msgid "This job has no back pass: it is a single sheet. Print the front and you are done, without flipping the stack."
+msgstr "У этого задания нет прохода оборотной стороны: это один лист. Напечатайте лицевую сторону — и готово, стопку переворачивать не нужно."
+
+msgid " When it finishes printing, flip the whole stack (without shuffling it), put it back in the tray and send the back pass."
+msgstr " Когда печать завершится, переверните всю стопку (не перемешивая), положите обратно в лоток и отправьте проход оборотной стороны."
+
+msgid " It is a single sheet, with no back to flip."
+msgstr " Это один лист, оборотной стороны для переворота нет."
+
+msgid " Check the first sheet: the back must line up with its front."
+msgstr " Проверьте первый лист: оборотная сторона должна совпадать со своей лицевой."
+
+msgid "Front pass sent."
+msgstr "Проход лицевой стороны отправлен."
+
+msgid "Back pass sent."
+msgstr "Проход оборотной стороны отправлен."
+
+msgid "{prefix} It is in the queue of printer {printer}{job}. Sent does not mean printed: check the paper at the printer."
+msgstr "{prefix} Оно в очереди принтера {printer}{job}. Отправлено не значит напечатано: проверьте бумагу у принтера."
+
+msgid "{prefix} It is in the queue of the default printer{job}. Sent does not mean printed: check the paper at the printer."
+msgstr "{prefix} Оно в очереди принтера по умолчанию{job}. Отправлено не значит напечатано: проверьте бумагу у принтера."
+
+msgid "{error} The job may already have entered the printer queue; check the queue before printing again so it does not come out twice."
+msgstr "{error} Задание уже могло попасть в очередь принтера; проверьте очередь перед повторной печатью, чтобы не напечатать дважды."
+
+msgid "Could not send to the printer: {error}"
+msgstr "Не удалось отправить на принтер: {error}"
+
+msgid "Could not load page {page}."
+msgstr "Не удалось загрузить страницу {page}."
+
+msgid "Could not initialize the print surface."
+msgstr "Не удалось инициализировать поверхность печати."
+
+msgid "Sheet with too many pages for the chosen grid."
+msgstr "На листе слишком много страниц для выбранной сетки."
+
+msgid "Page {page} has invalid dimensions."
+msgstr "У страницы {page} недопустимые размеры."
+
+msgid "Sheet {sheet} does not exist in this job of {total} sheet(s)."
+msgstr "Листа {sheet} нет в этом задании из {total} лист(ов)."
+
+msgid "Could not load the first page of the sheet."
+msgstr "Не удалось загрузить первую страницу листа."
+
+msgid "Loading page {page} of {total}…"
+msgstr "Загрузка страницы {page} из {total}…"
+
+msgid "Page {page} of {total}"
+msgstr "Страница {page} из {total}"
+
+msgid "Page {page}"
+msgstr "Страница {page}"
+
+msgid "The page is taking longer than expected to load. If it does not appear, close and reopen the app."
+msgstr "Страница загружается дольше ожидаемого. Если она не появится, закройте и снова откройте приложение."
+
+msgid "The page is taking longer than expected to load (30 s)."
+msgstr "Страница загружается дольше ожидаемого (30 с)."
+
+msgid "Could not display the page"
+msgstr "Не удалось отобразить страницу"
+
+msgid "Could not display the page: {error}"
+msgstr "Не удалось отобразить страницу: {error}"
+
+msgid "The PDF service was interrupted and restarted. Loading the page again…"
+msgstr "Служба PDF была прервана и перезапущена. Повторная загрузка страницы…"
+
+msgid "The PDF service was interrupted and could not be restarted: {error}"
+msgstr "Служба PDF была прервана и не смогла перезапуститься: {error}"
+
+msgid "Searching page {current_page} of {total_pages}…"
+msgstr "Поиск на странице {current_page} из {total_pages}…"
+
+msgid "Open a PDF before starting a search."
+msgstr "Откройте PDF, прежде чем начинать поиск."
+
+msgid "Type a word or phrase to search in the PDF."
+msgstr "Введите слово или фразу для поиска в PDF."
+
+msgid "searching…"
+msgstr "поиск…"
+
+msgid "Searching the document…"
+msgstr "Поиск в документе…"
+
+msgid "No matches found for \"{query}\" in this document."
+msgstr "Совпадений для «{query}» в этом документе не найдено."
+
+msgid "Match 1 of {total} (page {page}; showing only the first results). Refine the search to reduce matches."
+msgstr "Совпадение 1 из {total} (страница {page}; показаны только первые результаты). Уточните поиск, чтобы уменьшить число совпадений."
+
+msgid "The search failed: {error}"
+msgstr "Поиск не удался: {error}"
+
+msgid "Thumbnail cancelled."
+msgstr "Создание миниатюры отменено."
+
+msgid "Reading the outline cancelled."
+msgstr "Чтение оглавления отменено."
+
+msgid "Reading the properties cancelled."
+msgstr "Чтение свойств отменено."
+
+msgid "Reading the page sizes cancelled."
+msgstr "Чтение размеров страниц отменено."
+
+msgid "Opening the document was cancelled."
+msgstr "Открытие документа отменено."
+
+msgid "Text sampling cancelled."
+msgstr "Выборка текста отменена."
+
+msgid "Reading the page cancelled."
+msgstr "Чтение страницы отменено."
+
+msgid "Copying cancelled."
+msgstr "Копирование отменено."
+
+msgid "Image generation cancelled."
+msgstr "Создание изображения отменено."
+
+msgid "The page could not be displayed (internal failure while reading the PDF). Try again; if it continues, close and reopen the document."
+msgstr "Не удалось отобразить страницу (внутренний сбой при чтении PDF). Попробуйте снова; если это продолжится, закройте и снова откройте документ."
+
+msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
+msgstr "Поиск был прерван внутренним сбоем при чтении PDF. Попробуйте снова."
+
+msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
+msgstr "Не удалось создать миниатюру (внутренний сбой при чтении PDF)."
+
+msgid "The outline could not be read (internal failure while reading the PDF)."
+msgstr "Не удалось прочитать оглавление (внутренний сбой при чтении PDF)."
+
+msgid "The properties could not be read (internal failure while reading the PDF)."
+msgstr "Не удалось прочитать свойства (внутренний сбой при чтении PDF)."
+
+msgid "The page sizes could not be read (internal failure while reading the PDF)."
+msgstr "Не удалось прочитать размеры страниц (внутренний сбой при чтении PDF)."
+
+msgid "The document could not be opened (internal failure while reading the PDF). Try again."
+msgstr "Не удалось открыть документ (внутренний сбой при чтении PDF). Попробуйте снова."
+
+msgid "The document could not be inspected for printing (internal failure while reading the PDF)."
+msgstr "Не удалось проверить документ для печати (внутренний сбой при чтении PDF)."
+
+msgid "Rendering for printing was interrupted by an internal failure while reading the PDF."
+msgstr "Рендеринг для печати был прерван внутренним сбоем при чтении PDF."
+
+msgid "The preview could not be generated (internal failure while reading the PDF)."
+msgstr "Не удалось создать предпросмотр (внутренний сбой при чтении PDF)."
+
+msgid "The document could not be read (internal failure while reading the PDF)."
+msgstr "Не удалось прочитать документ (внутренний сбой при чтении PDF)."
+
+msgid "The page could not be read (internal failure while reading the PDF)."
+msgstr "Не удалось прочитать страницу (внутренний сбой при чтении PDF)."
+
+msgid "The text could not be copied (internal failure while reading the PDF)."
+msgstr "Не удалось скопировать текст (внутренний сбой при чтении PDF)."
+
+msgid "The page image could not be generated (internal failure while reading the PDF)."
+msgstr "Не удалось создать изображение страницы (внутренний сбой при чтении PDF)."
+
+msgid "Printing time limit exceeded."
+msgstr "Превышен предел времени печати."
+
+msgid "Could not save the session file {path}: {error}"
+msgstr "Не удалось сохранить файл сеанса {path}: {error}"
+
+msgid "Could not determine the home folder (HOME) to save the settings."
+msgstr "Не удалось определить домашнюю папку (HOME) для сохранения настроек."
+
+msgid "home folder not found"
+msgstr "домашняя папка не найдена"
+
+msgid "The thumbnail was redone."
+msgstr "Миниатюра создана заново."
+
+msgid "Thumbnail unavailable"
+msgstr "Миниатюра недоступна"
+
+msgid "The thumbnail did not respond."
+msgstr "Миниатюра не ответила."
+
+msgid "{page} · loading…"
+msgstr "{page} · загрузка…"
+
+msgid "Open a PDF to see the thumbnails."
+msgstr "Откройте PDF, чтобы увидеть миниатюры."
+
+msgid "Loading thumbnails…"
+msgstr "Загрузка миниатюр…"
+
+msgid "This PDF contains no available pages."
+msgstr "В этом PDF нет доступных страниц."
+
+msgid "Loading the document structure…"
+msgstr "Загрузка структуры документа…"
+
+msgid "Open a document to load the outline."
+msgstr "Откройте документ, чтобы загрузить оглавление."
+
+msgid "Reading the outline was interrupted before it finished."
+msgstr "Чтение оглавления было прервано до завершения."
+
+msgid "This PDF has no navigable outline."
+msgstr "В этом PDF нет оглавления для навигации."
+
+msgid "Outline is very large: showing up to 10,000 items."
+msgstr "Оглавление очень большое: показано до 10 000 элементов."
+
+msgid "Could not load the outline: {error}"
+msgstr "Не удалось загрузить оглавление: {error}"
+
+msgid "Show more of the outline ({count} item remaining)"
+msgid_plural "Show more of the outline ({count} items remaining)"
+msgstr[0] "Показать ещё оглавление (остался {count} элемент)"
+msgstr[1] "Показать ещё оглавление (осталось {count} элемента)"
+msgstr[2] "Показать ещё оглавление (осталось {count} элементов)"
+
+msgid "No properties available."
+msgstr "Свойств нет."
+
+msgid "Loading properties…"
+msgstr "Загрузка свойств…"
+
+msgid "Open a PDF to see its properties."
+msgstr "Откройте PDF, чтобы увидеть его свойства."
+
+msgid "Reading was interrupted before it finished."
+msgstr "Чтение было прервано до завершения."
+
+msgid "Thumbnails"
+msgstr "Миниатюры"
+
+msgid "Smaller thumbnails"
+msgstr "Миниатюры мельче"
+
+msgid "Larger thumbnails"
+msgstr "Миниатюры крупнее"
+
+msgid "Hide panel"
+msgstr "Скрыть панель"
+
+msgid "Outline"
+msgstr "Оглавление"
+
+msgid "Hide side panel"
+msgstr "Скрыть боковую панель"
+
+msgid "Details"
+msgstr "Сведения"
+
+msgid "Could not save the thumbnail size"
+msgstr "Не удалось сохранить размер миниатюр"
+
+msgid "PDF outline"
+msgstr "Оглавление PDF"
+
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "Document details"
+msgstr "Сведения о документе"
+
+msgid "Not now"
+msgstr "Не сейчас"
+
+msgid "Cancel opening"
+msgstr "Отменить открытие"
+
+msgid "Show document search"
+msgstr "Показать поиск в документе"
+
+msgid "Search the whole document"
+msgstr "Искать во всём документе"
+
+msgid "Previous match"
+msgstr "Предыдущее совпадение"
+
+msgid "Next match"
+msgstr "Следующее совпадение"
+
+msgid "Match case"
+msgstr "Учитывать регистр"
+
+msgid "Whole words"
+msgstr "Целые слова"
+
+msgid "Highlight all"
+msgstr "Выделить все"
+
+msgid "Find whole words only"
+msgstr "Искать только целые слова"
+
+msgid "Highlight all matches on the page"
+msgstr "Выделить все совпадения на странице"
+
+msgid "Zoom out"
+msgstr "Уменьшить масштаб"
+
+msgid "Choose zoom level"
+msgstr "Выбрать уровень масштаба"
+
+msgid "Zoom in"
+msgstr "Увеличить масштаб"
+
+msgid "Width"
+msgstr "Ширина"
+
+msgid "Fit to width (persistent mode)"
+msgstr "По ширине (постоянный режим)"
+
+msgid "Page"
+msgstr "Страница"
+
+msgid "Fit to whole page (persistent mode)"
+msgstr "По всей странице (постоянный режим)"
+
+msgid "Switch between single page, continuous and two pages"
+msgstr "Переключать между одной страницей, непрерывным режимом и двумя страницами"
+
+msgid "Close search (Esc)"
+msgstr "Закрыть поиск (Esc)"
+
+msgid "could not reserve a temporary file"
+msgstr "не удалось зарезервировать временный файл"
+
+msgid "could not reserve a temporary folder"
+msgstr "не удалось зарезервировать временную папку"
+
+msgid "Document closed."
+msgstr "Документ закрыт."
+
+msgid "Open a document to go to a page."
+msgstr "Откройте документ, чтобы перейти к странице."
+
+msgid "Go to page"
+msgstr "Перейти к странице"
+
+msgid "Enter the page number (1 to {page_count}):"
+msgstr "Введите номер страницы (от 1 до {page_count}):"
+
+msgid "Go"
+msgstr "Перейти"
+
+msgid "Printing and text recognition (OCR) are in progress."
+msgstr "Выполняются печать и распознавание текста (OCR)."
+
+msgid "Printing is in progress."
+msgstr "Выполняется печать."
+
+msgid "Text recognition (OCR) is in progress."
+msgstr "Выполняется распознавание текста (OCR)."
+
+msgid "Close BigPdfView?"
+msgstr "Закрыть BigPdfView?"
+
+msgid "{what} Closing now cancels that job; it may not have reached the printer yet."
+msgstr "{what} Закрытие сейчас отменит это задание; оно могло ещё не дойти до принтера."
+
+msgid "Keep using the program"
+msgstr "Продолжить работу с программой"
+
+msgid "Close anyway"
+msgstr "Всё равно закрыть"
+
+msgid "Hide thumbnails"
+msgstr "Скрыть миниатюры"
+
+msgid "Show thumbnails"
+msgstr "Показать миниатюры"
+
+msgid "Hide outline and details"
+msgstr "Скрыть оглавление и сведения"
+
+msgid "Show outline and details"
+msgstr "Показать оглавление и сведения"
+
+msgid "✓ {label}"
+msgstr "✓ {label}"
+
+msgid "Edit"
+msgstr "Правка"
+
+msgid "View"
+msgstr "Вид"
+
+msgid "Help"
+msgstr "Справка"
+
+msgid "Toggle thumbnail panel"
+msgstr "Показать/скрыть панель миниатюр"
+
+msgid "Open a PDF document"
+msgstr "Открыть документ PDF"
+
+msgid "Send the current PDF to the default printer"
+msgstr "Отправить текущий PDF на принтер по умолчанию"
+
+msgid "The last document was not found; I opened the recent {name}."
+msgstr "Последний документ не найден; открыт недавний {name}."
+
+msgid "Drop a PDF file to open it."
+msgstr "Перетащите сюда файл PDF, чтобы открыть его."
+
+msgid "Only PDF files are opened; the others were ignored."
+msgstr "Открываются только файлы PDF; остальные были проигнорированы."
+
+msgid "Open a PDF before searching."
+msgstr "Откройте PDF перед поиском."

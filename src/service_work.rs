@@ -151,7 +151,7 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
                 .map_err(|error| error.to_string())
                 .and_then(|entry| {
                     if !crate::page_ops::copy_allowed(&entry.document) {
-                        return Err(crate::page_ops::COPY_DENIED_MESSAGE.to_string());
+                        return Err(crate::page_ops::copy_denied_message());
                     }
                     crate::page_ops::render_page_image(
                         &entry.document,
@@ -173,8 +173,8 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             // O pânico é capturado pelo laço do serviço, que responde
             // erro a quem pediu página e continua vivo. Aqui só
             // registramos que ele aconteceu antes de panicar.
-            let _ = reply.send(Err("pânico de teste".to_string()));
-            panic!("pânico de teste do serviço Poppler");
+            let _ = reply.send(Err("test panic".to_string()));
+            panic!("Poppler service test panic");
         }
     }
 }
@@ -203,7 +203,7 @@ fn execute_outline(
                 }
             })
     } else {
-        Err("Leitura do sumário cancelada.".to_string())
+        Err(crate::i18n::tr("Reading the outline cancelled."))
     };
     let _ = job.reply.send(result);
     (job.wake)();
@@ -234,7 +234,7 @@ fn execute_properties(
                 }
             })
     } else {
-        Err("Leitura das propriedades cancelada.".to_string())
+        Err(crate::i18n::tr("Reading the properties cancelled."))
     };
     let _ = job.reply.send(result);
     (job.wake)();
@@ -248,13 +248,13 @@ fn execute_print_sheets(
 ) -> Option<JobKind> {
     if job.cancel.load(Ordering::Relaxed) {
         if let Some(reply) = job.reply.take() {
-            let _ = reply.send(Err("Impressão cancelada pelo usuário.".to_string()));
+            let _ = reply.send(Err(crate::i18n::tr("Printing cancelled by the user.")));
         }
         return None;
     }
     if Instant::now() >= job.deadline {
         if let Some(reply) = job.reply.take() {
-            let _ = reply.send(Err("Tempo limite da impressão excedido.".to_string()));
+            let _ = reply.send(Err(crate::i18n::tr("Printing time limit exceeded.")));
         }
         return None;
     }
@@ -303,7 +303,7 @@ fn execute_print_preview(
         job.generation != 0 && !is_current(shared, owner, WorkKind::PrintPreview, job.generation)
     });
     let result = if stale {
-        Err("Prévia cancelada.".to_string())
+        Err(crate::i18n::tr("Preview cancelled."))
     } else {
         store
             .get_or_open(shared, &job.path)
@@ -345,7 +345,7 @@ fn execute_thumbnail(
                 )
             })
     } else {
-        Err("Miniatura cancelada.".to_string())
+        Err(crate::i18n::tr("Thumbnail cancelled."))
     };
     let _ = job.reply.send(result);
     (job.wake)();
@@ -372,7 +372,7 @@ fn execute_open(
     });
     let result = if stale {
         Err(crate::engine::OpenError::Invalid {
-            message: "A abertura do documento foi cancelada.".to_string(),
+            message: crate::i18n::tr("Opening the document was cancelled."),
             detail: None,
         })
     } else {
@@ -410,7 +410,7 @@ fn execute_render(
     // render de verdade aparece no stderr para conferir.
     if std::env::var_os("BIGPDFVIEW_DEBUG_RENDERS").is_some() {
         eprintln!(
-            "render pagina={} zoom={:.3} monitor={:.3} prefetch={}",
+            "render page={} zoom={:.3} monitor={:.3} prefetch={}",
             request.page_index, request.zoom, request.device_scale, request.prefetch
         );
     }

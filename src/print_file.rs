@@ -2,8 +2,9 @@
 //! sobrescrever em silêncio. A decisão de cópia pura mora em
 //! `printing::print_to_file_is_plain_copy`; aqui é a execução.
 
+use crate::i18n::{tr, trf};
 use crate::printing::{
-    inspect_pdf, inspect_pdf_page_sizes, io_error_pt, print_to_file_is_plain_copy,
+    inspect_pdf, inspect_pdf_page_sizes, io_error_message, print_to_file_is_plain_copy,
     render_for_printing, validate_print_options, Duplex, PrintErrorKind, PrintFailure,
     PrintOptions, PrintOutcome, PrintPathKind, PrintResult,
 };
@@ -62,7 +63,7 @@ impl AtomicDestination {
         let name = destination
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "documento.pdf".to_string());
+            .unwrap_or_else(|| "document.pdf".to_string());
         for _ in 0..128 {
             let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
             let temp = parent.join(format!(
@@ -86,9 +87,9 @@ impl AtomicDestination {
                 Err(error) => {
                     return Err(PrintFailure::new(
                         PrintErrorKind::Io,
-                        format!(
-                            "Não foi possível criar o arquivo na pasta de destino: {}.",
-                            io_error_pt(&error)
+                        trf(
+                            "Could not create the file in the destination folder: {error}.",
+                            &[("error", io_error_message(&error))],
                         ),
                     ))
                 }
@@ -96,7 +97,7 @@ impl AtomicDestination {
         }
         Err(PrintFailure::new(
             PrintErrorKind::Io,
-            "Não foi possível reservar um arquivo temporário na pasta de destino.".to_string(),
+            tr("Could not reserve a temporary file in the destination folder."),
         ))
     }
 
@@ -122,9 +123,9 @@ impl AtomicDestination {
         std::fs::rename(&self.temp, &self.destination).map_err(|error| {
             PrintFailure::new(
                 PrintErrorKind::Io,
-                format!(
-                    "Não foi possível concluir a gravação do arquivo PDF: {}.",
-                    io_error_pt(&error)
+                trf(
+                    "Could not finish writing the PDF file: {error}.",
+                    &[("error", io_error_message(&error))],
                 ),
             )
         })?;
@@ -162,8 +163,7 @@ pub(crate) fn print_to_file(
     if is_same_file(source, destination) {
         return Err(PrintFailure::new(
             PrintErrorKind::SameFile,
-            "O arquivo de destino é o próprio documento (ou um atalho para ele). Escolha outro nome para não perder o original."
-                .to_string(),
+            tr("The destination file is the document itself (or a shortcut to it). Choose another name so you do not lose the original."),
         ));
     }
     if options.copies > 1
@@ -172,25 +172,26 @@ pub(crate) fn print_to_file(
     {
         return Err(PrintFailure::new(
             PrintErrorKind::InvalidOptions,
-            "Cópias e frente e verso não se aplicam a salvar como PDF. \
-             Desligue essas opções ou escolha uma impressora."
-                .to_string(),
+            tr("Copies and two-sided printing do not apply to saving as PDF. Turn those options off or choose a printer."),
         ));
     }
     if let Some(parent) = destination.parent() {
         if !parent.as_os_str().is_empty() && !parent.is_dir() {
             return Err(PrintFailure::new(
                 PrintErrorKind::Io,
-                format!("A pasta de destino não existe: {}.", parent.display()),
+                trf(
+                    "The destination folder does not exist: {path}.",
+                    &[("path", parent.display().to_string())],
+                ),
             ));
         }
     }
     if destination.is_dir() {
         return Err(PrintFailure::new(
             PrintErrorKind::Io,
-            format!(
-                "O destino é uma pasta, não um arquivo: {}.",
-                destination.display()
+            trf(
+                "The destination is a folder, not a file: {path}.",
+                &[("path", destination.display().to_string())],
             ),
         ));
     }
@@ -198,17 +199,13 @@ pub(crate) fn print_to_file(
     if destination_exists && !options.overwrite_existing {
         return Err(PrintFailure::new(
             PrintErrorKind::DestinationExists,
-            format!(
-                "Já existe um arquivo com esse nome: {}. Confirme para \
-                 substituir ou escolha outro nome.",
-                destination.display()
-            ),
+            trf("A file with that name already exists: {path}. Confirm to replace it or choose another name.", &[("path", destination.display().to_string())]),
         ));
     }
     if cancel.load(Ordering::Relaxed) {
         return Err(PrintFailure::new(
             PrintErrorKind::Cancelled,
-            "Impressão cancelada pelo usuário.".to_string(),
+            tr("Printing cancelled by the user."),
         ));
     }
     let page_sizes = inspect_pdf_page_sizes(source).map_err(PrintFailure::from)?;
@@ -221,7 +218,7 @@ pub(crate) fn print_to_file(
     if options.respect_copy_permission && !inspection.copy_allowed {
         return Err(PrintFailure::new(
             PrintErrorKind::CopyDenied,
-            crate::page_ops::COPY_DENIED_MESSAGE.to_string(),
+            crate::page_ops::copy_denied_message(),
         ));
     }
     let encrypted = options.document_encrypted || inspection.encrypted;
@@ -233,22 +230,27 @@ pub(crate) fn print_to_file(
         let bytes = std::fs::copy(source, atomic.temp_path()).map_err(|error| {
             PrintFailure::new(
                 PrintErrorKind::Io,
-                format!(
-                    "Não foi possível salvar o arquivo PDF: {}.",
-                    io_error_pt(&error)
+                trf(
+                    "Could not save the PDF file: {error}.",
+                    &[("error", io_error_message(&error))],
                 ),
             )
         })?;
         (
-            format!(
-                "Arquivo PDF salvo ({} bytes): {}.{}",
-                bytes,
-                destination.display(),
-                if encrypted {
-                    " A senha/proteção do original foi mantida."
-                } else {
-                    ""
-                }
+            trf(
+                "PDF file saved ({bytes} bytes): {path}.{note}",
+                &[
+                    ("bytes", bytes.to_string()),
+                    ("path", destination.display().to_string()),
+                    (
+                        "note",
+                        if encrypted {
+                            tr(" The original password/protection was kept.")
+                        } else {
+                            String::new()
+                        },
+                    ),
+                ],
             ),
             PrintPathKind::PlainCopyToFile,
         )
@@ -256,14 +258,19 @@ pub(crate) fn print_to_file(
         render_for_printing(source, atomic.temp_path(), options, cancel, deadline)
             .map_err(PrintFailure::from)?;
         (
-            format!(
-                "Arquivo PDF gerado: {}.{}",
-                destination.display(),
-                if encrypted {
-                    " Atenção: o arquivo gerado não tem a senha/proteção do original."
-                } else {
-                    ""
-                }
+            trf(
+                "PDF file generated: {path}.{note}",
+                &[
+                    ("path", destination.display().to_string()),
+                    (
+                        "note",
+                        if encrypted {
+                            tr(" Warning: the generated file does not have the original password/protection.")
+                        } else {
+                            String::new()
+                        },
+                    ),
+                ],
             ),
             PrintPathKind::RenderedToFile,
         )
@@ -272,7 +279,7 @@ pub(crate) fn print_to_file(
         // Sem commit: o temporário some e o destino fica intacto.
         return Err(PrintFailure::new(
             PrintErrorKind::Cancelled,
-            "Impressão cancelada pelo usuário.".to_string(),
+            tr("Printing cancelled by the user."),
         ));
     }
     atomic.commit()?;

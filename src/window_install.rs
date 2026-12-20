@@ -13,6 +13,7 @@ use libadwaita::prelude::{AdwDialogExt, AlertDialogExt};
 use crate::app::ViewerController;
 use crate::document_actions::{show_open_dialog, OpenDocumentContext};
 use crate::document_tabs::DocumentTabManager;
+use crate::i18n::{tr, trf};
 use crate::session::{remember_last_document, remember_window_geometry, remember_window_state};
 use crate::ui_commands::{dispatch_ui_command, UiCommand};
 use crate::window::active_controller;
@@ -66,18 +67,19 @@ pub(crate) fn wire_header_and_close(
             .any(|controller| controller.runtime.daily.borrow().ocr_cancel.is_some());
         if (printing || ocr_running) && !close_confirmed.get() {
             let what = match (printing, ocr_running) {
-                (true, true) => "Há uma impressão e um reconhecimento de texto (OCR) em andamento.",
-                (true, false) => "Há uma impressão em andamento.",
-                _ => "Há um reconhecimento de texto (OCR) em andamento.",
+                (true, true) => tr("Printing and text recognition (OCR) are in progress."),
+                (true, false) => tr("Printing is in progress."),
+                _ => tr("Text recognition (OCR) is in progress."),
             };
             let dialog = adw::AlertDialog::builder()
-                .heading("Fechar o BigPdfView?")
-                .body(format!(
-                    "{what} Fechar agora cancela esse trabalho; ele pode não                      ter chegado à impressora ainda."
+                .heading(tr("Close BigPdfView?"))
+                .body(trf(
+                    "{what} Closing now cancels that job; it may not have reached the printer yet.",
+                    &[("what", what)],
                 ))
                 .build();
-            dialog.add_response("stay", "Continuar no programa");
-            dialog.add_response("close", "Fechar mesmo assim");
+            dialog.add_response("stay", &tr("Keep using the program"));
+            dialog.add_response("close", &tr("Close anyway"));
             dialog.set_default_response(Some("stay"));
             dialog.set_close_response("stay");
             let confirmed = close_confirmed.clone();

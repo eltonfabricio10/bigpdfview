@@ -18,6 +18,7 @@
 //! é opção enviada; o que não dá para fazer como escolhido vira erro
 //! claro em português antes de enviar.
 
+use crate::i18n::{tr, trf};
 use cairo::{Context, Format, ImageSurface, PdfSurface};
 use poppler::Document;
 use std::collections::HashMap;
@@ -134,13 +135,13 @@ pub const PAPER_A4: PaperSize = PaperSize {
     height_points: 842.0,
 };
 pub const PAPER_LETTER: PaperSize = PaperSize {
-    name: "Carta",
+    name: "Letter",
     media: "Letter",
     width_points: 612.0,
     height_points: 792.0,
 };
 pub const PAPER_LEGAL: PaperSize = PaperSize {
-    name: "Ofício",
+    name: "Legal",
     media: "Legal",
     width_points: 612.0,
     height_points: 1008.0,
@@ -163,7 +164,13 @@ pub const PAPER_SIZES: [PaperSize; 5] = [PAPER_A4, PAPER_LETTER, PAPER_LEGAL, PA
 pub fn paper_size_by_name(name: &str) -> PaperSize {
     PAPER_SIZES
         .iter()
-        .find(|paper| paper.name == name || paper.media.eq_ignore_ascii_case(name))
+        .find(|paper| {
+            paper.name == name
+                || paper.media.eq_ignore_ascii_case(name)
+                // Nomes em português de versões antigas continuam
+                // valendo como chave interna (nunca exibidos).
+                || matches!((paper.media, name), ("Letter", "Carta") | ("Legal", "Ofício"))
+        })
         .copied()
         .unwrap_or(PAPER_A4)
 }
@@ -329,10 +336,7 @@ impl PrintBackend {
 
     /// Mensagem clara, em português, quando não há como imprimir.
     pub fn unavailable_message() -> String {
-        "Impressão indisponível: o comando lp (CUPS) não foi encontrado. \
-         Instale o pacote cups-client para imprimir em impressora. \
-         Ainda é possível salvar o documento como arquivo PDF."
-            .to_string()
+        tr("Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file.")
     }
 }
 
@@ -388,10 +392,7 @@ pub fn list_printers(backend: &PrintBackend) -> Result<Vec<PrinterInfo>, String>
         .clone()
         .or_else(|| find_in_path("lpstat"))
         .ok_or_else(|| {
-            "Não foi possível procurar as impressoras: o comando lpstat (CUPS) \
-             não foi encontrado. Instale o pacote cups-client para imprimir \
-             em impressora; você ainda pode salvar como PDF."
-                .to_string()
+            tr("Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF.")
         })?;
     let detailed = {
         let lpstat = lpstat.clone();
@@ -441,20 +442,11 @@ fn run_lpstat(lpstat: &Path, args: &[&str]) -> Result<String, String> {
 
 /// Erro de execução do `lpstat` (não iniciou, estourou o tempo) em
 /// português claro, dizendo o que a pessoa ainda pode fazer.
-fn discovery_error_message(error: &str) -> String {
-    if error.contains("Tempo limite") {
-        format!(
-            "A procura de impressoras demorou demais (mais de {} segundos) e \
-             foi interrompida. Verifique se o serviço de impressão (CUPS) \
-             está funcionando e tente de novo; você ainda pode salvar como PDF.",
-            DISCOVERY_TIMEOUT.as_secs()
-        )
+fn discovery_error_message(error: &CommandRunError) -> String {
+    if matches!(error, CommandRunError::Timeout(_)) {
+        trf("Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF.", &[("seconds", DISCOVERY_TIMEOUT.as_secs().to_string())])
     } else {
-        format!(
-            "Não foi possível procurar as impressoras. Verifique se o serviço \
-             de impressão (CUPS) está ativo e tente de novo; você ainda pode \
-             salvar como PDF. Detalhe do sistema: {error}"
-        )
+        trf("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF. System detail: {error}", &[("error", error.message())])
     }
 }
 
@@ -462,16 +454,17 @@ fn discovery_error_message(error: &str) -> String {
 /// inacessível...). A explicação é em português; o detalhe cru do
 /// sistema vai no fim, curto, só para ajudar a diagnosticar.
 fn discovery_failure_message(stderr: &str) -> String {
-    let base = "Não foi possível procurar as impressoras. Verifique se o \
-                serviço de impressão (CUPS) está ativo e tente de novo; \
-                você ainda pode salvar como PDF.";
+    let base = tr("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF.");
     let detail = stderr.lines().map(str::trim).find(|line| !line.is_empty());
     match detail {
         Some(detail) => {
             let detail: String = detail.chars().take(160).collect();
-            format!("{base} Detalhe do sistema: {detail}")
+            trf(
+                "{base} System detail: {detail}",
+                &[("base", base), ("detail", detail)],
+            )
         }
-        None => base.to_string(),
+        None => base,
     }
 }
 
@@ -896,36 +889,41 @@ pub fn validate_print_options(options: &PrintOptions, page_count: i32) -> Result
     let total = page_count.max(1) as u32;
     if let Some((start, end)) = options.page_range {
         if start < 1 || end < start || start > total || end > total {
-            return Err(format!(
-                "Intervalo de páginas inválido: {start}–{end} para um documento de {total} páginas."
+            return Err(trf(
+                "Invalid page range: {start}–{end} for a document with {total} pages.",
+                &[
+                    ("start", start.to_string()),
+                    ("end", end.to_string()),
+                    ("total", total.to_string()),
+                ],
             ));
         }
     }
     if !matches!(options.pages_per_sheet, 1 | 2 | 4 | 6 | 9 | 16) {
-        return Err(format!(
-            "Páginas por folha inválido: {}. Use 1, 2, 4, 6, 9 ou 16.",
-            options.pages_per_sheet
+        return Err(trf(
+            "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16.",
+            &[("count", options.pages_per_sheet.to_string())],
         ));
     }
     if let PrintScale::Percent(percent) = options.scale {
         if !(10..=400).contains(&percent) {
-            return Err(format!("Escala inválida: {percent}%. Use de 10% a 400%."));
+            return Err(trf(
+                "Invalid scale: {percent}%. Use 10% to 400%.",
+                &[("percent", percent.to_string())],
+            ));
         }
     }
     if options.margin_mm < 0.0 || options.margin_mm > 50.0 {
-        return Err("Margem inválida: use de 0 a 50 mm.".to_string());
+        return Err(tr("Invalid margin: use 0 to 50 mm."));
     }
     if options.rotation.rem_euclid(90) != 0 {
-        return Err(format!(
-            "Rotação inválida: {}°. Use 0°, 90°, 180° ou 270°.",
-            options.rotation
+        return Err(trf(
+            "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°.",
+            &[("degrees", options.rotation.to_string())],
         ));
     }
     if options.preserve_page_sizes && (options.pages_per_sheet != 1 || options.margin_mm != 0.0) {
-        return Err(
-            "Preservar o tamanho de cada página (extrair páginas) não combina              com várias páginas por folha nem com margem: cada página sai na              sua própria folha, no tamanho dela."
-                .to_string(),
-        );
+        return Err(tr("Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."));
     }
     Ok(())
 }
@@ -959,7 +957,7 @@ pub fn inspect_pdf(path: &Path) -> Result<PdfPrintInfo, String> {
         .inspect_blocking(path)
         .map_err(|error| print_open_error(&error))?;
     if info.page_count <= 0 {
-        return Err("O PDF não contém páginas imprimíveis.".to_string());
+        return Err(tr("The PDF contains no printable pages."));
     }
     Ok(info)
 }
@@ -972,16 +970,20 @@ pub fn inspect_pdf_page_sizes(path: &Path) -> Result<Vec<(f64, f64)>, String> {
     let sizes = crate::poppler_service::PopplerService::global()
         .page_sizes_blocking(path)
         .map_err(|message| {
-            if message.contains("protegido por senha") {
-                "O PDF está protegido por senha e ainda não foi aberto com ela. \
-                 Abra o documento, informe a senha e tente de novo."
-                    .to_string()
+            // Senha detectada pelo tipo do erro, nunca pelo texto
+            // exibido (que muda com o idioma).
+            let needs_password = matches!(
+                crate::poppler_service::PopplerService::global().inspect_blocking(path),
+                Err(crate::engine::OpenError::NeedsPassword)
+            );
+            if needs_password {
+                tr("The PDF is password-protected and has not been opened with the password yet. Open the document, enter the password and try again.")
             } else {
                 message
             }
         })?;
     if sizes.is_empty() {
-        return Err("O PDF não contém páginas imprimíveis.".to_string());
+        return Err(tr("The PDF contains no printable pages."));
     }
     Ok(sizes)
 }
@@ -993,26 +995,14 @@ pub fn inspect_pdf_page_sizes(path: &Path) -> Result<Vec<(f64, f64)>, String> {
 pub(crate) fn print_open_error(error: &crate::engine::OpenError) -> String {
     use crate::engine::OpenError;
     match error {
-        OpenError::NeedsPassword => {
-            "O PDF está protegido por senha e ainda não foi aberto com ela. \
-             Abra o documento, informe a senha e tente imprimir de novo."
-                .to_string()
-        }
-        OpenError::WrongPassword => {
-            "A senha guardada não abre este PDF. Abra o documento, informe a \
-             senha certa e tente imprimir de novo."
-                .to_string()
-        }
+        OpenError::NeedsPassword => tr("The PDF is password-protected and has not been opened with the password yet. Open the document, enter the password and try printing again."),
+        OpenError::WrongPassword => tr("The saved password does not open this PDF. Open the document, enter the correct password and try printing again."),
         OpenError::Invalid {
             message,
             detail: Some(detail),
         } => {
             let _ = message;
-            format!(
-                "Não foi possível abrir o PDF para impressão. Ele pode estar \
-                 corrompido. Detalhe do sistema: {}",
-                short_detail(detail)
-            )
+            trf("Could not open the PDF for printing. It may be corrupted. System detail: {detail}", &[("detail", short_detail(detail))])
         }
         OpenError::Invalid { message, .. } => message.clone(),
     }
@@ -1024,7 +1014,7 @@ fn short_detail(detail: &str) -> String {
         .lines()
         .map(str::trim)
         .find(|line| !line.is_empty())
-        .unwrap_or("sem detalhe")
+        .unwrap_or(&tr("no detail"))
         .chars()
         .take(160)
         .collect()
@@ -1032,28 +1022,26 @@ fn short_detail(detail: &str) -> String {
 
 /// Erro de entrada/saída em português claro, sem o inglês do sistema
 /// como mensagem.
-pub(crate) fn io_error_pt(error: &io::Error) -> String {
+pub(crate) fn io_error_message(error: &io::Error) -> String {
     use io::ErrorKind;
     match error.kind() {
-        ErrorKind::NotFound => "o arquivo ou a pasta não foi encontrado".to_string(),
-        ErrorKind::PermissionDenied => {
-            "sem permissão para acessar o arquivo ou a pasta".to_string()
-        }
-        ErrorKind::AlreadyExists => "já existe um arquivo com esse nome".to_string(),
-        ErrorKind::StorageFull => "não há espaço livre no disco".to_string(),
-        ErrorKind::ReadOnlyFilesystem => "o disco ou a pasta é somente leitura".to_string(),
-        _ => format!(
-            "falha do sistema de arquivos ({})",
-            short_detail(&error.to_string())
+        ErrorKind::NotFound => tr("the file or folder was not found"),
+        ErrorKind::PermissionDenied => tr("no permission to access the file or folder"),
+        ErrorKind::AlreadyExists => tr("a file with that name already exists"),
+        ErrorKind::StorageFull => tr("there is no free space on the disk"),
+        ErrorKind::ReadOnlyFilesystem => tr("the disk or folder is read-only"),
+        _ => trf(
+            "file system failure ({detail})",
+            &[("detail", short_detail(&error.to_string()))],
         ),
     }
 }
 
 /// Erro do Cairo (geração do PDF/imagem) em português claro.
-fn cairo_error_pt(error: &impl std::fmt::Display) -> String {
-    format!(
-        "falha ao gerar o arquivo de impressão ({})",
-        short_detail(&error.to_string())
+fn cairo_error_message(error: &impl std::fmt::Display) -> String {
+    trf(
+        "failed to generate the print file ({detail})",
+        &[("detail", short_detail(&error.to_string()))],
     )
 }
 
@@ -1061,21 +1049,49 @@ fn cairo_error_pt(error: &impl std::fmt::Display) -> String {
 ///
 /// O processo é encerrado se o tempo limite estourar ou se `cancel` for
 /// marcado; nesses casos o erro diz o motivo, em português.
+/// Falha ao rodar um comando externo: o tipo é a chave interna
+/// (cancelado, tempo limite), a mensagem é só para exibição.
+#[derive(Debug)]
+pub(crate) enum CommandRunError {
+    Cancelled,
+    Timeout(Duration),
+    Message(String),
+}
+
+impl CommandRunError {
+    pub(crate) fn message(&self) -> String {
+        match self {
+            CommandRunError::Cancelled => tr("Operation cancelled by the user."),
+            CommandRunError::Timeout(timeout) => trf(
+                "Time limit of {seconds} seconds exceeded.",
+                &[("seconds", timeout.as_secs().to_string())],
+            ),
+            CommandRunError::Message(message) => message.clone(),
+        }
+    }
+}
+
+impl std::fmt::Display for CommandRunError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.message())
+    }
+}
+
 pub fn run_command_with_timeout(
     command: &mut Command,
     timeout: Duration,
     cancel: &AtomicBool,
-) -> Result<std::process::Output, String> {
+) -> Result<std::process::Output, CommandRunError> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| {
-            format!(
-                "Não foi possível iniciar o comando de impressão: {}.",
-                io_error_pt(&error)
-            )
+            CommandRunError::Message(trf(
+                "Could not start the print command: {error}.",
+                &[("error", io_error_message(&error))],
+            ))
         })?;
     // Ler stdout/stderr em threads desde o início (A7): só ler
     // depois que o processo termina trava quando a saída passa do
@@ -1104,23 +1120,20 @@ pub fn run_command_with_timeout(
                 if cancel.load(Ordering::Relaxed) {
                     let _ = child.kill();
                     let _ = child.wait();
-                    return Err("Operação cancelada pelo usuário.".to_string());
+                    return Err(CommandRunError::Cancelled);
                 }
                 if Instant::now() >= deadline {
                     let _ = child.kill();
                     let _ = child.wait();
-                    return Err(format!(
-                        "Tempo limite de {} segundos excedido.",
-                        timeout.as_secs()
-                    ));
+                    return Err(CommandRunError::Timeout(timeout));
                 }
                 thread::sleep(Duration::from_millis(10));
             }
             Err(error) => {
-                return Err(format!(
-                    "Falha ao aguardar o comando de impressão: {}.",
-                    io_error_pt(&error)
-                ))
+                return Err(CommandRunError::Message(trf(
+                    "Failed to wait for the print command: {error}.",
+                    &[("error", io_error_message(&error))],
+                )));
             }
         }
     };
@@ -1220,14 +1233,17 @@ impl PrintFailure {
         if self.manual_pass.is_none() {
             self.manual_pass = pass;
             if let Some(pass) = pass {
-                let pass_label = match pass {
-                    ManualPassKind::Front => "a frente",
-                    ManualPassKind::Back => "o verso",
+                let message = std::mem::take(&mut self.message);
+                self.message = match pass {
+                    ManualPassKind::Front => trf(
+                        "Failed to print the front of the manual two-sided job: {error}",
+                        &[("error", message)],
+                    ),
+                    ManualPassKind::Back => trf(
+                        "Failed to print the back of the manual two-sided job: {error}",
+                        &[("error", message)],
+                    ),
                 };
-                self.message = format!(
-                    "Falha ao imprimir {pass_label} do frente e verso manual: {}",
-                    self.message
-                );
             }
         }
         self
@@ -1240,9 +1256,18 @@ impl std::fmt::Display for PrintFailure {
     }
 }
 
+/// Verdadeiro quando a mensagem é um cancelamento nosso (ou do
+/// serviço de prévia), no idioma ativo: compara com a tradução
+/// atual da mesma string, nunca com um trecho fixo em português.
+pub(crate) fn is_cancellation_message(message: &str) -> bool {
+    message.contains(&tr("Printing cancelled by the user."))
+        || message.contains(&tr("Operation cancelled by the user."))
+        || message.contains(&tr("Preview cancelled."))
+}
+
 impl From<String> for PrintFailure {
     fn from(message: String) -> Self {
-        let kind = if message.contains("cancelad") {
+        let kind = if is_cancellation_message(&message) {
             PrintErrorKind::Cancelled
         } else {
             PrintErrorKind::Other
@@ -1415,7 +1440,7 @@ impl PrintService {
                             if worker_cancel_pending.swap(false, Ordering::Relaxed) {
                                 let cancelled: PrintResult = Err(PrintFailure::new(
                                     PrintErrorKind::Cancelled,
-                                    "Impressão cancelada pelo usuário.".to_string(),
+                                    tr("Printing cancelled by the user."),
                                 )
                                 .with_manual_pass(job.options.manual_duplex_pass));
                                 if !route_print_outcome(&worker_routes, job.owner, cancelled)
@@ -1637,7 +1662,7 @@ impl PrintService {
     pub fn cancel_last_cups_job(&self) -> Result<String, String> {
         let job_id = self
             .last_cups_job()
-            .ok_or_else(|| "Não há trabalho de impressão na fila para cancelar.".to_string())?;
+            .ok_or_else(|| tr("There is no print job in the queue to cancel."))?;
         self.cancel_cups_job(&job_id)
     }
 
@@ -1648,7 +1673,7 @@ impl PrintService {
         options: PrintOptions,
     ) -> Result<(), String> {
         if self.stopped.load(Ordering::Relaxed) {
-            return Err("O serviço de impressão está sendo encerrado.".to_string());
+            return Err(tr("The printing service is shutting down."));
         }
         // Falha rápida, antes de enfileirar: sem CUPS não há como imprimir
         // em impressora (imprimir em arquivo não precisa do CUPS).
@@ -1668,10 +1693,7 @@ impl PrintService {
         let queued = self.queued.fetch_add(1, Ordering::Relaxed);
         if queued >= MAX_QUEUED_PRINT_JOBS {
             self.queued.fetch_sub(1, Ordering::Relaxed);
-            return Err(
-                "Há muitos trabalhos de impressão na fila. Aguarde um terminar antes de enviar outro."
-                    .to_string(),
-            );
+            return Err(tr("There are too many print jobs in the queue. Wait for one to finish before sending another."));
         }
         {
             let mut counts = self
@@ -1691,7 +1713,7 @@ impl PrintService {
                 if let Some(count) = counts.get_mut(&owner) {
                     *count = count.saturating_sub(1);
                 }
-                Err("O serviço de impressão está indisponível.".to_string())
+                Err(tr("The printing service is unavailable."))
             }
         }
     }
@@ -1759,7 +1781,7 @@ impl TemporaryPdf {
         }
         Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            "Não foi possível reservar um diretório temporário exclusivo para impressão.",
+            "could not reserve an exclusive temporary directory for printing",
         ))
     }
 }
@@ -1797,26 +1819,27 @@ pub fn cancel_cups_job_with_backend(
 }
 
 fn run_cancel_command(backend: &PrintBackend, job_id: &str) -> Result<String, String> {
-    let args = crate::print_args::cancel_arguments(job_id).ok_or_else(|| {
-        "Identificador de trabalho inválido; não foi possível cancelar.".to_string()
-    })?;
+    let args = crate::print_args::cancel_arguments(job_id)
+        .ok_or_else(|| tr("Invalid job identifier; it could not be cancelled."))?;
     let cancel = backend
         .cancel
         .clone()
         .or_else(|| find_in_path("cancel"))
-        .ok_or_else(|| {
-            "Não foi possível cancelar: o comando cancel (CUPS) não foi \
-             encontrado. Cancele pela fila de impressão do sistema."
-                .to_string()
-        })?;
+        .ok_or_else(|| tr("Could not cancel: the cancel (CUPS) command was not found. Cancel from the system's print queue."))?;
     let mut command = Command::new(cancel);
     command.args(&args).env("LC_ALL", "C").env("LANG", "C");
     let never_cancel = AtomicBool::new(false);
-    let output = run_command_with_timeout(&mut command, CANCEL_TIMEOUT, &never_cancel)
-        .map_err(|error| format!("Não foi possível cancelar o trabalho {job_id}: {error}"))?;
+    let output =
+        run_command_with_timeout(&mut command, CANCEL_TIMEOUT, &never_cancel).map_err(|error| {
+            trf(
+                "Could not cancel job {job_id}: {error}",
+                &[("job_id", job_id.to_string()), ("error", error.message())],
+            )
+        })?;
     if output.status.success() {
-        Ok(format!(
-            "Trabalho {job_id} cancelado na fila da impressora."
+        Ok(trf(
+            "Job {job_id} cancelled in the printer queue.",
+            &[("job_id", job_id.to_string())],
         ))
     } else {
         let detail = String::from_utf8_lossy(&output.stderr).to_lowercase();
@@ -1824,16 +1847,9 @@ fn run_cancel_command(backend: &PrintBackend, job_id: &str) -> Result<String, St
             || detail.contains("not found")
             || detail.contains("unknown")
         {
-            Err(format!(
-                "O trabalho {job_id} não está mais na fila: ele já imprimiu \
-                 ou já tinha sido cancelado."
-            ))
+            Err(trf("Job {job_id} is no longer in the queue: it has already printed or had already been cancelled.", &[("job_id", job_id.to_string())]))
         } else {
-            Err(format!(
-                "Não foi possível cancelar o trabalho {job_id}. Cancele pela \
-                 fila de impressão do sistema. Detalhe do sistema: {}",
-                short_detail(&String::from_utf8_lossy(&output.stderr))
-            ))
+            Err(trf("Could not cancel job {job_id}. Cancel from the system's print queue. System detail: {detail}", &[("job_id", job_id.to_string()), ("detail", short_detail(&String::from_utf8_lossy(&output.stderr)))]))
         }
     }
 }
@@ -1876,7 +1892,7 @@ fn print_pdf_inner(
     if cancel.load(Ordering::Relaxed) {
         return Err(PrintFailure::new(
             PrintErrorKind::Cancelled,
-            "Impressão cancelada pelo usuário.".to_string(),
+            tr("Printing cancelled by the user."),
         ));
     }
     // Validação antes de qualquer renderização: arquivo, senha e faixa.
@@ -1912,16 +1928,17 @@ fn print_pdf_inner(
         let rendered = TemporaryPdf::create().map_err(|error| {
             PrintFailure::new(
                 PrintErrorKind::Io,
-                format!(
-                    "Falha na criação do temporário para impressão: {}.",
-                    io_error_pt(&error)
+                trf(
+                    "Failed to create the temporary file for printing: {error}.",
+                    &[("error", io_error_message(&error))],
                 ),
             )
         })?;
         let rendered_info = render_for_printing(path, &rendered.0, &options, cancel, deadline)
             .map_err(|render_error| {
-                PrintFailure::from(format!(
-                    "Falha na geração da versão para impressão: {render_error}"
+                PrintFailure::from(trf(
+                    "Failed to generate the print version: {error}",
+                    &[("error", render_error)],
                 ))
             })?;
         // A versão processada já incorpora faixa, páginas por folha,
@@ -1962,14 +1979,17 @@ fn print_pdf_inner(
         .map_err(|failure| {
             PrintFailure::new(
                 failure.kind,
-                format!("Falha no envio da versão processada: {}", failure.message),
+                trf(
+                    "Failed to send the processed version: {error}",
+                    &[("error", failure.message)],
+                ),
             )
         })?;
         Ok(PrintOutcome {
             message: queued_message(
-                &format!(
-                    "Páginas processadas ({} folha(s)) e enviadas à impressora.",
-                    rendered_info.sheets
+                &trf(
+                    "Processed pages ({count} sheet(s)) sent to the printer.",
+                    &[("count", rendered_info.sheets.to_string())],
                 ),
                 options.printer.as_deref(),
                 submission.job_id.as_deref(),
@@ -1985,7 +2005,7 @@ fn print_pdf_inner(
         )?;
         Ok(PrintOutcome {
             message: queued_message(
-                "PDF enviado direto à impressora, sem renderizar.",
+                &tr("PDF sent directly to the printer, without rendering."),
                 options.printer.as_deref(),
                 submission.job_id.as_deref(),
             ),
@@ -2025,9 +2045,7 @@ fn print_manual_pass(
     let pass_plan = plan.pass(pass).ok_or_else(|| {
         PrintFailure::new(
             PrintErrorKind::InvalidOptions,
-            "Este trabalho não tem passada do verso: é uma folha só. \
-             Imprima a frente e pronto, sem virar a pilha."
-                .to_string(),
+            tr("This job has no back pass: it is a single sheet. Print the front and you are done, without flipping the stack."),
         )
     })?;
 
@@ -2035,9 +2053,9 @@ fn print_manual_pass(
         let rendered = TemporaryPdf::create().map_err(|error| {
             PrintFailure::new(
                 PrintErrorKind::Io,
-                format!(
-                    "Falha na criação do temporário para impressão: {}.",
-                    io_error_pt(&error)
+                trf(
+                    "Failed to create the temporary file for printing: {error}.",
+                    &[("error", io_error_message(&error))],
                 ),
             )
         })?;
@@ -2048,8 +2066,9 @@ fn print_manual_pass(
             .collect();
         let rendered_info = render_sheets(path, &rendered.0, options, &sheets, cancel, deadline)
             .map_err(|render_error| {
-                PrintFailure::from(format!(
-                    "Falha na geração da versão para impressão: {render_error}"
+                PrintFailure::from(trf(
+                    "Failed to generate the print version: {error}",
+                    &[("error", render_error)],
                 ))
             })?;
         let mut fallback_options = options.clone();
@@ -2114,20 +2133,21 @@ fn print_manual_pass(
 
     let next_step = match pass {
         ManualPassKind::Front if plan.needs_flip() => {
-            " Quando terminar de imprimir, vire a pilha inteira (sem \
-             embaralhar), coloque de volta na bandeja e envie a passada \
-             do verso."
+            tr(" When it finishes printing, flip the whole stack (without shuffling it), put it back in the tray and send the back pass.")
         }
-        ManualPassKind::Front => " É uma folha só, sem verso para virar.",
+        ManualPassKind::Front => tr(" It is a single sheet, with no back to flip."),
         ManualPassKind::Back => {
-            " Confira a primeira folha: o verso tem de casar com a frente dela."
+            tr(" Check the first sheet: the back must line up with its front.")
         }
     };
     Ok(PrintOutcome {
         message: format!(
             "{}{next_step}",
             queued_message(
-                &format!("Passada do {} enviada.", pass.label_pt()),
+                &match pass {
+                    ManualPassKind::Front => tr("Front pass sent."),
+                    ManualPassKind::Back => tr("Back pass sent."),
+                },
                 options.printer.as_deref(),
                 submission.job_id.as_deref(),
             )
@@ -2142,15 +2162,14 @@ fn print_manual_pass(
 /// Mensagem de "enviado" honesta: está na fila da impressora X,
 /// enviado não quer dizer impresso.
 fn queued_message(prefix: &str, printer: Option<&str>, job_id: Option<&str>) -> String {
-    let printer = printer.unwrap_or("padrão");
     let job = match job_id {
-        Some(job_id) => format!(" (trabalho {job_id})"),
+        Some(job_id) => trf(" (job {job_id})", &[("job_id", job_id.to_string())]),
         None => String::new(),
     };
-    format!(
-        "{prefix} Está na fila da impressora {printer}{job}. \
-         Enviado não quer dizer impresso: confira o papel na impressora."
-    )
+    match printer {
+        Some(printer) => trf("{prefix} It is in the queue of printer {printer}{job}. Sent does not mean printed: check the paper at the printer.", &[("prefix", prefix.to_string()), ("printer", printer.to_string()), ("job", job)]),
+        None => trf("{prefix} It is in the queue of the default printer{job}. Sent does not mean printed: check the paper at the printer.", &[("prefix", prefix.to_string()), ("job", job)]),
+    }
 }
 
 /// Trabalho entregue ao CUPS.
@@ -2189,24 +2208,22 @@ fn submit_to_cups(
     let mut command = Command::new(lp);
     command.args(&args).env("LC_ALL", "C").env("LANG", "C");
     let output = run_command_with_timeout(&mut command, lp_timeout, cancel).map_err(|error| {
-        if error.contains("cancelada") {
-            PrintFailure::new(PrintErrorKind::Cancelled, error)
-        } else if error.contains("Tempo limite") {
-            // Matar o cliente não desfaz um trabalho que o servidor
-            // já aceitou: avisar para não imprimir em dobro.
-            PrintFailure::new(
+        match error {
+            CommandRunError::Cancelled => {
+                PrintFailure::new(PrintErrorKind::Cancelled, error.message())
+            }
+            CommandRunError::Timeout(_) => {
+                // Matar o cliente não desfaz um trabalho que o servidor
+                // já aceitou: avisar para não imprimir em dobro.
+                PrintFailure::new(
+                    PrintErrorKind::Cups,
+                    trf("{error} The job may already have entered the printer queue; check the queue before printing again so it does not come out twice.", &[("error", error.message())]),
+                )
+            }
+            CommandRunError::Message(_) => PrintFailure::new(
                 PrintErrorKind::Cups,
-                format!(
-                    "{error} O trabalho pode já ter entrado na fila da \
-                     impressora; confira a fila antes de imprimir de novo \
-                     para não sair em dobro."
-                ),
-            )
-        } else {
-            PrintFailure::new(
-                PrintErrorKind::Cups,
-                format!("Não foi possível enviar para a impressora: {error}"),
-            )
+                trf("Could not send to the printer: {error}", &[("error", error.message())]),
+            ),
         }
     })?;
 
@@ -2293,7 +2310,7 @@ fn render_sheets(
 ) -> Result<RenderedInfo, String> {
     let options = options.normalized();
     if sheets.is_empty() || sheets.iter().all(|sheet| sheet.is_empty()) {
-        return Err("O PDF não contém páginas imprimíveis.".to_string());
+        return Err(tr("The PDF contains no printable pages."));
     }
     let job = crate::service_work::PrintSheetsJob {
         source: source.to_path_buf(),
@@ -2321,15 +2338,18 @@ pub(crate) fn print_sheets_slice(
     let sheet_pages = job
         .sheets
         .get(job.next_sheet)
-        .ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?
+        .ok_or_else(|| tr("The PDF contains no printable pages."))?
         .clone();
     let first_page = *sheet_pages
         .first()
-        .ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?;
+        .ok_or_else(|| tr("The PDF contains no printable pages."))?;
     let (first_width, first_height) = {
-        let page = document
-            .page(first_page)
-            .ok_or_else(|| format!("Não foi possível carregar a página {}.", first_page + 1))?;
+        let page = document.page(first_page).ok_or_else(|| {
+            trf(
+                "Could not load page {page}.",
+                &[("page", (first_page + 1).to_string())],
+            )
+        })?;
         page.size()
     };
     // A orientação automática segue a página como ela será impressa
@@ -2347,7 +2367,7 @@ pub(crate) fn print_sheets_slice(
     if let Some(surface) = job.surface.as_mut() {
         surface
             .set_size(geometry.sheet_width, geometry.sheet_height)
-            .map_err(|error| cairo_error_pt(&error))?;
+            .map_err(|error| cairo_error_message(&error))?;
     } else {
         job.surface = Some(
             PdfSurface::new(
@@ -2355,14 +2375,14 @@ pub(crate) fn print_sheets_slice(
                 geometry.sheet_height,
                 &job.destination,
             )
-            .map_err(|error| cairo_error_pt(&error))?,
+            .map_err(|error| cairo_error_message(&error))?,
         );
     }
     let surface = job
         .surface
         .as_ref()
-        .ok_or_else(|| "Não foi possível inicializar a superfície de impressão.".to_string())?;
-    let context = Context::new(surface).map_err(|error| cairo_error_pt(&error))?;
+        .ok_or_else(|| tr("Could not initialize the print surface."))?;
+    let context = Context::new(surface).map_err(|error| cairo_error_message(&error))?;
     draw_sheet(
         &context,
         document,
@@ -2374,7 +2394,7 @@ pub(crate) fn print_sheets_slice(
     )?;
     context
         .show_page()
-        .map_err(|error| cairo_error_pt(&error))?;
+        .map_err(|error| cairo_error_message(&error))?;
     drop(context);
     job.next_sheet += 1;
     if job.next_sheet < job.sheets.len() {
@@ -2383,9 +2403,11 @@ pub(crate) fn print_sheets_slice(
     let surface = job
         .surface
         .take()
-        .ok_or_else(|| "O PDF não contém páginas imprimíveis.".to_string())?;
+        .ok_or_else(|| tr("The PDF contains no printable pages."))?;
     surface.finish();
-    surface.status().map_err(|error| cairo_error_pt(&error))?;
+    surface
+        .status()
+        .map_err(|error| cairo_error_message(&error))?;
     Ok(false)
 }
 
@@ -2411,7 +2433,7 @@ fn draw_sheet(
         let cell = geometry
             .cells
             .get(index)
-            .ok_or_else(|| "Folha com páginas demais para a grade escolhida.".to_string())?;
+            .ok_or_else(|| tr("Sheet with too many pages for the chosen grid."))?;
         draw_page_cell(
             context,
             document,
@@ -2436,21 +2458,24 @@ fn draw_page_cell(
     preview_scale: Option<f64>,
 ) -> Result<(), String> {
     if cancel.load(Ordering::Relaxed) {
-        return Err("Impressão cancelada pelo usuário.".to_string());
+        return Err(tr("Printing cancelled by the user."));
     }
     // Roda na thread do serviço Poppler (dona do documento).
-    let page = document
-        .page(page_index)
-        .ok_or_else(|| format!("Não foi possível carregar a página {}.", page_index + 1))?;
+    let page = document.page(page_index).ok_or_else(|| {
+        trf(
+            "Could not load page {page}.",
+            &[("page", (page_index + 1).to_string())],
+        )
+    })?;
     let (page_width, page_height) = page.size();
     if !page_width.is_finite()
         || !page_height.is_finite()
         || page_width <= 0.0
         || page_height <= 0.0
     {
-        return Err(format!(
-            "A página {} tem dimensões inválidas.",
-            page_index + 1
+        return Err(trf(
+            "Page {page} has invalid dimensions.",
+            &[("page", (page_index + 1).to_string())],
         ));
     }
     draw_page_into_rect(
@@ -2561,13 +2586,13 @@ fn paint_page_grayscale(
 ) -> Result<(), String> {
     let (width_px, height_px) = grayscale_raster_size(page_width, page_height, preview_factor);
     let mut image = ImageSurface::create(Format::ARgb32, width_px.max(1), height_px.max(1))
-        .map_err(|error| cairo_error_pt(&error))?;
+        .map_err(|error| cairo_error_message(&error))?;
     {
-        let image_context = Context::new(&image).map_err(|error| cairo_error_pt(&error))?;
+        let image_context = Context::new(&image).map_err(|error| cairo_error_message(&error))?;
         image_context.set_source_rgb(1.0, 1.0, 1.0);
         image_context
             .paint()
-            .map_err(|error| cairo_error_pt(&error))?;
+            .map_err(|error| cairo_error_message(&error))?;
         image_context.scale(width_px as f64 / page_width, height_px as f64 / page_height);
         page.render_for_printing(&image_context);
     }
@@ -2576,8 +2601,10 @@ fn paint_page_grayscale(
     context.scale(page_width / width_px as f64, page_height / height_px as f64);
     context
         .set_source_surface(&image, 0.0, 0.0)
-        .map_err(|error| cairo_error_pt(&error))?;
-    context.paint().map_err(|error| cairo_error_pt(&error))?;
+        .map_err(|error| cairo_error_message(&error))?;
+    context
+        .paint()
+        .map_err(|error| cairo_error_message(&error))?;
     let _ = context.restore();
     Ok(())
 }
@@ -2589,7 +2616,7 @@ fn paint_page_grayscale(
 fn convert_image_to_grayscale(image: &mut ImageSurface) -> Result<(), String> {
     let stride = image.stride() as usize;
     let height = image.height() as usize;
-    let mut data = image.data().map_err(|error| cairo_error_pt(&error))?;
+    let mut data = image.data().map_err(|error| cairo_error_message(&error))?;
     for row in data.chunks_mut(stride).take(height) {
         for pixel in row.as_chunks_mut::<4>().0 {
             let blue = pixel[0] as f64;
@@ -2691,22 +2718,24 @@ pub(crate) fn preview_sheet(
 ) -> Result<PreviewImage, String> {
     let options = options.normalized();
     if page_count <= 0 {
-        return Err("O PDF não contém páginas imprimíveis.".to_string());
+        return Err(tr("The PDF contains no printable pages."));
     }
     let pages = expand_print_pages(page_count, options.page_range, options.page_set)?;
     let per_sheet = options.pages_per_sheet.max(1) as usize;
     let sheets: Vec<&[i32]> = pages.chunks(per_sheet).collect();
     let sheet_pages = sheets.get(sheet_index as usize).ok_or_else(|| {
-        format!(
-            "A folha {} não existe neste trabalho de {} folha(s).",
-            sheet_index + 1,
-            sheets.len()
+        trf(
+            "Sheet {sheet} does not exist in this job of {total} sheet(s).",
+            &[
+                ("sheet", (sheet_index + 1).to_string()),
+                ("total", sheets.len().to_string()),
+            ],
         )
     })?;
     let (first_width, first_height) = {
         let page = document
             .page(sheet_pages[0])
-            .ok_or_else(|| "Não foi possível carregar a primeira página da folha.".to_string())?;
+            .ok_or_else(|| tr("Could not load the first page of the sheet."))?;
         page.size()
     };
     let (first_width, first_height) = rotated_size(first_width, first_height, options.rotation);
@@ -2720,7 +2749,9 @@ pub(crate) fn preview_sheet(
     // 300 dpi por página.
     let (stride, pixels) = crate::pixel_buffer::render_to_pixels(width_px, height_px, |context| {
         context.set_source_rgb(1.0, 1.0, 1.0);
-        context.paint().map_err(|error| cairo_error_pt(&error))?;
+        context
+            .paint()
+            .map_err(|error| cairo_error_message(&error))?;
         context.scale(scale, scale);
         draw_sheet(
             context,
@@ -3078,7 +3109,7 @@ mod tests {
         )
         .expect_err("cancelled render must fail");
 
-        assert!(error.contains("cancelada"), "unexpected error: {error}");
+        assert!(error.contains("cancelled"), "unexpected error: {error}");
     }
 
     #[test]
@@ -3096,7 +3127,7 @@ mod tests {
         .expect_err("missing input must fail");
 
         assert!(
-            error.message.contains("não é um arquivo PDF"),
+            error.message.contains("is not a readable local PDF file"),
             "unexpected error: {error}"
         );
     }
@@ -3278,7 +3309,7 @@ mod tests {
         ] {
             assert!(
                 !print_to_file_is_plain_copy(&changed, Some(&a4_portrait)),
-                "não devia ser cópia pura: {changed:?}"
+                "should not be a plain copy: {changed:?}"
             );
         }
         // Documento A4 deitado com paisagem escolhida: cópia fiel.
@@ -3472,8 +3503,8 @@ mod tests {
             cancel: None,
         };
         let error = list_printers(&backend).expect_err("failing lpstat must be an error");
-        assert!(error.contains("Não foi possível procurar as impressoras"));
-        assert!(error.contains("salvar como PDF"));
+        assert!(error.contains("Could not search for printers"));
+        assert!(error.contains("save as PDF"));
     }
 
     #[test]
@@ -3640,14 +3671,14 @@ mod tests {
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     if Instant::now() >= deadline {
                         return Err(super::PrintFailure::from(
-                            "tempo limite aguardando o resultado da impressão",
+                            "timed out waiting for the print outcome",
                         ));
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     return Err(super::PrintFailure::from(
-                        "o serviço de impressão foi interrompido",
+                        "the printing service was interrupted",
                     ))
                 }
             }
@@ -3692,7 +3723,7 @@ mod tests {
         let outcome =
             wait_for_outcome(&service, Duration::from_secs(15)).expect("fast print outcome");
         assert!(
-            outcome.message.contains("direto à impressora"),
+            outcome.message.contains("directly to the printer"),
             "unexpected outcome: {}",
             outcome.message
         );
@@ -3733,7 +3764,7 @@ mod tests {
         for _ in 0..3 {
             let outcome =
                 wait_for_outcome(&service, Duration::from_secs(15)).expect("queued print outcome");
-            assert!(outcome.message.contains("direto à impressora"));
+            assert!(outcome.message.contains("directly to the printer"));
         }
         let log = std::fs::read_to_string(directory.join("lp.log")).expect("read lp log");
         assert_eq!(
@@ -3772,7 +3803,7 @@ mod tests {
                 Err(error) => {
                     refused += 1;
                     assert!(
-                        error.contains("muitos trabalhos"),
+                        error.contains("too many print jobs"),
                         "unexpected error: {error}"
                     );
                 }
@@ -3805,7 +3836,7 @@ mod tests {
         let error = wait_for_outcome(&service, Duration::from_secs(15))
             .expect_err("slow lp must fail with a timeout");
         assert!(
-            error.message.contains("Tempo limite"),
+            error.message.contains("Time limit"),
             "unexpected error: {error}"
         );
         let _ = std::fs::remove_dir_all(&directory);
@@ -3843,7 +3874,7 @@ mod tests {
         let error = wait_for_outcome(&service, Duration::from_secs(15))
             .expect_err("cancelled print must fail");
         assert!(
-            error.message.contains("cancelada"),
+            error.message.contains("cancelled"),
             "unexpected error: {error}"
         );
         let _ = std::fs::remove_dir_all(&directory);
@@ -3870,7 +3901,7 @@ mod tests {
         service.shutdown();
         let outcome = wait_for_outcome(&service, Duration::from_secs(15))
             .expect("print outcome must still arrive after shutdown");
-        assert!(outcome.message.contains("direto à impressora"));
+        assert!(outcome.message.contains("directly to the printer"));
         assert!(
             service
                 .submit_for_owner(
@@ -3915,7 +3946,7 @@ mod tests {
         let outcome =
             wait_for_outcome(&service, Duration::from_secs(15)).expect("print-to-file outcome");
         assert!(
-            outcome.message.contains("salvo"),
+            outcome.message.contains("PDF file saved"),
             "unexpected: {}",
             outcome.message
         );
@@ -3961,7 +3992,7 @@ mod tests {
                 )
                 .expect_err("destination is the document itself");
                 assert!(
-                    error.message.contains("próprio documento"),
+                    error.message.contains("the document itself"),
                     "unexpected: {error}"
                 );
             }
@@ -4022,7 +4053,7 @@ mod tests {
         let outcome =
             wait_for_outcome(&service, Duration::from_secs(15)).expect("print-to-file outcome");
         assert!(
-            outcome.message.contains("gerado"),
+            outcome.message.contains("PDF file generated"),
             "unexpected: {}",
             outcome.message
         );
@@ -4070,12 +4101,12 @@ mod tests {
             assert_eq!(outcome.manual_pass, Some(pass));
             assert_eq!(outcome.cups_job_id.as_deref(), Some("Mock-7"));
             assert!(
-                outcome.message.contains("fila da impressora Escritorio"),
+                outcome.message.contains("queue of printer Escritorio"),
                 "{}",
                 outcome.message
             );
             assert!(
-                outcome.message.contains("Enviado não quer dizer impresso"),
+                outcome.message.contains("Sent does not mean printed"),
                 "{}",
                 outcome.message
             );
@@ -4118,7 +4149,7 @@ mod tests {
     }
 
     #[test]
-    fn manual_pass_failure_says_which_pass_failed_in_portuguese() {
+    fn manual_pass_failure_says_which_pass_failed() {
         let directory = temp_work_dir("manual-fail");
         let service = mock_service(
             &directory,
@@ -4137,16 +4168,16 @@ mod tests {
         assert_eq!(error.manual_pass, Some(super::ManualPassKind::Back));
         assert_eq!(error.kind, super::PrintErrorKind::Cups);
         assert!(
-            error.message.contains("imprimir o verso"),
+            error.message.contains("print the back"),
             "{}",
             error.message
         );
-        assert!(error.message.contains("não existe"), "{}", error.message);
         assert!(
-            !error.message.contains("does not exist"),
+            error.message.contains("does not exist"),
             "{}",
             error.message
         );
+        assert!(!error.message.contains("lp: Error"), "{}", error.message);
         let _ = std::fs::remove_dir_all(&directory);
     }
 
@@ -4169,7 +4200,7 @@ mod tests {
             .cancel_last_cups_job()
             .expect("cancel sent job in CUPS");
         assert!(message.contains("Mock-42"), "{message}");
-        assert!(message.contains("cancelado"), "{message}");
+        assert!(message.contains("cancelled"), "{message}");
         let log = std::fs::read_to_string(directory.join("cancel.log")).expect("read cancel log");
         assert!(log.contains("Mock-42"), "{log}");
         assert_eq!(service.last_cups_job(), None);
@@ -4203,7 +4234,7 @@ mod tests {
             "scaling=100",
             "page-set=all",
         ] {
-            assert!(log.contains(expected), "faltou {expected}: {log}");
+            assert!(log.contains(expected), "missing {expected}: {log}");
         }
         let _ = std::fs::remove_dir_all(&directory);
     }
@@ -4250,7 +4281,7 @@ mod tests {
         assert_eq!(
             document.page(0).expect("page").size(),
             (1191.0, 842.0),
-            "folha A3 paisagem"
+            "A3 landscape sheet"
         );
         drop(document);
 
@@ -4275,7 +4306,7 @@ mod tests {
         assert_eq!(
             document.n_pages(),
             2,
-            "ímpares do intervalo 2-6: páginas 3 e 5"
+            "odd pages of range 2-6: pages 3 and 5"
         );
         let _ = std::fs::remove_dir_all(&directory);
     }
@@ -4297,7 +4328,7 @@ mod tests {
         assert_eq!(
             std::fs::read(&destination).expect("read existing"),
             b"conteudo antigo",
-            "arquivo anterior intacto"
+            "previous file intact"
         );
 
         // Com confirmação explícita, substitui — e não sobra
@@ -4328,7 +4359,10 @@ mod tests {
                     .contains("bigpdfview-tmp")
             })
             .collect();
-        assert!(leftovers.is_empty(), "temporário sobrou: {leftovers:?}");
+        assert!(
+            leftovers.is_empty(),
+            "temporary file left over: {leftovers:?}"
+        );
         let _ = std::fs::remove_dir_all(&directory);
     }
 
@@ -4367,7 +4401,10 @@ mod tests {
                     .contains("bigpdfview-tmp")
             })
             .collect();
-        assert!(leftovers.is_empty(), "temporário sobrou: {leftovers:?}");
+        assert!(
+            leftovers.is_empty(),
+            "temporary file left over: {leftovers:?}"
+        );
         let _ = std::fs::remove_dir_all(&directory);
     }
 
@@ -4400,7 +4437,7 @@ mod tests {
                 .expect("link metadata")
                 .file_type()
                 .is_symlink(),
-            "o atalho virou arquivo de verdade"
+            "the symlink became a real file"
         );
         let _ = std::fs::remove_dir_all(&directory);
     }
@@ -4430,17 +4467,20 @@ mod tests {
             assert_eq!(
                 document.page(index).expect("sheet").size(),
                 (842.0, 595.0),
-                "folha {index} paisagem"
+                "sheet {index} landscape"
             );
         }
         drop(document);
 
         let last = super::render_print_preview_sheet(&source.0 .0, &options, 1, 400)
             .expect("preview last sheet");
-        assert!(last.width > last.height, "última folha paisagem na prévia");
+        assert!(
+            last.width > last.height,
+            "last sheet landscape in the preview"
+        );
         let error = super::render_print_preview_sheet(&source.0 .0, &options, 2, 400)
             .expect_err("sheet out of range must be a clear error");
-        assert!(error.contains("não existe"), "{error}");
+        assert!(error.contains("does not exist"), "{error}");
     }
 
     #[test]
@@ -4466,7 +4506,7 @@ mod tests {
             wait_for_outcome(&service, Duration::from_secs(60)).expect("fast print outcome");
         let fast_elapsed = started.elapsed();
         assert!(
-            outcome.message.contains("direto à impressora"),
+            outcome.message.contains("directly to the printer"),
             "unexpected outcome: {}",
             outcome.message
         );
@@ -4490,7 +4530,7 @@ mod tests {
         assert_eq!(document.n_pages(), 239);
 
         eprintln!(
-            "BENCHMARK 477 páginas: caminho rápido = {:?} | raster 2 por folha = {:?} | razão = {:.1}x",
+            "BENCHMARK 477 pages: fast path = {:?} | raster 2 per sheet = {:?} | ratio = {:.1}x",
             fast_elapsed,
             raster_elapsed,
             raster_elapsed.as_secs_f64() / fast_elapsed.as_secs_f64().max(0.001)
@@ -4681,7 +4721,7 @@ mod tests {
         .expect("preview 100");
         assert!(
             ink_width(&at_80) < ink_width(&at_100) * 9 / 10,
-            "80% deveria encolher: {} vs {}",
+            "80% should shrink: {} vs {}",
             ink_width(&at_80),
             ink_width(&at_100)
         );
@@ -4791,7 +4831,10 @@ mod tests {
             .open_and_validate(&source, Some("senha123"))
             .expect("open with password");
         let info = super::inspect_pdf(&source).expect("inspect encrypted");
-        assert!(info.encrypted, "aberto com senha tem de constar cifrado");
+        assert!(
+            info.encrypted,
+            "opened with a password must count as encrypted"
+        );
 
         let service = capturing_service(&directory);
         // Mesmo sem a interface avisar (document_encrypted=false),
@@ -4836,13 +4879,13 @@ mod tests {
         let failure = submit_and_wait(&service, source, PrintOptions::default())
             .expect_err("encrypted not opened must fail");
         assert!(
-            failure.message.contains("informe a senha"),
+            failure.message.contains("enter the password"),
             "{}",
             failure.message
         );
         assert!(
             !directory.join("captured-1.pdf").exists(),
-            "nada pode ir ao lp"
+            "nothing may go to lp"
         );
         service.shutdown();
         let _ = std::fs::remove_dir_all(&directory);
@@ -4901,11 +4944,7 @@ mod tests {
         )
         .expect("plain copy save");
         assert_eq!(outcome.path, PrintPathKind::PlainCopyToFile);
-        assert!(
-            outcome.message.contains("foi mantida"),
-            "{}",
-            outcome.message
-        );
+        assert!(outcome.message.contains("was kept"), "{}", outcome.message);
         assert_eq!(std::fs::read(&copy_destination).unwrap(), original);
 
         // Gerando arquivo novo (extrair): desprotege e avisa.
@@ -4925,7 +4964,9 @@ mod tests {
         .expect("rendered save");
         assert_eq!(outcome.path, PrintPathKind::RenderedToFile);
         assert!(
-            outcome.message.contains("não tem a senha"),
+            outcome
+                .message
+                .contains("does not have the original password"),
             "{}",
             outcome.message
         );
@@ -4994,12 +5035,12 @@ mod tests {
             assert_eq!(
                 document.page(index as i32).unwrap().size(),
                 (width, height),
-                "folha {} no tamanho dela",
+                "sheet {} at its own size",
                 index + 1
             );
             let text = captured_text(&destination, index as i32);
-            assert!(text.contains(start), "página {}: {text}", index + 1);
-            assert!(text.contains(end), "página {} cortada: {text}", index + 1);
+            assert!(text.contains(start), "page {}: {text}", index + 1);
+            assert!(text.contains(end), "page {} cut off: {text}", index + 1);
         }
         let _ = std::fs::remove_dir_all(&directory);
     }
@@ -5097,7 +5138,7 @@ mod tests {
             .expect("preview saved");
         assert!(
             (ink_width(&preview) - ink_width(&saved)).abs() <= 3,
-            "prévia {} vs arquivo {}",
+            "preview {} vs file {}",
             ink_width(&preview),
             ink_width(&saved)
         );

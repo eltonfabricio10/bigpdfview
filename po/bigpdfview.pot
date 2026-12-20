@@ -1,0 +1,1955 @@
+# BigPdfView translation template
+# Copyright (C) 2026 Elton Fabricio
+# This file is distributed under the same license as the BigPdfView package.
+msgid ""
+msgstr ""
+"Project-Id-Version: BigPdfView\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+
+msgid "Saving the PDF… Click the printer button to cancel."
+msgstr ""
+
+msgid "default"
+msgstr ""
+
+msgid "Sending the front side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel."
+msgstr ""
+
+msgid "Sending the back side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel."
+msgstr ""
+
+msgid "Preparing the pages (local rendering) and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
+msgstr ""
+
+msgid "Sending the PDF directly to the {printer} printer, without rendering… Click the printer button to cancel."
+msgstr ""
+
+msgid "Document closed"
+msgstr ""
+
+msgid "Send the current PDF to the printer"
+msgstr ""
+
+msgid "Open a PDF to get started"
+msgstr ""
+
+msgid "Single page"
+msgstr ""
+
+msgid "Continuous"
+msgstr ""
+
+msgid "Two pages"
+msgstr ""
+
+msgid "Cancel printing in progress"
+msgstr ""
+
+msgid "Print this document (another tab is printing; it will queue)"
+msgstr ""
+
+msgid "PDF document"
+msgstr ""
+
+msgid "Loading the first page…"
+msgstr ""
+
+msgid "Open a PDF before viewing its properties."
+msgstr ""
+
+msgid "Reading PDF properties…"
+msgstr ""
+
+msgid "Document properties"
+msgstr ""
+
+msgid "Could not read the properties: {error}"
+msgstr ""
+
+msgid "Reading the properties was interrupted before it finished."
+msgstr ""
+
+msgid "Open a PDF before printing."
+msgstr ""
+
+msgid "Cancelling printing…"
+msgstr ""
+
+msgid "No printing in progress."
+msgstr ""
+
+msgid "Could not display the page: {message}"
+msgstr ""
+
+msgid "Could not open the PDF"
+msgstr ""
+
+msgid "No matches found in this document."
+msgstr ""
+
+msgid "{current} of {total}"
+msgstr ""
+
+msgid "Match {current} of {total} in the document (page {page})."
+msgstr ""
+
+msgid "The tab manager is not available."
+msgstr ""
+
+msgid "Only local PDF files are accepted."
+msgstr ""
+
+msgid "Only PDF files are accepted: {path}"
+msgstr ""
+
+msgid "The document is already open."
+msgstr ""
+
+msgid "Could not start the print service: {error}"
+msgstr ""
+
+msgid "Got it"
+msgstr ""
+
+msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Preferences"
+msgstr ""
+
+msgid "BigPdfView settings"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Use a valid key, such as Ctrl+O, PageDown or Home. Esc and Tab are reserved (close and move between controls)."
+msgstr ""
+
+msgid "Ctrl+C and Ctrl+A are fixed (copy and select all) and cannot be used by another action."
+msgstr ""
+
+msgid "Each action must have a different key combination."
+msgstr ""
+
+msgid "Enter a number between 0.05 and 1.00."
+msgstr ""
+
+msgid "The zoom increment must be a finite number."
+msgstr ""
+
+msgid "The increment was adjusted to the allowed range (0.05–1.00). Check the value and click Save again."
+msgstr ""
+
+msgid "Could not save the settings: {error}"
+msgstr ""
+
+msgid "The settings were saved, but the option to reopen the last document was not: {error}"
+msgstr ""
+
+msgid "Settings saved and applied."
+msgstr ""
+
+msgid "Document view"
+msgstr ""
+
+msgid "Default layout:"
+msgstr ""
+
+msgid "Default fit:"
+msgstr ""
+
+msgid "Whole page"
+msgstr ""
+
+msgid "Page width"
+msgstr ""
+
+msgid "Actual size (100%)"
+msgstr ""
+
+msgid "Theme:"
+msgstr ""
+
+msgid "Follow the system"
+msgstr ""
+
+msgid "Light"
+msgstr ""
+
+msgid "Dark"
+msgstr ""
+
+msgid "Program menu:"
+msgstr ""
+
+msgid "Menu button (hamburger)"
+msgstr ""
+
+msgid "Classic menu bar (File, Edit…)"
+msgstr ""
+
+msgid "Thumbnail size:"
+msgstr ""
+
+msgid "Small"
+msgstr ""
+
+msgid "Medium"
+msgstr ""
+
+msgid "Large"
+msgstr ""
+
+msgid "Reopen the last document on startup"
+msgstr ""
+
+msgid "Recent documents on the home screen:"
+msgstr ""
+
+msgid "How many recent documents appear on the home screen (default: 50)."
+msgstr ""
+
+msgid "Zoom increment:"
+msgstr ""
+
+msgid "Keyboard shortcuts"
+msgstr ""
+
+msgid "Open file"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Print"
+msgstr ""
+
+msgid "Next page"
+msgstr ""
+
+msgid "Previous page"
+msgstr ""
+
+msgid "First page"
+msgstr ""
+
+msgid "Last page"
+msgstr ""
+
+msgid "Zoom +"
+msgstr ""
+
+msgid "Zoom -"
+msgstr ""
+
+msgid "Fit width"
+msgstr ""
+
+msgid "Fit page"
+msgstr ""
+
+msgid "Rotate left"
+msgstr ""
+
+msgid "Rotate right"
+msgstr ""
+
+msgid "The document is already open; showing its tab."
+msgstr ""
+
+msgid "Document"
+msgstr ""
+
+msgid "Open PDF"
+msgstr ""
+
+msgid "PDF documents"
+msgstr ""
+
+msgid "No PDF file was selected."
+msgstr ""
+
+msgid "Could not open the file picker: {error}"
+msgstr ""
+
+msgid "Close tab"
+msgstr ""
+
+msgid "Open PDF…"
+msgstr ""
+
+msgid "Recent documents"
+msgstr ""
+
+msgid "No document open"
+msgstr ""
+
+msgid "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window."
+msgstr ""
+
+msgid "No recent documents yet. Open a PDF and it will appear here."
+msgstr ""
+
+msgid "Recent documents ({count})"
+msgstr ""
+
+msgid "Open {path}"
+msgstr ""
+
+msgid "This PDF is password-protected."
+msgstr ""
+
+msgid "The password provided does not open this PDF. Check it and try again."
+msgstr ""
+
+msgid "The file is not a valid PDF or is corrupted: {message}"
+msgstr ""
+
+msgid "Could not read the PDF: {error}"
+msgstr ""
+
+msgid "The file is empty or is not a valid PDF."
+msgstr ""
+
+msgid "The file is not a valid PDF (it does not start with %PDF-)."
+msgstr ""
+
+msgid "{path} is not a readable local PDF file."
+msgstr ""
+
+msgid "The selected file does not have a PDF extension."
+msgstr ""
+
+msgid "Could not check the PDF: {error}"
+msgstr ""
+
+msgid "The PDF file is empty."
+msgstr ""
+
+msgid "The PDF exceeds the operational limit of {limit} MiB."
+msgstr ""
+
+msgid "Page {page} does not exist."
+msgstr ""
+
+msgid "The PDF page has invalid dimensions."
+msgstr ""
+
+msgid "Section"
+msgstr ""
+
+msgid "Title"
+msgstr ""
+
+msgid "Author"
+msgstr ""
+
+msgid "Subject"
+msgstr ""
+
+msgid "Created by"
+msgstr ""
+
+msgid "Produced by"
+msgstr ""
+
+msgid "Pages"
+msgstr ""
+
+msgid "Page size"
+msgstr ""
+
+msgid "PDF version"
+msgstr ""
+
+msgid "File size"
+msgstr ""
+
+msgid "File"
+msgstr ""
+
+msgid "Letter"
+msgstr ""
+
+msgid "Legal"
+msgstr ""
+
+msgid "1 byte"
+msgid_plural "{count} bytes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{size} KB"
+msgstr ""
+
+msgid "."
+msgstr ""
+
+msgid "{size} MB"
+msgstr ""
+
+msgid "The page dimensions exceed the supported limits."
+msgstr ""
+
+msgid "The page is too large to render safely (limit of {limit} MiB)."
+msgstr ""
+
+msgid "Prefetch skipped: page too large."
+msgstr ""
+
+msgid "The page is too large to render safely."
+msgstr ""
+
+msgid "Open a PDF before extracting pages."
+msgstr ""
+
+msgid "The document is still loading. Try again in a moment."
+msgstr ""
+
+msgid "Extract pages"
+msgstr ""
+
+msgid "Save a range of pages as a new PDF (document with {count} page). The original is not changed."
+msgid_plural "Save a range of pages as a new PDF (document with {count} pages). The original is not changed."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "From page"
+msgstr ""
+
+msgid "to page"
+msgstr ""
+
+msgid "Warning: this document is password-protected. The extracted PDF will NOT have that protection: anyone who receives the new file can open it without a password."
+msgstr ""
+
+msgid "Could not check whether this document is password-protected. If it is, the extracted PDF will not have that protection."
+msgstr ""
+
+msgid "Choose file and extract"
+msgstr ""
+
+msgid "The last page was smaller than the first. I swapped it to pages {from} to {to}; check and click again."
+msgstr ""
+
+msgid "document"
+msgstr ""
+
+msgid "{stem}-page-{from}.pdf"
+msgstr ""
+
+msgid "{stem}-pages-{from}-{to}.pdf"
+msgstr ""
+
+msgid "Save extracted pages as PDF"
+msgstr ""
+
+msgid "Could not open the file chooser: {error}"
+msgstr ""
+
+msgid "Extracting pages…"
+msgstr ""
+
+msgid "Pages extracted to the new PDF."
+msgstr ""
+
+msgid "Could not extract the pages"
+msgstr ""
+
+msgid "Page extraction was not completed."
+msgstr ""
+
+msgid "Extraction was interrupted before it finished. Try again."
+msgstr ""
+
+msgid "Could not start the extraction on this computer. Close heavy programs and try again."
+msgstr ""
+
+msgid "Open a PDF before saving the page as an image."
+msgstr ""
+
+msgid "Save page as image"
+msgstr ""
+
+msgid "Save page {page} as a PNG image. The original PDF is not changed."
+msgstr ""
+
+msgid "Normal size (150 dpi) — for sharing"
+msgstr ""
+
+msgid "Large size (300 dpi) — for printing/OCR"
+msgstr ""
+
+msgid "Small size (96 dpi) — light file"
+msgstr ""
+
+msgid "Choose file and save"
+msgstr ""
+
+msgid "{stem}-page-{page}.png"
+msgstr ""
+
+msgid "Save page as PNG image"
+msgstr ""
+
+msgid "The destination file is the document itself. Choose another name so you do not lose the original."
+msgstr ""
+
+msgid "Generating the page image…"
+msgstr ""
+
+msgid "Image saved ({width} × {height} pixels): {path}"
+msgstr ""
+
+msgid "Page image saved."
+msgstr ""
+
+msgid "Could not save the image"
+msgstr ""
+
+msgid "Could not generate the page image: {error}"
+msgstr ""
+
+msgid "Image generation was interrupted before it finished. Try again."
+msgstr ""
+
+msgid "The page image was not saved."
+msgstr ""
+
+msgid "Replace the existing file?"
+msgstr ""
+
+msgid "A file with that name already exists:\n\n{path}\n\nReplace the current file with the new one?"
+msgstr ""
+
+msgid "Replace file"
+msgstr ""
+
+msgid "The destination folder does not exist: {path}."
+msgstr ""
+
+msgid "Could not write the image to the destination folder: {error}"
+msgstr ""
+
+msgid "Could not finish writing the image: {error}"
+msgstr ""
+
+msgid "Menu"
+msgstr ""
+
+msgid "Open PDF..."
+msgstr ""
+
+msgid "Recent"
+msgstr ""
+
+msgid "Search in document"
+msgstr ""
+
+msgid "Go to page..."
+msgstr ""
+
+msgid "Copy selected text"
+msgstr ""
+
+msgid "Select all on page"
+msgstr ""
+
+msgid "Recognize page text (OCR)"
+msgstr ""
+
+msgid "Extract pages..."
+msgstr ""
+
+msgid "Save page as image..."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Fit to width"
+msgstr ""
+
+msgid "Fit to page"
+msgstr ""
+
+msgid "Zoom"
+msgstr ""
+
+msgid "Toggle thumbnails"
+msgstr ""
+
+msgid "Toggle outline and details"
+msgstr ""
+
+msgid "Close document"
+msgstr ""
+
+msgid "About"
+msgstr ""
+
+msgid "Quit"
+msgstr ""
+
+msgid "Open a PDF with the toolbar button or from the menu."
+msgstr ""
+
+msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
+msgstr ""
+
+msgid "Could not prepare OCR: {error}"
+msgstr ""
+
+msgid "Could not start Tesseract: {error}. {missing}"
+msgstr ""
+
+msgid "OCR cancelled."
+msgstr ""
+
+msgid "OCR took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
+msgstr ""
+
+msgid "OCR was interrupted: {error}"
+msgstr ""
+
+msgid "no detail"
+msgstr ""
+
+msgid "Tesseract could not recognize the text on this page: {detail}"
+msgstr ""
+
+msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
+msgstr ""
+
+msgid "Cancel OCR"
+msgstr ""
+
+msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
+msgstr ""
+
+msgid "Recognize text (OCR)"
+msgstr ""
+
+msgid "Canceling OCR…"
+msgstr ""
+
+msgid "All right. OCR remains in the menu whenever you want it."
+msgstr ""
+
+msgid "Open a PDF before recognizing text (OCR)."
+msgstr ""
+
+msgid "OCR is already running. Wait for it to finish or cancel it in the notice."
+msgstr ""
+
+msgid "This page has already been recognized. Select the text to copy it or search in the document."
+msgstr ""
+
+msgid "Text recognition (OCR) unavailable"
+msgstr ""
+
+msgid "Preparing page {page} for OCR…"
+msgstr ""
+
+msgid "Could not prepare the page for OCR: {error}"
+msgstr ""
+
+msgid "OCR was interrupted before it started."
+msgstr ""
+
+msgid "OCR was interrupted."
+msgstr ""
+
+msgid "Tesseract is installed, but with no recognition language. Install Portuguese with: sudo apt install tesseract-ocr-por"
+msgstr ""
+
+msgid "Could not start text recognition on this computer. Close heavy programs and try again."
+msgstr ""
+
+msgid "No text recognized"
+msgstr ""
+
+msgid "OCR finished, but did not recognize any text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
+msgstr ""
+
+msgid "OCR finished without recognizing text on this page."
+msgstr ""
+
+msgid "Text on page {page} recognized. Select to copy or search in the document."
+msgstr ""
+
+msgid "Text on page {page} recognized (language used: {language}; for Portuguese, install tesseract-ocr-por). Select to copy or search in the document."
+msgstr ""
+
+msgid "Text recognized. Now you can copy and search on this page."
+msgstr ""
+
+msgid "OCR cancelled. The page remains as it was."
+msgstr ""
+
+msgid "Text recognition (OCR)"
+msgstr ""
+
+msgid "OCR was not completed."
+msgstr ""
+
+msgid "Opening {filename}…"
+msgstr ""
+
+msgid "Opening was interrupted before it finished. Try again."
+msgstr ""
+
+msgid "Opening of {filename} cancelled."
+msgstr ""
+
+msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
+msgstr ""
+
+msgid "Text selected. Press Ctrl+C to copy."
+msgstr ""
+
+msgid "Open address: {uri}"
+msgstr ""
+
+msgid "Go to page {page}"
+msgstr ""
+
+msgid "Internal link: page {page}."
+msgstr ""
+
+msgid "Open external address?"
+msgstr ""
+
+msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
+msgstr ""
+
+msgid "Open address"
+msgstr ""
+
+msgid "Open request recorded: {uri}"
+msgstr ""
+
+msgid "Could not open the address"
+msgstr ""
+
+msgid "The system could not open the address: {error}"
+msgstr ""
+
+msgid "Open a PDF before selecting text."
+msgstr ""
+
+msgid "The page is still loading. Try again in a moment."
+msgstr ""
+
+msgid "Whole page selected. Press Ctrl+C to copy."
+msgstr ""
+
+msgid "Select a piece of text first: drag the mouse over the page."
+msgstr ""
+
+msgid "Copying is not allowed in this PDF"
+msgstr ""
+
+msgid "Copying is not allowed in this PDF (author protection)."
+msgstr ""
+
+msgid "Checking the document permission…"
+msgstr ""
+
+msgid "Could not check the permission"
+msgstr ""
+
+msgid "Could not check whether this PDF allows copying, so nothing was done: {error}. Try again in a moment."
+msgstr ""
+
+msgid "Could not check whether this PDF allows copying, so nothing was done. Try again in a moment."
+msgstr ""
+
+msgid "No text in that selection to copy."
+msgstr ""
+
+msgid "Text copied. Paste it anywhere with Ctrl+V."
+msgstr ""
+
+msgid "Text copied."
+msgstr ""
+
+msgid "Could not copy the text: {error}"
+msgstr ""
+
+msgid "Could not copy the text right now. Try again in a moment."
+msgstr ""
+
+msgid "No text in that selection. Drag over the words you want to copy."
+msgstr ""
+
+msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
+msgstr ""
+
+msgid "This document was protected by its author against copying. That is why BigPdfView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgstr ""
+
+msgid "The page is too large to generate the image."
+msgstr ""
+
+msgid "The page is too large to generate the image at this resolution. Choose a lower resolution."
+msgstr ""
+
+msgid "Loading document…"
+msgstr ""
+
+msgid "Open a PDF to start reading"
+msgstr ""
+
+msgid "Incorrect password. Check the password and try again."
+msgstr ""
+
+msgid "Password-protected PDF"
+msgstr ""
+
+msgid "The document \"{filename}\" is password-protected.\nEnter the password to open it:"
+msgstr ""
+
+msgid "PDF password"
+msgstr ""
+
+msgid "Opening the document…"
+msgstr ""
+
+msgid "Open document"
+msgstr ""
+
+msgid "document.pdf"
+msgstr ""
+
+msgid "Enter the PDF password to open the document."
+msgstr ""
+
+msgid "the Poppler service has shut down"
+msgstr ""
+
+msgid "Could not restart the PDF service: {error}"
+msgstr ""
+
+msgid "The PDF service has shut down."
+msgstr ""
+
+msgid "The PDF service is taking too long to respond (document too heavy or stuck). Try again; if it continues, close and reopen the app."
+msgstr ""
+
+msgid "The PDF service was interrupted. Try again."
+msgstr ""
+
+msgid "Rendering for printing was interrupted."
+msgstr ""
+
+msgid "The printer \"{printer}\" does not exist or is no longer available. Open the print dialog, choose another printer and try again."
+msgstr ""
+
+msgid "The default printer does not exist or is no longer available. Open the print dialog, choose another printer and try again."
+msgstr ""
+
+msgid "There is no default printer set in the system. Open the print dialog and choose a printer by name."
+msgstr ""
+
+msgid "Could not talk to the printing service (CUPS). Check that it is running and try again; you can still save as PDF."
+msgstr ""
+
+msgid "The printer \"{printer}\" is not accepting jobs right now (it may be paused). Check the printer and try again."
+msgstr ""
+
+msgid "The default printer is not accepting jobs right now (it may be paused). Check the printer and try again."
+msgstr ""
+
+msgid "The printer \"{printer}\" is paused or disabled. Re-enable the printer and try again."
+msgstr ""
+
+msgid "The default printer is paused or disabled. Re-enable the printer and try again."
+msgstr ""
+
+msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
+msgstr ""
+
+msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again. System detail: {detail}"
+msgstr ""
+
+msgid "One side only"
+msgstr ""
+
+msgid "Two-sided (the printer flips it, like a book)"
+msgstr ""
+
+msgid "Two-sided (the printer flips it, like a pad)"
+msgstr ""
+
+msgid "Manual two-sided (you flip the stack)"
+msgstr ""
+
+msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
+msgstr ""
+
+msgid "Choose the destination file to save the PDF."
+msgstr ""
+
+msgid "{copies} copies and two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
+msgstr ""
+
+msgid "{copies} copies does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
+msgstr ""
+
+msgid "two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
+msgstr ""
+
+msgid "This printer does not announce automatic two-sided printing: if you send it like this, it may come out one side only without warning. Use “Manual two-sided (you flip the stack)” or “One side only”."
+msgstr ""
+
+msgid "Warning: there are {copies} copies in manual two-sided printing. The front stack will have {total_front} sheets with the copies together; after the back, you will need to separate the copies and check the order. For a large stack, the safe way is to print 1 copy at a time."
+msgstr ""
+
+msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
+msgstr ""
+
+msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
+msgstr ""
+
+msgid "front"
+msgstr ""
+
+msgid "back"
+msgstr ""
+
+msgid "You cannot print like this: {error}"
+msgstr ""
+
+msgid "Sending: {reason}."
+msgstr ""
+
+msgid "Sheet {sheet} of {total} ({side})"
+msgstr ""
+
+msgid "Sheet {sheet} of {total}"
+msgstr ""
+
+msgid "Sheet –"
+msgstr ""
+
+msgid "Save PDF"
+msgstr ""
+
+msgid "Print the front"
+msgstr ""
+
+msgid "This printer does not announce automatic two-sided printing, so the choice was changed to manual (you flip the stack)."
+msgstr ""
+
+msgid "Two-sided printing does not apply to saving as PDF: leave “One side only” or choose a printer."
+msgstr ""
+
+msgid "This printer does not announce automatic two-sided printing. Manual works on any printer: you flip the stack."
+msgstr ""
+
+msgid "It was not possible to confirm whether this printer flips the sheet by itself. If you choose automatic and it comes out one side only, use manual."
+msgstr ""
+
+msgid "The remembered options asked for automatic two-sided printing, but this printer does not announce it: changed to manual (you flip the stack)."
+msgstr ""
+
+msgid "Sheet preview"
+msgstr ""
+
+msgid "Previous sheet"
+msgstr ""
+
+msgid "Next sheet"
+msgstr ""
+
+msgid "Printing to a printer unavailable: the lp (CUPS) command was not found. Install the cups-client package to print; you can still save as PDF."
+msgstr ""
+
+msgid "Destination"
+msgstr ""
+
+msgid "Searching for printers…"
+msgstr ""
+
+msgid "Save as PDF…"
+msgstr ""
+
+msgid "Search again"
+msgstr ""
+
+msgid "{stem}-printing.pdf"
+msgstr ""
+
+msgid "document-printing.pdf"
+msgstr ""
+
+msgid "Choose…"
+msgstr ""
+
+msgid "All pages"
+msgstr ""
+
+msgid "Current page"
+msgstr ""
+
+msgid "Custom range"
+msgstr ""
+
+msgid "Even pages"
+msgstr ""
+
+msgid "Odd pages"
+msgstr ""
+
+msgid "To page"
+msgstr ""
+
+msgid "Copies"
+msgstr ""
+
+msgid "Collate copies"
+msgstr ""
+
+msgid "Collate"
+msgstr ""
+
+msgid "Collated: the whole document comes out, then the next copy. Not collated: all copies of page 1 come out, then those of page 2…"
+msgstr ""
+
+msgid "Paper"
+msgstr ""
+
+msgid "Orientation"
+msgstr ""
+
+msgid "Automatic (follows the page)"
+msgstr ""
+
+msgid "Portrait"
+msgstr ""
+
+msgid "Landscape"
+msgstr ""
+
+msgid "Scale"
+msgstr ""
+
+msgid "Fit to page (enlarges or shrinks)"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "Scale (%)"
+msgstr ""
+
+msgid "Margin (mm)"
+msgstr ""
+
+msgid "Page order"
+msgstr ""
+
+msgid "Rows first"
+msgstr ""
+
+msgid "Columns first"
+msgstr ""
+
+msgid "Color"
+msgstr ""
+
+msgid "In color"
+msgstr ""
+
+msgid "Grayscale"
+msgstr ""
+
+msgid "Two-sided"
+msgstr ""
+
+msgid "Manual works on any printer: it prints the front, you flip the whole stack and the program prints the back."
+msgstr ""
+
+msgid "Rotation"
+msgstr ""
+
+msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
+msgstr ""
+
+msgid "Could not generate the preview: {error}"
+msgstr ""
+
+msgid "Preview unavailable: {blocked}"
+msgstr ""
+
+msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
+msgstr ""
+
+msgid "Remembered options for printer {printer} applied."
+msgstr ""
+
+msgid "{printer} (default)"
+msgstr ""
+
+msgid "No printer found"
+msgstr ""
+
+msgid "No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."
+msgstr ""
+
+msgid "System default printer"
+msgstr ""
+
+msgid "Could not remember this printer's options: {error}"
+msgstr ""
+
+msgid "Printing failed: {error}"
+msgstr ""
+
+msgid "Wait a moment: we are still searching for printers. You can already choose “Save as PDF…” if you prefer."
+msgstr ""
+
+msgid "No printer was found. Tap “Search again” or choose “Save as PDF…”."
+msgstr ""
+
+msgid "Printing unavailable: the lp command was not found. Choose to save as PDF."
+msgstr ""
+
+msgid "Print several copies in manual two-sided printing?"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Print anyway"
+msgstr ""
+
+msgid "Could not create the file in the destination folder: {error}."
+msgstr ""
+
+msgid "Could not reserve a temporary file in the destination folder."
+msgstr ""
+
+msgid "Could not finish writing the PDF file: {error}."
+msgstr ""
+
+msgid "The destination file is the document itself (or a shortcut to it). Choose another name so you do not lose the original."
+msgstr ""
+
+msgid "Copies and two-sided printing do not apply to saving as PDF. Turn those options off or choose a printer."
+msgstr ""
+
+msgid "The destination is a folder, not a file: {path}."
+msgstr ""
+
+msgid "A file with that name already exists: {path}. Confirm to replace it or choose another name."
+msgstr ""
+
+msgid "Printing cancelled by the user."
+msgstr ""
+
+msgid "Could not save the PDF file: {error}."
+msgstr ""
+
+msgid "PDF file saved ({bytes} bytes): {path}.{note}"
+msgstr ""
+
+msgid " The original password/protection was kept."
+msgstr ""
+
+msgid "PDF file generated: {path}.{note}"
+msgstr ""
+
+msgid " Warning: the generated file does not have the original password/protection."
+msgstr ""
+
+msgid "Printing failed"
+msgstr ""
+
+msgid "The printing service was interrupted. Restart the application to try again. If a manual two-sided job was in progress, check the stack at the printer: the pass that had already been sent may have printed."
+msgstr ""
+
+msgid "Printing failed: service interrupted."
+msgstr ""
+
+msgid "Could not print: {error}"
+msgstr ""
+
+msgid "Save as PDF cancelled; the destination file was not changed."
+msgstr ""
+
+msgid "Save as PDF cancelled."
+msgstr ""
+
+msgid "Failed to save as PDF"
+msgstr ""
+
+msgid "Could not save: {error}"
+msgstr ""
+
+msgid "Failed to save as PDF: {error}"
+msgstr ""
+
+msgid "Front sent. Flip the stack and confirm to print the back."
+msgstr ""
+
+msgid "It is a single sheet, with no back to flip."
+msgstr ""
+
+msgid "Manual two-sided printing interrupted"
+msgstr ""
+
+msgid "Failure in the front of the manual two-sided job"
+msgstr ""
+
+msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
+msgstr ""
+
+msgid "Manual two-sided printing finished: both passes were sent."
+msgstr ""
+
+msgid "Back cancelled"
+msgstr ""
+
+msgid "Failure in the back of the manual two-sided job"
+msgstr ""
+
+msgid "{error}\n\nThe front has already printed and the stack is still flipped in the tray. You can try printing the back again, without reprinting the front."
+msgstr ""
+
+msgid "Try printing the back again"
+msgstr ""
+
+msgid "Cancel in the queue"
+msgstr ""
+
+msgid "\n\nThe sheets were composed here before sending, as the preview showed."
+msgstr ""
+
+msgid "\n\nThe PDF was sent directly, without rendering."
+msgstr ""
+
+msgid "Manual two-sided printing"
+msgstr ""
+
+msgid "{heading}\n\n{message}{path_note}"
+msgstr ""
+
+msgid "Cancel printing"
+msgstr ""
+
+msgid "Could not start cancelling the job in the queue."
+msgstr ""
+
+msgid "Cancelling the job in the printer queue…"
+msgstr ""
+
+msgid "Replace the file?"
+msgstr ""
+
+msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
+msgstr ""
+
+msgid "Keep the current file"
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "File kept, not replaced: {file_name}."
+msgstr ""
+
+msgid "Save as PDF cancelled; current file kept."
+msgstr ""
+
+msgid "The back was not sent: {error} The stack is still flipped; try again when you are ready."
+msgstr ""
+
+msgid "Could not send the front: {error}"
+msgstr ""
+
+msgid "Flip the stack to print the back"
+msgstr ""
+
+msgid " (job {job_id})"
+msgstr ""
+
+msgid ", {copies} copies"
+msgstr ""
+
+msgid "The front was sent to printer {printer}{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr ""
+
+msgid "The front was sent to the default printer{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr ""
+
+msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
+msgstr ""
+
+msgid "\n\nThe total is odd: the last sheet keeps only the front, with no back, as it should be."
+msgstr ""
+
+msgid "\n\n{warning}"
+msgstr ""
+
+msgid "\n\nThe exact direction of the flip (by the side, like a book, or by the top, like a pad) depends on how your printer delivers and pulls the paper. Check the first finished sheet: if the back comes out upside down, flip the stack the other way next time."
+msgstr ""
+
+msgid "\n\n{note}"
+msgstr ""
+
+msgid "Cancel (only the front was sent)"
+msgstr ""
+
+msgid "I flipped it, print the back"
+msgstr ""
+
+msgid "Manual two-sided printing cancelled between passes: only the front was sent, the back was not printed."
+msgstr ""
+
+msgid "Back not printed"
+msgstr ""
+
+msgid "You cancelled between passes: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr ""
+
+msgid "Invalid page range: {start}–{end} for a document with {total} pages."
+msgstr ""
+
+msgid "The selected range contains no pages to print."
+msgstr ""
+
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{count} sheet"
+msgid_plural "{count} sheets"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{pages} in {sheets}"
+msgstr ""
+
+msgid ", {copies} copies = {total} sheets of paper"
+msgstr ""
+
+msgid ", in {passes} passes (front: {front}, back: {back})"
+msgstr ""
+
+msgid "Print this pass: it is a single sheet, with no back to flip."
+msgstr ""
+
+msgid "Print the front of every sheet. Then flip the whole stack (without shuffling it) and put it back in the tray to print the back."
+msgstr ""
+
+msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
+msgstr ""
+
+msgid "multiple pages per sheet"
+msgstr ""
+
+msgid "grayscale"
+msgstr ""
+
+msgid "margins"
+msgstr ""
+
+msgid "custom scale"
+msgstr ""
+
+msgid "password-protected document"
+msgstr ""
+
+msgid "preserving each page's size"
+msgstr ""
+
+msgid "In direct sending, rotation turns the sheet along with it (that is what CUPS understands by orientation); the preview shows the content rotated inside the sheet. Only a real printer confirms the exact direction of the turn."
+msgstr ""
+
+msgid "The copy keeps the original password/protection: the saved file stays protected."
+msgstr ""
+
+msgid "saving as PDF by copying the original: no option changes the content"
+msgstr ""
+
+msgid "Warning: the generated file will NOT have the original password/protection. Whoever receives the new file opens it without a password."
+msgstr ""
+
+msgid "paper, orientation, scale, rotation or selection different from the document"
+msgstr ""
+
+msgid "saving as PDF by generating a new file because of: {reasons}"
+msgstr ""
+
+msgid "The document is password-protected: the pages are composed here, already opened, and only the result goes to the printer — the original encrypted file is never sent. In a large document, preparing may take a little longer."
+msgstr ""
+
+msgid "The custom scale is applied here, in the composition, so it comes out exactly at the chosen percentage; in a large document, preparing may take a little longer."
+msgstr ""
+
+msgid "direct sending of the original PDF to the printer, without rendering"
+msgstr ""
+
+msgid "local rendering before sending because of: {reasons}"
+msgstr ""
+
+msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
+msgstr ""
+
+msgid "Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF."
+msgstr ""
+
+msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
+msgstr ""
+
+msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF. System detail: {error}"
+msgstr ""
+
+msgid "{base} System detail: {detail}"
+msgstr ""
+
+msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
+msgstr ""
+
+msgid "Invalid scale: {percent}%. Use 10% to 400%."
+msgstr ""
+
+msgid "Invalid margin: use 0 to 50 mm."
+msgstr ""
+
+msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
+msgstr ""
+
+msgid "Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."
+msgstr ""
+
+msgid "The PDF contains no printable pages."
+msgstr ""
+
+msgid "The PDF is password-protected and has not been opened with the password yet. Open the document, enter the password and try again."
+msgstr ""
+
+msgid "The PDF is password-protected and has not been opened with the password yet. Open the document, enter the password and try printing again."
+msgstr ""
+
+msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
+msgstr ""
+
+msgid "Could not open the PDF for printing. It may be corrupted. System detail: {detail}"
+msgstr ""
+
+msgid "the file or folder was not found"
+msgstr ""
+
+msgid "no permission to access the file or folder"
+msgstr ""
+
+msgid "a file with that name already exists"
+msgstr ""
+
+msgid "there is no free space on the disk"
+msgstr ""
+
+msgid "the disk or folder is read-only"
+msgstr ""
+
+msgid "file system failure ({detail})"
+msgstr ""
+
+msgid "failed to generate the print file ({detail})"
+msgstr ""
+
+msgid "Operation cancelled by the user."
+msgstr ""
+
+msgid "Time limit of {seconds} seconds exceeded."
+msgstr ""
+
+msgid "Could not start the print command: {error}."
+msgstr ""
+
+msgid "Failed to wait for the print command: {error}."
+msgstr ""
+
+msgid "Failed to print the front of the manual two-sided job: {error}"
+msgstr ""
+
+msgid "Failed to print the back of the manual two-sided job: {error}"
+msgstr ""
+
+msgid "Preview cancelled."
+msgstr ""
+
+msgid "There is no print job in the queue to cancel."
+msgstr ""
+
+msgid "The printing service is shutting down."
+msgstr ""
+
+msgid "There are too many print jobs in the queue. Wait for one to finish before sending another."
+msgstr ""
+
+msgid "The printing service is unavailable."
+msgstr ""
+
+msgid "Invalid job identifier; it could not be cancelled."
+msgstr ""
+
+msgid "Could not cancel: the cancel (CUPS) command was not found. Cancel from the system's print queue."
+msgstr ""
+
+msgid "Could not cancel job {job_id}: {error}"
+msgstr ""
+
+msgid "Job {job_id} cancelled in the printer queue."
+msgstr ""
+
+msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
+msgstr ""
+
+msgid "Could not cancel job {job_id}. Cancel from the system's print queue. System detail: {detail}"
+msgstr ""
+
+msgid "Failed to create the temporary file for printing: {error}."
+msgstr ""
+
+msgid "Failed to generate the print version: {error}"
+msgstr ""
+
+msgid "Failed to send the processed version: {error}"
+msgstr ""
+
+msgid "Processed pages ({count} sheet(s)) sent to the printer."
+msgstr ""
+
+msgid "PDF sent directly to the printer, without rendering."
+msgstr ""
+
+msgid "This job has no back pass: it is a single sheet. Print the front and you are done, without flipping the stack."
+msgstr ""
+
+msgid " When it finishes printing, flip the whole stack (without shuffling it), put it back in the tray and send the back pass."
+msgstr ""
+
+msgid " It is a single sheet, with no back to flip."
+msgstr ""
+
+msgid " Check the first sheet: the back must line up with its front."
+msgstr ""
+
+msgid "Front pass sent."
+msgstr ""
+
+msgid "Back pass sent."
+msgstr ""
+
+msgid "{prefix} It is in the queue of printer {printer}{job}. Sent does not mean printed: check the paper at the printer."
+msgstr ""
+
+msgid "{prefix} It is in the queue of the default printer{job}. Sent does not mean printed: check the paper at the printer."
+msgstr ""
+
+msgid "{error} The job may already have entered the printer queue; check the queue before printing again so it does not come out twice."
+msgstr ""
+
+msgid "Could not send to the printer: {error}"
+msgstr ""
+
+msgid "Could not load page {page}."
+msgstr ""
+
+msgid "Could not initialize the print surface."
+msgstr ""
+
+msgid "Sheet with too many pages for the chosen grid."
+msgstr ""
+
+msgid "Page {page} has invalid dimensions."
+msgstr ""
+
+msgid "Sheet {sheet} does not exist in this job of {total} sheet(s)."
+msgstr ""
+
+msgid "Could not load the first page of the sheet."
+msgstr ""
+
+msgid "Loading page {page} of {total}…"
+msgstr ""
+
+msgid "Page {page} of {total}"
+msgstr ""
+
+msgid "Page {page}"
+msgstr ""
+
+msgid "The page is taking longer than expected to load. If it does not appear, close and reopen the app."
+msgstr ""
+
+msgid "The page is taking longer than expected to load (30 s)."
+msgstr ""
+
+msgid "Could not display the page"
+msgstr ""
+
+msgid "Could not display the page: {error}"
+msgstr ""
+
+msgid "The PDF service was interrupted and restarted. Loading the page again…"
+msgstr ""
+
+msgid "The PDF service was interrupted and could not be restarted: {error}"
+msgstr ""
+
+msgid "Searching page {current_page} of {total_pages}…"
+msgstr ""
+
+msgid "Open a PDF before starting a search."
+msgstr ""
+
+msgid "Type a word or phrase to search in the PDF."
+msgstr ""
+
+msgid "searching…"
+msgstr ""
+
+msgid "Searching the document…"
+msgstr ""
+
+msgid "No matches found for \"{query}\" in this document."
+msgstr ""
+
+msgid "Match 1 of {total} (page {page}; showing only the first results). Refine the search to reduce matches."
+msgstr ""
+
+msgid "The search failed: {error}"
+msgstr ""
+
+msgid "Thumbnail cancelled."
+msgstr ""
+
+msgid "Reading the outline cancelled."
+msgstr ""
+
+msgid "Reading the properties cancelled."
+msgstr ""
+
+msgid "Reading the page sizes cancelled."
+msgstr ""
+
+msgid "Opening the document was cancelled."
+msgstr ""
+
+msgid "Text sampling cancelled."
+msgstr ""
+
+msgid "Reading the page cancelled."
+msgstr ""
+
+msgid "Copying cancelled."
+msgstr ""
+
+msgid "Image generation cancelled."
+msgstr ""
+
+msgid "The page could not be displayed (internal failure while reading the PDF). Try again; if it continues, close and reopen the document."
+msgstr ""
+
+msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
+msgstr ""
+
+msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "The outline could not be read (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "The properties could not be read (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "The page sizes could not be read (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "The document could not be opened (internal failure while reading the PDF). Try again."
+msgstr ""
+
+msgid "The document could not be inspected for printing (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "Rendering for printing was interrupted by an internal failure while reading the PDF."
+msgstr ""
+
+msgid "The preview could not be generated (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "The document could not be read (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "The page could not be read (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "The text could not be copied (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "The page image could not be generated (internal failure while reading the PDF)."
+msgstr ""
+
+msgid "Printing time limit exceeded."
+msgstr ""
+
+msgid "Could not save the session file {path}: {error}"
+msgstr ""
+
+msgid "Could not determine the home folder (HOME) to save the settings."
+msgstr ""
+
+msgid "home folder not found"
+msgstr ""
+
+msgid "The thumbnail was redone."
+msgstr ""
+
+msgid "Thumbnail unavailable"
+msgstr ""
+
+msgid "The thumbnail did not respond."
+msgstr ""
+
+msgid "{page} · loading…"
+msgstr ""
+
+msgid "Open a PDF to see the thumbnails."
+msgstr ""
+
+msgid "Loading thumbnails…"
+msgstr ""
+
+msgid "This PDF contains no available pages."
+msgstr ""
+
+msgid "Loading the document structure…"
+msgstr ""
+
+msgid "Open a document to load the outline."
+msgstr ""
+
+msgid "Reading the outline was interrupted before it finished."
+msgstr ""
+
+msgid "This PDF has no navigable outline."
+msgstr ""
+
+msgid "Outline is very large: showing up to 10,000 items."
+msgstr ""
+
+msgid "Could not load the outline: {error}"
+msgstr ""
+
+msgid "Show more of the outline ({count} item remaining)"
+msgid_plural "Show more of the outline ({count} items remaining)"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "No properties available."
+msgstr ""
+
+msgid "Loading properties…"
+msgstr ""
+
+msgid "Open a PDF to see its properties."
+msgstr ""
+
+msgid "Reading was interrupted before it finished."
+msgstr ""
+
+msgid "Thumbnails"
+msgstr ""
+
+msgid "Smaller thumbnails"
+msgstr ""
+
+msgid "Larger thumbnails"
+msgstr ""
+
+msgid "Hide panel"
+msgstr ""
+
+msgid "Outline"
+msgstr ""
+
+msgid "Hide side panel"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Could not save the thumbnail size"
+msgstr ""
+
+msgid "PDF outline"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Document details"
+msgstr ""
+
+msgid "Not now"
+msgstr ""
+
+msgid "Cancel opening"
+msgstr ""
+
+msgid "Show document search"
+msgstr ""
+
+msgid "Search the whole document"
+msgstr ""
+
+msgid "Previous match"
+msgstr ""
+
+msgid "Next match"
+msgstr ""
+
+msgid "Match case"
+msgstr ""
+
+msgid "Whole words"
+msgstr ""
+
+msgid "Highlight all"
+msgstr ""
+
+msgid "Find whole words only"
+msgstr ""
+
+msgid "Highlight all matches on the page"
+msgstr ""
+
+msgid "Zoom out"
+msgstr ""
+
+msgid "Choose zoom level"
+msgstr ""
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Width"
+msgstr ""
+
+msgid "Fit to width (persistent mode)"
+msgstr ""
+
+msgid "Page"
+msgstr ""
+
+msgid "Fit to whole page (persistent mode)"
+msgstr ""
+
+msgid "Switch between single page, continuous and two pages"
+msgstr ""
+
+msgid "Close search (Esc)"
+msgstr ""
+
+msgid "could not reserve a temporary file"
+msgstr ""
+
+msgid "could not reserve a temporary folder"
+msgstr ""
+
+msgid "Document closed."
+msgstr ""
+
+msgid "Open a document to go to a page."
+msgstr ""
+
+msgid "Go to page"
+msgstr ""
+
+msgid "Enter the page number (1 to {page_count}):"
+msgstr ""
+
+msgid "Go"
+msgstr ""
+
+msgid "Printing and text recognition (OCR) are in progress."
+msgstr ""
+
+msgid "Printing is in progress."
+msgstr ""
+
+msgid "Text recognition (OCR) is in progress."
+msgstr ""
+
+msgid "Close BigPdfView?"
+msgstr ""
+
+msgid "{what} Closing now cancels that job; it may not have reached the printer yet."
+msgstr ""
+
+msgid "Keep using the program"
+msgstr ""
+
+msgid "Close anyway"
+msgstr ""
+
+msgid "Hide thumbnails"
+msgstr ""
+
+msgid "Show thumbnails"
+msgstr ""
+
+msgid "Hide outline and details"
+msgstr ""
+
+msgid "Show outline and details"
+msgstr ""
+
+msgid "✓ {label}"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "View"
+msgstr ""
+
+msgid "Help"
+msgstr ""
+
+msgid "Toggle thumbnail panel"
+msgstr ""
+
+msgid "Open a PDF document"
+msgstr ""
+
+msgid "Send the current PDF to the default printer"
+msgstr ""
+
+msgid "The last document was not found; I opened the recent {name}."
+msgstr ""
+
+msgid "Drop a PDF file to open it."
+msgstr ""
+
+msgid "Only PDF files are opened; the others were ignored."
+msgstr ""
+
+msgid "Open a PDF before searching."
+msgstr ""

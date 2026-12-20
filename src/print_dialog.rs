@@ -18,6 +18,7 @@
 #![allow(deprecated)]
 
 use crate::app::ViewerController;
+use crate::i18n::{tr, trf};
 use crate::print_choice::{
     choice_warnings, page_selection, preview_sheet_side, validate_choice, DialogChoice,
     DuplexChoice,
@@ -217,7 +218,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
             }
             None => {
                 drop(state);
-                controller.show_toast("Abra um PDF antes de imprimir.");
+                controller.show_toast(&tr("Open a PDF before printing."));
                 return;
             }
         }
@@ -474,12 +475,11 @@ impl PrintDialog {
                         .shell
                         .preview
                         .summary_label
-                        .set_text(&summary.describe_pt()),
-                    Err(error) => self
-                        .shell
-                        .preview
-                        .summary_label
-                        .set_text(&format!("Não dá para imprimir assim: {error}")),
+                        .set_text(&summary.describe()),
+                    Err(error) => self.shell.preview.summary_label.set_text(&trf(
+                        "You cannot print like this: {error}",
+                        &[("error", error.clone())],
+                    )),
                 }
                 let decision = if choice.is_file() {
                     let sizes = self.state.document.page_sizes.borrow();
@@ -487,8 +487,9 @@ impl PrintDialog {
                 } else {
                     print_path(&choice.options)
                 };
-                let mut path_text = format!("Envio: {}.", decision.reason_pt);
-                for note in &decision.notes_pt {
+                let mut path_text =
+                    trf("Sending: {reason}.", &[("reason", decision.reason.clone())]);
+                for note in &decision.notes {
                     path_text.push_str(&format!("\n{note}"));
                 }
                 self.shell.preview.path_label.set_text(&path_text);
@@ -504,16 +505,25 @@ impl PrintDialog {
                     .preview
                     .warning_label
                     .set_visible(!warnings.is_empty());
-                let side = preview_sheet_side(
+                let sheet = self.state.preview.sheet_index.get() + 1;
+                let sheet_text = match preview_sheet_side(
                     choice.duplex.is_manual(),
                     self.state.preview.sheet_index.get(),
-                )
-                .map(|side| format!(" ({side})"))
-                .unwrap_or_default();
-                self.shell.preview.sheet_label.set_text(&format!(
-                    "Folha {} de {total}{side}",
-                    self.state.preview.sheet_index.get() + 1
-                ));
+                ) {
+                    Some(side) => trf(
+                        "Sheet {sheet} of {total} ({side})",
+                        &[
+                            ("sheet", sheet.to_string()),
+                            ("total", total.to_string()),
+                            ("side", side),
+                        ],
+                    ),
+                    None => trf(
+                        "Sheet {sheet} of {total}",
+                        &[("sheet", sheet.to_string()), ("total", total.to_string())],
+                    ),
+                };
+                self.shell.preview.sheet_label.set_text(&sheet_text);
                 self.shell
                     .preview
                     .previous_sheet_button
@@ -526,13 +536,13 @@ impl PrintDialog {
             Err(error) => {
                 *self.state.preview.blocked.borrow_mut() = Some(error.clone());
                 self.state.preview.total_sheets.set(0);
-                self.shell
-                    .preview
-                    .summary_label
-                    .set_text(&format!("Não dá para imprimir assim: {error}"));
+                self.shell.preview.summary_label.set_text(&trf(
+                    "You cannot print like this: {error}",
+                    &[("error", error.clone())],
+                ));
                 self.shell.preview.path_label.set_text("");
                 self.shell.preview.warning_label.set_visible(false);
-                self.shell.preview.sheet_label.set_text("Folha –");
+                self.shell.preview.sheet_label.set_text(&tr("Sheet –"));
                 self.shell
                     .preview
                     .previous_sheet_button
@@ -543,17 +553,17 @@ impl PrintDialog {
         // Resumo atualizado: se a prévia está suja, o tratador do
         // diálogo gera a nova (acorde por evento, sem timer).
         (self.state.wake.wake)();
-        self.shell.submit_button.set_label(if choice.is_file() {
-            "Salvar PDF"
+        self.shell.submit_button.set_label(&if choice.is_file() {
+            tr("Save PDF")
         } else if validated
             .as_ref()
             .ok()
             .and_then(|validated| validated.manual_plan.as_ref())
             .is_some_and(|plan| plan.needs_flip())
         {
-            "Imprimir a frente"
+            tr("Print the front")
         } else {
-            "Imprimir"
+            tr("Print")
         });
     }
 
@@ -588,23 +598,23 @@ impl PrintDialog {
         self.controls.sheet.duplex_combo.remove_all();
         self.controls.sheet.duplex_combo.append(
             Some(DuplexChoice::OneSided.id()),
-            DuplexChoice::OneSided.label_pt(),
+            &DuplexChoice::OneSided.label(),
         );
         if has_long {
             self.controls.sheet.duplex_combo.append(
                 Some(DuplexChoice::AutomaticLongEdge.id()),
-                DuplexChoice::AutomaticLongEdge.label_pt(),
+                &DuplexChoice::AutomaticLongEdge.label(),
             );
         }
         if has_short {
             self.controls.sheet.duplex_combo.append(
                 Some(DuplexChoice::AutomaticShortEdge.id()),
-                DuplexChoice::AutomaticShortEdge.label_pt(),
+                &DuplexChoice::AutomaticShortEdge.label(),
             );
         }
         self.controls.sheet.duplex_combo.append(
             Some(DuplexChoice::Manual.id()),
-            DuplexChoice::Manual.label_pt(),
+            &DuplexChoice::Manual.label(),
         );
         let available = match current {
             DuplexChoice::AutomaticLongEdge => has_long,
@@ -621,35 +631,20 @@ impl PrintDialog {
                 .sheet
                 .duplex_combo
                 .set_active_id(Some(DuplexChoice::Manual.id()));
-            self.shell.dialog_status.set_text(
-                "Esta impressora não anuncia frente e verso automático, \
-             então a escolha foi trocada para o manual (você vira a \
-             pilha).",
-            );
+            self.shell.dialog_status.set_text(&tr("This printer does not announce automatic two-sided printing, so the choice was changed to manual (you flip the stack)."));
         }
         self.state.flags.applying.set(false);
         if is_file {
-            self.controls.sheet.duplex_note.set_text(
-                "Frente e verso não se aplica a salvar como PDF: deixe \
-             “Um lado só” ou escolha uma impressora.",
-            );
+            self.controls.sheet.duplex_note.set_text(&tr("Two-sided printing does not apply to saving as PDF: leave “One side only” or choose a printer."));
             self.controls.sheet.duplex_note.set_visible(true);
         } else {
             match supported {
                 Some(list) if list.iter().all(|option| *option == Duplex::OneSided) => {
-                    self.controls.sheet.duplex_note.set_text(
-                        "Esta impressora não anuncia frente e verso \
-                     automático. O manual funciona em qualquer \
-                     impressora: você vira a pilha.",
-                    );
+                    self.controls.sheet.duplex_note.set_text(&tr("This printer does not announce automatic two-sided printing. Manual works on any printer: you flip the stack."));
                     self.controls.sheet.duplex_note.set_visible(true);
                 }
                 None => {
-                    self.controls.sheet.duplex_note.set_text(
-                        "Não foi possível confirmar se esta impressora \
-                     vira a folha sozinha. Se escolher automático e \
-                     sair um lado só, use o manual.",
-                    );
+                    self.controls.sheet.duplex_note.set_text(&tr("It was not possible to confirm whether this printer flips the sheet by itself. If you choose automatic and it comes out one side only, use manual."));
                     self.controls.sheet.duplex_note.set_visible(true);
                 }
                 Some(_) => self.controls.sheet.duplex_note.set_visible(false),
@@ -725,11 +720,7 @@ impl PrintDialog {
                 .sheet
                 .duplex_combo
                 .set_active_id(Some(DuplexChoice::Manual.id()));
-            self.shell.dialog_status.set_text(
-                "As opções lembradas pediam frente e verso automático, \
-             mas esta impressora não anuncia: trocado para o manual \
-             (você vira a pilha).",
-            );
+            self.shell.dialog_status.set_text(&tr("The remembered options asked for automatic two-sided printing, but this printer does not announce it: changed to manual (you flip the stack)."));
         }
         self.state.flags.applying.set(false);
         true

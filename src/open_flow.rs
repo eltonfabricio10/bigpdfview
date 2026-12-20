@@ -42,7 +42,7 @@ pub(crate) struct Opening {
 fn filename_of(path: &std::path::Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Documento PDF".to_string())
+        .unwrap_or_else(|| crate::i18n::tr("PDF document"))
 }
 
 /// Começa a abrir `path` nesta aba, sem bloquear a interface.
@@ -71,7 +71,10 @@ pub(crate) fn begin_open(controller: &Rc<ViewerController>, path: PathBuf, close
     controller.runtime.first_page_pending.set(true);
     controller.set_render_spinner(true);
     controller.widgets.opening_cancel_button.set_visible(true);
-    controller.show_status(&format!("Abrindo {}…", filename_of(&path)));
+    controller.show_status(&crate::i18n::trf(
+        "Opening {filename}…",
+        &[("filename", filename_of(&path))],
+    ));
     controller.register_as_owner();
     controller.notify_state_changed();
 
@@ -93,9 +96,9 @@ pub(crate) fn begin_open(controller: &Rc<ViewerController>, path: PathBuf, close
                         &controller,
                         generation,
                         Err(OpenError::Invalid {
-                            message:
-                                "A abertura foi interrompida antes de terminar. Tente de novo."
-                                    .to_string(),
+                            message: crate::i18n::tr(
+                                "Opening was interrupted before it finished. Try again.",
+                            ),
                             detail: None,
                         }),
                     );
@@ -145,7 +148,10 @@ fn finish_open(controller: &Rc<ViewerController>, generation: u64, result: Resul
         Err(error) => {
             controller.set_render_spinner(false);
             controller.runtime.first_page_pending.set(false);
-            controller.show_error_dialog("Não foi possível abrir o PDF", &error.to_string());
+            controller.show_error_dialog(
+                &crate::i18n::tr("Could not open the PDF"),
+                &error.to_string(),
+            );
             abandon_open(controller, opening.close_tab);
         }
     }
@@ -162,9 +168,9 @@ pub(crate) fn cancel_opening(controller: &Rc<ViewerController>) {
     controller.widgets.opening_cancel_button.set_visible(false);
     controller.set_render_spinner(false);
     controller.runtime.first_page_pending.set(false);
-    controller.show_status(&format!(
-        "Abertura de {} cancelada.",
-        filename_of(&opening.path)
+    controller.show_status(&crate::i18n::trf(
+        "Opening of {filename} cancelled.",
+        &[("filename", filename_of(&opening.path))],
     ));
     abandon_open(controller, opening.close_tab);
 }

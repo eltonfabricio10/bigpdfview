@@ -4,6 +4,7 @@
 // ComboBoxText é o controle aprovado do diálogo (depreciado no GTK).
 #![allow(deprecated)]
 
+use crate::i18n::trf;
 use crate::print_dialog::PrintDialog;
 use crate::printing::request_print_preview;
 use adw::prelude::*;
@@ -61,12 +62,7 @@ impl PrintDialog {
                 }
                 Some(Err(mpsc::TryRecvError::Disconnected)) => {
                     *pending = None;
-                    Some(Err(
-                        "Não foi possível procurar as impressoras. Verifique se o \
-                     serviço de impressão (CUPS) está ativo e tente de novo; \
-                     você ainda pode salvar como PDF."
-                            .to_string(),
-                    ))
+                    Some(Err(crate::i18n::tr("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF.")))
                 }
                 _ => None,
             }
@@ -141,7 +137,7 @@ impl PrintDialog {
                                     error_label.set_visible(false);
                                 }
                             }
-                            Err(error) if error.contains("cancelada") => {}
+                            Err(error) if crate::printing::is_cancellation_message(&error) => {}
                             Err(error) => {
                                 if let Some(picture) = Some(self.shell.preview.picture.clone()) {
                                     picture.set_paintable(gtk::gdk::Paintable::NONE);
@@ -149,8 +145,9 @@ impl PrintDialog {
                                 if let Some(error_label) =
                                     Some(self.shell.preview.error_label.clone())
                                 {
-                                    error_label.set_text(&format!(
-                                        "Não foi possível gerar a prévia: {error}"
+                                    error_label.set_text(&trf(
+                                        "Could not generate the preview: {error}",
+                                        &[("error", error)],
                                     ));
                                     error_label.set_visible(true);
                                 }
@@ -176,7 +173,10 @@ impl PrintDialog {
                     picture.set_paintable(gtk::gdk::Paintable::NONE);
                 }
                 if let Some(error_label) = Some(self.shell.preview.error_label.clone()) {
-                    error_label.set_text(&format!("Prévia indisponível: {blocked}"));
+                    error_label.set_text(&trf(
+                        "Preview unavailable: {blocked}",
+                        &[("blocked", blocked)],
+                    ));
                     error_label.set_visible(true);
                 }
             } else {

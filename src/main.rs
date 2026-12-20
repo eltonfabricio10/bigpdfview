@@ -8,6 +8,7 @@ mod document_tabs;
 mod empty_state;
 mod engine;
 mod export_ui;
+mod i18n;
 mod keyboard;
 mod layout;
 mod main_menu;

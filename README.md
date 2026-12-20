@@ -126,6 +126,25 @@ Módulos pequenos, um assunto por arquivo, em `src/`: janela e menu
 compartilhados, widgets da aba e estado/canais em estruturas
 próprias.
 
+## Traduções
+
+O original da interface é em inglês e as traduções vivem em `po/`
+(formato gettext): português brasileiro e europeu, espanhol,
+francês, alemão, italiano, russo, chinês simplificado e japonês.
+São traduções iniciais, revisáveis pela comunidade — correções são
+bem-vindas. O programa segue o idioma do sistema e cai no inglês
+quando não há tradução.
+
+Para traduzir um idioma novo ou atualizar um existente:
+
+1. Rode `scripts/update-translations.py` para sincronizar o
+   `po/bigpdfview.pot` e os `po/*.po` com as strings do código.
+2. Edite o `po/<idioma>.po` (Poedit ou editor de texto), sem deixar
+   entrada vazia nem marcador `{nome}` divergente.
+3. Confira com `scripts/update-translations.py --check`.
+4. Idioma novo: crie o `po/<idioma>.po` a partir do `.pot` e
+   acrescente o código dele em `po/LINGUAS`.
+
 ## Licença
 
 GPL-2.0-or-later. Veja [LICENSE](LICENSE). Ícones Tabler sob licença

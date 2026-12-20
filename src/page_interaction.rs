@@ -6,6 +6,7 @@
 //! sendo clique (e segue link, se houver um embaixo).
 
 use crate::app::ViewerController;
+use crate::i18n::{tr, trf};
 use crate::page_ops::{LinkTarget, SelectedText};
 use crate::selection::{canvas_point_in_dest, canvas_to_page_point, link_at, TextSelection};
 use gtk4 as gtk;
@@ -194,13 +195,23 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
             (Some(_), Some(selection)) => {
                 fetch_selected_text(&controller, false);
                 if selection.spans_pages() {
-                    controller.show_status(&format!(
-                        "Texto selecionado das páginas {} a {}. Pressione Ctrl+C para copiar.",
-                        selection.page_index.min(selection.end_page_index) + 1,
-                        selection.page_index.max(selection.end_page_index) + 1,
+                    controller.show_status(&trf(
+                        "Text selected from pages {first} to {last}. Press Ctrl+C to copy.",
+                        &[
+                            (
+                                "first",
+                                (selection.page_index.min(selection.end_page_index) + 1)
+                                    .to_string(),
+                            ),
+                            (
+                                "last",
+                                (selection.page_index.max(selection.end_page_index) + 1)
+                                    .to_string(),
+                            ),
+                        ],
                     ));
                 } else {
-                    controller.show_status("Texto selecionado. Pressione Ctrl+C para copiar.");
+                    controller.show_status(&tr("Text selected. Press Ctrl+C to copy."));
                 }
             }
             _ => {
@@ -281,8 +292,10 @@ fn update_hover(controller: &ViewerController, canvas: (f64, f64)) {
                 .area
                 .set_cursor_from_name(Some("pointer"));
             let tooltip = match &target {
-                LinkTarget::External(uri) => format!("Abrir endereço: {uri}"),
-                LinkTarget::Internal(page) => format!("Ir para a página {}", page + 1),
+                LinkTarget::External(uri) => trf("Open address: {uri}", &[("uri", uri.clone())]),
+                LinkTarget::Internal(page) => {
+                    trf("Go to page {page}", &[("page", (page + 1).to_string())])
+                }
             };
             controller.widgets.area.set_tooltip_text(Some(&tooltip));
             if changed {
@@ -314,7 +327,10 @@ fn activate_link(controller: &Rc<ViewerController>, target: LinkTarget) {
     match target {
         LinkTarget::Internal(page_index) => {
             controller.navigate_to(page_index);
-            controller.show_status(&format!("Link interno: página {}.", page_index + 1));
+            controller.show_status(&trf(
+                "Internal link: page {page}.",
+                &[("page", (page_index + 1).to_string())],
+            ));
         }
         LinkTarget::External(uri) => confirm_external_link(controller, uri),
     }
@@ -323,13 +339,11 @@ fn activate_link(controller: &Rc<ViewerController>, target: LinkTarget) {
 fn confirm_external_link(controller: &Rc<ViewerController>, uri: String) {
     use libadwaita::prelude::*;
     let dialog = libadwaita::AlertDialog::builder()
-        .heading("Abrir endereço externo?")
-        .body(format!(
-            "Este link leva para fora do documento:\n\n{uri}\n\nAbrir no navegador (ou programa de e-mail)?"
-        ))
+        .heading(tr("Open external address?"))
+        .body(trf("This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?", &[("uri", uri.clone())]))
         .build();
-    dialog.add_response("cancel", "Cancelar");
-    dialog.add_response("open", "Abrir endereço");
+    dialog.add_response("cancel", &tr("Cancel"));
+    dialog.add_response("open", &tr("Open address"));
     // Enter distraído não abre o navegador: padrão é Cancelar.
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
@@ -350,7 +364,10 @@ fn confirm_external_link(controller: &Rc<ViewerController>, uri: String) {
                 let _ = writeln!(file, "{uri}");
             }
             if let Some(controller) = weak.upgrade() {
-                controller.show_status(&format!("Pedido de abertura registrado: {uri}"));
+                controller.show_status(&trf(
+                    "Open request recorded: {uri}",
+                    &[("uri", uri.clone())],
+                ));
             }
             return;
         }
@@ -366,8 +383,11 @@ fn confirm_external_link(controller: &Rc<ViewerController>, uri: String) {
                 if let Err(error) = result {
                     if let Some(controller) = weak.upgrade() {
                         controller.show_error_dialog(
-                            "Não foi possível abrir o endereço",
-                            &format!("O sistema não conseguiu abrir o endereço: {error}"),
+                            &tr("Could not open the address"),
+                            &trf(
+                                "The system could not open the address: {error}",
+                                &[("error", error.to_string())],
+                            ),
                         );
                     }
                 }
@@ -464,12 +484,12 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
         (state.path.clone(), state.page_index)
     };
     let Some(path) = path else {
-        controller.show_toast("Abra um PDF antes de selecionar texto.");
+        controller.show_toast(&tr("Open a PDF before selecting text."));
         return;
     };
     let Some((width, height)) = crate::page_paint::unrotated_page_size(controller, page_index)
     else {
-        controller.show_toast("A página ainda está carregando. Tente de novo em seguida.");
+        controller.show_toast(&tr("The page is still loading. Try again in a moment."));
         return;
     };
     {
@@ -487,7 +507,7 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
     }
     controller.widgets.area.queue_draw();
     fetch_selected_text(controller, false);
-    controller.show_status("Página inteira selecionada. Pressione Ctrl+C para copiar.");
+    controller.show_status(&tr("Whole page selected. Press Ctrl+C to copy."));
 }
 
 /// Copiar a seleção (Ctrl+C / menu): texto já extraído vai direto;
@@ -500,8 +520,9 @@ pub(crate) fn copy_selection(controller: &Rc<ViewerController>) {
         (daily.selection_path.clone(), daily.selection.clone())
     };
     let (Some(path), Some(selection)) = (path, selection) else {
-        controller
-            .show_toast("Selecione um trecho do texto primeiro: arraste o mouse sobre a página.");
+        controller.show_toast(&tr(
+            "Select a piece of text first: drag the mouse over the page.",
+        ));
         return;
     };
     if copy_denied_known(controller, &path) {
@@ -523,10 +544,12 @@ fn copy_denied_known(controller: &ViewerController, path: &Path) -> bool {
 /// páginas e salvar imagem (respeitar sempre a permissão do PDF).
 pub(crate) fn show_copy_denied(controller: &ViewerController) {
     controller.show_error_dialog(
-        "Cópia não permitida neste PDF",
-        crate::page_ops::COPY_DENIED_MESSAGE,
+        &tr("Copying is not allowed in this PDF"),
+        &crate::page_ops::copy_denied_message(),
     );
-    controller.show_status("Cópia não permitida neste PDF (proteção do autor).");
+    controller.show_status(&tr(
+        "Copying is not allowed in this PDF (author protection).",
+    ));
 }
 
 /// Portão de permissão para OCR, extrair páginas e salvar imagem:
@@ -554,7 +577,7 @@ pub(crate) fn with_copy_permission(
         }
         None => {}
     }
-    controller.show_status("Conferindo a permissão do documento…");
+    controller.show_status(&tr("Checking the document permission…"));
     let action = RefCell::new(Some(action));
     let receiver_slot: crate::ui_dispatch::ReplyReceiver<crate::page_ops::PageTextInfo> =
         Rc::new(RefCell::new(None));
@@ -589,10 +612,8 @@ pub(crate) fn with_copy_permission(
             Some(Ok(Err(error))) => {
                 if let Some(controller) = weak.upgrade() {
                     controller.show_error_dialog(
-                        "Não foi possível conferir a permissão",
-                        &format!(
-                            "Não foi possível conferir se este PDF permite cópia, então nada foi feito: {error}. Tente de novo em seguida."
-                        ),
+                        &tr("Could not check the permission"),
+                        &trf("Could not check whether this PDF allows copying, so nothing was done: {error}. Try again in a moment.", &[("error", error.to_string())]),
                     );
                 }
                 false
@@ -600,8 +621,8 @@ pub(crate) fn with_copy_permission(
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                 if let Some(controller) = weak.upgrade() {
                     controller.show_error_dialog(
-                        "Não foi possível conferir a permissão",
-                        "Não foi possível conferir se este PDF permite cópia, então nada foi feito. Tente de novo em seguida.",
+                        &tr("Could not check the permission"),
+                        &tr("Could not check whether this PDF allows copying, so nothing was done. Try again in a moment."),
                     );
                 }
                 false
@@ -658,12 +679,12 @@ fn put_on_clipboard(controller: &ViewerController, text: &str) {
     if text.trim().is_empty() {
         // Cópia vazia nunca apaga o que estava na área de
         // transferência dizendo que copiou.
-        controller.show_toast("Nenhum texto nesse trecho para copiar.");
+        controller.show_toast(&tr("No text in that selection to copy."));
         return;
     }
     controller.widgets.area.clipboard().set_text(text);
-    controller.show_status("Texto copiado. Cole onde quiser com Ctrl+V.");
-    controller.show_toast("Texto copiado.");
+    controller.show_status(&tr("Text copied. Paste it anywhere with Ctrl+V."));
+    controller.show_toast(&tr("Text copied."));
 }
 
 /// Busca o texto da seleção pelo serviço, página a página em
@@ -783,7 +804,10 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
                     if ocr_part.borrow().is_some() {
                         advance(&controller, "", Vec::new());
                     } else {
-                        controller.show_toast(&format!("Não foi possível copiar o texto: {error}"));
+                        controller.show_toast(&trf(
+                            "Could not copy the text: {error}",
+                            &[("error", error.to_string())],
+                        ));
                     }
                 }
                 false
@@ -793,9 +817,9 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
                     if ocr_part.borrow().is_some() {
                         advance(&controller, "", Vec::new());
                     } else if then_copy {
-                        controller.show_toast(
-                            "Não foi possível copiar o texto agora. Tente de novo em seguida.",
-                        );
+                        controller.show_toast(&tr(
+                            "Could not copy the text right now. Try again in a moment.",
+                        ));
                     }
                 }
                 false
@@ -827,13 +851,13 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
     };
     if text.trim().is_empty() {
         if then_copy {
-            controller.show_toast(
-                "Nenhum texto nesse trecho. Arraste sobre as palavras que quer copiar.",
-            );
+            controller.show_toast(&tr(
+                "No text in that selection. Drag over the words you want to copy.",
+            ));
         } else {
-            controller.show_status(
-                "Nenhum texto nesse trecho. Se a página é escaneada, use o reconhecimento de texto (OCR).",
-            );
+            controller.show_status(&tr(
+                "No text in that selection. If the page is scanned, use text recognition (OCR).",
+            ));
         }
         return;
     }

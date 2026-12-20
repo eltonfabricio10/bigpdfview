@@ -150,12 +150,15 @@ impl std::fmt::Display for OpenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             OpenError::NeedsPassword => {
-                write!(f, "Este PDF está protegido por senha.")
+                write!(f, "{}", crate::i18n::tr("This PDF is password-protected."))
             }
             OpenError::WrongPassword => {
                 write!(
                     f,
-                    "A senha informada não abre este PDF. Confira e tente de novo."
+                    "{}",
+                    crate::i18n::tr(
+                        "The password provided does not open this PDF. Check it and try again."
+                    )
                 )
             }
             OpenError::Invalid { message, .. } => write!(f, "{message}"),
@@ -189,7 +192,10 @@ pub(crate) fn open_document(path: &Path, password: Option<&str>) -> Result<Docum
             }
         } else {
             OpenError::Invalid {
-                message: format!("O arquivo não é um PDF válido ou está corrompido: {message}"),
+                message: crate::i18n::trf(
+                    "The file is not a valid PDF or is corrupted: {message}",
+                    &[("message", message.clone())],
+                ),
                 detail: Some(message),
             }
         }
@@ -199,39 +205,50 @@ pub(crate) fn open_document(path: &Path, password: Option<&str>) -> Result<Docum
 fn check_pdf_magic(path: &Path) -> Result<(), String> {
     use std::io::Read;
     let mut header = [0u8; 5];
-    let mut file = std::fs::File::open(path)
-        .map_err(|error| format!("Não foi possível ler o PDF: {error}"))?;
+    let mut file = std::fs::File::open(path).map_err(|error| {
+        crate::i18n::trf(
+            "Could not read the PDF: {error}",
+            &[("error", error.to_string())],
+        )
+    })?;
     file.read_exact(&mut header)
-        .map_err(|_| "O arquivo está vazio ou não é um PDF válido.".to_string())?;
+        .map_err(|_| crate::i18n::tr("The file is empty or is not a valid PDF."))?;
     if &header != b"%PDF-" {
-        return Err("O arquivo não é um PDF válido (não começa com %PDF-).".to_string());
+        return Err(crate::i18n::tr(
+            "The file is not a valid PDF (it does not start with %PDF-).",
+        ));
     }
     Ok(())
 }
 
 pub(crate) fn validate_pdf_path(path: &Path) -> Result<(), String> {
     if !path.is_file() {
-        return Err(format!(
-            "{} não é um arquivo PDF local legível.",
-            path.display()
+        return Err(crate::i18n::trf(
+            "{path} is not a readable local PDF file.",
+            &[("path", path.display().to_string())],
         ));
     }
     if !path
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"))
     {
-        return Err("O arquivo selecionado não tem extensão PDF.".to_string());
+        return Err(crate::i18n::tr(
+            "The selected file does not have a PDF extension.",
+        ));
     }
-    let metadata = path
-        .metadata()
-        .map_err(|error| format!("Não foi possível consultar o PDF: {error}"))?;
+    let metadata = path.metadata().map_err(|error| {
+        crate::i18n::trf(
+            "Could not check the PDF: {error}",
+            &[("error", error.to_string())],
+        )
+    })?;
     if metadata.len() == 0 {
-        return Err("O arquivo PDF está vazio.".to_string());
+        return Err(crate::i18n::tr("The PDF file is empty."));
     }
     if metadata.len() > MAX_PDF_FILE_BYTES {
-        return Err(format!(
-            "O PDF excede o limite operacional de {} MiB.",
-            MAX_PDF_FILE_BYTES / (1024 * 1024)
+        return Err(crate::i18n::trf(
+            "The PDF exceeds the operational limit of {limit} MiB.",
+            &[("limit", (MAX_PDF_FILE_BYTES / (1024 * 1024)).to_string())],
         ));
     }
     Ok(())
@@ -261,11 +278,17 @@ pub(crate) fn render_thumbnail(
 ) -> Result<ThumbnailImage, String> {
     let page_count = document.n_pages();
     if page_index < 0 || page_index >= page_count {
-        return Err(format!("A página {} não existe.", page_index + 1));
+        return Err(crate::i18n::trf(
+            "Page {page} does not exist.",
+            &[("page", (page_index + 1).to_string())],
+        ));
     }
-    let page = document
-        .page(page_index)
-        .ok_or_else(|| format!("A página {} não existe.", page_index + 1))?;
+    let page = document.page(page_index).ok_or_else(|| {
+        crate::i18n::trf(
+            "Page {page} does not exist.",
+            &[("page", (page_index + 1).to_string())],
+        )
+    })?;
     let (page_width_points, page_height_points) = page.size();
     let rotation = normalize_rotation(rotation);
     let (rotated_width, rotated_height) =
@@ -274,7 +297,7 @@ pub(crate) fn render_thumbnail(
     let width = (rotated_width * scale).ceil() as i32;
     let height = (rotated_height * scale).ceil() as i32;
     if width <= 0 || height <= 0 {
-        return Err("A página do PDF tem dimensões inválidas.".into());
+        return Err(crate::i18n::tr("The PDF page has invalid dimensions."));
     }
     // Direto no vetor entregue, sem cópia da superfície no fim.
     let (stride, pixels) = crate::pixel_buffer::render_to_pixels(width, height, |context| {
@@ -407,14 +430,14 @@ unsafe fn outline_entry_from_iter(
 
     let any = (*action).any;
     let title = if any.title.is_null() {
-        "Section".to_string()
+        crate::i18n::tr("Section")
     } else {
         let value = CStr::from_ptr(any.title)
             .to_string_lossy()
             .trim()
             .to_string();
         if value.is_empty() {
-            "Section".to_string()
+            crate::i18n::tr("Section")
         } else {
             value
         }
@@ -462,7 +485,7 @@ pub(crate) fn document_properties(document: &Document, path: &Path) -> Vec<(Stri
     let fallback_title = path
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
-        .unwrap_or_else(|| "Documento PDF".to_string());
+        .unwrap_or_else(|| crate::i18n::tr("PDF document"));
     let text = |value: Option<gtk4::glib::GString>| {
         value
             .map(|value| value.to_string())
@@ -482,31 +505,37 @@ pub(crate) fn document_properties(document: &Document, path: &Path) -> Vec<(Stri
         }
     });
     let mut properties: Vec<(String, String)> = [
-        ("Título", text(document.title()).or(Some(fallback_title))),
-        ("Autor", text(document.author())),
-        ("Assunto", text(document.subject())),
-        ("Criado por", text(document.creator())),
-        ("Produzido por", text(document.producer())),
-        ("Páginas", Some(page_count.to_string())),
-        ("Tamanho da página", page_size),
-        ("Versão do PDF", text(document.pdf_version_string())),
+        (
+            crate::i18n::tr("Title"),
+            text(document.title()).or(Some(fallback_title)),
+        ),
+        (crate::i18n::tr("Author"), text(document.author())),
+        (crate::i18n::tr("Subject"), text(document.subject())),
+        (crate::i18n::tr("Created by"), text(document.creator())),
+        (crate::i18n::tr("Produced by"), text(document.producer())),
+        (crate::i18n::tr("Pages"), Some(page_count.to_string())),
+        (crate::i18n::tr("Page size"), page_size),
+        (
+            crate::i18n::tr("PDF version"),
+            text(document.pdf_version_string()),
+        ),
     ]
     .into_iter()
-    .filter_map(|(label, value)| value.map(|value| (label.to_string(), value.trim().to_string())))
+    .filter_map(|(label, value)| value.map(|value| (label, value.trim().to_string())))
     .collect();
     if let Ok(metadata) = std::fs::metadata(path) {
         properties.push((
-            "Tamanho do arquivo".to_string(),
+            crate::i18n::tr("File size"),
             human_file_size(metadata.len()),
         ));
     }
-    properties.push(("Arquivo".to_string(), path.display().to_string()));
+    properties.push((crate::i18n::tr("File"), path.display().to_string()));
     properties
 }
 
 /// Nome do papel pelo tamanho em mm (retrato ou paisagem), com
 /// tolerância de 3 mm. `None` para tamanho fora do comum.
-fn paper_name(width_mm: f64, height_mm: f64) -> Option<&'static str> {
+fn paper_name(width_mm: f64, height_mm: f64) -> Option<String> {
     let (short, long) = if width_mm <= height_mm {
         (width_mm, height_mm)
     } else {
@@ -516,11 +545,16 @@ fn paper_name(width_mm: f64, height_mm: f64) -> Option<&'static str> {
         ("A5", 148.0, 210.0),
         ("A4", 210.0, 297.0),
         ("A3", 297.0, 420.0),
-        ("Carta", 216.0, 279.0),
-        ("Ofício", 216.0, 356.0),
+        ("Letter", 216.0, 279.0),
+        ("Legal", 216.0, 356.0),
     ] {
         if (short - paper_short).abs() <= 3.0 && (long - paper_long).abs() <= 3.0 {
-            return Some(name);
+            // A5/A4/A3 são os mesmos em qualquer idioma; Carta/Ofício traduzem.
+            return Some(match name {
+                "Letter" => crate::i18n::tr("Letter"),
+                "Legal" => crate::i18n::tr("Legal"),
+                other => other.to_string(),
+            });
         }
     }
     None
@@ -528,11 +562,22 @@ fn paper_name(width_mm: f64, height_mm: f64) -> Option<&'static str> {
 
 fn human_file_size(bytes: u64) -> String {
     if bytes < 1024 {
-        format!("{bytes} bytes")
+        crate::i18n::ntr(
+            "1 byte",
+            "{count} bytes",
+            bytes,
+            &[("count", bytes.to_string())],
+        )
     } else if bytes < 1024 * 1024 {
-        format!("{:.0} KB", bytes as f64 / 1024.0)
+        crate::i18n::trf(
+            "{size} KB",
+            &[("size", format!("{:.0}", bytes as f64 / 1024.0))],
+        )
     } else {
-        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0)).replace('.', ",")
+        // Separador decimal do idioma: "." no original, "," em pt_BR.
+        let size =
+            format!("{:.1}", bytes as f64 / (1024.0 * 1024.0)).replace('.', &crate::i18n::tr("."));
+        crate::i18n::trf("{size} MB", &[("size", size)])
     }
 }
 
@@ -563,11 +608,17 @@ pub(crate) fn render_page(
         request.page_index = request.page_index.clamp(0, page_count - 1);
     }
     if request.page_index < 0 || request.page_index >= page_count {
-        return Err(format!("A página {} não existe.", request.page_index + 1));
+        return Err(crate::i18n::trf(
+            "Page {page} does not exist.",
+            &[("page", (request.page_index + 1).to_string())],
+        ));
     }
-    let page = document
-        .page(request.page_index)
-        .ok_or_else(|| format!("A página {} não existe.", request.page_index + 1))?;
+    let page = document.page(request.page_index).ok_or_else(|| {
+        crate::i18n::trf(
+            "Page {page} does not exist.",
+            &[("page", (request.page_index + 1).to_string())],
+        )
+    })?;
     let (page_width_points, page_height_points) = page.size();
     let (rotated_width, rotated_height) =
         rotated_page_dimensions(page_width_points, page_height_points, request.rotation);
@@ -615,16 +666,19 @@ fn render_to_pixels(
     let width = (rotated_width * scale).ceil() as i32;
     let height = (rotated_height * scale).ceil() as i32;
     if width <= 0 || height <= 0 {
-        return Err("A página do PDF tem dimensões inválidas.".into());
+        return Err(crate::i18n::tr("The PDF page has invalid dimensions."));
     }
     let pixel_bytes = (width as usize)
         .checked_mul(height as usize)
         .and_then(|pixels| pixels.checked_mul(4))
-        .ok_or_else(|| "As dimensões da página excedem os limites suportados.".to_string())?;
+        .ok_or_else(|| crate::i18n::tr("The page dimensions exceed the supported limits."))?;
     if pixel_bytes > PAGE_MEMORY_LIMIT_BYTES {
-        return Err(format!(
-            "A página é grande demais para renderizar com segurança (limite de {} MiB).",
-            PAGE_MEMORY_LIMIT_BYTES / (1024 * 1024)
+        return Err(crate::i18n::trf(
+            "The page is too large to render safely (limit of {limit} MiB).",
+            &[(
+                "limit",
+                (PAGE_MEMORY_LIMIT_BYTES / (1024 * 1024)).to_string(),
+            )],
         ));
     }
     if request.background && pixel_bytes > PREFETCH_MEMORY_LIMIT_BYTES {
@@ -632,7 +686,7 @@ fn render_to_pixels(
         // thread única e dezenas de MiB por uma página que a pessoa
         // talvez nem abra. Ao chegar nela, o pedido explícito
         // renderiza no teto normal.
-        return Err("Pré-busca pulada: página grande demais.".to_string());
+        return Err(crate::i18n::tr("Prefetch skipped: page too large."));
     }
     let (stride, pixels) = crate::pixel_buffer::render_to_pixels(width, height, |context| {
         context.set_source_rgb(1.0, 1.0, 1.0);
@@ -653,13 +707,15 @@ fn render_to_pixels(
 
 fn thumbnail_scale(width: f64, height: f64, max_edge_px: i32) -> Result<f64, String> {
     if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
-        return Err("A página do PDF tem dimensões inválidas.".into());
+        return Err(crate::i18n::tr("The PDF page has invalid dimensions."));
     }
     // Thumbnails must stay small even for gigantic PDF media boxes.
     let max_edge = f64::from(max_edge_px.clamp(16, 1024));
     let scale = (max_edge / width.max(height)).min(1.0);
     if !scale.is_finite() || scale <= 0.0 {
-        return Err("As dimensões da página excedem os limites suportados.".into());
+        return Err(crate::i18n::tr(
+            "The page dimensions exceed the supported limits.",
+        ));
     }
     Ok(scale)
 }
@@ -674,21 +730,23 @@ fn choose_render_scale(
         || rotated_width_points <= 0.0
         || rotated_height_points <= 0.0
     {
-        return Err("A página do PDF tem dimensões inválidas.".to_string());
+        return Err(crate::i18n::tr("The PDF page has invalid dimensions."));
     }
 
     let area_points = rotated_width_points * rotated_height_points;
     let max_pixels = PAGE_MEMORY_LIMIT_BYTES as f64 / 4.0;
     let max_safe_scale = (max_pixels / area_points).sqrt();
     if !max_safe_scale.is_finite() || max_safe_scale <= 0.0 {
-        return Err("As dimensões da página excedem os limites suportados.".to_string());
+        return Err(crate::i18n::tr(
+            "The page dimensions exceed the supported limits.",
+        ));
     }
 
     // Keep a small safety margin to avoid ceil/stride edge cases crossing the memory cap.
     let adaptive_scale = (max_safe_scale * 0.98).max(0.01);
     let final_scale = requested_scale.min(adaptive_scale);
     if final_scale <= 0.0 || !final_scale.is_finite() {
-        return Err("A página é grande demais para renderizar com segurança.".to_string());
+        return Err(crate::i18n::tr("The page is too large to render safely."));
     }
 
     Ok(final_scale)

@@ -4,6 +4,7 @@
 //! toca o original, erro sempre em português claro.
 
 use crate::app::ViewerController;
+use crate::i18n::{ntr, tr, trf};
 use crate::printing::{PrintErrorKind, PrintOptions, PrintOrientation, PrintScale};
 use gtk4 as gtk;
 use gtk4::prelude::*;
@@ -50,7 +51,7 @@ fn label(text: &str) -> gtk::Label {
 /// (respeitar sempre), com aviso claro em vez do diálogo.
 pub(crate) fn show_extract_dialog(controller: &Rc<ViewerController>) {
     let Some((path, page_index, _)) = current_document(controller) else {
-        controller.show_toast("Abra um PDF antes de extrair páginas.");
+        controller.show_toast(&tr("Open a PDF before extracting pages."));
         return;
     };
     crate::page_interaction::with_copy_permission(controller, path, page_index, |controller| {
@@ -60,25 +61,28 @@ pub(crate) fn show_extract_dialog(controller: &Rc<ViewerController>) {
 
 fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
     let Some((path, page_index, page_count)) = current_document(controller) else {
-        controller.show_toast("Abra um PDF antes de extrair páginas.");
+        controller.show_toast(&tr("Open a PDF before extracting pages."));
         return;
     };
     if page_count <= 0 {
-        controller.show_toast("O documento ainda está carregando. Tente de novo em seguida.");
+        controller.show_toast(&tr("The document is still loading. Try again in a moment."));
         return;
     }
-    let (dialog, root) = dialog_window(controller, "Extrair páginas");
-    root.append(&label(&format!(
-        "Salvar um intervalo de páginas como um PDF novo (documento com {page_count} páginas). O original não é alterado."
+    let (dialog, root) = dialog_window(controller, &tr("Extract pages"));
+    root.append(&label(&ntr(
+        "Save a range of pages as a new PDF (document with {count} page). The original is not changed.",
+        "Save a range of pages as a new PDF (document with {count} pages). The original is not changed.",
+        page_count as u64,
+        &[("count", page_count.to_string())],
     )));
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let from_spin = gtk::SpinButton::with_range(1.0, f64::from(page_count), 1.0);
     from_spin.set_value(f64::from(page_index + 1));
     let to_spin = gtk::SpinButton::with_range(1.0, f64::from(page_count), 1.0);
     to_spin.set_value(f64::from(page_index + 1));
-    row.append(&label("Da página"));
+    row.append(&label(&tr("From page")));
     row.append(&from_spin);
-    row.append(&label("até"));
+    row.append(&label(&tr("to page")));
     row.append(&to_spin);
     root.append(&row);
     let range_error = label("");
@@ -108,11 +112,9 @@ fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
                 Some(Ok(encrypted)) => {
                     flag.set(encrypted);
                     if encrypted {
-                        note.set_text(
-                            "Atenção: este documento está protegido por senha. \
-                             O PDF extraído NÃO terá essa proteção: quem receber \
-                             o arquivo novo abre sem senha.",
-                        );
+                        note.set_text(&tr(
+                            "Warning: this document is password-protected. The extracted PDF will NOT have that protection: anyone who receives the new file can open it without a password.",
+                        ));
                         note.set_visible(true);
                     }
                     false
@@ -134,17 +136,16 @@ fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
             });
         if spawned.is_err() {
             crate::ui_dispatch::unregister(token);
-            encrypted_note.set_text(
-                "Não foi possível conferir se este documento está protegido por senha. \
-                 Se ele estiver, o PDF extraído não terá essa proteção.",
-            );
+            encrypted_note.set_text(&tr(
+                "Could not check whether this document is password-protected. If it is, the extracted PDF will not have that protection.",
+            ));
             encrypted_note.set_visible(true);
         }
     }
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
-    let cancel = gtk::Button::with_label("Cancelar");
-    let extract = gtk::Button::with_label("Escolher arquivo e extrair");
+    let cancel = gtk::Button::with_label(&tr("Cancel"));
+    let extract = gtk::Button::with_label(&tr("Choose file and extract"));
     extract.add_css_class("suggested-action");
     actions.append(&cancel);
     actions.append(&extract);
@@ -166,8 +167,9 @@ fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
             // silêncio: troca os valores, avisa e espera conferir.
             from_spin_click.set_value(f64::from(from));
             to_spin_click.set_value(f64::from(to));
-            range_error_click.set_text(&format!(
-                "A página final era menor que a inicial. Troquei para da {from} até {to}; confira e clique de novo."
+            range_error_click.set_text(&trf(
+                "The last page was smaller than the first. I swapped it to pages {from} to {to}; check and click again.",
+                &[("from", from.to_string()), ("to", to.to_string())],
             ));
             range_error_click.set_visible(true);
             return;
@@ -210,14 +212,24 @@ fn choose_extract_destination(
     let stem = source
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "documento".to_string());
+        .unwrap_or_else(|| tr("document"));
     let suggested = if from == to {
-        format!("{stem}-pagina-{from}.pdf")
+        trf(
+            "{stem}-page-{from}.pdf",
+            &[("stem", stem.clone()), ("from", from.to_string())],
+        )
     } else {
-        format!("{stem}-paginas-{from}-{to}.pdf")
+        trf(
+            "{stem}-pages-{from}-{to}.pdf",
+            &[
+                ("stem", stem),
+                ("from", from.to_string()),
+                ("to", to.to_string()),
+            ],
+        )
     };
     let dialog = gtk::FileDialog::builder()
-        .title("Salvar páginas extraídas como PDF")
+        .title(tr("Save extracted pages as PDF"))
         .initial_name(&suggested)
         .build();
     if let Some(parent) = source.parent() {
@@ -252,8 +264,11 @@ fn choose_extract_destination(
                 }
                 Err(error) if error.matches(gtk::gio::IOErrorEnum::Cancelled) => {}
                 Err(error) => controller.show_error_dialog(
-                    "Extrair páginas",
-                    &format!("Não foi possível abrir o seletor de arquivos: {error}"),
+                    &tr("Extract pages"),
+                    &trf(
+                        "Could not open the file chooser: {error}",
+                        &[("error", error.to_string())],
+                    ),
                 ),
             }
         },
@@ -290,7 +305,7 @@ fn run_extract(
     encrypted: bool,
 ) {
     let options = extract_options(from, to, overwrite, encrypted);
-    controller.show_status("Extraindo páginas…");
+    controller.show_status(&tr("Extracting pages…"));
     let (sender, receiver) =
         std::sync::mpsc::channel::<Result<String, crate::printing::PrintFailure>>();
     let receiver_slot = Rc::new(RefCell::new(Some(receiver)));
@@ -304,7 +319,7 @@ fn run_extract(
             Some(Ok(Ok(message))) => {
                 if let Some(controller) = weak.upgrade() {
                     controller.show_status(&message);
-                    controller.show_toast("Páginas extraídas para o PDF novo.");
+                    controller.show_toast(&tr("Pages extracted to the new PDF."));
                 }
                 false
             }
@@ -333,18 +348,18 @@ fn run_extract(
             Some(Ok(Err(failure))) => {
                 if let Some(controller) = weak.upgrade() {
                     controller
-                        .show_error_dialog("Não foi possível extrair as páginas", &failure.message);
-                    controller.show_status("A extração de páginas não foi concluída.");
+                        .show_error_dialog(&tr("Could not extract the pages"), &failure.message);
+                    controller.show_status(&tr("Page extraction was not completed."));
                 }
                 false
             }
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                 if let Some(controller) = weak.upgrade() {
                     controller.show_error_dialog(
-                        "Não foi possível extrair as páginas",
-                        "A extração foi interrompida antes de terminar. Tente de novo.",
+                        &tr("Could not extract the pages"),
+                        &tr("Extraction was interrupted before it finished. Try again."),
                     );
-                    controller.show_status("A extração de páginas não foi concluída.");
+                    controller.show_status(&tr("Page extraction was not completed."));
                 }
                 false
             }
@@ -374,11 +389,10 @@ fn run_extract(
         // eterno: erro visível em português.
         crate::ui_dispatch::unregister(token);
         controller.show_error_dialog(
-            "Não foi possível extrair as páginas",
-            "Não foi possível iniciar a extração neste computador. \
-             Feche programas pesados e tente de novo.",
+            &tr("Could not extract the pages"),
+            &tr("Could not start the extraction on this computer. Close heavy programs and try again."),
         );
-        controller.show_status("A extração de páginas não foi concluída.");
+        controller.show_status(&tr("Page extraction was not completed."));
     }
 }
 
@@ -387,7 +401,7 @@ fn run_extract(
 /// sai como imagem (respeitar sempre), com aviso claro.
 pub(crate) fn show_page_image_dialog(controller: &Rc<ViewerController>) {
     let Some((path, page_index, _)) = current_document(controller) else {
-        controller.show_toast("Abra um PDF antes de salvar a página como imagem.");
+        controller.show_toast(&tr("Open a PDF before saving the page as an image."));
         return;
     };
     crate::page_interaction::with_copy_permission(controller, path, page_index, |controller| {
@@ -397,24 +411,26 @@ pub(crate) fn show_page_image_dialog(controller: &Rc<ViewerController>) {
 
 fn show_page_image_dialog_allowed(controller: &Rc<ViewerController>) {
     let Some((path, page_index, _)) = current_document(controller) else {
-        controller.show_toast("Abra um PDF antes de salvar a página como imagem.");
+        controller.show_toast(&tr("Open a PDF before saving the page as an image."));
         return;
     };
-    let (dialog, root) = dialog_window(controller, "Salvar página como imagem");
-    root.append(&label(&format!(
-        "Salvar a página {} como imagem PNG. O PDF original não é alterado.",
-        page_index + 1
+    let (dialog, root) = dialog_window(controller, &tr("Save page as image"));
+    root.append(&label(&trf(
+        "Save page {page} as a PNG image. The original PDF is not changed.",
+        &[("page", (page_index + 1).to_string())],
     )));
-    let sizes = gtk::DropDown::from_strings(&[
-        "Tamanho normal (150 dpi) — para compartilhar",
-        "Tamanho grande (300 dpi) — para imprimir/OCR",
-        "Tamanho pequeno (96 dpi) — arquivo leve",
-    ]);
+    let size_labels = [
+        tr("Normal size (150 dpi) — for sharing"),
+        tr("Large size (300 dpi) — for printing/OCR"),
+        tr("Small size (96 dpi) — light file"),
+    ];
+    let sizes =
+        gtk::DropDown::from_strings(&size_labels.iter().map(String::as_str).collect::<Vec<_>>());
     root.append(&sizes);
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
-    let cancel = gtk::Button::with_label("Cancelar");
-    let save = gtk::Button::with_label("Escolher arquivo e salvar");
+    let cancel = gtk::Button::with_label(&tr("Cancel"));
+    let save = gtk::Button::with_label(&tr("Choose file and save"));
     save.add_css_class("suggested-action");
     actions.append(&cancel);
     actions.append(&save);
@@ -448,10 +464,13 @@ fn choose_image_destination(
     let stem = source
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "documento".to_string());
-    let suggested = format!("{stem}-pagina-{}.png", page_index + 1);
+        .unwrap_or_else(|| tr("document"));
+    let suggested = trf(
+        "{stem}-page-{page}.png",
+        &[("stem", stem), ("page", (page_index + 1).to_string())],
+    );
     let dialog = gtk::FileDialog::builder()
-        .title("Salvar página como imagem PNG")
+        .title(tr("Save page as PNG image"))
         .initial_name(&suggested)
         .build();
     if let Some(parent) = source.parent() {
@@ -480,8 +499,11 @@ fn choose_image_destination(
                 }
                 Err(error) if error.matches(gtk::gio::IOErrorEnum::Cancelled) => {}
                 Err(error) => controller.show_error_dialog(
-                    "Salvar página como imagem",
-                    &format!("Não foi possível abrir o seletor de arquivos: {error}"),
+                    &tr("Save page as image"),
+                    &trf(
+                        "Could not open the file chooser: {error}",
+                        &[("error", error.to_string())],
+                    ),
                 ),
             }
         },
@@ -498,8 +520,8 @@ fn run_page_image(
 ) {
     if crate::print_file::is_same_file(&source, &destination) {
         controller.show_error_dialog(
-            "Salvar página como imagem",
-            "O arquivo de destino é o próprio documento. Escolha outro nome para não perder o original.",
+            &tr("Save page as image"),
+            &tr("The destination file is the document itself. Choose another name so you do not lose the original."),
         );
         return;
     }
@@ -523,7 +545,7 @@ fn run_page_image(
         return;
     }
     let rotation = controller.runtime.state.borrow().rotation;
-    controller.show_status("Gerando a imagem da página…");
+    controller.show_status(&tr("Generating the page image…"));
     let receiver_slot: crate::ui_dispatch::ReplyReceiver<crate::engine::ThumbnailImage> =
         Rc::new(RefCell::new(None));
     let slot = receiver_slot.clone();
@@ -538,16 +560,18 @@ fn run_page_image(
                         .and_then(|png| write_atomic(&destination, &png))
                     {
                         Ok(()) => {
-                            controller.show_status(&format!(
-                                "Imagem salva ({} × {} pixels): {}",
-                                image_width,
-                                image_height,
-                                destination.display()
+                            controller.show_status(&trf(
+                                "Image saved ({width} × {height} pixels): {path}",
+                                &[
+                                    ("width", image_width.to_string()),
+                                    ("height", image_height.to_string()),
+                                    ("path", destination.display().to_string()),
+                                ],
                             ));
-                            controller.show_toast("Imagem da página salva.");
+                            controller.show_toast(&tr("Page image saved."));
                         }
                         Err(error) => {
-                            controller.show_error_dialog("Não foi possível salvar a imagem", &error)
+                            controller.show_error_dialog(&tr("Could not save the image"), &error)
                         }
                     }
                 }
@@ -556,8 +580,11 @@ fn run_page_image(
             Some(Ok(Err(error))) => {
                 if let Some(controller) = weak.upgrade() {
                     controller.show_error_dialog(
-                        "Não foi possível salvar a imagem",
-                        &format!("Não foi possível gerar a imagem da página: {error}"),
+                        &tr("Could not save the image"),
+                        &trf(
+                            "Could not generate the page image: {error}",
+                            &[("error", error.to_string())],
+                        ),
                     );
                 }
                 false
@@ -565,10 +592,10 @@ fn run_page_image(
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                 if let Some(controller) = weak.upgrade() {
                     controller.show_error_dialog(
-                        "Não foi possível salvar a imagem",
-                        "A geração da imagem foi interrompida antes de terminar. Tente de novo.",
+                        &tr("Could not save the image"),
+                        &tr("Image generation was interrupted before it finished. Try again."),
                     );
-                    controller.show_status("A imagem da página não foi salva.");
+                    controller.show_status(&tr("The page image was not saved."));
                 }
                 false
             }
@@ -596,14 +623,14 @@ fn confirm_overwrite(
 ) {
     use libadwaita::prelude::*;
     let dialog = libadwaita::AlertDialog::builder()
-        .heading("Substituir o arquivo existente?")
-        .body(format!(
-            "Já existe um arquivo com esse nome:\n\n{}\n\nSubstituir o arquivo atual pelo novo?",
-            destination.display()
+        .heading(tr("Replace the existing file?"))
+        .body(trf(
+            "A file with that name already exists:\n\n{path}\n\nReplace the current file with the new one?",
+            &[("path", destination.display().to_string())],
         ))
         .build();
-    dialog.add_response("cancel", "Cancelar");
-    dialog.add_response("replace", "Substituir arquivo");
+    dialog.add_response("cancel", &tr("Cancel"));
+    dialog.add_response("replace", &tr("Replace file"));
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
     let weak = Rc::downgrade(controller);
@@ -632,9 +659,9 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
     if !parent.is_dir() {
-        return Err(format!(
-            "A pasta de destino não existe: {}.",
-            parent.display()
+        return Err(trf(
+            "The destination folder does not exist: {path}.",
+            &[("path", parent.display().to_string())],
         ));
     }
     let name = destination
@@ -644,14 +671,18 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
     let (temp, mut file) =
         crate::temp_file::create_private_temp(&parent, &format!(".{name}.bigpdfview-tmp-"), "")
             .map_err(|error| {
-                format!("Não foi possível gravar a imagem na pasta de destino: {error}")
+                trf(
+                    "Could not write the image to the destination folder: {error}",
+                    &[("error", error.to_string())],
+                )
             })?;
     let write_result = file.write_all(bytes).and_then(|()| file.sync_all());
     drop(file);
     if let Err(error) = write_result {
         let _ = std::fs::remove_file(&temp);
-        return Err(format!(
-            "Não foi possível gravar a imagem na pasta de destino: {error}"
+        return Err(trf(
+            "Could not write the image to the destination folder: {error}",
+            &[("error", error.to_string())],
         ));
     }
     // O temporário nasce 0600; o arquivo final fica com a
@@ -668,7 +699,10 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
     }
     std::fs::rename(&temp, destination).map_err(|error| {
         let _ = std::fs::remove_file(&temp);
-        format!("Não foi possível concluir a gravação da imagem: {error}")
+        trf(
+            "Could not finish writing the image: {error}",
+            &[("error", error.to_string())],
+        )
     })
 }
 

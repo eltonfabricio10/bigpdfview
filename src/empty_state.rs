@@ -12,6 +12,7 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 use libadwaita as adw;
 
+use crate::i18n::{tr, trf};
 use crate::session::{current_app_settings, load_recent_documents, normalize_recent_limit};
 
 pub(crate) struct EmptyState {
@@ -23,13 +24,13 @@ pub(crate) struct EmptyState {
 
 impl EmptyState {
     pub fn new(on_open: Rc<dyn Fn()>, on_recent: Rc<dyn Fn(PathBuf)>) -> Self {
-        let open_button = gtk::Button::with_label("Abrir PDF…");
+        let open_button = gtk::Button::with_label(&tr("Open PDF…"));
         open_button.add_css_class("suggested-action");
         open_button.add_css_class("pill");
         open_button.set_halign(gtk::Align::Center);
         open_button.connect_clicked(move |_| on_open());
 
-        let recents_label = gtk::Label::new(Some("Documentos recentes"));
+        let recents_label = gtk::Label::new(Some(&tr("Recent documents")));
         recents_label.set_xalign(0.0);
         recents_label.add_css_class("heading");
 
@@ -68,11 +69,10 @@ impl EmptyState {
 
         let status_page = adw::StatusPage::builder()
             .icon_name("bigpdfview-file-symbolic")
-            .title("Nenhum documento aberto")
-            .description(
-                "Abra um PDF para começar a leitura ou escolha um documento recente. \
-                 Você também pode arrastar um PDF para esta janela.",
-            )
+            .title(tr("No document open"))
+            .description(tr(
+                "Open a PDF to start reading or choose a recent document. You can also drag a PDF into this window.",
+            ))
             .child(&clamp)
             .build();
 
@@ -107,18 +107,20 @@ impl EmptyState {
             .take(limit)
             .collect();
         if recents.is_empty() {
-            self.recents_label.set_text("Documentos recentes");
-            let label = gtk::Label::new(Some(
-                "Nenhum documento recente ainda. Abra um PDF e ele aparece aqui.",
-            ));
+            self.recents_label.set_text(&tr("Recent documents"));
+            let label = gtk::Label::new(Some(&tr(
+                "No recent documents yet. Open a PDF and it will appear here.",
+            )));
             label.set_xalign(0.0);
             label.set_wrap(true);
             label.add_css_class("dim-label");
             self.recents_box.append(&label);
             return;
         }
-        self.recents_label
-            .set_text(&format!("Documentos recentes ({})", recents.len()));
+        self.recents_label.set_text(&trf(
+            "Recent documents ({count})",
+            &[("count", recents.len().to_string())],
+        ));
         for path in recents {
             self.recents_box.append(&self.recent_button(path));
         }
@@ -130,7 +132,7 @@ impl EmptyState {
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().to_string())
-            .unwrap_or_else(|| "Documento".to_string());
+            .unwrap_or_else(|| tr("Document"));
         let name_label = gtk::Label::new(Some(&name));
         name_label.set_xalign(0.0);
         name_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
@@ -150,7 +152,10 @@ impl EmptyState {
         let button = gtk::Button::new();
         button.add_css_class("flat");
         button.set_child(Some(&row));
-        button.set_tooltip_text(Some(&format!("Abrir {}", path.display())));
+        button.set_tooltip_text(Some(&trf(
+            "Open {path}",
+            &[("path", path.display().to_string())],
+        )));
         let on_recent = self.on_recent.clone();
         button.connect_clicked(move |_| on_recent(path.clone()));
         button

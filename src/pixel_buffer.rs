@@ -10,6 +10,8 @@
 
 use gtk4::cairo::{Context, Format, ImageSurface};
 
+use crate::i18n::tr;
+
 /// Desenha com Cairo num vetor ARGB32 novo de `width` × `height` e
 /// devolve (stride, pixels). O fundo é responsabilidade de quem
 /// desenha (as páginas pintam branco antes, como sempre).
@@ -19,14 +21,14 @@ pub(crate) fn render_to_pixels(
     draw: impl FnOnce(&Context) -> Result<(), String>,
 ) -> Result<(i32, Vec<u8>), String> {
     if width <= 0 || height <= 0 {
-        return Err("A página do PDF tem dimensões inválidas.".to_string());
+        return Err(tr("The PDF page has invalid dimensions."));
     }
     let stride = Format::ARgb32
         .stride_for_width(width as u32)
         .map_err(|error| error.to_string())?;
     let bytes = (stride as usize)
         .checked_mul(height as usize)
-        .ok_or_else(|| "As dimensões da página excedem os limites suportados.".to_string())?;
+        .ok_or_else(|| tr("The page dimensions exceed the supported limits."))?;
     let mut pixels = vec![0u8; bytes];
     {
         // SAFETY: o vetor tem exatamente stride × height bytes,

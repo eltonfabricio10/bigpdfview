@@ -4,6 +4,7 @@
 use gtk4 as gtk;
 use gtk4::prelude::*;
 
+use crate::i18n::tr;
 use crate::page_view::PageView;
 
 pub(crate) struct PagePart {
@@ -58,16 +59,16 @@ pub(crate) fn build_page_part(root: &gtk::Box) -> PagePart {
     ocr_banner_label.set_xalign(0.0);
     ocr_banner_label.set_hexpand(true);
     ocr_banner_label.set_wrap(true);
-    let ocr_banner_button = gtk::Button::with_label("Reconhecer texto (OCR)");
+    let ocr_banner_button = gtk::Button::with_label(&tr("Recognize text (OCR)"));
     ocr_banner_button.add_css_class("suggested-action");
-    let ocr_banner_dismiss = gtk::Button::with_label("Agora não");
+    let ocr_banner_dismiss = gtk::Button::with_label(&tr("Not now"));
     ocr_banner.append(&ocr_banner_label);
     ocr_banner.append(&ocr_banner_button);
     ocr_banner.append(&ocr_banner_dismiss);
     ocr_banner.set_visible(false);
     root.append(&ocr_banner);
 
-    let status = gtk::Label::new(Some("Abra um PDF para começar"));
+    let status = gtk::Label::new(Some(&tr("Open a PDF to get started")));
     status.set_xalign(0.0);
     status.set_ellipsize(gtk::pango::EllipsizeMode::End);
     let status_spinner = gtk::Spinner::new();
@@ -81,7 +82,7 @@ pub(crate) fn build_page_part(root: &gtk::Box) -> PagePart {
     status_row.append(&status);
     // Cancelar a abertura assíncrona: só aparece no estado
     // "abrindo…" (validação fora da thread da interface).
-    let opening_cancel_button = gtk::Button::with_label("Cancelar abertura");
+    let opening_cancel_button = gtk::Button::with_label(&tr("Cancel opening"));
     opening_cancel_button.set_visible(false);
     status_row.append(&opening_cancel_button);
     root.append(&status_row);
