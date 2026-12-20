@@ -172,6 +172,7 @@ pub(crate) fn show_open_dialog(
 ) {
     let dialog = gtk4::FileDialog::builder()
         .title(crate::i18n::tr("Open PDF"))
+        .accept_label(crate::i18n::tr("Open"))
         .build();
     let filter = gtk4::FileFilter::new();
     filter.set_name(Some(&crate::i18n::tr("PDF documents")));

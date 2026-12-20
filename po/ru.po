@@ -282,6 +282,9 @@ msgstr "Документ"
 msgid "Open PDF"
 msgstr "Открыть PDF"
 
+msgid "Open"
+msgstr "Открыть"
+
 msgid "PDF documents"
 msgstr "Документы PDF"
 
@@ -634,7 +637,7 @@ msgid "Manual double-sided printing"
 msgstr "Ручная двусторонняя печать"
 
 msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
-msgstr "Если ваш принтер не печатает с двух сторон сам, выберите ручную двустороннюю печать в окне печати:\n1. Программа сначала печатает нечётные страницы.\n2. Когда она попросит, возьмите напечатанную стопку и положите её обратно в лоток принтера, не нарушая порядок.\n3. Подтвердите, и она напечатает чётные страницы на обороте каждого листа.\\nСначала сделайте небольшой тест, чтобы узнать, как ваш принтер хочет получить стопку."
+msgstr "Если ваш принтер не печатает с двух сторон сам, выберите ручную двустороннюю печать в окне печати:\n1. Программа сначала печатает нечётные страницы.\n2. Когда она попросит, возьмите напечатанную стопку и положите её обратно в лоток принтера, не нарушая порядок.\n3. Подтвердите, и она напечатает чётные страницы на обороте каждого листа.\\\nСначала сделайте небольшой тест, чтобы узнать, как ваш принтер хочет получить стопку."
 
 msgid "How to use"
 msgstr "Как пользоваться"

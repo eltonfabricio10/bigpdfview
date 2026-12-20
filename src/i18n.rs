@@ -143,6 +143,12 @@ fn parse_mo(bytes: &[u8]) -> Option<HashMap<String, String>> {
     for index in 0..count {
         let id = read(ids_at, index)?;
         let text = read(texts_at, index)?;
+        // No .mo do gettext a chave plural é "singular\0plural";
+        // o catálogo embutido e a busca do ntr usam só o singular
+        // (as formas vêm juntas no valor, separadas por '\0').
+        // Sem normalizar aqui, toda string plural do programa
+        // instalado caía para o inglês.
+        let id = id.split('\0').next().unwrap_or(&id).to_string();
         if !id.is_empty() && !text.is_empty() {
             entries.insert(id, text);
         }
@@ -266,6 +272,75 @@ mod tests {
     fn fill_placeholders() {
         let args = [("page", "3".to_string()), ("total", "10".to_string())];
         assert_eq!(fill("Page {page} of {total}", &args), "Page 3 of 10");
+    }
+
+    /// Monta um .mo mínimo (little endian) com as entradas dadas,
+    /// no mesmo formato que o gettext e o compile-translations.py
+    /// geram: chave plural é "singular\0plural".
+    fn build_mo(entries: &[(&str, &str)]) -> Vec<u8> {
+        let header_size = 28usize;
+        let table_size = entries.len() * 8;
+        let ids_start = header_size + table_size * 2;
+        let mut ids = Vec::new();
+        let mut id_offsets = Vec::new();
+        for (id, _) in entries {
+            id_offsets.push((id.len(), ids_start + ids.len()));
+            ids.extend_from_slice(id.as_bytes());
+            ids.push(0);
+        }
+        let texts_start = ids_start + ids.len();
+        let mut texts = Vec::new();
+        let mut text_offsets = Vec::new();
+        for (_, text) in entries {
+            text_offsets.push((text.len(), texts_start + texts.len()));
+            texts.extend_from_slice(text.as_bytes());
+            texts.push(0);
+        }
+        let mut out = Vec::new();
+        for word in [
+            0x9504_12deu32,
+            0,
+            entries.len() as u32,
+            header_size as u32,
+            (header_size + table_size) as u32,
+            0,
+            0,
+        ] {
+            out.extend_from_slice(&word.to_le_bytes());
+        }
+        for (len, offset) in id_offsets.iter().chain(&text_offsets) {
+            out.extend_from_slice(&(*len as u32).to_le_bytes());
+            out.extend_from_slice(&(*offset as u32).to_le_bytes());
+        }
+        out.extend_from_slice(&ids);
+        out.extend_from_slice(&texts);
+        out
+    }
+
+    #[test]
+    fn external_mo_plural_entries_are_found_by_singular() {
+        // O pacote instala o .mo em /usr/share/locale e ele tem
+        // preferência sobre o catálogo embutido: a chave plural do
+        // gettext ("singular\0plural") tem de ser encontrada pela
+        // busca do ntr, que procura só pelo singular — senão toda
+        // string plural cai para o inglês no programa instalado.
+        let singular = "Save a range of pages as a new PDF (document with {count} page). The original is not changed.";
+        let plural = "Save a range of pages as a new PDF (document with {count} pages). The original is not changed.";
+        let joined_key = format!("{singular}\0{plural}");
+        let mo = build_mo(&[
+            ("", "Content-Type: text/plain; charset=UTF-8\n"),
+            (&joined_key, "forma um\0forma muitos"),
+            ("Extract pages", "Extrair páginas"),
+        ]);
+        let entries = parse_mo(&mo).expect("mo válido");
+        assert_eq!(
+            entries.get(singular).map(String::as_str),
+            Some("forma um\0forma muitos")
+        );
+        assert_eq!(
+            entries.get("Extract pages").map(String::as_str),
+            Some("Extrair páginas")
+        );
     }
 
     #[test]

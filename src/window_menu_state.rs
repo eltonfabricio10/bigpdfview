@@ -1,7 +1,7 @@
 //! Estado/sensibilidade do menu principal e suas duas
 //! apresentações (hambúrguer e barra abaixo do título).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -49,6 +49,7 @@ pub(crate) fn wire_menu_state(
         file_print_item,
         fit_width_item,
         fit_page_item,
+        zoom_preset_items,
         layout_items,
         view_sidebar_item,
         view_auxiliary_sidebar_item,
@@ -106,6 +107,7 @@ pub(crate) fn wire_menu_state(
         &layout_items,
         &fit_width_item,
         &fit_page_item,
+        &zoom_preset_items,
         &view_sidebar_item,
         &view_auxiliary_sidebar_item,
         &shortcut_labels,
@@ -220,6 +222,7 @@ fn make_refresh_menu_state(
     layout_items: &[(gtk::Button, String, crate::viewer_state::LayoutMode)],
     fit_width_item: &gtk::Button,
     fit_page_item: &gtk::Button,
+    zoom_preset_items: &[(gtk::Button, f64)],
     view_sidebar_item: &gtk::Button,
     view_auxiliary_sidebar_item: &gtk::Button,
     shortcut_labels: &Rc<RefCell<HashMap<String, gtk::Label>>>,
@@ -238,6 +241,7 @@ fn make_refresh_menu_state(
     let layout_items = layout_items.to_vec();
     let fit_width_item = fit_width_item.clone();
     let fit_page_item = fit_page_item.clone();
+    let zoom_preset_items = zoom_preset_items.to_vec();
     let view_sidebar_item = view_sidebar_item.clone();
     let view_auxiliary_sidebar_item = view_auxiliary_sidebar_item.clone();
     let shortcut_labels = shortcut_labels.clone();
@@ -266,12 +270,25 @@ fn make_refresh_menu_state(
             });
         }
         let Some(controller) = active_controller(&state_manager) else {
+            for (item, _) in &zoom_preset_items {
+                crate::ui_helpers::mark_active_button(item, false);
+            }
             return;
         };
         let (layout_mode, zoom_mode) = {
             let state = controller.runtime.state.borrow();
             (state.layout_mode, state.zoom_mode)
         };
+        let scale = controller.display_scale();
+        // Percentual atual marcado na linha de zoom, com o mesmo
+        // destaque de Largura/Página; em modo de ajuste nenhum
+        // percentual marca (a escala muda ao redimensionar).
+        for (item, preset) in &zoom_preset_items {
+            crate::ui_helpers::mark_active_button(
+                item,
+                crate::viewer_state::zoom_preset_is_active(*preset, scale, zoom_mode),
+            );
+        }
         for (item, label, mode) in &layout_items {
             if let Some(title) = crate::main_menu::menu_title_label(item) {
                 title.set_text(&if *mode == layout_mode {
@@ -351,6 +368,23 @@ pub(crate) fn install_menu_presentation(
             refresh_menu_state();
         });
     }
+    let menu_bar_popovers = vec![
+        arquivo_popover.clone(),
+        editar_popover.clone(),
+        exibir_popover.clone(),
+        ajuda_popover.clone(),
+    ];
+    wire_menu_bar_hover(
+        shell,
+        &menu_bar,
+        &[
+            arquivo_button.clone(),
+            editar_button.clone(),
+            exibir_button.clone(),
+            ajuda_button.clone(),
+        ],
+        &menu_bar_popovers,
+    );
     let group_separators: Vec<gtk::Separator> = (0..4)
         .map(|_| {
             let sep = gtk::Separator::new(gtk::Orientation::Horizontal);
@@ -370,7 +404,13 @@ pub(crate) fn install_menu_presentation(
         let menu_box = menu_box.clone();
         let hamburger_button = hamburger_button.clone();
         let menu_bar = menu_bar.clone();
+        let menu_bar_popovers = menu_bar_popovers.clone();
         move |style: &str| {
+            // Trocar de apresentação com menu aberto deixaria o
+            // popover órfão sobre os grupos já movidos.
+            for popover in &menu_bar_popovers {
+                popover.popdown();
+            }
             if style == "menubar" {
                 crate::main_menu::move_menu_group(&arquivo_box, &arquivo_pop_box);
                 crate::main_menu::move_menu_group(&sair_box, &arquivo_pop_box);
@@ -401,4 +441,368 @@ pub(crate) fn install_menu_presentation(
     });
     apply_menu_style(&crate::session::current_app_settings().menu_style);
     crate::dialogs::register_menu_style_applier(apply_menu_style);
+}
+
+/// Passar o mouse sobre um título só troca de menu se já houver
+/// um aberto (pedido do Elton, comportamento clássico de barra
+/// de menus): nada aberto, hover não abre nada — só o clique.
+fn hover_switch_target(open: Option<usize>, hovered: usize) -> Option<usize> {
+    match open {
+        Some(current) if current != hovered => Some(hovered),
+        _ => None,
+    }
+}
+
+/// Menu vizinho para as setas ←/→, circulando nas pontas.
+fn neighbor_menu(open: usize, count: usize, delta: i32) -> usize {
+    debug_assert!(count > 0);
+    (open as i32 + delta).rem_euclid(count as i32) as usize
+}
+
+/// Primeiro item focável e sensível dentro do popover, para o
+/// teclado cair dentro do menu ao trocar com as setas.
+fn focus_first_menu_item(popover: &gtk::Popover) {
+    fn walk(widget: &gtk::Widget) -> bool {
+        if widget.is_focusable() && widget.is_sensitive() && widget.is_visible() {
+            return widget.grab_focus();
+        }
+        let mut child = widget.first_child();
+        while let Some(current) = child {
+            if walk(&current) {
+                return true;
+            }
+            child = current.next_sibling();
+        }
+        false
+    }
+    if let Some(child) = popover.child() {
+        walk(&child);
+    }
+}
+
+/// Comportamento clássico da barra de menus: clique abre, com um
+/// menu aberto o hover sobre outro título troca, clicar no
+/// título aberto fecha (toggle do MenuButton), Esc/clique fora
+/// fecha e volta ao estado "nada aberto", setas ←/→ trocam com
+/// um aberto. Para o hover chegar aos títulos os popovers da
+/// barra não têm autohide (sem grab); o fechamento por clique
+/// fora, rolagem e janela inativa é manual aqui. O hambúrguer e
+/// o submenu de recentes mantêm o autohide deles.
+fn wire_menu_bar_hover(
+    shell: &gtk::Box,
+    menu_bar: &gtk::Box,
+    buttons: &[gtk::MenuButton],
+    popovers: &[gtk::Popover],
+) {
+    let open_menu: Rc<Cell<Option<usize>>> = Rc::new(Cell::new(None));
+    for popover in popovers {
+        popover.set_autohide(false);
+    }
+    // O estado acompanha o popover de verdade (abrir pelo
+    // clique, fechar clicando num item, toggle no título...).
+    for (index, popover) in popovers.iter().enumerate() {
+        let open_on_show = open_menu.clone();
+        popover.connect_show(move |_| open_on_show.set(Some(index)));
+        let open_on_closed = open_menu.clone();
+        popover.connect_closed(move |_| {
+            if open_on_closed.get() == Some(index) {
+                open_on_closed.set(None);
+            }
+        });
+    }
+    let buttons: Rc<Vec<gtk::MenuButton>> = Rc::new(buttons.to_vec());
+    let popovers: Rc<Vec<gtk::Popover>> = Rc::new(popovers.to_vec());
+    // Geração da troca: abrir o próximo menu espera um idle para
+    // a superfície do anterior (e do submenu dele) fechar; se
+    // outra troca/fechamento acontecer no meio, o idle desiste.
+    let switch_generation = Rc::new(Cell::new(0u64));
+    let switch_to: Rc<dyn Fn(usize, bool)> = Rc::new({
+        let buttons = buttons.clone();
+        let popovers = popovers.clone();
+        let open_menu = open_menu.clone();
+        let switch_generation = switch_generation.clone();
+        move |target: usize, focus_first: bool| {
+            let generation = switch_generation.get().wrapping_add(1);
+            switch_generation.set(generation);
+            if let Some(current) = open_menu.get() {
+                if current != target {
+                    close_popover(&popovers[current]);
+                }
+            }
+            let buttons = buttons.clone();
+            let popovers = popovers.clone();
+            let switch_generation = switch_generation.clone();
+            gtk::glib::idle_add_local_once(move || {
+                if switch_generation.get() != generation {
+                    return;
+                }
+                buttons[target].popup();
+                if focus_first {
+                    focus_first_menu_item(&popovers[target]);
+                } else {
+                    buttons[target].grab_focus();
+                }
+            });
+        }
+    });
+    let close_open: Rc<dyn Fn()> = Rc::new({
+        let popovers = popovers.clone();
+        let open_menu = open_menu.clone();
+        let switch_generation = switch_generation.clone();
+        move || {
+            switch_generation.set(switch_generation.get().wrapping_add(1));
+            if let Some(current) = open_menu.get() {
+                close_popover(&popovers[current]);
+            }
+        }
+    });
+
+    for (index, button) in buttons.iter().enumerate() {
+        // Hover só troca com um menu já aberto; nada aberto,
+        // passar o mouse não abre nada.
+        let motion = gtk::EventControllerMotion::new();
+        motion.connect_enter({
+            let open_menu = open_menu.clone();
+            let switch_to = switch_to.clone();
+            move |_, _, _| {
+                if let Some(target) = hover_switch_target(open_menu.get(), index) {
+                    switch_to(target, false);
+                }
+            }
+        });
+        button.add_controller(motion);
+        // Teclado com o foco no título: Esc fecha o menu dele,
+        // ←/→ trocam com um aberto, ↓ entra no menu aberto.
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed({
+            let open_menu = open_menu.clone();
+            let switch_to = switch_to.clone();
+            let popovers = popovers.clone();
+            let buttons = buttons.clone();
+            let count = buttons.len();
+            move |_, keyval, _, _| {
+                let Some(open) = open_menu.get() else {
+                    return gtk::glib::Propagation::Proceed;
+                };
+                match keyval {
+                    gtk::gdk::Key::Escape => {
+                        escape_menu(&buttons, open);
+                        gtk::glib::Propagation::Stop
+                    }
+                    gtk::gdk::Key::Left => {
+                        switch_to(neighbor_menu(open, count, -1), true);
+                        gtk::glib::Propagation::Stop
+                    }
+                    gtk::gdk::Key::Right => {
+                        switch_to(neighbor_menu(open, count, 1), true);
+                        gtk::glib::Propagation::Stop
+                    }
+                    gtk::gdk::Key::Down if open == index => {
+                        focus_first_menu_item(&popovers[open]);
+                        gtk::glib::Propagation::Stop
+                    }
+                    _ => gtk::glib::Propagation::Proceed,
+                }
+            }
+        });
+        button.add_controller(keys);
+    }
+    for (index, popover) in popovers.iter().enumerate() {
+        // Teclado com o foco dentro do menu: Esc fecha e devolve
+        // o foco ao título; ←/→ trocam de menu. O submenu de
+        // recentes consome →/← dele antes (propagação parada no
+        // item), então aqui só chega o que é troca de menu.
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed({
+            let open_menu = open_menu.clone();
+            let switch_to = switch_to.clone();
+            let buttons = buttons.clone();
+            let count = buttons.len();
+            move |_, keyval, _, _| {
+                if open_menu.get() != Some(index) {
+                    return gtk::glib::Propagation::Proceed;
+                }
+                match keyval {
+                    gtk::gdk::Key::Escape => {
+                        escape_menu(&buttons, index);
+                        gtk::glib::Propagation::Stop
+                    }
+                    gtk::gdk::Key::Left => {
+                        switch_to(neighbor_menu(index, count, -1), true);
+                        gtk::glib::Propagation::Stop
+                    }
+                    gtk::gdk::Key::Right => {
+                        switch_to(neighbor_menu(index, count, 1), true);
+                        gtk::glib::Propagation::Stop
+                    }
+                    _ => gtk::glib::Propagation::Proceed,
+                }
+            }
+        });
+        popover.add_controller(keys);
+    }
+
+    // Clique fora fecha (e é consumido, como no grab do
+    // autohide: o primeiro clique só dispensa o menu). Clique
+    // nos títulos fica com o toggle do MenuButton; clique
+    // dentro do popover/submenu vem de outra superfície e nem
+    // entra aqui.
+    let dismiss_click = gtk::GestureClick::new();
+    dismiss_click.set_button(0);
+    dismiss_click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    dismiss_click.connect_pressed({
+        let open_menu = open_menu.clone();
+        let close_open = close_open.clone();
+        let menu_bar = menu_bar.clone();
+        let shell = shell.clone();
+        move |gesture, _, x, y| {
+            if open_menu.get().is_none() {
+                return;
+            }
+            let event_surface = gesture.current_event().and_then(|event| event.surface());
+            let shell_surface = shell.native().and_then(|native| native.surface());
+            if event_surface.is_some() && event_surface != shell_surface {
+                return;
+            }
+            if let Some(origin) =
+                menu_bar.compute_point(&shell, &gtk::graphene::Point::new(0.0, 0.0))
+            {
+                let (bar_x, bar_y) = (f64::from(origin.x()), f64::from(origin.y()));
+                let inside_bar = x >= bar_x
+                    && x < bar_x + f64::from(menu_bar.width())
+                    && y >= bar_y
+                    && y < bar_y + f64::from(menu_bar.height());
+                if inside_bar {
+                    return;
+                }
+            }
+            close_open();
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+        }
+    });
+    shell.add_controller(dismiss_click);
+    // Rolar fora do menu também dispensa, sem rolar o documento
+    // por baixo no mesmo gesto.
+    let dismiss_scroll = gtk::EventControllerScroll::new(
+        gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::HORIZONTAL,
+    );
+    dismiss_scroll.set_propagation_phase(gtk::PropagationPhase::Capture);
+    dismiss_scroll.connect_scroll({
+        let open_menu = open_menu.clone();
+        let close_open = close_open.clone();
+        let shell = shell.clone();
+        move |controller, _, _| {
+            if open_menu.get().is_none() {
+                return gtk::glib::Propagation::Proceed;
+            }
+            let event_surface = controller.current_event().and_then(|event| event.surface());
+            let shell_surface = shell.native().and_then(|native| native.surface());
+            if event_surface.is_some() && event_surface != shell_surface {
+                return gtk::glib::Propagation::Proceed;
+            }
+            close_open();
+            gtk::glib::Propagation::Stop
+        }
+    });
+    shell.add_controller(dismiss_scroll);
+    // Janela perde o foco (alt-tab, outro programa): menu não
+    // fica aberto esperando a volta.
+    let attached = Rc::new(Cell::new(false));
+    let attach_window_watch: Rc<dyn Fn(&gtk::Box)> = Rc::new({
+        let attached = attached.clone();
+        let close_open = close_open.clone();
+        move |shell: &gtk::Box| {
+            if attached.get() {
+                return;
+            }
+            let Some(window) = shell
+                .root()
+                .and_then(|root| root.downcast::<gtk::Window>().ok())
+            else {
+                return;
+            };
+            attached.set(true);
+            let close_open = close_open.clone();
+            window.connect_is_active_notify(move |window| {
+                if !window.is_active() {
+                    close_open();
+                }
+            });
+        }
+    });
+    attach_window_watch(shell);
+    shell.connect_notify_local(Some("root"), move |shell, _| {
+        attach_window_watch(shell);
+    });
+}
+
+/// Submenu aberto dentro do menu (Recentes), se houver.
+fn open_submenu(popover: &gtk::Popover) -> Option<gtk::Popover> {
+    fn walk(widget: &gtk::Widget) -> Option<gtk::Popover> {
+        if let Some(child_popover) = widget.downcast_ref::<gtk::Popover>() {
+            if child_popover.is_visible() {
+                return Some(child_popover.clone());
+            }
+        }
+        let mut child = widget.first_child();
+        while let Some(current) = child {
+            if let Some(found) = walk(&current) {
+                return Some(found);
+            }
+            child = current.next_sibling();
+        }
+        None
+    }
+    popover.child().and_then(|child| walk(&child))
+}
+
+/// Fecha o menu e o submenu dele, nessa ordem: deixar o
+/// submenu aberto atrapalha abrir o próximo menu.
+fn close_popover(popover: &gtk::Popover) {
+    if let Some(submenu) = open_submenu(popover) {
+        submenu.popdown();
+    }
+    popover.popdown();
+}
+
+/// Esc dentro do menu: com submenu aberto fecha só ele (foco
+/// volta ao item dele); senão fecha o menu e o foco volta ao
+/// título, para o hover não reabrir e o teclado seguir na barra.
+fn escape_menu(buttons: &[gtk::MenuButton], index: usize) {
+    if let Some(popover) = buttons[index].popover() {
+        if let Some(submenu) = open_submenu(&popover) {
+            submenu.popdown();
+            if let Some(parent) = submenu.parent() {
+                parent.grab_focus();
+            }
+            return;
+        }
+        popover.popdown();
+    }
+    buttons[index].grab_focus();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{hover_switch_target, neighbor_menu};
+
+    #[test]
+    fn hover_only_switches_when_a_menu_is_open() {
+        // Nada aberto: passar o mouse não abre nada.
+        assert_eq!(hover_switch_target(None, 0), None);
+        assert_eq!(hover_switch_target(None, 2), None);
+        // Um aberto: hover em outro título troca para ele.
+        assert_eq!(hover_switch_target(Some(0), 1), Some(1));
+        assert_eq!(hover_switch_target(Some(3), 0), Some(0));
+        // Hover no próprio título aberto não faz nada.
+        assert_eq!(hover_switch_target(Some(1), 1), None);
+    }
+
+    #[test]
+    fn arrow_keys_wrap_between_menus() {
+        assert_eq!(neighbor_menu(0, 4, 1), 1);
+        assert_eq!(neighbor_menu(3, 4, 1), 0);
+        assert_eq!(neighbor_menu(0, 4, -1), 3);
+        assert_eq!(neighbor_menu(2, 4, -1), 1);
+    }
 }

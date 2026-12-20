@@ -62,15 +62,55 @@ fn install_close_button_css() {
 /// Quadro de seção das Configurações com o título respirando:
 /// o rótulo padrão do Frame nasce colado na borda esquerda
 /// (apontamento do Elton em "Visualização do documento"), então
-/// o título é um rótulo próprio, alinhado com o conteúdo (16px).
+/// o título é um rótulo próprio, alinhado com o conteúdo (16px)
+/// e com respiro acima — entre a borda/seção anterior e o
+/// título ele também estava colado (segundo apontamento dele).
 pub(crate) fn section_frame(title: &str) -> gtk::Frame {
     let label = gtk::Label::new(Some(title));
     label.add_css_class("heading");
     label.set_margin_start(16);
     label.set_margin_end(8);
+    label.set_margin_top(10);
+    label.set_margin_bottom(2);
     let frame = gtk::Frame::new(None);
+    frame.set_margin_top(6);
     frame.set_label_widget(Some(&label));
     frame
+}
+
+/// Marca visual de botão ativo (Largura/Página, percentual de
+/// zoom clicado): fundo translúcido da cor de destaque, texto do
+/// tema continua legível em claro e escuro. CSS instalado uma vez.
+pub(crate) fn mark_active_button(button: &gtk::Button, active: bool) {
+    install_active_button_css();
+    if active {
+        button.add_css_class("bigpdfview-active-button");
+    } else {
+        button.remove_css_class("bigpdfview-active-button");
+    }
+}
+
+fn install_active_button_css() {
+    thread_local! {
+        static INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    INSTALLED.with(|installed| {
+        if installed.replace(true) {
+            return;
+        }
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(
+            "button.bigpdfview-active-button { \
+               background-color: alpha(@accent_bg_color, 0.28); }",
+        );
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
 }
 
 pub(crate) fn action_button(icon_name: &str, tooltip: &str) -> gtk::Button {

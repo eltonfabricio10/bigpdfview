@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabler "file-x" outline icon (MIT, tabler/tabler-icons),
+     converted from stroke to clean filled shapes for GTK symbolic
+     recoloring at 24px. -->
+<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
+  <path fill="#2e3436" fill-rule="evenodd" d="M6,3 h8 l5,5 v13 h-13 Z M8,5 h5 v5 h4 v9 h-9 Z"/>
+  <path fill="#2e3436" d="M13.20,3.50 L13.20,8.00 L14.80,8.00 L14.80,3.50 Z M13.2,3.5 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z M13.2,8 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z"/>
+  <path fill="#2e3436" d="M14.00,8.80 L18.50,8.80 L18.50,7.20 L14.00,7.20 Z M13.2,8 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z M17.7,8 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z"/>
+  <path fill="#2e3436" d="M9.86,13.14 L13.86,17.14 L15.14,15.86 L11.14,11.86 Z M9.6,12.5 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z M13.6,16.5 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z"/>
+  <path fill="#2e3436" d="M15.14,13.14 L11.14,17.14 L9.86,15.86 L13.86,11.86 Z M13.6,12.5 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z M9.6,16.5 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z"/>
+</svg>

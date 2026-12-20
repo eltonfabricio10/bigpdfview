@@ -227,6 +227,8 @@ impl PrintDialog {
                 .connect_clicked(move |_| {
                     let file_dialog = gtk::FileChooserNative::builder()
                         .title(tr("Save PDF"))
+                        .accept_label(tr("Save"))
+                        .cancel_label(tr("Cancel"))
                         .action(gtk::FileChooserAction::Save)
                         .transient_for(&window)
                         .modal(true)

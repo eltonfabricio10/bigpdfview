@@ -14,6 +14,18 @@ use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
+/// Índice do tamanho padrão na lista crescente
+/// pequeno (96) → normal (150) → grande (300).
+const DEFAULT_IMAGE_SIZE_INDEX: u32 = 1;
+
+fn image_dpi_for_size_index(index: u32) -> f64 {
+    match index {
+        0 => 96.0,
+        2 => 300.0,
+        _ => 150.0,
+    }
+}
+
 fn current_document(controller: &ViewerController) -> Option<(PathBuf, i32, i32)> {
     let state = controller.runtime.state.borrow();
     state
@@ -230,6 +242,7 @@ fn choose_extract_destination(
     };
     let dialog = gtk::FileDialog::builder()
         .title(tr("Save extracted pages as PDF"))
+        .accept_label(tr("Save"))
         .initial_name(&suggested)
         .build();
     if let Some(parent) = source.parent() {
@@ -419,13 +432,15 @@ fn show_page_image_dialog_allowed(controller: &Rc<ViewerController>) {
         "Save page {page} as a PNG image. The original PDF is not changed.",
         &[("page", (page_index + 1).to_string())],
     )));
+    // Ordem natural crescente; o padrão continua o normal (150).
     let size_labels = [
+        tr("Small size (96 dpi) — light file"),
         tr("Normal size (150 dpi) — for sharing"),
         tr("Large size (300 dpi) — for printing/OCR"),
-        tr("Small size (96 dpi) — light file"),
     ];
     let sizes =
         gtk::DropDown::from_strings(&size_labels.iter().map(String::as_str).collect::<Vec<_>>());
+    sizes.set_selected(DEFAULT_IMAGE_SIZE_INDEX);
     root.append(&sizes);
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
@@ -442,11 +457,7 @@ fn show_page_image_dialog_allowed(controller: &Rc<ViewerController>) {
     let weak = Rc::downgrade(controller);
     let dialog_save = dialog.clone();
     save.connect_clicked(move |_| {
-        let dpi = match sizes.selected() {
-            1 => 300.0,
-            2 => 96.0,
-            _ => 150.0,
-        };
+        let dpi = image_dpi_for_size_index(sizes.selected());
         dialog_save.close();
         if let Some(controller) = weak.upgrade() {
             choose_image_destination(&controller, path.clone(), page_index, dpi);
@@ -471,6 +482,7 @@ fn choose_image_destination(
     );
     let dialog = gtk::FileDialog::builder()
         .title(tr("Save page as PNG image"))
+        .accept_label(tr("Save"))
         .initial_name(&suggested)
         .build();
     if let Some(parent) = source.parent() {
@@ -708,7 +720,18 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_page_range, write_atomic};
+    use super::{
+        image_dpi_for_size_index, normalize_page_range, write_atomic, DEFAULT_IMAGE_SIZE_INDEX,
+    };
+
+    #[test]
+    fn image_sizes_grow_and_default_stays_normal() {
+        // Lista em ordem natural crescente, padrão no normal.
+        assert_eq!(image_dpi_for_size_index(0), 96.0);
+        assert_eq!(image_dpi_for_size_index(1), 150.0);
+        assert_eq!(image_dpi_for_size_index(2), 300.0);
+        assert_eq!(image_dpi_for_size_index(DEFAULT_IMAGE_SIZE_INDEX), 150.0);
+    }
 
     #[test]
     fn inverted_extract_range_is_swapped_and_flagged() {

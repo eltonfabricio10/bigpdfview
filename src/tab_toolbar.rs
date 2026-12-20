@@ -36,35 +36,8 @@ pub(crate) struct ToolbarPart {
     pub(crate) search_bar: gtk::Box,
 }
 
-/// Destaque do botão de ajuste ativo (Largura/Página), instalado
-/// uma vez: fundo translúcido da cor de destaque, texto do tema
-/// continua legível em claro e escuro.
-fn install_fit_button_css() {
-    thread_local! {
-        static INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
-    INSTALLED.with(|installed| {
-        if installed.replace(true) {
-            return;
-        }
-        let provider = gtk::CssProvider::new();
-        provider.load_from_string(
-            "button.bigpdfview-fit-active { \
-               background-color: alpha(@accent_bg_color, 0.28); }",
-        );
-        if let Some(display) = gtk::gdk::Display::default() {
-            gtk::style_context_add_provider_for_display(
-                &display,
-                &provider,
-                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
-        }
-    });
-}
-
 /// Barra de ferramentas e barra de busca.
 pub(crate) fn build_toolbar_part() -> ToolbarPart {
-    install_fit_button_css();
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     toolbar.set_hexpand(true);
@@ -85,7 +58,8 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     page_indicator.add_named(&empty_page_indicator, Some("empty"));
     page_indicator.add_named(&page_spin, Some("page"));
     page_indicator.set_visible_child_name("empty");
-    let page_total = gtk::Label::new(Some("/ 0"));
+    // Sem páginas (abrindo/erro), "— / –": "/ 0" parecia defeito.
+    let page_total = gtk::Label::new(Some("/ –"));
     let next_button = action_button("bigpdfview-chevron-right-symbolic", &tr("Next page"));
     next_button.set_sensitive(false);
     let search_open_button = action_button(
@@ -139,7 +113,20 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     }));
     fit_page.set_has_frame(false);
     fit_page.set_tooltip_text(Some(&tr("Fit to whole page (persistent mode)")));
-    let layout_toggle = gtk::Button::with_label(&tr("Single page"));
+    // Modo de exibição com ícone do modo atual + texto, como os
+    // botões Largura/Página vizinhos: só texto ficava sem ícone na
+    // barra e só ícone seria críptico para usuário leigo. O ícone
+    // troca junto com o rótulo em sync_layout_toggle_label, com os
+    // mesmos desenhos do menu Exibir.
+    let layout_toggle = gtk::Button::new();
+    layout_toggle.set_child(Some(&{
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        let icon = gtk::Image::from_icon_name("bigpdfview-file-symbolic");
+        icon.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
+        row.append(&icon);
+        row.append(&gtk::Label::new(Some(&tr("Single page"))));
+        row
+    }));
     layout_toggle.set_tooltip_text(Some(&tr(
         "Switch between single page, continuous and two pages",
     )));

@@ -282,6 +282,9 @@ msgstr "Documento"
 msgid "Open PDF"
 msgstr "Abrir PDF"
 
+msgid "Open"
+msgstr "Abrir"
+
 msgid "PDF documents"
 msgstr "Documentos PDF"
 
@@ -632,7 +635,7 @@ msgid "Manual double-sided printing"
 msgstr "Impressão frente e verso manual"
 
 msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
-msgstr "Se a sua impressora não imprime dos dois lados sozinha, escolha frente e verso manual na janela de impressão:\n1. O programa imprime primeiro as páginas ímpares.\n2. Quando ele pedir, pegue na pilha impressa e coloque-a de volta no tabuleiro da impressora, sem baralhar a ordem.\n3. Confirme, e ele imprime as páginas pares no verso de cada folha.\\nFaça um teste pequeno antes para aprender de que forma a sua impressora quer a pilha."
+msgstr "Se a sua impressora não imprime dos dois lados sozinha, escolha frente e verso manual na janela de impressão:\n1. O programa imprime primeiro as páginas ímpares.\n2. Quando ele pedir, pegue na pilha impressa e coloque-a de volta no tabuleiro da impressora, sem baralhar a ordem.\n3. Confirme, e ele imprime as páginas pares no verso de cada folha.\\\nFaça um teste pequeno antes para aprender de que forma a sua impressora quer a pilha."
 
 msgid "How to use"
 msgstr "Como usar"

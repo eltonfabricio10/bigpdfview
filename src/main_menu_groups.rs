@@ -94,12 +94,17 @@ pub(crate) fn build_arquivo_group(
     // Mesmo teto/rolagem do menu principal: caminho comprido
     // elipsa no item, submenu não alarga nem passa da janela.
     let recents_popover = menu_popover(&recents_box);
+    // Sem autohide: na barra clássica o menu pai também não tem
+    // grab (hover troca de menu) e um filho com autohide nem
+    // abre sem o grab do pai. O fechamento é manual: Esc/← aqui,
+    // clique fora/Esc no menu pai, item clicado fecha tudo.
+    recents_popover.set_autohide(false);
     recents_button.set_popover(Some(&recents_popover));
     arquivo_box.append(&recents_button);
     // Passar o mouse abre (com uma pausa curta para não abrir
     // só de atravessar o menu); sair antes da pausa cancela.
     // Clique e teclado (Enter/Espaço/→) abrem pelo MenuButton;
-    // Esc fecha só o submenu, pelo grab do popover aninhado.
+    // Esc/← fecham só o submenu.
     {
         let hover_generation = Rc::new(Cell::new(0u64));
         let motion = gtk::EventControllerMotion::new();
@@ -151,7 +156,7 @@ pub(crate) fn build_arquivo_group(
             let recents_popover = recents_popover.clone();
             let recents_button = recents_button.clone();
             move |_, keyval, _, _| {
-                if keyval == gtk::gdk::Key::Left {
+                if keyval == gtk::gdk::Key::Left || keyval == gtk::gdk::Key::Escape {
                     recents_popover.popdown();
                     recents_button.grab_focus();
                     gtk::glib::Propagation::Stop
@@ -161,6 +166,28 @@ pub(crate) fn build_arquivo_group(
             }
         });
         recents_box.add_controller(submenu_keys);
+        // Esc com o submenu aberto fecha só ele, mesmo com o
+        // foco fora dele (botão hambúrguer): sem grab próprio,
+        // o Esc fecharia o menu inteiro de uma vez. O grab do
+        // popover do hambúrguer não deixa a tecla chegar à
+        // janela, então o controlador mora nele. Na barra
+        // clássica quem trata é o Esc do menu Arquivo.
+        let escape_keys = gtk::EventControllerKey::new();
+        escape_keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        escape_keys.connect_key_pressed({
+            let recents_popover = recents_popover.clone();
+            let recents_button = recents_button.clone();
+            move |_, keyval, _, _| {
+                if keyval == gtk::gdk::Key::Escape && recents_popover.is_visible() {
+                    recents_popover.popdown();
+                    recents_button.grab_focus();
+                    gtk::glib::Propagation::Stop
+                } else {
+                    gtk::glib::Propagation::Proceed
+                }
+            }
+        });
+        ctx.menu_popover.add_controller(escape_keys);
     }
     let refresh_recents = {
         let recents_context = ctx.base_open_context.clone();
@@ -358,6 +385,7 @@ pub(crate) fn build_exibir_group(
     Vec<(gtk::Button, String, crate::viewer_state::LayoutMode)>,
     gtk::Button,
     gtk::Button,
+    Vec<(gtk::Button, f64)>,
     gtk::Button,
     gtk::Button,
 ) {
@@ -424,6 +452,10 @@ pub(crate) fn build_exibir_group(
     let zoom_label = gtk::Label::new(Some(&tr("Zoom")));
     zoom_label.add_css_class("dim-label");
     zoom_row.append(&zoom_label);
+    // Botões guardados para marcar o percentual atual a cada
+    // abertura do menu (refresh_menu_state), como o ✓ de
+    // layout/Largura/Página.
+    let mut zoom_preset_items: Vec<(gtk::Button, f64)> = Vec::new();
     for (scale, label) in [
         (0.5, "50%"),
         (0.75, "75%"),
@@ -449,7 +481,8 @@ pub(crate) fn build_exibir_group(
             }
         });
         zoom_row.append(&button);
-        doc_sensitive_items.push(button);
+        doc_sensitive_items.push(button.clone());
+        zoom_preset_items.push((button, scale));
     }
     exibir_box.append(&zoom_row);
     append_menu_separator(&exibir_box);
@@ -484,6 +517,7 @@ pub(crate) fn build_exibir_group(
         layout_items,
         fit_width_item,
         fit_page_item,
+        zoom_preset_items,
         view_sidebar_item,
         view_auxiliary_sidebar_item,
     )
@@ -500,7 +534,7 @@ pub(crate) fn build_ajuda_sair_groups(
     let file_close_manager = ctx.tab_manager.clone();
     let file_close_item = append_menu_item_with_icon(
         &sair_box,
-        "bigpdfview-x-symbolic",
+        "bigpdfview-file-x-symbolic",
         &tr("Close document"),
         move || {
             if let Some(controller) = active_controller(&file_close_manager) {
@@ -515,7 +549,7 @@ pub(crate) fn build_ajuda_sair_groups(
     let close_all_window = ctx.window.clone();
     let close_all_item = append_menu_item_with_icon(
         &sair_box,
-        "bigpdfview-x-symbolic",
+        "bigpdfview-copy-x-symbolic",
         &tr("Close all tabs"),
         move || {
             crate::tab_list::close_all_tabs(&close_all_manager, &close_all_window);

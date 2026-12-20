@@ -402,7 +402,11 @@ pub(crate) fn build_empty_state(
     document_stack.add_named(&empty_state.root, Some("empty"));
 
     // Coerência sem documento: estado vazio no lugar do notebook,
-    // toolbar e botões de documento desabilitados, busca escondida.
+    // barra de ferramentas escondida (tudo nela é ação de
+    // documento: página, busca, zoom, ajuste, girar — desabilitada
+    // ela só mostrava um "— /0" com cara de quebrado), botões de
+    // documento do cabeçalho desabilitados, busca escondida. Ao
+    // abrir, a barra volta junto com o documento, no lugar dela.
     let update_empty_state: Rc<dyn Fn()> = Rc::new({
         let document_stack = document_stack.clone();
         let tab_manager = tab_manager.clone();
@@ -422,6 +426,7 @@ pub(crate) fn build_empty_state(
                 search_host.set_visible(false);
                 title.set_text("BigPDFView");
             }
+            toolbar_host.set_visible(has_document);
             toolbar_host.set_sensitive(has_document);
             properties_button.set_sensitive(has_document);
             if !has_document {
@@ -474,6 +479,25 @@ pub(crate) fn install_drop_target(
     window.add_controller(drop_target);
 }
 
+/// O foco está dentro de um menu aberto (item do popover, ou o
+/// título cujo popover está visível)? Vale para barra clássica,
+/// hambúrguer, submenu de recentes e listas suspensas.
+fn focus_is_in_open_menu(window: &adw::ApplicationWindow) -> bool {
+    let mut current = gtk::prelude::GtkWindowExt::focus(window);
+    while let Some(widget) = current {
+        if widget.downcast_ref::<gtk::Popover>().is_some() {
+            return true;
+        }
+        if let Some(button) = widget.downcast_ref::<gtk::MenuButton>() {
+            if button.popover().is_some_and(|popover| popover.is_visible()) {
+                return true;
+            }
+        }
+        current = widget.parent();
+    }
+    false
+}
+
 /// Atalhos da janela inteira: leitura vale com qualquer foco
 /// (miniatura, sumário, botão da barra, menu fechado), não só no
 /// canvas. Campo de texto é sagrado: digitando na busca/senha/
@@ -510,6 +534,16 @@ pub(crate) fn install_window_keys(
                     return gtk::glib::Propagation::Stop;
                 }
             }
+            return gtk::glib::Propagation::Proceed;
+        }
+        // Menu aberto manda no teclado simples: setas trocam de
+        // menu/item, Espaço/Enter ativam o item — nada de virar
+        // página por baixo do menu. Atalho com Ctrl/Alt continua
+        // atravessando, como num menu de verdade.
+        if !state
+            .intersects(gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::ALT_MASK)
+            && focus_is_in_open_menu(&keys_context.window)
+        {
             return gtk::glib::Propagation::Proceed;
         }
         let key_name = keyval.name().unwrap_or_default();

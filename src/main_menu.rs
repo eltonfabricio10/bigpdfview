@@ -46,6 +46,7 @@ pub(crate) struct MainMenu {
     pub(crate) file_print_item: gtk::Button,
     pub(crate) fit_width_item: gtk::Button,
     pub(crate) fit_page_item: gtk::Button,
+    pub(crate) zoom_preset_items: Vec<(gtk::Button, f64)>,
     pub(crate) layout_items: Vec<(gtk::Button, String, crate::viewer_state::LayoutMode)>,
     pub(crate) view_sidebar_item: gtk::Button,
     pub(crate) view_auxiliary_sidebar_item: gtk::Button,
@@ -274,6 +275,7 @@ pub(crate) fn build_main_menu(ctx: &MenuContext) -> MainMenu {
         layout_items,
         fit_width_item,
         fit_page_item,
+        zoom_preset_items,
         view_sidebar_item,
         view_auxiliary_sidebar_item,
     ) = build_exibir_group(ctx, &menu_shortcuts, &mut doc_sensitive_items);
@@ -290,6 +292,7 @@ pub(crate) fn build_main_menu(ctx: &MenuContext) -> MainMenu {
         file_print_item,
         fit_width_item,
         fit_page_item,
+        zoom_preset_items,
         layout_items,
         view_sidebar_item,
         view_auxiliary_sidebar_item,

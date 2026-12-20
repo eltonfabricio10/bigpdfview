@@ -163,8 +163,8 @@ fn rebuild_tab_list(
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     content.set_halign(gtk::Align::Fill);
     content.set_hexpand(true);
-    let icon = gtk::Image::from_icon_name("bigpdfview-x-small-symbolic");
-    icon.set_pixel_size(16);
+    let icon = gtk::Image::from_icon_name("bigpdfview-copy-x-symbolic");
+    icon.set_pixel_size(18);
     icon.set_size_request(18, -1);
     content.append(&icon);
     let title = gtk::Label::new(Some(&tr("Close all tabs")));

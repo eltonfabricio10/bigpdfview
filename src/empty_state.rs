@@ -6,10 +6,14 @@
 //! pastas diferentes não se confundirem.
 //!
 //! Layout enxuto, a pedido do Elton: ícone e textos um tanto
-//! menores que o padrão grande da StatusPage, e o espaço que sobra
-//! vai para a área de recentes, que cresce com a janela. O título
-//! dos recentes fica colado no quadro da lista.
+//! menores que o padrão grande da StatusPage, e a área de recentes
+//! acompanha o conteúdo numa proporção suave: com poucos itens o
+//! quadro encolhe até eles (sem vazio enorme); com muitos, para em
+//! 45% da altura útil (percentual, para a proporção ser a mesma em
+//! resolução maior ou menor) e rola por dentro — nunca toma a
+//! tela. O título dos recentes fica colado no quadro.
 
+use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -20,10 +24,50 @@ use libadwaita as adw;
 use crate::i18n::{tr, trf};
 use crate::session::{current_app_settings, load_recent_documents, normalize_recent_limit};
 
+/// Teto proporcional do quadro: 45% da altura útil da tela vazia.
+/// Percentual, não px fixo — em outro PC com resolução maior a
+/// proporção continua a mesma, sem o quadro virar um bloco enorme;
+/// em janela baixa, encolhe junto sem espremer o resto.
+const RECENTS_MAX_HEIGHT_PERCENT: i32 = 45;
+/// Trava absoluta em linhas, só para janela altíssima: mesmo com
+/// 45% de uma tela gigante, o quadro não passa de ~9 linhas
+/// (nome + caminho); o resto rola dentro dele.
+const RECENTS_MAX_VISIBLE_ROWS: i32 = 9;
+/// Piso do quadro: ao menos uma linha visível em janela baixa,
+/// em vez de a lista sumir.
+const RECENTS_MIN_HEIGHT: i32 = 48;
+/// Espaçamento entre linhas e respiro vertical da lista, os
+/// mesmos valores usados na montagem abaixo.
+const RECENTS_ROW_SPACING: i32 = 4;
+const RECENTS_VERTICAL_MARGINS: i32 = 12;
+
+/// Teto suave do quadro de recentes: 45% da altura útil, preso
+/// entre o piso de uma linha e a trava de ~9 linhas. Sem altura
+/// medida ainda (abertura), vale a trava; o tick corrige assim
+/// que a janela é medida.
+fn recents_max_height(root_height: i32, rows_cap: i32) -> i32 {
+    if root_height <= 0 {
+        return rows_cap.max(RECENTS_MIN_HEIGHT);
+    }
+    (root_height * RECENTS_MAX_HEIGHT_PERCENT / 100)
+        .clamp(RECENTS_MIN_HEIGHT, rows_cap.max(RECENTS_MIN_HEIGHT))
+}
+
+/// Altura da trava de linhas a partir da altura real de uma linha
+/// (fonte e tema mandam, não um chute fixo).
+fn recents_rows_cap(row_height: i32) -> i32 {
+    let rows = RECENTS_MAX_VISIBLE_ROWS;
+    rows * row_height.max(1) + (rows - 1) * RECENTS_ROW_SPACING + RECENTS_VERTICAL_MARGINS
+}
+
 pub(crate) struct EmptyState {
     pub root: gtk::Box,
     recents_box: gtk::Box,
     recents_label: gtk::Label,
+    recents_scroll: gtk::ScrolledWindow,
+    /// Trava de ~9 linhas, recalculada a cada lista nova; o teto
+    /// final é 45% da altura útil (ver tick).
+    recents_rows_cap: Rc<Cell<i32>>,
     on_recent: Rc<dyn Fn(PathBuf)>,
 }
 
@@ -62,30 +106,31 @@ impl EmptyState {
         recents_label.set_xalign(0.0);
         recents_label.add_css_class("heading");
 
-        let recents_box = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let recents_box = gtk::Box::new(gtk::Orientation::Vertical, RECENTS_ROW_SPACING);
         recents_box.set_hexpand(true);
         recents_box.set_margin_top(6);
         recents_box.set_margin_bottom(6);
         recents_box.set_margin_start(6);
         recents_box.set_margin_end(6);
 
-        // Card com rolagem própria que cresce com a janela: a lista
-        // mostra o máximo de recentes que couber e rola aqui dentro
-        // quando passa da altura, sem empurrar o resto da tela.
+        // Card com rolagem própria na altura do conteúdo: sem
+        // vexpand e propagando a altura natural da lista, o quadro
+        // encolhe até os itens quando são poucos (1 recente não
+        // vira um quadro gigante vazio). Com muitos, o teto suave
+        // (recents_max_height) para o crescimento e o resto rola
+        // aqui dentro, sem empurrar ícone, título nem botão.
         let recents_scroll = gtk::ScrolledWindow::new();
         recents_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-        recents_scroll.set_min_content_height(140);
-        recents_scroll.set_vexpand(true);
+        recents_scroll.set_propagate_natural_height(true);
+        recents_scroll.set_min_content_height(RECENTS_MIN_HEIGHT);
         recents_scroll.set_child(Some(&recents_box));
         let recents_card = gtk::Frame::new(None);
         recents_card.add_css_class("card");
-        recents_card.set_vexpand(true);
         recents_card.set_child(Some(&recents_scroll));
 
         // Título colado no quadro: respiro pequeno entre os dois,
         // maior só antes do bloco dos recentes.
         let recents = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        recents.set_vexpand(true);
         recents.append(&recents_label);
         recents.append(&recents_card);
 
@@ -99,8 +144,7 @@ impl EmptyState {
         content.append(&recents);
 
         // Largura sensata e centralizada: em janela larga o card não
-        // espalha; em janela estreita ele encolhe sem cortar. Na
-        // vertical ocupa a janela toda para os recentes crescerem.
+        // espalha; em janela estreita ele encolhe sem cortar.
         let clamp = adw::Clamp::new();
         clamp.set_maximum_size(620);
         clamp.set_tightening_threshold(480);
@@ -116,10 +160,26 @@ impl EmptyState {
         root.set_margin_end(18);
         root.append(&clamp);
 
+        // Teto acompanhando a janela: 45% da altura útil, com a
+        // trava de linhas. O tick só mexe quando o valor muda
+        // (redimensionar), sem custo por quadro.
+        let recents_rows_cap = Rc::new(Cell::new(recents_rows_cap(56)));
+        let scroll_for_tick = recents_scroll.clone();
+        let cap_for_tick = recents_rows_cap.clone();
+        root.add_tick_callback(move |root, _clock| {
+            let cap = recents_max_height(root.height(), cap_for_tick.get());
+            if scroll_for_tick.max_content_height() != cap {
+                scroll_for_tick.set_max_content_height(cap);
+            }
+            gtk::glib::ControlFlow::Continue
+        });
+
         let empty_state = Self {
             root,
             recents_box,
             recents_label,
+            recents_scroll,
+            recents_rows_cap,
             on_recent,
         };
         empty_state.refresh();
@@ -149,6 +209,7 @@ impl EmptyState {
             label.set_wrap(true);
             label.add_css_class("dim-label");
             self.recents_box.append(&label);
+            self.update_recents_cap();
             return;
         }
         self.recents_label.set_text(&trf(
@@ -158,6 +219,27 @@ impl EmptyState {
         for path in recents {
             self.recents_box.append(&self.recent_button(path));
         }
+        self.update_recents_cap();
+    }
+
+    /// Recalcula a trava de linhas pela altura real da primeira
+    /// linha e já aplica o teto proporcional à altura atual.
+    fn update_recents_cap(&self) {
+        // Piso sem sobra: com conteúdo menor que o piso (mensagem
+        // de nenhum recente), o quadro encolhe até ele também.
+        let (_, box_natural, _, _) = self.recents_box.measure(gtk::Orientation::Vertical, -1);
+        if box_natural > 0 {
+            self.recents_scroll
+                .set_min_content_height(box_natural.min(RECENTS_MIN_HEIGHT));
+        }
+        if let Some(first) = self.recents_box.first_child() {
+            let (_, natural, _, _) = first.measure(gtk::Orientation::Vertical, -1);
+            if natural > 0 {
+                self.recents_rows_cap.set(recents_rows_cap(natural));
+            }
+        }
+        let cap = recents_max_height(self.root.height(), self.recents_rows_cap.get());
+        self.recents_scroll.set_max_content_height(cap);
     }
 
     /// Linha clicável de um recente: nome legível + pasta/caminho
@@ -193,5 +275,32 @@ impl EmptyState {
         let on_recent = self.on_recent.clone();
         button.connect_clicked(move |_| on_recent(path.clone()));
         button
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recents_cap_is_proportional_to_window_height() {
+        let rows_cap = recents_rows_cap(56);
+        // Janela baixa e janela alta (outro PC, resolução maior):
+        // o teto acompanha a altura na mesma proporção de 45%.
+        assert_eq!(recents_max_height(620, rows_cap), 279);
+        assert_eq!(recents_max_height(1120, rows_cap), 504);
+        // Janela altíssima: a trava de ~9 linhas impede o quadro
+        // de virar um bloco enorme mesmo com 45% de tela gigante.
+        assert_eq!(recents_max_height(2000, rows_cap), rows_cap);
+        // Janela bem baixa: piso de uma linha, lista não some.
+        assert_eq!(recents_max_height(80, rows_cap), RECENTS_MIN_HEIGHT);
+        // Sem altura medida ainda: vale a trava, tick corrige.
+        assert_eq!(recents_max_height(0, rows_cap), rows_cap);
+    }
+
+    #[test]
+    fn recents_rows_cap_counts_spacing_and_margins() {
+        // 9 linhas de 56 + 8 respiros de 4 + 12 de margem vertical.
+        assert_eq!(recents_rows_cap(56), 9 * 56 + 8 * 4 + 12);
     }
 }

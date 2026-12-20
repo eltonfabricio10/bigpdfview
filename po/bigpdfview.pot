@@ -279,6 +279,9 @@ msgstr ""
 msgid "Open PDF"
 msgstr ""
 
+msgid "Open"
+msgstr ""
+
 msgid "PDF documents"
 msgstr ""
 

@@ -139,6 +139,7 @@ pub(crate) fn create_document_controller(
             fit_width_button: fit_width.clone(),
             fit_page_button: fit_page.clone(),
             zoom_button: zoom_button.clone(),
+            zoom_preset_buttons: Rc::new(RefCell::new(Vec::new())),
             search_entry,
             search_case_sensitive: search_case_sensitive.clone(),
             search_whole_words: search_whole_words.clone(),

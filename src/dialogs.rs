@@ -11,6 +11,13 @@ use crate::session::AppSettings;
 
 pub(crate) type MenuStyleApplier = Rc<dyn Fn(&str)>;
 
+/// Toast sobre a janela de Configurações: erro de validação
+/// imediata (atalho em conflito, tecla inválida) aparece onde a
+/// pessoa está olhando, não num rótulo lá embaixo da janela —
+/// apontamento do Elton. O toast da janela principal não alcança
+/// o diálogo modal, então o diálogo tem o overlay dele.
+type SettingsToast = Rc<dyn Fn(&str)>;
+
 thread_local! {
     /// Quem troca hambúrguer × barra de menu na janela principal,
     /// registrado ao construir a janela. Salvar as Configurações
@@ -348,13 +355,28 @@ pub(crate) fn build_settings_dialog(
     title.set_markup(&format!("<b>{}</b>", tr("BigPDFView settings")));
     content.append(&title);
 
+    let toast_overlay = libadwaita::ToastOverlay::new();
+    let show_toast: SettingsToast = Rc::new({
+        let toast_overlay = toast_overlay.clone();
+        move |message: &str| {
+            // Mais tempo que o padrão: a mensagem nomeia o
+            // conflito e a pessoa precisa ler antes de sumir.
+            toast_overlay.add_toast(
+                libadwaita::Toast::builder()
+                    .title(message)
+                    .timeout(6)
+                    .build(),
+            );
+        }
+    });
+
     let settings_sections = gtk::Box::new(gtk::Orientation::Vertical, 18);
 
     let view = build_view_section(&settings);
     settings_sections.append(&view.section);
     let ocr = crate::ocr_prefs::build_ocr_section(&settings);
     settings_sections.append(&ocr.section);
-    let shortcuts = build_shortcuts_section(&settings);
+    let shortcuts = build_shortcuts_section(&settings, &show_toast);
     settings_sections.append(&shortcuts.section);
     let layout_combo = view.layout_combo.clone();
     let layout_ids = view.layout_ids;
@@ -370,15 +392,8 @@ pub(crate) fn build_settings_dialog(
     let recents_spin = view.recents_spin.clone();
     let shortcut_buttons = shortcuts.buttons.clone();
     let shortcut_values = shortcuts.values.clone();
-    let shortcut_error = shortcuts.error.clone();
     let shortcut_actions = shortcuts.actions;
     content.append(&settings_sections);
-    let settings_error = gtk::Label::new(None);
-    settings_error.set_xalign(0.0);
-    settings_error.set_wrap(true);
-    settings_error.add_css_class("error");
-    settings_error.set_visible(false);
-    content.append(&settings_error);
 
     let actions_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     actions_row.set_halign(gtk::Align::End);
@@ -414,8 +429,7 @@ pub(crate) fn build_settings_dialog(
         resume_switch: resume_switch.clone(),
         recents_spin: recents_spin.clone(),
         on_saved: on_saved.clone(),
-        shortcut_error: shortcut_error.clone(),
-        settings_error: settings_error.clone(),
+        show_toast: show_toast.clone(),
     };
     save_button.connect_clicked(move |_| save_settings(&save_ctx));
 
@@ -433,7 +447,8 @@ pub(crate) fn build_settings_dialog(
     root.append(&scrolled);
     root.append(&actions_row);
 
-    dialog.set_child(Some(&root));
+    toast_overlay.set_child(Some(&root));
+    dialog.set_child(Some(&toast_overlay));
     dialog
 }
 
@@ -460,8 +475,7 @@ struct SettingsSave {
     resume_switch: gtk::Switch,
     recents_spin: gtk::SpinButton,
     on_saved: Rc<dyn Fn()>,
-    shortcut_error: gtk::Label,
-    settings_error: gtk::Label,
+    show_toast: SettingsToast,
 }
 
 /// Valida atalhos/zoom, grava e aplica as configurações.
@@ -482,8 +496,7 @@ fn save_settings(ctx: &SettingsSave) {
     let resume_switch_for_save = ctx.resume_switch.clone();
     let recents_spin_for_save = ctx.recents_spin.clone();
     let on_saved_for_save = ctx.on_saved.clone();
-    let shortcut_error_for_save = ctx.shortcut_error.clone();
-    let settings_error_for_save = ctx.settings_error.clone();
+    let show_toast_for_save = ctx.show_toast.clone();
     let layout_ids_for_save = ctx.layout_ids;
     let theme_ids_for_save = ctx.theme_ids;
     let menu_ids_for_save = ctx.menu_ids;
@@ -495,31 +508,26 @@ fn save_settings(ctx: &SettingsSave) {
         let entry = &shortcut_buttons_for_save[index];
         let value = value.trim().to_string();
         let Some(normalized) = normalized_shortcut(&value) else {
-            shortcut_error_for_save.set_text(&tr(
+            show_toast_for_save(&tr(
                 "Use a valid key, such as Ctrl+O, PageDown or Home. Esc and Tab are reserved (close and move between controls).",
             ));
-            shortcut_error_for_save.set_visible(true);
             entry.grab_focus();
             return;
         };
         if normalized == "ctrl+c" || normalized == "ctrl+a" {
-            shortcut_error_for_save.set_text(&tr(
+            show_toast_for_save(&tr(
                 "Ctrl+C and Ctrl+A are fixed (copy and select all) and cannot be used by another action.",
             ));
-            shortcut_error_for_save.set_visible(true);
             entry.grab_focus();
             return;
         }
         if !normalized_shortcuts.insert(normalized) {
-            shortcut_error_for_save
-                .set_text(&tr("Each action must have a different key combination."));
-            shortcut_error_for_save.set_visible(true);
+            show_toast_for_save(&tr("Each action must have a different key combination."));
             entry.grab_focus();
             return;
         }
         shortcut_values.push(value);
     }
-    shortcut_error_for_save.set_visible(false);
 
     let mut next_settings = settings_for_save.clone();
     let selected_layout_index = layout_combo_for_save.selected() as usize;
@@ -565,24 +573,21 @@ fn save_settings(ctx: &SettingsSave) {
     // Persiste e troca a cópia em memória (dono único) juntas;
     // sem HOME, recusa em vez de gravar em "./.local/..." (B55).
     if let Err(error) = crate::session::save_current_app_settings(&next_settings) {
-        settings_error_for_save.set_text(&trf(
+        show_toast_for_save(&trf(
             "Could not save the settings: {error}",
             &[("error", error.to_string())],
         ));
-        settings_error_for_save.set_visible(true);
         return;
     }
     if let Err(error) =
         crate::session::remember_resume_last_document(resume_switch_for_save.is_active())
     {
-        settings_error_for_save.set_text(&trf(
+        show_toast_for_save(&trf(
             "The settings were saved, but the option to reopen the last session was not: {error}",
             &[("error", error.to_string())],
         ));
-        settings_error_for_save.set_visible(true);
         return;
     }
-    settings_error_for_save.set_visible(false);
     // Troca hambúrguer × barra de menu na hora, sem reiniciar.
     apply_menu_style(&next_settings.menu_style);
     if let Some(controller) = controller_for_save.clone() {
@@ -804,7 +809,6 @@ struct ShortcutsSection {
     section: gtk::Frame,
     buttons: Vec<gtk::Button>,
     values: Rc<RefCell<Vec<String>>>,
-    error: gtk::Label,
     actions: [(&'static str, String); 14],
 }
 
@@ -871,7 +875,7 @@ fn is_modifier_key(key_name: &str) -> bool {
 }
 
 /// Seção "Atalhos de teclado": uma entrada por ação.
-fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
+fn build_shortcuts_section(settings: &AppSettings, show_toast: &SettingsToast) -> ShortcutsSection {
     let shortcuts_section = crate::ui_helpers::section_frame(&tr("Keyboard shortcuts"));
     let shortcut_grid = gtk::Grid::new();
     shortcut_grid.set_row_spacing(12);
@@ -907,12 +911,6 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
     hint.add_css_class("dim-label");
     hint.add_css_class("caption");
     shortcut_grid.attach(&hint, 0, 0, 2, 1);
-
-    let shortcut_error = gtk::Label::new(None);
-    shortcut_error.set_xalign(0.0);
-    shortcut_error.set_wrap(true);
-    shortcut_error.add_css_class("error");
-    shortcut_error.set_visible(false);
 
     let values = Rc::new(RefCell::new(
         shortcut_actions
@@ -958,7 +956,7 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
 
         let values_key = values.clone();
         let capturing_key = capturing.clone();
-        let error_key = shortcut_error.clone();
+        let toast_key = show_toast.clone();
         let actions_key = shortcut_actions.clone();
         let key_controller = gtk::EventControllerKey::new();
         key_controller.connect_key_pressed(move |controller, keyval, _, state| {
@@ -989,18 +987,16 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
                 state.contains(gtk::gdk::ModifierType::SUPER_MASK),
             );
             let Some(captured) = captured else {
-                error_key.set_text(&tr(
+                toast_key(&tr(
                     "Use a valid key, such as Ctrl+O, PageDown or Home. Esc and Tab are reserved (close and move between controls).",
                 ));
-                error_key.set_visible(true);
                 return gtk::glib::Propagation::Stop;
             };
             let normalized = normalized_shortcut(&captured).unwrap_or_default();
             if normalized == "ctrl+c" || normalized == "ctrl+a" {
-                error_key.set_text(&tr(
+                toast_key(&tr(
                     "Ctrl+C and Ctrl+A are fixed (copy and select all) and cannot be used by another action.",
                 ));
-                error_key.set_visible(true);
                 return gtk::glib::Propagation::Stop;
             }
             let conflict = values_key
@@ -1012,14 +1008,12 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
                 })
                 .map(|(other, _)| actions_key[other].1.clone());
             if let Some(conflict) = conflict {
-                error_key.set_text(&trf(
+                toast_key(&trf(
                     "This combination is already used by \"{action}\". Choose another one.",
                     &[("action", conflict)],
                 ));
-                error_key.set_visible(true);
                 return gtk::glib::Propagation::Stop;
             }
-            error_key.set_visible(false);
             if let Some(button) = &button {
                 button.set_label(&crate::help::pretty_shortcut(&captured));
             }
@@ -1046,14 +1040,12 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
         button.add_controller(focus_controller);
     }
 
-    shortcut_grid.attach(&shortcut_error, 0, shortcut_actions.len() as i32 + 1, 2, 1);
     shortcuts_section.set_child(Some(&shortcut_grid));
     let buttons = buttons.borrow().clone();
     ShortcutsSection {
         section: shortcuts_section,
         buttons,
         values,
-        error: shortcut_error,
         actions: shortcut_actions,
     }
 }

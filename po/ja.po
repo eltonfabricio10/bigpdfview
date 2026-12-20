@@ -282,6 +282,9 @@ msgstr "文書"
 msgid "Open PDF"
 msgstr "PDF を開く"
 
+msgid "Open"
+msgstr "開く"
+
 msgid "PDF documents"
 msgstr "PDF 文書"
 
@@ -630,7 +633,7 @@ msgid "Manual double-sided printing"
 msgstr "手動両面印刷"
 
 msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
-msgstr "プリンターが自動で両面印刷できない場合は、印刷ウィンドウで手動両面を選んでください。\n1. プログラムはまず奇数ページを印刷します。\n2. 指示が出たら、印刷された束を取り、順序を崩さずにプリンターのトレイに戻します。\n3. 確認すると、各用紙の裏に偶数ページを印刷します。\\nまず小さなテストをして、プリンターが束をどの向きで欲しがるか確認してください。"
+msgstr "プリンターが自動で両面印刷できない場合は、印刷ウィンドウで手動両面を選んでください。\n1. プログラムはまず奇数ページを印刷します。\n2. 指示が出たら、印刷された束を取り、順序を崩さずにプリンターのトレイに戻します。\n3. 確認すると、各用紙の裏に偶数ページを印刷します。\\\nまず小さなテストをして、プリンターが束をどの向きで欲しがるか確認してください。"
 
 msgid "How to use"
 msgstr "使い方"

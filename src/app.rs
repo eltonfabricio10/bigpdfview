@@ -144,6 +144,9 @@ pub(crate) struct TabWidgets {
     pub(crate) fit_width_button: gtk::Button,
     pub(crate) fit_page_button: gtk::Button,
     pub(crate) zoom_button: gtk::MenuButton,
+    /// Presets percentuais do menu do botão de zoom, preenchidos
+    /// na ligação da aba para a marca do zoom atual acompanhar.
+    pub(crate) zoom_preset_buttons: Rc<RefCell<Vec<(gtk::Button, f64)>>>,
     pub(crate) search_entry: gtk::SearchEntry,
     pub(crate) search_case_sensitive: gtk::CheckButton,
     pub(crate) search_whole_words: gtk::CheckButton,
@@ -389,6 +392,7 @@ impl ViewerController {
         // render novo só é pedido quando a roda assenta, e troca
         // sem piscar porque o retângulo de destino é o mesmo.
         self.runtime.preview_scale.set(Some(target));
+        self.sync_zoom_buttons();
         crate::rendering::update_canvas_size(self);
         self.widgets.area.queue_draw();
         let generation = self
@@ -693,7 +697,7 @@ impl ViewerController {
         self.widgets.next_button.set_sensitive(false);
         self.widgets.zoom_button.set_sensitive(false);
         self.chrome.print_button.set_sensitive(false);
-        self.widgets.page_total.set_text("/ 0");
+        self.widgets.page_total.set_text("/ –");
         self.chrome.title.set_text("BigPDFView");
         self.sync_layout_toggle_label();
         crate::rendering::update_canvas_size(self);
@@ -713,31 +717,69 @@ impl ViewerController {
         self.runtime.suppress_spin_events.set(false);
     }
 
-    /// Botões Largura/Página mostram o modo de ajuste desta aba:
-    /// o ativo fica marcado, zoom manual desmarca os dois. Sem
-    /// isto não dava para saber em que modo a aba estava — clicar
-    /// de novo parecia mudar o zoom do nada.
-    pub(crate) fn sync_fit_buttons(&self) {
+    /// Botões de zoom mostram o estado desta aba: Largura/Página
+    /// marcam o modo de ajuste ativo e o percentual clicado fica
+    /// marcado nos presets do botão de zoom. Zoom manual fora de
+    /// preset desmarca tudo; em Largura/Página nenhum percentual
+    /// marca (a escala muda ao redimensionar). Sem isto não dava
+    /// para saber em que zoom a aba estava.
+    pub(crate) fn sync_zoom_buttons(&self) {
         let mode = self.runtime.state.borrow().zoom_mode;
-        for (button, active) in [
-            (&self.widgets.fit_width_button, mode == ZoomMode::FitWidth),
-            (&self.widgets.fit_page_button, mode == ZoomMode::FitPage),
-        ] {
-            if active {
-                button.add_css_class("bigpdfview-fit-active");
-            } else {
-                button.remove_css_class("bigpdfview-fit-active");
-            }
+        // display_scale inclui a prévia da roda: a marca anda
+        // junto com o gesto, não só quando ele assenta.
+        let scale = self.display_scale();
+        crate::ui_helpers::mark_active_button(
+            &self.widgets.fit_width_button,
+            mode == ZoomMode::FitWidth,
+        );
+        crate::ui_helpers::mark_active_button(
+            &self.widgets.fit_page_button,
+            mode == ZoomMode::FitPage,
+        );
+        for (button, preset) in self.widgets.zoom_preset_buttons.borrow().iter() {
+            crate::ui_helpers::mark_active_button(
+                button,
+                crate::viewer_state::zoom_preset_is_active(*preset, scale, mode),
+            );
         }
     }
 
     pub(crate) fn sync_layout_toggle_label(&self) {
-        let label = match self.runtime.state.borrow().layout_mode {
-            crate::viewer_state::LayoutMode::SinglePage => crate::i18n::tr("Single page"),
-            crate::viewer_state::LayoutMode::Continuous => crate::i18n::tr("Continuous"),
-            crate::viewer_state::LayoutMode::TwoPage => crate::i18n::tr("Two pages"),
+        // Ícone e texto mostram o modo atual, com os mesmos
+        // desenhos Tabler do menu Exibir.
+        let (icon, label) = match self.runtime.state.borrow().layout_mode {
+            crate::viewer_state::LayoutMode::SinglePage => {
+                ("bigpdfview-file-symbolic", crate::i18n::tr("Single page"))
+            }
+            crate::viewer_state::LayoutMode::Continuous => (
+                "bigpdfview-layout-rows-symbolic",
+                crate::i18n::tr("Continuous"),
+            ),
+            crate::viewer_state::LayoutMode::TwoPage => (
+                "bigpdfview-columns-2-symbolic",
+                crate::i18n::tr("Two pages"),
+            ),
         };
-        self.widgets.layout_toggle.set_label(&label);
+        // Filho do botão é a linha ícone+texto montada na barra.
+        if let Some(row) = self
+            .widgets
+            .layout_toggle
+            .child()
+            .and_then(|child| child.downcast::<gtk::Box>().ok())
+        {
+            if let Some(image) = row
+                .first_child()
+                .and_then(|child| child.downcast::<gtk::Image>().ok())
+            {
+                image.set_icon_name(Some(icon));
+            }
+            if let Some(text) = row
+                .last_child()
+                .and_then(|child| child.downcast::<gtk::Label>().ok())
+            {
+                text.set_text(&label);
+            }
+        }
     }
 
     pub(crate) fn handle_key_action(&self, action: KeyAction) {
@@ -922,7 +964,7 @@ impl ViewerController {
     }
 
     pub(crate) fn notify_state_changed(&self) {
-        self.sync_fit_buttons();
+        self.sync_zoom_buttons();
         // B18: snapshot the hooks before calling them — a hook may
         // subscribe another hook, which would panic on the borrow.
         let hooks = self.runtime.state_change_hooks.borrow().clone();
@@ -1337,7 +1379,7 @@ impl ViewerController {
             if self.runtime.state.borrow().page_count <= 0 {
                 self.widgets.page_indicator.set_visible_child_name("empty");
                 self.widgets.page_spin.set_sensitive(false);
-                self.widgets.page_total.set_text("/ 0");
+                self.widgets.page_total.set_text("/ –");
             }
             self.set_render_spinner(false);
             let message = crate::i18n::trf(
@@ -1380,6 +1422,47 @@ impl ViewerController {
             }
             gtk::glib::ControlFlow::Break
         });
+    }
+
+    /// Enter no campo de página: pula na hora para o número
+    /// digitado (preso no intervalo do documento), sem esperar o
+    /// debounce do spin — que em alguns fluxos nunca disparava e
+    /// o Enter parecia não fazer nada. Texto inválido/vazio volta
+    /// ao número atual sem pular. Nos dois casos o foco sai do
+    /// campo para as setas voltarem a rolar a página.
+    pub(crate) fn jump_to_typed_page(&self) {
+        // Cancela navegação debounced pendente do spin: o Enter
+        // manda agora, uma vez só.
+        self.runtime
+            .spin_debounce_generation
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let (current, page_count) = {
+            let state = self.runtime.state.borrow();
+            (state.page_index, state.page_count)
+        };
+        let target = typed_page_target(&self.widgets.page_spin.text(), page_count);
+        match target {
+            Some(page_index) => {
+                self.set_page_spin_value(f64::from(page_index + 1));
+                if page_index != current {
+                    self.navigate_to(page_index);
+                }
+            }
+            None => self.set_page_spin_value(f64::from(current + 1)),
+        }
+        self.widgets.area.grab_focus();
+        self.notify_state_changed();
+    }
+
+    /// Esc no campo de página: cancela a edição, volta ao número
+    /// atual e devolve o foco à página.
+    pub(crate) fn cancel_typed_page(&self) {
+        self.runtime
+            .spin_debounce_generation
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let current = self.runtime.state.borrow().page_index;
+        self.set_page_spin_value(f64::from(current + 1));
+        self.widgets.area.grab_focus();
     }
 
     pub(crate) fn navigate_to_page_debounced(&self, target_page: i32) {
@@ -1530,6 +1613,31 @@ impl ViewerController {
         request_visible_continuous_pages(self);
     }
 
+    /// Enter na barra de busca: com ocorrências do texto atual,
+    /// anda para a próxima (Shift+Enter, para a anterior),
+    /// circulando — sem refazer a busca, que voltaria à primeira.
+    /// Texto novo ou ainda sem resultado: busca. Campo vazio:
+    /// nada acontece, a barra continua aberta.
+    pub(crate) fn search_enter(&self, previous: bool) {
+        let query = self.widgets.search_entry.text().trim().to_string();
+        if query.is_empty() {
+            return;
+        }
+        let already_searched = {
+            let state = self.runtime.state.borrow();
+            !state.search_results.is_empty() && state.search_query == query
+        };
+        if already_searched {
+            if previous {
+                self.search_previous_match();
+            } else {
+                self.search_next_match();
+            }
+        } else {
+            self.search_current_page();
+        }
+    }
+
     pub(crate) fn search_next_match(&self) {
         let total = self.runtime.state.borrow().search_results.len();
         if total == 0 {
@@ -1569,6 +1677,17 @@ impl ViewerController {
     }
 }
 
+/// Página (índice 0) do número digitado no campo, presa ao
+/// intervalo do documento. Vazio, texto ou documento sem páginas
+/// devolve None: quem chama volta ao número atual sem pular.
+fn typed_page_target(text: &str, page_count: i32) -> Option<i32> {
+    if page_count <= 0 {
+        return None;
+    }
+    let typed: i64 = text.trim().parse().ok()?;
+    Some((typed.clamp(1, i64::from(page_count)) - 1) as i32)
+}
+
 /// Posição vertical (px) do topo da ocorrência no canvas.
 /// `page_top` é o topo da página da ocorrência no modo contínuo
 /// (0 nos demais modos, onde o canvas mostra uma página por vez).
@@ -1588,6 +1707,21 @@ fn search_scroll_target(
 #[allow(clippy::items_after_test_module)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_page_number_jumps_and_clamps() {
+        assert_eq!(typed_page_target("12", 65), Some(11));
+        assert_eq!(typed_page_target(" 3 ", 65), Some(2));
+        // Fora do intervalo prende no limite, sem quebrar.
+        assert_eq!(typed_page_target("999", 65), Some(64));
+        assert_eq!(typed_page_target("0", 65), Some(0));
+        assert_eq!(typed_page_target("-5", 65), Some(0));
+        // Inválido/vazio não pula.
+        assert_eq!(typed_page_target("", 65), None);
+        assert_eq!(typed_page_target("abc", 65), None);
+        assert_eq!(typed_page_target("12a", 65), None);
+        assert_eq!(typed_page_target("12", 0), None);
+    }
 
     #[test]
     fn recent_documents_are_kept_unique_and_recent_first() {

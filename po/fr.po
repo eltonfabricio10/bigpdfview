@@ -282,6 +282,9 @@ msgstr "Document"
 msgid "Open PDF"
 msgstr "Ouvrir un PDF"
 
+msgid "Open"
+msgstr "Ouvrir"
+
 msgid "PDF documents"
 msgstr "Documents PDF"
 
@@ -632,7 +635,7 @@ msgid "Manual double-sided printing"
 msgstr "Impression recto verso manuelle"
 
 msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
-msgstr "Si votre imprimante n’imprime pas recto verso toute seule, choisissez le recto verso manuel dans la fenêtre d’impression :\n1. Le programme imprime d’abord les pages impaires.\n2. Quand il le demande, prenez la pile imprimée et remettez-la dans le bac de l’imprimante, sans mélanger l’ordre.\n3. Confirmez, et il imprime les pages paires au dos de chaque feuille.\\nFaites d’abord un petit test pour apprendre dans quel sens votre imprimante veut la pile."
+msgstr "Si votre imprimante n’imprime pas recto verso toute seule, choisissez le recto verso manuel dans la fenêtre d’impression :\n1. Le programme imprime d’abord les pages impaires.\n2. Quand il le demande, prenez la pile imprimée et remettez-la dans le bac de l’imprimante, sans mélanger l’ordre.\n3. Confirmez, et il imprime les pages paires au dos de chaque feuille.\\\nFaites d’abord un petit test pour apprendre dans quel sens votre imprimante veut la pile."
 
 msgid "How to use"
 msgstr "Comment utiliser"

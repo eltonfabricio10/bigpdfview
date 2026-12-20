@@ -202,6 +202,15 @@ pub fn normalize_rotation(rotation: i32) -> i32 {
     rotation.rem_euclid(360)
 }
 
+/// O preset percentual está ativo? Só em zoom manual e na escala
+/// exata do preset (tolerância só para o erro de ponto flutuante
+/// dos passos de 10%). Em Largura/Página nenhum percentual marca,
+/// mesmo coincidindo no instante: ali a escala muda ao
+/// redimensionar, e marcar 100% passaria a ideia de zoom fixo.
+pub fn zoom_preset_is_active(preset_scale: f64, scale: f64, mode: ZoomMode) -> bool {
+    mode == ZoomMode::Manual && (scale - preset_scale).abs() < 0.001
+}
+
 pub fn sanitize_scale(scale: f64) -> f64 {
     if scale.is_finite() {
         scale.clamp(0.1, 4.0)
@@ -316,6 +325,24 @@ mod tests {
         assert!(ZoomMode::FitPage.is_fit());
         assert!(ZoomMode::FitWidth.is_fit());
         assert!(!ZoomMode::Manual.is_fit());
+    }
+
+    #[test]
+    fn zoom_preset_marks_only_manual_zoom_on_the_preset() {
+        // Clicou 150% (ou chegou nele por passos de 10%): marca.
+        assert!(super::zoom_preset_is_active(1.5, 1.5, ZoomMode::Manual));
+        assert!(super::zoom_preset_is_active(
+            1.5,
+            1.4 + 0.1,
+            ZoomMode::Manual
+        ));
+        // Fora de preset: nenhum marca.
+        assert!(!super::zoom_preset_is_active(1.5, 1.6, ZoomMode::Manual));
+        assert!(!super::zoom_preset_is_active(1.0, 1.33, ZoomMode::Manual));
+        // Largura/Página coincindo com o percentual não marca:
+        // a escala ali muda ao redimensionar, não é zoom fixo.
+        assert!(!super::zoom_preset_is_active(1.0, 1.0, ZoomMode::FitWidth));
+        assert!(!super::zoom_preset_is_active(1.0, 1.0, ZoomMode::FitPage));
     }
 
     #[test]

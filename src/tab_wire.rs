@@ -90,13 +90,26 @@ pub(crate) fn wire_dispatch_and_page(controller: &Rc<ViewerController>, widgets:
     drawing_area.add_controller(focus_click);
 
     for percentage in [25, 50, 75, 100, 125, 150, 200, 300, 400] {
-        let controller = Rc::downgrade(controller);
-        crate::main_menu::append_menu_item(&zoom_menu_box, &format!("{percentage}%"), move || {
-            if let Some(controller) = controller.upgrade() {
-                controller.set_zoom(f64::from(percentage) / 100.0);
-            }
-        });
+        let scale = f64::from(percentage) / 100.0;
+        let weak = Rc::downgrade(controller);
+        let item = crate::main_menu::append_menu_item(
+            &zoom_menu_box,
+            &format!("{percentage}%"),
+            move || {
+                if let Some(controller) = weak.upgrade() {
+                    controller.set_zoom(scale);
+                }
+            },
+        );
+        // Guardado para a marca do percentual atual acompanhar
+        // o zoom desta aba (sync_zoom_buttons).
+        controller
+            .widgets
+            .zoom_preset_buttons
+            .borrow_mut()
+            .push((item, scale));
     }
+    controller.sync_zoom_buttons();
 
     let draw_controller = Rc::downgrade(controller);
     drawing_area.set_paint_fn(Rc::new(move |snapshot, width, height| {
@@ -341,6 +354,29 @@ pub(crate) fn wire_navigation_buttons(
         // the final value, instead of once per keystroke.
         spin_controller.navigate_to_page_debounced(spin.value_as_int() - 1);
     });
+    // Enter pula na hora para a página digitada e Esc cancela a
+    // edição, os dois devolvendo o foco à página. Capturado antes
+    // do campo para o Enter não se perder no spin.
+    let page_keys_controller = Rc::downgrade(controller);
+    let page_keys = gtk::EventControllerKey::new();
+    page_keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    page_keys.connect_key_pressed(move |_, keyval, _, _| {
+        let Some(controller) = page_keys_controller.upgrade() else {
+            return gtk::glib::Propagation::Proceed;
+        };
+        match keyval {
+            gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter | gtk::gdk::Key::ISO_Enter => {
+                controller.jump_to_typed_page();
+                gtk::glib::Propagation::Stop
+            }
+            gtk::gdk::Key::Escape => {
+                controller.cancel_typed_page();
+                gtk::glib::Propagation::Stop
+            }
+            _ => gtk::glib::Propagation::Proceed,
+        }
+    });
+    page_spin.add_controller(page_keys);
     let zoom_out_controller = Rc::downgrade(controller);
     zoom_out.connect_clicked(move |_| {
         let Some(zoom_out_controller) = zoom_out_controller.upgrade() else {
@@ -422,8 +458,7 @@ pub(crate) fn wire_search_buttons(controller: &Rc<ViewerController>, widgets: &T
             next_match_controller.search_next_match();
         }
     });
-    // Busca ao digitar (com debounce, como os toggles): Enter/lupa
-    // continuam valendo para repetir na hora.
+    // Busca ao digitar (com debounce, como os toggles).
     let search_changed_controller = Rc::downgrade(controller);
     controller
         .widgets
@@ -435,10 +470,31 @@ pub(crate) fn wire_search_buttons(controller: &Rc<ViewerController>, widgets: &T
                 }
             }
         });
+    // Enter anda para a próxima ocorrência e Shift+Enter para a
+    // anterior (circulando), sem refazer a busca. Shift+Enter é
+    // capturado antes do campo para não virar um Enter comum;
+    // Enter comum chega pelo activate do campo.
+    let search_shift_enter_controller = Rc::downgrade(controller);
+    let search_keys = gtk::EventControllerKey::new();
+    search_keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    search_keys.connect_key_pressed(move |_, keyval, _, state| {
+        let is_enter = matches!(
+            keyval,
+            gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter | gtk::gdk::Key::ISO_Enter
+        );
+        if is_enter && state.contains(gtk::gdk::ModifierType::SHIFT_MASK) {
+            if let Some(controller) = search_shift_enter_controller.upgrade() {
+                controller.search_enter(true);
+            }
+            return gtk::glib::Propagation::Stop;
+        }
+        gtk::glib::Propagation::Proceed
+    });
+    controller.widgets.search_entry.add_controller(search_keys);
     let search_activate_controller = Rc::downgrade(controller);
     controller.widgets.search_entry.connect_activate(move |_| {
         if let Some(search_activate_controller) = search_activate_controller.upgrade() {
-            search_activate_controller.search_current_page();
+            search_activate_controller.search_enter(false);
         }
     });
 }

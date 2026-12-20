@@ -153,8 +153,11 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
 
     let search = section_box(&tr("Search and text"));
     search.append(&shortcut_row(&tr("Search"), &configured("focus_search")));
-    search.append(&shortcut_row(&tr("Next match"), "F3"));
-    search.append(&shortcut_row(&tr("Previous match"), "Shift + F3"));
+    search.append(&shortcut_row(&tr("Next match"), "Enter / F3"));
+    search.append(&shortcut_row(
+        &tr("Previous match"),
+        "Shift + Enter / Shift + F3",
+    ));
     search.append(&shortcut_row(&tr("Copy selected text"), "Ctrl + C"));
     search.append(&shortcut_row(&tr("Select all text"), "Ctrl + A"));
     search.append(&shortcut_row(&tr("Close search or menu"), "Esc"));

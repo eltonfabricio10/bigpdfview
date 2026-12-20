@@ -282,6 +282,9 @@ msgstr "文档"
 msgid "Open PDF"
 msgstr "打开 PDF"
 
+msgid "Open"
+msgstr "打开"
+
 msgid "PDF documents"
 msgstr "PDF 文档"
 
@@ -630,7 +633,7 @@ msgid "Manual double-sided printing"
 msgstr "手动双面打印"
 
 msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
-msgstr "如果您的打印机不能自动双面打印，请在打印窗口中选择手动双面：\n1. 程序先打印奇数页。\n2. 当它提示时，取出打印好的纸叠，放回打印机纸盒，不要打乱顺序。\n3. 确认后，它会在每张纸的背面打印偶数页。\\n先做一个小测试，了解您的打印机需要纸叠以何种方式放入。"
+msgstr "如果您的打印机不能自动双面打印，请在打印窗口中选择手动双面：\n1. 程序先打印奇数页。\n2. 当它提示时，取出打印好的纸叠，放回打印机纸盒，不要打乱顺序。\n3. 确认后，它会在每张纸的背面打印偶数页。\\\n先做一个小测试，了解您的打印机需要纸叠以何种方式放入。"
 
 msgid "How to use"
 msgstr "使用方法"
