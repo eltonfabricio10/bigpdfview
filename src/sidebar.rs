@@ -68,6 +68,34 @@ struct ThumbnailContext {
     /// Vizinhas já pedidas em pré-busca (página, tamanho): não
     /// enfileirar a mesma de novo a cada bind.
     prefetch_requested: Rc<RefCell<std::collections::HashSet<(i32, i32)>>>,
+    /// Itens ligados ainda sem imagem (página -> pedido guardado).
+    /// Ligado NÃO é visível: ao abrir um documento o GtkListView
+    /// liga um bloco enorme de itens (medido: 205, com a lista
+    /// ainda sem altura), e pedir miniatura de todos afogava o
+    /// pool — o teto de pendentes despejava os pedidos das
+    /// primeiras páginas, o retry recolocava, e as páginas na
+    /// tela ficavam só com o número enquanto páginas longe
+    /// renderizavam. Só pede quem está na janela da barra (com
+    /// margem); o resto espera aqui e pede ao rolar para dentro.
+    pending: Rc<RefCell<HashMap<i32, PendingThumbnail>>>,
+}
+
+/// Miniatura de item ligado aguardando pedido, resposta ou nova
+/// tentativa. Guarda tudo para pedir depois, quando o item
+/// entrar na janela da barra, sem depender de um novo bind
+/// (item ligado não religa ao rolar para dentro da vista).
+struct PendingThumbnail {
+    token: u64,
+    path: PathBuf,
+    rotation: i32,
+    sizing: ThumbnailSizing,
+    surface_state: Rc<RefCell<Option<gtk4::cairo::ImageSurface>>>,
+    preview: gtk4::DrawingArea,
+    label: gtk4::Label,
+    /// Pedido em andamento ou retry agendado: não pedir de novo.
+    requested: bool,
+    attempts: u32,
+    cancellations: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -127,6 +155,44 @@ fn thumbnail_page_visible(
     let top = f64::from(page_index * item_height);
     let bottom = top + f64::from(item_height);
     top >= scroll_value && bottom <= scroll_value + page_size
+}
+
+/// Faixa de páginas cuja miniatura pode ser pedida agora: as da
+/// janela da barra mais uma margem de itens de cada lado (rolar
+/// um pouco encontra pronto, sem pedir o documento inteiro).
+/// Sem janela medida (lista ainda sem altura, painel escondido)
+/// não pede nada: o ajuste avisa quando ela existir.
+fn thumbnail_request_range(
+    scroll_value: f64,
+    page_size: f64,
+    item_height: i32,
+    page_count: i32,
+) -> Option<(i32, i32)> {
+    if item_height <= 0 || page_count <= 0 || page_size <= 0.0 {
+        return None;
+    }
+    const MARGIN_ITEMS: i32 = 2;
+    let height = f64::from(item_height);
+    let first = (scroll_value / height).floor() as i32 - MARGIN_ITEMS;
+    let last = ((scroll_value + page_size) / height).ceil() as i32 + MARGIN_ITEMS;
+    let first = first.clamp(0, page_count - 1);
+    let last = last.clamp(first, page_count - 1);
+    Some((first, last))
+}
+
+/// A página está na faixa que pode pedir miniatura agora?
+fn thumbnail_in_request_range(thumbnail: &ThumbnailContext, page_index: i32) -> bool {
+    let Some((_, _, page_count, sizing)) = thumbnail.shown.borrow().clone() else {
+        return false;
+    };
+    let adjustment = thumbnail.scrolled.vadjustment();
+    thumbnail_request_range(
+        adjustment.value(),
+        adjustment.page_size(),
+        sizing.item_height(),
+        page_count,
+    )
+    .is_some_and(|(first, last)| (first..=last).contains(&page_index))
 }
 
 /// Este item é o da página atual (o que ganha o fundo de
@@ -395,6 +461,7 @@ fn request_thumbnail_render_retry(
                     }
                     // Só pinta se o item ainda mostra esta página.
                     if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
+                        thumbnail.pending.borrow_mut().remove(&page_index);
                         label.set_text(&format!("{}", page_index + 1));
                         label.set_tooltip_text(None);
                         *surface_state.borrow_mut() = Some(surface);
@@ -526,6 +593,20 @@ fn retry_thumbnail(
         cancellations,
         matches!(failure, crate::engine::ThumbnailError::Cancelled),
     );
+    // Fora da janela da barra não tenta de novo agora: volta
+    // para a espera e pede ao rolar para dentro. Sem isto, os
+    // itens ligados longe da vista disputavam o pool com os da
+    // tela, despejando justamente os visíveis pelo teto.
+    if !thumbnail_in_request_range(thumbnail, request.page_index) {
+        defer_thumbnail(
+            thumbnail,
+            request.page_index,
+            request.token,
+            attempts,
+            cancellations,
+        );
+        return;
+    }
     let delay = thumbnail_retry_delay(attempts.saturating_add(cancellations));
     request.label.set_text(&trf(
         "{page} · loading…",
@@ -546,11 +627,151 @@ fn retry_thumbnail(
     let token = request.token;
     gtk4::glib::timeout_add_local_once(delay, move || {
         // Só tenta se o item ainda mostra esta página (não foi
-        // reciclado nem saiu da vista no meio da espera).
+        // reciclado nem saiu da vista no meio da espera) e continua
+        // na janela da barra; fora dela, volta para a espera.
         if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
-            request_thumbnail_render_retry(&thumbnail, request, attempts, cancellations);
+            if thumbnail_in_request_range(&thumbnail, page_index) {
+                request_thumbnail_render_retry(&thumbnail, request, attempts, cancellations);
+            } else {
+                defer_thumbnail(&thumbnail, page_index, token, attempts, cancellations);
+            }
         }
     });
+}
+
+/// Pede as miniaturas pendentes que estão na janela da barra
+/// (com margem). Chamado no bind, ao rolar, ao medir a lista e
+/// ao repovoar: é o único caminho que transforma item ligado em
+/// pedido, para o bloco de itens que o GtkListView liga na
+/// abertura não afogar o pool. Quem já chegou ao cache pela
+/// pré-busca pinta direto, sem pedido novo.
+fn request_visible_thumbnails(thumbnail: &ThumbnailContext) {
+    let Some((_, _, page_count, sizing)) = thumbnail.shown.borrow().clone() else {
+        return;
+    };
+    let adjustment = thumbnail.scrolled.vadjustment();
+    let Some((first, last)) = thumbnail_request_range(
+        adjustment.value(),
+        adjustment.page_size(),
+        sizing.item_height(),
+        page_count,
+    ) else {
+        return;
+    };
+    for page_index in first..=last {
+        // Tira da espera só para pedir/pintar; se falhar fora da
+        // janela, o tratador devolve para a espera.
+        let Some(mut pending) = thumbnail.pending.borrow_mut().remove(&page_index) else {
+            continue;
+        };
+        if pending.requested
+            || thumbnail.bound_tokens.borrow().get(&page_index) != Some(&pending.token)
+        {
+            thumbnail.pending.borrow_mut().insert(page_index, pending);
+            continue;
+        }
+        let scale = f64::from(pending.sizing.max_edge) / 1000.0;
+        let key = RenderKey::new(pending.path.clone(), page_index, scale, pending.rotation);
+        if let Some(surface) = thumbnail.cache.borrow_mut().get(&key).cloned() {
+            pending.label.set_text(&format!("{}", page_index + 1));
+            pending.label.set_tooltip_text(None);
+            *pending.surface_state.borrow_mut() = Some(surface);
+            pending.preview.queue_draw();
+            continue;
+        }
+        pending.requested = true;
+        let attempts = pending.attempts;
+        let cancellations = pending.cancellations;
+        let request = ThumbnailRenderRequest {
+            page_index,
+            token: pending.token,
+            path: pending.path.clone(),
+            rotation: pending.rotation,
+            sizing: pending.sizing,
+            surface_state: pending.surface_state.clone(),
+            preview: pending.preview.clone(),
+            label: pending.label.clone(),
+            prefetch: false,
+        };
+        thumbnail.pending.borrow_mut().insert(page_index, pending);
+        request_thumbnail_render_retry(thumbnail, request, attempts, cancellations);
+        request_prefetch_neighbors(thumbnail, page_index, page_count);
+    }
+}
+
+/// Pré-busca das vizinhas (±1, ±2) de uma página visível, em
+/// prioridade menor: rolar um pouco encontra a miniatura pronta,
+/// sem competir com a visível. Só a partir de página na janela —
+/// item ligado longe da vista não dispara pré-busca.
+fn request_prefetch_neighbors(thumbnail: &ThumbnailContext, page_index: i32, page_count: i32) {
+    let Some(pending) = thumbnail.pending.borrow().get(&page_index).map(|pending| {
+        (
+            pending.path.clone(),
+            pending.rotation,
+            pending.sizing,
+            pending.preview.clone(),
+            pending.label.clone(),
+        )
+    }) else {
+        return;
+    };
+    let (path, rotation, sizing, preview, label) = pending;
+    let scale = f64::from(sizing.max_edge) / 1000.0;
+    for neighbor in [
+        page_index - 2,
+        page_index - 1,
+        page_index + 1,
+        page_index + 2,
+    ] {
+        if neighbor < 0 || neighbor >= page_count {
+            continue;
+        }
+        let key = RenderKey::new(path.clone(), neighbor, scale, rotation);
+        if thumbnail.cache.borrow().contains(&key)
+            || !thumbnail
+                .prefetch_requested
+                .borrow_mut()
+                .insert((neighbor, sizing.max_edge))
+        {
+            continue;
+        }
+        request_thumbnail_render(
+            thumbnail,
+            ThumbnailRenderRequest {
+                page_index: neighbor,
+                token: u64::MAX,
+                path: path.clone(),
+                rotation,
+                sizing,
+                surface_state: Rc::new(RefCell::new(None)),
+                preview: preview.clone(),
+                label: label.clone(),
+                prefetch: true,
+            },
+        );
+    }
+}
+
+/// Devolve a miniatura para a espera sem pedido: falhou ou o
+/// retry venceu fora da janela da barra. O rótulo volta a ser só
+/// o número (não está carregando) e o pedido sai quando o item
+/// rolar para dentro, com os contadores de espera preservados.
+fn defer_thumbnail(
+    thumbnail: &ThumbnailContext,
+    page_index: i32,
+    token: u64,
+    attempts: u32,
+    cancellations: u32,
+) {
+    let mut pending = thumbnail.pending.borrow_mut();
+    if let Some(entry) = pending.get_mut(&page_index) {
+        if entry.token == token {
+            entry.requested = false;
+            entry.attempts = attempts;
+            entry.cancellations = cancellations;
+            entry.label.set_text(&format!("{}", page_index + 1));
+        }
+    }
 }
 
 /// Monta a lista virtualizada de miniaturas (todas as páginas).
@@ -638,10 +859,13 @@ fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Obj
     preview.queue_draw();
     if !exact_cached {
         if let Some(path) = &path {
-            request_thumbnail_render(
-                bind_thumbnail,
-                ThumbnailRenderRequest {
-                    page_index,
+            // Não pede já: ligado não é visível. Guarda na espera
+            // e deixa a janela da barra decidir quem pede (na
+            // abertura o GtkListView liga centenas de itens de
+            // uma vez, e pedir todos afogava o pool).
+            bind_thumbnail.pending.borrow_mut().insert(
+                page_index,
+                PendingThumbnail {
                     token,
                     path: path.clone(),
                     rotation,
@@ -649,47 +873,15 @@ fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Obj
                     surface_state,
                     preview: preview.clone(),
                     label: label.clone(),
-                    prefetch: false,
+                    requested: false,
+                    attempts: 0,
+                    cancellations: 0,
                 },
             );
+            request_visible_thumbnails(bind_thumbnail);
         }
-    }
-    // Pré-busca das vizinhas (±1, ±2) em prioridade menor: rolar um
-    // pouco encontra a miniatura pronta, sem competir com a visível.
-    if let Some(path) = &path {
-        for neighbor in [
-            page_index - 2,
-            page_index - 1,
-            page_index + 1,
-            page_index + 2,
-        ] {
-            if neighbor < 0 || neighbor >= _page_count {
-                continue;
-            }
-            let key = RenderKey::new(path.clone(), neighbor, scale, rotation);
-            if bind_thumbnail.cache.borrow().contains(&key)
-                || !bind_thumbnail
-                    .prefetch_requested
-                    .borrow_mut()
-                    .insert((neighbor, sizing.max_edge))
-            {
-                continue;
-            }
-            request_thumbnail_render(
-                bind_thumbnail,
-                ThumbnailRenderRequest {
-                    page_index: neighbor,
-                    token: u64::MAX,
-                    path: path.clone(),
-                    rotation,
-                    sizing,
-                    surface_state: Rc::new(RefCell::new(None)),
-                    preview: preview.clone(),
-                    label: label.clone(),
-                    prefetch: true,
-                },
-            );
-        }
+    } else {
+        bind_thumbnail.pending.borrow_mut().remove(&page_index);
     }
 }
 fn build_thumbnail_list(
@@ -742,7 +934,22 @@ fn build_thumbnail_list(
         last_fingerprint: Rc::new(RefCell::new(None)),
         size_buttons: Rc::new(RefCell::new(None)),
         prefetch_requested: Rc::new(RefCell::new(std::collections::HashSet::new())),
+        pending: Rc::new(RefCell::new(HashMap::new())),
     };
+
+    // Rolar, medir ou redimensionar a barra muda quem está na
+    // janela: quem entrou pede a miniatura agora. É este aviso
+    // que acorda os itens ligados na abertura (lista ainda sem
+    // altura) quando a janela passa a existir.
+    {
+        let adjustment = scrolled.vadjustment();
+        for property in ["value", "page-size", "upper"] {
+            let scroll_thumbnail = thumbnail.clone();
+            adjustment.connect_notify_local(Some(property), move |_, _| {
+                request_visible_thumbnails(&scroll_thumbnail);
+            });
+        }
+    }
 
     factory.connect_setup(move |_, item| {
         let Some(item) = item.downcast_ref::<gtk4::ListItem>() else {
@@ -772,22 +979,37 @@ fn build_thumbnail_list(
         let Some(item) = item.downcast_ref::<gtk4::ListItem>() else {
             return;
         };
-        unbind_thumbnail
-            .bound_tokens
-            .borrow_mut()
-            .remove(&(item.position() as i32));
-        unbind_thumbnail
-            .bound_charges
-            .borrow_mut()
-            .remove(&(item.position() as i32));
-        if let Some(content) = unbind_thumbnail
-            .bound_contents
-            .borrow_mut()
-            .remove(&(item.position() as i32))
-        {
-            // Item reciclado não carrega o destaque para a
-            // próxima página que ele mostrar.
-            content.remove_css_class("thumbnail-current");
+        let position = item.position() as i32;
+        // Só desliga o que é deste item: se a página já foi
+        // religada noutro item (reciclagem/relayout), o token e a
+        // espera novos ficam — removê-los deixava o item visível
+        // sem pedido e sem retry, só com o número.
+        let own_content = item
+            .child()
+            .and_then(|child| child.downcast::<gtk4::Box>().ok());
+        let is_own = own_content.as_ref().is_some_and(|own| {
+            unbind_thumbnail
+                .bound_contents
+                .borrow()
+                .get(&position)
+                .is_some_and(|bound| bound == own)
+        });
+        if is_own {
+            unbind_thumbnail.bound_tokens.borrow_mut().remove(&position);
+            unbind_thumbnail
+                .bound_charges
+                .borrow_mut()
+                .remove(&position);
+            unbind_thumbnail.pending.borrow_mut().remove(&position);
+            if let Some(content) = unbind_thumbnail
+                .bound_contents
+                .borrow_mut()
+                .remove(&position)
+            {
+                // Item reciclado não carrega o destaque para a
+                // próxima página que ele mostrar.
+                content.remove_css_class("thumbnail-current");
+            }
         }
     });
 
@@ -836,6 +1058,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
         thumbnail.prefetch_requested.borrow_mut().clear();
         thumbnail.bound_tokens.borrow_mut().clear();
         thumbnail.bound_charges.borrow_mut().clear();
+        thumbnail.pending.borrow_mut().clear();
         thumbnail.last_current_page.set(-1);
         let count = thumbnail.model.n_items();
         if count > 0 {
@@ -880,6 +1103,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
         thumbnail.generation.fetch_add(1, Ordering::Relaxed);
         thumbnail.bound_tokens.borrow_mut().clear();
         thumbnail.bound_charges.borrow_mut().clear();
+        thumbnail.pending.borrow_mut().clear();
         *thumbnail.shown.borrow_mut() = Some(wanted);
         // O modelo é só contagem: o bind usa a posição do item,
         // não o texto. Strings vazias evitam 20 mil alocações de
@@ -905,6 +1129,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
                     thumbnail
                         .list_view
                         .scroll_to(target, gtk4::ListScrollFlags::NONE, None);
+                    request_visible_thumbnails(&thumbnail);
                 }
             });
         }
@@ -1503,6 +1728,12 @@ fn build_auxiliary_sections(
         }
     });
     let outline_section = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
+    // Respiro das bordas do painel: texto e lista não colam na
+    // lateral (apontamento do Elton).
+    outline_section.set_margin_start(12);
+    outline_section.set_margin_end(12);
+    outline_section.set_margin_top(10);
+    outline_section.set_margin_bottom(12);
     outline_section.append(&outline_header);
     outline_section.append(&outline_list);
     auxiliary_stack.add_titled(&outline_section, Some("outline"), &tr("Outline"));
@@ -1513,6 +1744,10 @@ fn build_auxiliary_sections(
     let properties_generation = Arc::new(AtomicU64::new(0));
     populate_properties_list(&properties_list, controller, properties_generation.clone());
     let properties_section = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
+    properties_section.set_margin_start(12);
+    properties_section.set_margin_end(12);
+    properties_section.set_margin_top(10);
+    properties_section.set_margin_bottom(12);
     let properties_title = gtk4::Label::new(Some(&format!("<b>{}</b>", tr("Document details"))));
     properties_title.set_use_markup(true);
     properties_title.set_xalign(0.0);
@@ -1522,6 +1757,8 @@ fn build_auxiliary_sections(
     let auxiliary_switcher = gtk4::StackSwitcher::new();
     auxiliary_switcher.set_stack(Some(auxiliary_stack));
     auxiliary_switcher.set_halign(gtk4::Align::Center);
+    auxiliary_switcher.set_margin_top(6);
+    auxiliary_switcher.set_margin_bottom(10);
     auxiliary_sidebar.append(&auxiliary_switcher);
 
     (
@@ -1645,9 +1882,33 @@ fn subscribe_sidebar_updates(
 mod tests {
     use super::{
         stepped_thumbnail_size, thumbnail_is_current, thumbnail_page_visible,
-        thumbnail_retry_counts, thumbnail_retry_delay, thumbnail_retry_shows_reason,
-        thumbnail_sizing,
+        thumbnail_request_range, thumbnail_retry_counts, thumbnail_retry_delay,
+        thumbnail_retry_shows_reason, thumbnail_sizing,
     };
+
+    #[test]
+    fn thumbnail_requests_only_cover_the_sidebar_window() {
+        // Regressão: na abertura o GtkListView liga centenas de
+        // itens com a lista ainda sem altura; pedir miniatura de
+        // todos afogava o pool e as páginas na tela ficavam só
+        // com o número. Sem janela medida, não pede nada.
+        assert_eq!(thumbnail_request_range(0.0, 0.0, 218, 477), None);
+        // Janela no topo (3 itens visíveis): pede os visíveis
+        // mais a margem, não o documento inteiro.
+        assert_eq!(thumbnail_request_range(0.0, 654.0, 218, 477), Some((0, 5)));
+        // Rolado para o meio: faixa acompanha a janela.
+        let (first, last) =
+            thumbnail_request_range(218.0 * 100.0, 654.0, 218, 477).expect("faixa no meio");
+        assert_eq!((first, last), (98, 105));
+        // No fim, a faixa trava na última página.
+        let (first, last) =
+            thumbnail_request_range(218.0 * 476.0, 654.0, 218, 477).expect("faixa no fim");
+        assert_eq!(last, 476);
+        assert!(first <= 476);
+        // Documento vazio ou item sem altura: nada a pedir.
+        assert_eq!(thumbnail_request_range(0.0, 654.0, 218, 0), None);
+        assert_eq!(thumbnail_request_range(0.0, 654.0, 0, 477), None);
+    }
 
     #[test]
     fn thumbnail_sizes_step_and_measure_consistently() {

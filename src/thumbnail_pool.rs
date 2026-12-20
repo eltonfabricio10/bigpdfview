@@ -58,16 +58,36 @@ impl PoolQueue {
     /// rolando rápido os pedidos recentes são os que estão na
     /// tela — e por último a pré-busca, a mais antiga primeiro.
     fn pop_next(&mut self, worker: usize) -> Option<PoolItem> {
-        if let Some(position) = self.items.iter().position(
-            |item| matches!(item, PoolItem::Evict { pending, .. } if pending.contains(&worker)),
-        ) {
-            return self.items.remove(position);
+        // Despejo fica na fila até todas as threads executarem:
+        // tirá-lo da fila enquanto uma thread despeja abria uma
+        // janela em que outra renderizava da cópia ainda destrancada
+        // (fechar deixou de trancar, intermitente). Quem ainda deve
+        // o despejo recebe a tarefa sem remover o item; marca o
+        // feito em `finish_evict`.
+        if let Some(path) = self.items.iter().find_map(|item| match item {
+            PoolItem::Evict { path, pending } if pending.contains(&worker) => Some(path.clone()),
+            _ => None,
+        }) {
+            return Some(PoolItem::Evict {
+                path,
+                pending: HashSet::new(),
+            });
         }
+        // Caminho em despejo não renderiza em thread nenhuma até o
+        // despejo terminar em todas.
+        let evicting: Vec<PathBuf> = self
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                PoolItem::Evict { path, .. } => Some(path.clone()),
+                PoolItem::Render { .. } => None,
+            })
+            .collect();
         let seq_of = |item: &PoolItem| match item {
             PoolItem::Render { seq, .. } => *seq,
             PoolItem::Evict { .. } => 0,
         };
-        let is_render = |item: &PoolItem, prefetch: bool| matches!(item, PoolItem::Render { prefetch: p, .. } if *p == prefetch);
+        let is_render = |item: &PoolItem, prefetch: bool| matches!(item, PoolItem::Render { prefetch: p, job, .. } if *p == prefetch && !evicting.contains(&job.path));
         let position = self
             .items
             .iter()
@@ -83,6 +103,22 @@ impl PoolQueue {
             })
             .map(|(position, _)| position)?;
         self.items.remove(position)
+    }
+
+    /// Marca o despejo de `path` como feito nesta thread; quando
+    /// todas fizeram, o item sai da fila e os renders do caminho
+    /// voltam a sair.
+    fn finish_evict(&mut self, worker: usize, path: &std::path::Path) {
+        if let Some(position) = self.items.iter().position(|item| {
+            matches!(item, PoolItem::Evict { path: p, pending } if p == path && pending.contains(&worker))
+        }) {
+            if let PoolItem::Evict { pending, .. } = &mut self.items[position] {
+                pending.remove(&worker);
+                if pending.is_empty() {
+                    self.items.remove(position);
+                }
+            }
+        }
     }
 
     fn take_renders(
@@ -298,19 +334,10 @@ fn worker_loop(shared: Arc<Shared>, worker: usize) {
             }
         };
         match item {
-            PoolItem::Evict { mut pending, path } => {
+            PoolItem::Evict { path, .. } => {
                 store.evict(&path);
-                pending.remove(&worker);
-                if !pending.is_empty() {
-                    // Devolve para as threads que ainda não
-                    // despejaram a cópia delas.
-                    shared
-                        .thumbnails
-                        .lock()
-                        .items
-                        .push_front(PoolItem::Evict { path, pending });
-                    shared.thumbnails.wake.notify_all();
-                }
+                shared.thumbnails.lock().finish_evict(worker, &path);
+                shared.thumbnails.wake.notify_all();
             }
             PoolItem::Render { owner, job, .. } => {
                 // Quem responde se este pedido panicar: remetentes

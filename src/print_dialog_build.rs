@@ -91,11 +91,15 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     preview_clamp.set_child(Some(&preview_frame));
     preview_panel.append(&preview_clamp);
     let preview_nav = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let previous_sheet_button = gtk::Button::with_label(&tr("Previous sheet"));
+    // Navegação da prévia por ícone (pedido do Elton); o texto
+    // fica no tooltip, para quem não conhece a seta.
+    let previous_sheet_button = gtk::Button::from_icon_name("bigpdfview-chevron-left-symbolic");
+    previous_sheet_button.set_tooltip_text(Some(&tr("Previous sheet")));
     let sheet_label = gtk::Label::new(Some(&tr("Sheet –")));
     sheet_label.set_hexpand(true);
     sheet_label.set_halign(gtk::Align::Center);
-    let next_sheet_button = gtk::Button::with_label(&tr("Next sheet"));
+    let next_sheet_button = gtk::Button::from_icon_name("bigpdfview-chevron-right-symbolic");
+    next_sheet_button.set_tooltip_text(Some(&tr("Next sheet")));
     preview_nav.append(&previous_sheet_button);
     preview_nav.append(&sheet_label);
     preview_nav.append(&next_sheet_button);
