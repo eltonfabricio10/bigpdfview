@@ -122,6 +122,10 @@ fn split_system_detail(body: &str) -> (&str, Option<&str>) {
 /// The About window (B51/F17): the old "Sobre" only wrote a line in
 /// the status bar. This is a real dialog and needs no document open,
 /// so the Help menu can show it even with no tab.
+/// Página de problemas do repositório: destino do "Relatar
+/// problema" do Sobre (a URL contém o dono, como a do PKGBUILD).
+const ISSUES_URL: &str = "https://github.com/eltonfabricio10/bigpdfview/issues";
+
 pub(crate) fn show_about_dialog(parent: &libadwaita::ApplicationWindow) {
     let dialog = libadwaita::AboutDialog::builder()
         .application_name("BigPDFView")
@@ -133,7 +137,78 @@ pub(crate) fn show_about_dialog(parent: &libadwaita::ApplicationWindow) {
             "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later.",
         ))
         .build();
+    dialog.add_link(&tr("Report a problem"), ISSUES_URL);
+    // Link externo segue a regra do programa: mostra o endereço
+    // e só abre o navegador com o sim da pessoa.
+    let weak_dialog = dialog.downgrade();
+    let weak_parent = parent.downgrade();
+    dialog.connect_activate_link(move |_, uri| {
+        if let (Some(dialog), Some(parent)) = (weak_dialog.upgrade(), weak_parent.upgrade()) {
+            confirm_report_problem(&dialog, &parent, uri.to_string());
+        }
+        true
+    });
     dialog.present(Some(parent.upcast_ref::<gtk::Widget>()));
+}
+
+/// Confirmação antes de abrir a página de problemas, igual à
+/// dos links externos do documento; falha ao abrir vira erro
+/// claro sobre o próprio Sobre.
+fn confirm_report_problem(
+    about: &libadwaita::AboutDialog,
+    parent: &libadwaita::ApplicationWindow,
+    uri: String,
+) {
+    let dialog = libadwaita::AlertDialog::builder()
+        .heading(tr("Open external address?"))
+        .body(trf("This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?", &[("uri", uri.clone())]))
+        .build();
+    dialog.add_response("cancel", &tr("Cancel"));
+    dialog.add_response("open", &tr("Open address"));
+    dialog.set_default_response(Some("cancel"));
+    dialog.set_close_response("cancel");
+    let weak_about = about.downgrade();
+    let weak_parent = parent.downgrade();
+    dialog.connect_response(None, move |_, response| {
+        if response != "open" {
+            return;
+        }
+        // Mesmo diagnóstico opt-in dos links do documento:
+        // registra o pedido sem abrir navegador de verdade.
+        if let Ok(log_path) = std::env::var("BIGPDFVIEW_DEBUG_URI_LOG") {
+            use std::io::Write;
+            if let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&log_path)
+            {
+                let _ = writeln!(file, "{uri}");
+            }
+            return;
+        }
+        let launcher = gtk::UriLauncher::new(&uri);
+        let parent = weak_parent.upgrade();
+        let weak_about = weak_about.clone();
+        launcher.launch(
+            parent.as_ref(),
+            None::<&gtk::gio::Cancellable>,
+            move |result| {
+                if let Err(error) = result {
+                    if let Some(about) = weak_about.upgrade() {
+                        show_error_dialog(
+                            about.upcast_ref::<gtk::Widget>(),
+                            &tr("Could not open the address"),
+                            &trf(
+                                "The system could not open the address: {error}",
+                                &[("error", error.to_string())],
+                            ),
+                        );
+                    }
+                }
+            },
+        );
+    });
+    dialog.present(Some(about.upcast_ref::<gtk::Widget>()));
 }
 
 pub(crate) fn normalized_shortcut(value: &str) -> Option<String> {

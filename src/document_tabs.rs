@@ -318,7 +318,8 @@ impl DocumentTabManager {
 
         let close_button = crate::ui_helpers::small_close_button(&tr("Close tab"));
         close_button.set_margin_start(2);
-        close_button.set_margin_end(0);
+        // Respiro à direita: o × não cola na borda da aba.
+        close_button.set_margin_end(5);
 
         // Use weak GTK references here. The Notebook owns the tab label and its
         // close button; capturing a strong Notebook/manager reference from the

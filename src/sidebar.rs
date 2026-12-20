@@ -169,6 +169,13 @@ pub(crate) fn sidebar_max_width() -> i32 {
     crate::session::SIDEBAR_WIDTH_MAX
 }
 
+/// Posição do divisor durante o arrasto, presa nos limites da
+/// barra: continuar estreitando para no mínimo utilizável, a
+/// barra não some — esconder é só pelo botão/menu/× do painel.
+pub(crate) fn sidebar_drag_width(position: i32) -> i32 {
+    position.clamp(sidebar_min_width(), sidebar_max_width())
+}
+
 /// Largura para reabrir a barra: a do documento ativo.
 pub(crate) fn sidebar_target_width() -> i32 {
     SIDEBAR_WIDTH.with(|state| state.current_width.get())
@@ -2038,10 +2045,24 @@ fn subscribe_sidebar_updates(
 #[cfg(test)]
 mod tests {
     use super::{
-        effective_thumbnail_item_height, thumbnail_is_current, thumbnail_page_visible,
-        thumbnail_request_range, thumbnail_retry_counts, thumbnail_retry_delay,
-        thumbnail_retry_shows_reason, thumbnail_sizing_for_width,
+        effective_thumbnail_item_height, sidebar_drag_width, thumbnail_is_current,
+        thumbnail_page_visible, thumbnail_request_range, thumbnail_retry_counts,
+        thumbnail_retry_delay, thumbnail_retry_shows_reason, thumbnail_sizing_for_width,
     };
+
+    #[test]
+    fn dragging_past_the_minimum_stops_at_the_minimum() {
+        // Continuar estreitando não esconde a barra: para no
+        // mínimo utilizável (124 px).
+        assert_eq!(sidebar_drag_width(0), 124);
+        assert_eq!(sidebar_drag_width(25), 124);
+        assert_eq!(sidebar_drag_width(100), 124);
+        assert_eq!(sidebar_drag_width(123), 124);
+        assert_eq!(sidebar_drag_width(124), 124);
+        assert_eq!(sidebar_drag_width(180), 180);
+        assert_eq!(sidebar_drag_width(256), 256);
+        assert_eq!(sidebar_drag_width(400), 256);
+    }
 
     #[test]
     fn thumbnail_frame_follows_sidebar_width() {

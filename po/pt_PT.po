@@ -123,6 +123,27 @@ msgstr "Detalhe do sistema: {detail}"
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "Visualizador de PDF leve, com excelente suporte à impressão, renderização rápida e cópia de texto. Licença: GPL-2.0-or-later."
 
+msgid "Report a problem"
+msgstr "Relatar problema"
+
+msgid "Open external address?"
+msgstr "Abrir endereço externo?"
+
+msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
+msgstr "Esta ligação leva para fora do documento:\n\n{uri}\n\nAbrir no navegador (ou no programa de correio eletrónico)?"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Open address"
+msgstr "Abrir endereço"
+
+msgid "Could not open the address"
+msgstr "Não foi possível abrir o endereço"
+
+msgid "The system could not open the address: {error}"
+msgstr "O sistema não conseguiu abrir o endereço: {error}"
+
 msgid "Close"
 msgstr "Fechar"
 
@@ -131,9 +152,6 @@ msgstr "Preferências"
 
 msgid "BigPDFView settings"
 msgstr "Definições do BigPDFView"
-
-msgid "Cancel"
-msgstr "Cancelar"
 
 msgid "Save"
 msgstr "Guardar"
@@ -496,14 +514,14 @@ msgstr "Guardar a página como imagem"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "Guardar a página {page} como imagem PNG. O PDF original não é alterado."
 
+msgid "Small size (96 dpi) — light file"
+msgstr "Tamanho pequeno (96 dpi) — ficheiro leve"
+
 msgid "Normal size (150 dpi) — for sharing"
 msgstr "Tamanho normal (150 dpi) — para partilhar"
 
 msgid "Large size (300 dpi) — for printing/OCR"
 msgstr "Tamanho grande (300 dpi) — para imprimir/OCR"
-
-msgid "Small size (96 dpi) — light file"
-msgstr "Tamanho pequeno (96 dpi) — ficheiro leve"
 
 msgid "Choose file and save"
 msgstr "Escolher ficheiro e guardar"
@@ -880,23 +898,8 @@ msgstr "Ir para a página {page}"
 msgid "Internal link: page {page}."
 msgstr "Ligação interna: página {page}."
 
-msgid "Open external address?"
-msgstr "Abrir endereço externo?"
-
-msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
-msgstr "Esta ligação leva para fora do documento:\n\n{uri}\n\nAbrir no navegador (ou no programa de correio eletrónico)?"
-
-msgid "Open address"
-msgstr "Abrir endereço"
-
 msgid "Open request recorded: {uri}"
 msgstr "Pedido de abertura registado: {uri}"
-
-msgid "Could not open the address"
-msgstr "Não foi possível abrir o endereço"
-
-msgid "The system could not open the address: {error}"
-msgstr "O sistema não conseguiu abrir o endereço: {error}"
 
 msgid "Open a PDF before selecting text."
 msgstr "Abra um PDF antes de selecionar texto."
@@ -1159,11 +1162,11 @@ msgstr "Página atual"
 msgid "Custom range"
 msgstr "Intervalo personalizado"
 
-msgid "Even pages"
-msgstr "Páginas pares"
-
 msgid "Odd pages"
 msgstr "Páginas ímpares"
+
+msgid "Even pages"
+msgstr "Páginas pares"
 
 msgid "To page"
 msgstr "Até à página"
@@ -1171,14 +1174,14 @@ msgstr "Até à página"
 msgid "Copies"
 msgstr "Cópias"
 
-msgid "Collate copies"
-msgstr "Agrupar cópias"
+msgid "Group pages"
+msgstr "Agrupar páginas"
 
-msgid "Collate"
+msgid "Group"
 msgstr "Agrupar"
 
-msgid "Collated: the whole document comes out, then the next copy. Not collated: all copies of page 1 come out, then those of page 2…"
-msgstr "Agrupado: sai o documento inteiro, depois a cópia seguinte. Sem agrupar: saem todas as cópias da página 1, depois as da página 2…"
+msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
+msgstr "Agrupado: sai o documento inteiro, depois a cópia seguinte (1, 2, 3, depois 1, 2, 3). Sem agrupar: saem todas as cópias da página 1, depois as da 2…"
 
 msgid "Paper"
 msgstr "Papel"
@@ -1204,11 +1207,11 @@ msgstr "Ajustar à página (amplia ou reduz)"
 msgid "Custom"
 msgstr "Personalizada"
 
-msgid "Scale (%)"
-msgstr "Escala (%)"
-
 msgid "Margin (mm)"
 msgstr "Margem (mm)"
+
+msgid "Pages per sheet"
+msgstr "Páginas por folha"
 
 msgid "Page order"
 msgstr "Ordem das páginas"

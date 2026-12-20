@@ -123,6 +123,27 @@ msgstr "Dettaglio di sistema: {detail}"
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "Visualizzatore PDF leggero con eccellente supporto alla stampa, rendering veloce e copia del testo. Licenza: GPL-2.0-or-later."
 
+msgid "Report a problem"
+msgstr "Segnala un problema"
+
+msgid "Open external address?"
+msgstr "Aprire l'indirizzo esterno?"
+
+msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
+msgstr "Questo link porta fuori dal documento:\n\n{uri}\n\nAprirlo nel browser (o nel programma di posta)?"
+
+msgid "Cancel"
+msgstr "Annulla"
+
+msgid "Open address"
+msgstr "Apri indirizzo"
+
+msgid "Could not open the address"
+msgstr "Impossibile aprire l'indirizzo"
+
+msgid "The system could not open the address: {error}"
+msgstr "Il sistema non è riuscito ad aprire l'indirizzo: {error}"
+
 msgid "Close"
 msgstr "Chiudi"
 
@@ -131,9 +152,6 @@ msgstr "Preferenze"
 
 msgid "BigPDFView settings"
 msgstr "Impostazioni di BigPDFView"
-
-msgid "Cancel"
-msgstr "Annulla"
 
 msgid "Save"
 msgstr "Salva"
@@ -496,14 +514,14 @@ msgstr "Salva pagina come immagine"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "Salva la pagina {page} come immagine PNG. Il PDF originale non viene modificato."
 
+msgid "Small size (96 dpi) — light file"
+msgstr "Dimensione piccola (96 dpi) — file leggero"
+
 msgid "Normal size (150 dpi) — for sharing"
 msgstr "Dimensione normale (150 dpi) — per condividere"
 
 msgid "Large size (300 dpi) — for printing/OCR"
 msgstr "Dimensione grande (300 dpi) — per stampa/OCR"
-
-msgid "Small size (96 dpi) — light file"
-msgstr "Dimensione piccola (96 dpi) — file leggero"
 
 msgid "Choose file and save"
 msgstr "Scegli file e salva"
@@ -880,23 +898,8 @@ msgstr "Vai alla pagina {page}"
 msgid "Internal link: page {page}."
 msgstr "Link interno: pagina {page}."
 
-msgid "Open external address?"
-msgstr "Aprire l'indirizzo esterno?"
-
-msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
-msgstr "Questo link porta fuori dal documento:\n\n{uri}\n\nAprirlo nel browser (o nel programma di posta)?"
-
-msgid "Open address"
-msgstr "Apri indirizzo"
-
 msgid "Open request recorded: {uri}"
 msgstr "Richiesta di apertura registrata: {uri}"
-
-msgid "Could not open the address"
-msgstr "Impossibile aprire l'indirizzo"
-
-msgid "The system could not open the address: {error}"
-msgstr "Il sistema non è riuscito ad aprire l'indirizzo: {error}"
 
 msgid "Open a PDF before selecting text."
 msgstr "Apri un PDF prima di selezionare il testo."
@@ -1159,11 +1162,11 @@ msgstr "Pagina corrente"
 msgid "Custom range"
 msgstr "Intervallo personalizzato"
 
-msgid "Even pages"
-msgstr "Pagine pari"
-
 msgid "Odd pages"
 msgstr "Pagine dispari"
+
+msgid "Even pages"
+msgstr "Pagine pari"
 
 msgid "To page"
 msgstr "Fino alla pagina"
@@ -1171,14 +1174,14 @@ msgstr "Fino alla pagina"
 msgid "Copies"
 msgstr "Copie"
 
-msgid "Collate copies"
-msgstr "Fascicola copie"
+msgid "Group pages"
+msgstr "Raggruppa pagine"
 
-msgid "Collate"
-msgstr "Fascicola"
+msgid "Group"
+msgstr "Raggruppa"
 
-msgid "Collated: the whole document comes out, then the next copy. Not collated: all copies of page 1 come out, then those of page 2…"
-msgstr "Fascicolato: esce tutto il documento, poi la copia successiva. Non fascicolato: escono tutte le copie della pagina 1, poi quelle della pagina 2…"
+msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
+msgstr "Raggruppato: esce il documento intero, poi la copia successiva (1, 2, 3, poi 1, 2, 3). Non raggruppato: escono tutte le copie della pagina 1, poi quelle della pagina 2…"
 
 msgid "Paper"
 msgstr "Carta"
@@ -1204,11 +1207,11 @@ msgstr "Adatta alla pagina (ingrandisce o riduce)"
 msgid "Custom"
 msgstr "Personalizzata"
 
-msgid "Scale (%)"
-msgstr "Scala (%)"
-
 msgid "Margin (mm)"
 msgstr "Margine (mm)"
+
+msgid "Pages per sheet"
+msgstr "Pagine per foglio"
 
 msgid "Page order"
 msgstr "Ordine delle pagine"

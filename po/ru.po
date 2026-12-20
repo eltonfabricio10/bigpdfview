@@ -123,6 +123,27 @@ msgstr "Сведения системы: {detail}"
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "Лёгкая программа просмотра PDF с отличной поддержкой печати, быстрым рендерингом и копированием текста. Лицензия: GPL-2.0-or-later."
 
+msgid "Report a problem"
+msgstr "Сообщить о проблеме"
+
+msgid "Open external address?"
+msgstr "Открыть внешний адрес?"
+
+msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
+msgstr "Эта ссылка ведёт за пределы документа:\n\n{uri}\n\nОткрыть её в браузере (или почтовой программе)?"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Open address"
+msgstr "Открыть адрес"
+
+msgid "Could not open the address"
+msgstr "Не удалось открыть адрес"
+
+msgid "The system could not open the address: {error}"
+msgstr "Система не смогла открыть адрес: {error}"
+
 msgid "Close"
 msgstr "Закрыть"
 
@@ -131,9 +152,6 @@ msgstr "Параметры"
 
 msgid "BigPDFView settings"
 msgstr "Настройки BigPDFView"
-
-msgid "Cancel"
-msgstr "Отмена"
 
 msgid "Save"
 msgstr "Сохранить"
@@ -498,14 +516,14 @@ msgstr "Сохранить страницу как изображение"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "Сохранить страницу {page} как изображение PNG. Оригинальный PDF не изменяется."
 
+msgid "Small size (96 dpi) — light file"
+msgstr "Малый размер (96 dpi) — лёгкий файл"
+
 msgid "Normal size (150 dpi) — for sharing"
 msgstr "Обычный размер (150 dpi) — чтобы поделиться"
 
 msgid "Large size (300 dpi) — for printing/OCR"
 msgstr "Крупный размер (300 dpi) — для печати/OCR"
-
-msgid "Small size (96 dpi) — light file"
-msgstr "Малый размер (96 dpi) — лёгкий файл"
 
 msgid "Choose file and save"
 msgstr "Выбрать файл и сохранить"
@@ -882,23 +900,8 @@ msgstr "Перейти к странице {page}"
 msgid "Internal link: page {page}."
 msgstr "Внутренняя ссылка: страница {page}."
 
-msgid "Open external address?"
-msgstr "Открыть внешний адрес?"
-
-msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
-msgstr "Эта ссылка ведёт за пределы документа:\n\n{uri}\n\nОткрыть её в браузере (или почтовой программе)?"
-
-msgid "Open address"
-msgstr "Открыть адрес"
-
 msgid "Open request recorded: {uri}"
 msgstr "Запрос на открытие зарегистрирован: {uri}"
-
-msgid "Could not open the address"
-msgstr "Не удалось открыть адрес"
-
-msgid "The system could not open the address: {error}"
-msgstr "Система не смогла открыть адрес: {error}"
 
 msgid "Open a PDF before selecting text."
 msgstr "Откройте PDF, прежде чем выделять текст."
@@ -1161,11 +1164,11 @@ msgstr "Текущая страница"
 msgid "Custom range"
 msgstr "Произвольный диапазон"
 
-msgid "Even pages"
-msgstr "Чётные страницы"
-
 msgid "Odd pages"
 msgstr "Нечётные страницы"
+
+msgid "Even pages"
+msgstr "Чётные страницы"
 
 msgid "To page"
 msgstr "По страницу"
@@ -1173,14 +1176,14 @@ msgstr "По страницу"
 msgid "Copies"
 msgstr "Копии"
 
-msgid "Collate copies"
-msgstr "Разбирать по копиям"
+msgid "Group pages"
+msgstr "Группировать страницы"
 
-msgid "Collate"
-msgstr "Разбор по копиям"
+msgid "Group"
+msgstr "Группировать"
 
-msgid "Collated: the whole document comes out, then the next copy. Not collated: all copies of page 1 come out, then those of page 2…"
-msgstr "С разбором: выходит весь документ, затем следующая копия. Без разбора: выходят все копии страницы 1, затем страницы 2…"
+msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
+msgstr "Сгруппировано: печатается весь документ, затем следующий экземпляр (1, 2, 3, затем 1, 2, 3). Без группировки: печатаются все копии страницы 1, затем страницы 2…"
 
 msgid "Paper"
 msgstr "Бумага"
@@ -1206,11 +1209,11 @@ msgstr "По размеру страницы (увеличивает или ум
 msgid "Custom"
 msgstr "Произвольный"
 
-msgid "Scale (%)"
-msgstr "Масштаб (%)"
-
 msgid "Margin (mm)"
 msgstr "Поле (мм)"
+
+msgid "Pages per sheet"
+msgstr "Страниц на листе"
 
 msgid "Page order"
 msgstr "Порядок страниц"

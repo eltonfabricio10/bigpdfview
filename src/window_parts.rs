@@ -24,7 +24,7 @@ use crate::session::{
     remember_window_geometry, should_resume_last_document,
 };
 use crate::ui_helpers::action_button;
-use crate::window::{active_controller, SIDEBAR_HIDE_THRESHOLD};
+use crate::window::active_controller;
 
 /// Casca da janela: tudo que existe antes do primeiro documento.
 pub(crate) struct WindowChromeParts {
@@ -286,7 +286,10 @@ pub(crate) fn build_layout(
     content_paned.set_end_child(Some(&document_paned));
     content_paned.set_resize_start_child(false);
     content_paned.set_resize_end_child(true);
-    content_paned.set_shrink_start_child(true);
+    // A barra não encolhe abaixo do mínimo (124 px) nem com a
+    // janela estreita: quem encolhe é a página. Esconder a
+    // barra é só pelo botão/menu/×, nunca pelo arrasto.
+    content_paned.set_shrink_start_child(false);
     content_paned.set_shrink_end_child(false);
     // A largura é a do documento ativo: a miniatura acompanha
     // a barra ao arrastar o divisor (sem botões −/+).
@@ -302,19 +305,11 @@ pub(crate) fn build_layout(
             return;
         }
 
+        // Arrastar além do mínimo para no mínimo: a barra
+        // continua visível e a preferência de visibilidade não
+        // muda com o arrasto.
         let current = paned.position();
-        if current <= SIDEBAR_HIDE_THRESHOLD {
-            resize_adjusting.set(true);
-            sidebar_for_resize.set_visible(false);
-            paned_for_resize.set_position(0);
-            resize_adjusting.set(false);
-            return;
-        }
-
-        let clamped = current.clamp(
-            crate::sidebar::sidebar_min_width(),
-            crate::sidebar::sidebar_max_width(),
-        );
+        let clamped = crate::sidebar::sidebar_drag_width(current);
         if clamped != current {
             resize_adjusting.set(true);
             paned_for_resize.set_position(clamped);
@@ -327,9 +322,8 @@ pub(crate) fn build_layout(
     let visibility_adjusting = sidebar_adjusting.clone();
     sidebar.connect_visible_notify(move |panel| {
         // Toda mudança de visibilidade é escolha da pessoa
-        // (botão do header, menu, × do painel ou arrastar o
-        // divisor para esconder): grava antes da guarda de
-        // ajuste, porque o arrastar esconde com a guarda ligada.
+        // (botão do header, menu ou × do painel; arrastar o
+        // divisor nunca esconde): grava a preferência.
         crate::session::remember_thumbnail_sidebar_visible(panel.is_visible());
         if visibility_adjusting.get() || !panel.is_visible() {
             return;

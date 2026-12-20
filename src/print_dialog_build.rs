@@ -349,28 +349,37 @@ fn build_page_controls(grid: &gtk::Grid, next_row: &mut i32, page_count: u32) ->
     range_combo.append(Some("all"), &tr("All pages"));
     range_combo.append(Some("current"), &tr("Current page"));
     range_combo.append(Some("range"), &tr("Custom range"));
-    range_combo.append(Some("even"), &tr("Even pages"));
     range_combo.append(Some("odd"), &tr("Odd pages"));
+    range_combo.append(Some("even"), &tr("Even pages"));
     range_combo.set_active_id(Some("all"));
     grid.attach(&range_combo, 1, row, 1, 1);
     row += 1;
 
+    // Da página e até a página são a mesma configuração (o
+    // intervalo): os dois campos na mesma linha, cada rótulo
+    // junto do seu campo, dividindo a largura por igual. A
+    // linha inteira só aparece no intervalo personalizado —
+    // escondidos os quatro widgets, a caixa vazia colapsa.
     let from_label = attach_label(grid, &tr("From page"), row);
     from_label.set_visible(false);
     let from_spin = gtk::SpinButton::with_range(1.0, f64::from(page_count), 1.0);
     from_spin.set_value(1.0);
     from_spin.set_sensitive(false);
     from_spin.set_visible(false);
-    grid.attach(&from_spin, 1, row, 1, 1);
-    row += 1;
-
-    let to_label = attach_label(grid, &tr("To page"), row);
+    from_spin.set_hexpand(true);
+    let to_label = gtk::Label::new(Some(&tr("To page")));
+    to_label.set_valign(gtk::Align::Center);
     to_label.set_visible(false);
     let to_spin = gtk::SpinButton::with_range(1.0, f64::from(page_count), 1.0);
     to_spin.set_value(f64::from(page_count));
     to_spin.set_sensitive(false);
     to_spin.set_visible(false);
-    grid.attach(&to_spin, 1, row, 1, 1);
+    to_spin.set_hexpand(true);
+    let range_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    range_row.append(&from_spin);
+    range_row.append(&to_label);
+    range_row.append(&to_spin);
+    grid.attach(&range_row, 1, row, 1, 1);
     row += 1;
 
     attach_label(grid, &tr("Copies"), row);
@@ -379,11 +388,11 @@ fn build_page_controls(grid: &gtk::Grid, next_row: &mut i32, page_count: u32) ->
     grid.attach(&copies_spin, 1, row, 1, 1);
     row += 1;
 
-    attach_label(grid, &tr("Collate copies"), row);
-    let collate_check = gtk::CheckButton::with_label(&tr("Collate"));
+    attach_label(grid, &tr("Group pages"), row);
+    let collate_check = gtk::CheckButton::with_label(&tr("Group"));
     collate_check.set_active(true);
     collate_check.set_sensitive(false);
-    collate_check.set_tooltip_text(Some(&tr("Collated: the whole document comes out, then the next copy. Not collated: all copies of page 1 come out, then those of page 2…")));
+    collate_check.set_tooltip_text(Some(&tr("Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…")));
     grid.attach(&collate_check, 1, row, 1, 1);
     row += 1;
 
@@ -418,16 +427,22 @@ fn build_page_controls(grid: &gtk::Grid, next_row: &mut i32, page_count: u32) ->
     scale_combo.append(Some("actual"), &tr("Actual size (100%)"));
     scale_combo.append(Some("percent"), &tr("Custom"));
     scale_combo.set_active_id(Some("fit"));
-    grid.attach(&scale_combo, 1, row, 1, 1);
-    row += 1;
-
-    let scale_percent_label = attach_label(grid, &tr("Scale (%)"), row);
-    scale_percent_label.set_visible(false);
+    scale_combo.set_hexpand(true);
+    // Percentual na mesma linha da escala: é a mesma configuração,
+    // só aparece no modo personalizado (aí o texto do combo é
+    // curto e sobra espaço para o número).
     let scale_spin = gtk::SpinButton::with_range(10.0, 400.0, 5.0);
     scale_spin.set_value(100.0);
     scale_spin.set_sensitive(false);
     scale_spin.set_visible(false);
-    grid.attach(&scale_spin, 1, row, 1, 1);
+    scale_spin.set_size_request(96, -1);
+    let scale_percent_label = gtk::Label::new(Some("%"));
+    scale_percent_label.set_visible(false);
+    let scale_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    scale_row.append(&scale_combo);
+    scale_row.append(&scale_spin);
+    scale_row.append(&scale_percent_label);
+    grid.attach(&scale_row, 1, row, 1, 1);
     row += 1;
 
     attach_label(grid, &tr("Margin (mm)"), row);
@@ -460,21 +475,31 @@ fn build_sheet_controls(
     document_rotation: i32,
 ) -> SheetControls {
     let mut row = *next_row;
+    // Páginas por folha e ordem são a mesma configuração (N-up):
+    // os dois dropdowns na mesma linha, rótulo uma vez só à
+    // esquerda e o da ordem junto do segundo dropdown. O número
+    // é curto, então o primeiro dropdown fica estreito e a ordem
+    // pega o resto da largura.
+    attach_label(grid, &tr("Pages per sheet"), row);
     let per_sheet_combo = gtk::ComboBoxText::new();
     for count in ["1", "2", "4", "6", "9", "16"] {
         per_sheet_combo.append(Some(count), count);
     }
     per_sheet_combo.set_active_id(Some("1"));
-    grid.attach(&per_sheet_combo, 1, row, 1, 1);
-    row += 1;
-
-    attach_label(grid, &tr("Page order"), row);
+    per_sheet_combo.set_size_request(76, -1);
+    let order_label = gtk::Label::new(Some(&tr("Page order")));
+    order_label.set_valign(gtk::Align::Center);
     let order_combo = gtk::ComboBoxText::new();
     order_combo.append(Some("rows"), &tr("Rows first"));
     order_combo.append(Some("columns"), &tr("Columns first"));
     order_combo.set_active_id(Some("rows"));
     order_combo.set_sensitive(false);
-    grid.attach(&order_combo, 1, row, 1, 1);
+    order_combo.set_hexpand(true);
+    let per_sheet_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    per_sheet_row.append(&per_sheet_combo);
+    per_sheet_row.append(&order_label);
+    per_sheet_row.append(&order_combo);
+    grid.attach(&per_sheet_row, 1, row, 1, 1);
     row += 1;
 
     attach_label(grid, &tr("Color"), row);

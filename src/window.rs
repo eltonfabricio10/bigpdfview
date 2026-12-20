@@ -36,11 +36,6 @@ pub(crate) fn active_controller(
     tab_manager.borrow().active_controller()
 }
 
-// Arrastar o divisor até aqui esconde a barra; os limites e a
-// largura de reabertura são os da barra do documento ativo
-// (ver sidebar::sidebar_min_width).
-pub(crate) const SIDEBAR_HIDE_THRESHOLD: i32 = 100;
-
 pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     let (poppler, printer) = match crate::app::new_worker_pair() {
         Ok(pair) => pair,

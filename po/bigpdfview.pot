@@ -120,6 +120,27 @@ msgstr ""
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr ""
 
+msgid "Report a problem"
+msgstr ""
+
+msgid "Open external address?"
+msgstr ""
+
+msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Open address"
+msgstr ""
+
+msgid "Could not open the address"
+msgstr ""
+
+msgid "The system could not open the address: {error}"
+msgstr ""
+
 msgid "Close"
 msgstr ""
 
@@ -127,9 +148,6 @@ msgid "Preferences"
 msgstr ""
 
 msgid "BigPDFView settings"
-msgstr ""
-
-msgid "Cancel"
 msgstr ""
 
 msgid "Save"
@@ -493,13 +511,13 @@ msgstr ""
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr ""
 
+msgid "Small size (96 dpi) — light file"
+msgstr ""
+
 msgid "Normal size (150 dpi) — for sharing"
 msgstr ""
 
 msgid "Large size (300 dpi) — for printing/OCR"
-msgstr ""
-
-msgid "Small size (96 dpi) — light file"
 msgstr ""
 
 msgid "Choose file and save"
@@ -877,22 +895,7 @@ msgstr ""
 msgid "Internal link: page {page}."
 msgstr ""
 
-msgid "Open external address?"
-msgstr ""
-
-msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
-msgstr ""
-
-msgid "Open address"
-msgstr ""
-
 msgid "Open request recorded: {uri}"
-msgstr ""
-
-msgid "Could not open the address"
-msgstr ""
-
-msgid "The system could not open the address: {error}"
 msgstr ""
 
 msgid "Open a PDF before selecting text."
@@ -1156,10 +1159,10 @@ msgstr ""
 msgid "Custom range"
 msgstr ""
 
-msgid "Even pages"
+msgid "Odd pages"
 msgstr ""
 
-msgid "Odd pages"
+msgid "Even pages"
 msgstr ""
 
 msgid "To page"
@@ -1168,13 +1171,13 @@ msgstr ""
 msgid "Copies"
 msgstr ""
 
-msgid "Collate copies"
+msgid "Group pages"
 msgstr ""
 
-msgid "Collate"
+msgid "Group"
 msgstr ""
 
-msgid "Collated: the whole document comes out, then the next copy. Not collated: all copies of page 1 come out, then those of page 2…"
+msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
 msgstr ""
 
 msgid "Paper"
@@ -1201,10 +1204,10 @@ msgstr ""
 msgid "Custom"
 msgstr ""
 
-msgid "Scale (%)"
+msgid "Margin (mm)"
 msgstr ""
 
-msgid "Margin (mm)"
+msgid "Pages per sheet"
 msgstr ""
 
 msgid "Page order"

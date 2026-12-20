@@ -123,6 +123,27 @@ msgstr "システムの詳細: {detail}"
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "印刷サポートに優れ、描画が速く、テキストをコピーできる軽量な PDF ビューアーです。ライセンス: GPL-2.0-or-later。"
 
+msgid "Report a problem"
+msgstr "問題を報告"
+
+msgid "Open external address?"
+msgstr "外部アドレスを開きますか？"
+
+msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
+msgstr "このリンクは文書の外へつながっています:\n\n{uri}\n\nブラウザー（またはメールプログラム）で開きますか？"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Open address"
+msgstr "アドレスを開く"
+
+msgid "Could not open the address"
+msgstr "アドレスを開けませんでした"
+
+msgid "The system could not open the address: {error}"
+msgstr "システムはアドレスを開けませんでした: {error}"
+
 msgid "Close"
 msgstr "閉じる"
 
@@ -131,9 +152,6 @@ msgstr "設定"
 
 msgid "BigPDFView settings"
 msgstr "BigPDFView の設定"
-
-msgid "Cancel"
-msgstr "キャンセル"
 
 msgid "Save"
 msgstr "保存"
@@ -494,14 +512,14 @@ msgstr "ページを画像として保存"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "{page} ページを PNG 画像として保存します。元の PDF は変更されません。"
 
+msgid "Small size (96 dpi) — light file"
+msgstr "小さなサイズ (96 dpi) — 軽いファイル"
+
 msgid "Normal size (150 dpi) — for sharing"
 msgstr "通常サイズ (150 dpi) — 共有用"
 
 msgid "Large size (300 dpi) — for printing/OCR"
 msgstr "大きなサイズ (300 dpi) — 印刷/OCR 用"
-
-msgid "Small size (96 dpi) — light file"
-msgstr "小さなサイズ (96 dpi) — 軽いファイル"
 
 msgid "Choose file and save"
 msgstr "ファイルを選んで保存"
@@ -878,23 +896,8 @@ msgstr "{page} ページへ移動"
 msgid "Internal link: page {page}."
 msgstr "内部リンク: {page} ページ。"
 
-msgid "Open external address?"
-msgstr "外部アドレスを開きますか？"
-
-msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
-msgstr "このリンクは文書の外へつながっています:\n\n{uri}\n\nブラウザー（またはメールプログラム）で開きますか？"
-
-msgid "Open address"
-msgstr "アドレスを開く"
-
 msgid "Open request recorded: {uri}"
 msgstr "開くリクエストを記録しました: {uri}"
-
-msgid "Could not open the address"
-msgstr "アドレスを開けませんでした"
-
-msgid "The system could not open the address: {error}"
-msgstr "システムはアドレスを開けませんでした: {error}"
 
 msgid "Open a PDF before selecting text."
 msgstr "テキストを選択する前に PDF を開いてください。"
@@ -1157,11 +1160,11 @@ msgstr "現在のページ"
 msgid "Custom range"
 msgstr "カスタム範囲"
 
-msgid "Even pages"
-msgstr "偶数ページ"
-
 msgid "Odd pages"
 msgstr "奇数ページ"
+
+msgid "Even pages"
+msgstr "偶数ページ"
 
 msgid "To page"
 msgstr "終了ページ"
@@ -1169,14 +1172,14 @@ msgstr "終了ページ"
 msgid "Copies"
 msgstr "部数"
 
-msgid "Collate copies"
-msgstr "部単位で印刷"
+msgid "Group pages"
+msgstr "ページをグループ化"
 
-msgid "Collate"
-msgstr "部単位"
+msgid "Group"
+msgstr "グループ化"
 
-msgid "Collated: the whole document comes out, then the next copy. Not collated: all copies of page 1 come out, then those of page 2…"
-msgstr "部単位: 文書全体が出力されてから、次の部が出力されます。部単位でない場合: 1 ページ目のすべての部が出力されてから、2 ページ目の部が出力されます…"
+msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
+msgstr "グループ化: 文書全体が出力され、次に次のコピーが出力されます (1, 2, 3、次に 1, 2, 3)。グループ化しない: 1 ページ目のコピーがすべて出力され、次に 2 ページ目のコピーが出力されます…"
 
 msgid "Paper"
 msgstr "用紙"
@@ -1202,11 +1205,11 @@ msgstr "ページに合わせる（拡大または縮小）"
 msgid "Custom"
 msgstr "カスタム"
 
-msgid "Scale (%)"
-msgstr "倍率 (%)"
-
 msgid "Margin (mm)"
 msgstr "余白 (mm)"
+
+msgid "Pages per sheet"
+msgstr "1枚あたりのページ数"
 
 msgid "Page order"
 msgstr "ページの順序"

@@ -123,6 +123,27 @@ msgstr "系统详情：{detail}"
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "轻量级 PDF 阅读器，打印支持出色，渲染快速，可复制文本。许可证：GPL-2.0-or-later。"
 
+msgid "Report a problem"
+msgstr "报告问题"
+
+msgid "Open external address?"
+msgstr "打开外部地址吗？"
+
+msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
+msgstr "此链接指向文档之外：\n\n{uri}\n\n要在浏览器（或邮件程序）中打开吗？"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Open address"
+msgstr "打开地址"
+
+msgid "Could not open the address"
+msgstr "无法打开地址"
+
+msgid "The system could not open the address: {error}"
+msgstr "系统无法打开该地址：{error}"
+
 msgid "Close"
 msgstr "关闭"
 
@@ -131,9 +152,6 @@ msgstr "首选项"
 
 msgid "BigPDFView settings"
 msgstr "BigPDFView 设置"
-
-msgid "Cancel"
-msgstr "取消"
 
 msgid "Save"
 msgstr "保存"
@@ -494,14 +512,14 @@ msgstr "将页面保存为图片"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "将第 {page} 页保存为 PNG 图片。原 PDF 不会被修改。"
 
+msgid "Small size (96 dpi) — light file"
+msgstr "小尺寸 (96 dpi) — 文件较小"
+
 msgid "Normal size (150 dpi) — for sharing"
 msgstr "普通大小 (150 dpi) — 用于分享"
 
 msgid "Large size (300 dpi) — for printing/OCR"
 msgstr "大尺寸 (300 dpi) — 用于打印/OCR"
-
-msgid "Small size (96 dpi) — light file"
-msgstr "小尺寸 (96 dpi) — 文件较小"
 
 msgid "Choose file and save"
 msgstr "选择文件并保存"
@@ -878,23 +896,8 @@ msgstr "转到第 {page} 页"
 msgid "Internal link: page {page}."
 msgstr "内部链接：第 {page} 页。"
 
-msgid "Open external address?"
-msgstr "打开外部地址吗？"
-
-msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
-msgstr "此链接指向文档之外：\n\n{uri}\n\n要在浏览器（或邮件程序）中打开吗？"
-
-msgid "Open address"
-msgstr "打开地址"
-
 msgid "Open request recorded: {uri}"
 msgstr "已记录打开请求：{uri}"
-
-msgid "Could not open the address"
-msgstr "无法打开地址"
-
-msgid "The system could not open the address: {error}"
-msgstr "系统无法打开该地址：{error}"
 
 msgid "Open a PDF before selecting text."
 msgstr "请先打开 PDF，再选择文本。"
@@ -1157,11 +1160,11 @@ msgstr "当前页"
 msgid "Custom range"
 msgstr "自定义范围"
 
-msgid "Even pages"
-msgstr "偶数页"
-
 msgid "Odd pages"
 msgstr "奇数页"
+
+msgid "Even pages"
+msgstr "偶数页"
 
 msgid "To page"
 msgstr "至页面"
@@ -1169,14 +1172,14 @@ msgstr "至页面"
 msgid "Copies"
 msgstr "份数"
 
-msgid "Collate copies"
-msgstr "逐份打印"
+msgid "Group pages"
+msgstr "分组页面"
 
-msgid "Collate"
-msgstr "逐份"
+msgid "Group"
+msgstr "分组"
 
-msgid "Collated: the whole document comes out, then the next copy. Not collated: all copies of page 1 come out, then those of page 2…"
-msgstr "逐份打印：先输出整个文档，再输出下一份。不逐份：先输出第 1 页的所有份，再输出第 2 页的…"
+msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
+msgstr "分组：先打印整个文档，再打印下一份（1、2、3，然后 1、2、3）。不分组：先打印第 1 页的所有副本，再打印第 2 页的…"
 
 msgid "Paper"
 msgstr "纸张"
@@ -1202,11 +1205,11 @@ msgstr "适合页面（放大或缩小）"
 msgid "Custom"
 msgstr "自定义"
 
-msgid "Scale (%)"
-msgstr "缩放比例 (%)"
-
 msgid "Margin (mm)"
 msgstr "边距 (mm)"
+
+msgid "Pages per sheet"
+msgstr "每张页数"
 
 msgid "Page order"
 msgstr "页面顺序"
