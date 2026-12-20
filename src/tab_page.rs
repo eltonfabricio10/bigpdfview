@@ -61,7 +61,11 @@ pub(crate) fn build_page_part(root: &gtk::Box) -> PagePart {
     ocr_banner_label.set_wrap(true);
     let ocr_banner_button = gtk::Button::with_label(&tr("Recognize text (OCR)"));
     ocr_banner_button.add_css_class("suggested-action");
+    // Tamanho natural: texto do banner quebrando em várias linhas
+    // não estica os botões na altura dele.
+    ocr_banner_button.set_valign(gtk::Align::Center);
     let ocr_banner_dismiss = gtk::Button::with_label(&tr("Not now"));
+    ocr_banner_dismiss.set_valign(gtk::Align::Center);
     ocr_banner.append(&ocr_banner_label);
     ocr_banner.append(&ocr_banner_button);
     ocr_banner.append(&ocr_banner_dismiss);
@@ -83,6 +87,7 @@ pub(crate) fn build_page_part(root: &gtk::Box) -> PagePart {
     // Cancelar a abertura assíncrona: só aparece no estado
     // "abrindo…" (validação fora da thread da interface).
     let opening_cancel_button = gtk::Button::with_label(&tr("Cancel opening"));
+    opening_cancel_button.set_valign(gtk::Align::Center);
     opening_cancel_button.set_visible(false);
     status_row.append(&opening_cancel_button);
     root.append(&status_row);

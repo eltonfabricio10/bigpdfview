@@ -117,6 +117,9 @@ msgstr "No se pudo iniciar el servicio de impresión: {error}"
 msgid "Got it"
 msgstr "Entendido"
 
+msgid "System detail: {detail}"
+msgstr "Detalle del sistema: {detail}"
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "Visor de PDF ligero, con excelente compatibilidad de impresión, renderizado rápido y copia de texto. Licencia: GPL-2.0-or-later."
 
@@ -937,8 +940,8 @@ msgstr "La impresora predeterminada está en pausa o desactivada. Vuelve a activ
 msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
 msgstr "El envío a la impresora falló sin explicación del sistema. Comprueba que la impresora esté encendida e inténtalo de nuevo."
 
-msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again. System detail: {detail}"
-msgstr "No se pudo enviar a la impresora. Comprueba que esté encendida, tenga papel y no muestre ningún error, e inténtalo de nuevo. Detalle del sistema: {detail}"
+msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again."
+msgstr "No se pudo enviar a la impresora. Comprueba que esté encendida, tenga papel y no muestre ningún error, e inténtalo de nuevo."
 
 msgid "One side only"
 msgstr "Una sola cara"
@@ -1472,12 +1475,6 @@ msgstr "No se pudieron buscar impresoras: no se encontró el comando lpstat (CUP
 msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
 msgstr "La búsqueda de impresoras tardó demasiado (más de {seconds} segundos) y se detuvo. Comprueba que el servicio de impresión (CUPS) funcione e inténtalo de nuevo; aún puedes guardar como PDF."
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF. System detail: {error}"
-msgstr "No se pudieron buscar impresoras. Comprueba que el servicio de impresión (CUPS) esté en ejecución e inténtalo de nuevo; aún puedes guardar como PDF. Detalle del sistema: {error}"
-
-msgid "{base} System detail: {detail}"
-msgstr "{base} Detalle del sistema: {detail}"
-
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
 msgstr "Número de páginas por hoja no válido: {count}. Usa 1, 2, 4, 6, 9 o 16."
 
@@ -1505,8 +1502,8 @@ msgstr "El PDF está protegido con contraseña y aún no se ha abierto con ella.
 msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
 msgstr "La contraseña guardada no abre este PDF. Abre el documento, introduce la contraseña correcta e intenta imprimir de nuevo."
 
-msgid "Could not open the PDF for printing. It may be corrupted. System detail: {detail}"
-msgstr "No se pudo abrir el PDF para imprimir. Puede estar dañado. Detalle del sistema: {detail}"
+msgid "Could not open the PDF for printing. It may be corrupted."
+msgstr "No se pudo abrir el PDF para imprimir. Puede estar dañado."
 
 msgid "the file or folder was not found"
 msgstr "no se encontró el archivo o la carpeta"
@@ -1577,8 +1574,8 @@ msgstr "Trabajo {job_id} cancelado en la cola de la impresora."
 msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
 msgstr "El trabajo {job_id} ya no está en la cola: ya se imprimió o ya se había cancelado."
 
-msgid "Could not cancel job {job_id}. Cancel from the system's print queue. System detail: {detail}"
-msgstr "No se pudo cancelar el trabajo {job_id}. Cancela desde la cola de impresión del sistema. Detalle del sistema: {detail}"
+msgid "Could not cancel job {job_id}. Cancel from the system's print queue."
+msgstr "No se pudo cancelar el trabajo {job_id}. Cancela desde la cola de impresión del sistema."
 
 msgid "Failed to create the temporary file for printing: {error}."
 msgstr "No se pudo crear el archivo temporal para imprimir: {error}."
@@ -1694,9 +1691,6 @@ msgstr "Coincidencia 1 de {total} (página {page}; mostrando solo los primeros r
 msgid "The search failed: {error}"
 msgstr "La búsqueda falló: {error}"
 
-msgid "Thumbnail cancelled."
-msgstr "Miniatura cancelada."
-
 msgid "Reading the outline cancelled."
 msgstr "Lectura del índice cancelada."
 
@@ -1726,9 +1720,6 @@ msgstr "La página no se pudo mostrar (fallo interno al leer el PDF). Inténtalo
 
 msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
 msgstr "La búsqueda se interrumpió por un fallo interno al leer el PDF. Inténtalo de nuevo."
-
-msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
-msgstr "La miniatura no se pudo generar (fallo interno al leer el PDF)."
 
 msgid "The outline could not be read (internal failure while reading the PDF)."
 msgstr "El índice no se pudo leer (fallo interno al leer el PDF)."
@@ -1775,11 +1766,8 @@ msgstr "No se pudo determinar la carpeta personal (HOME) para guardar los ajuste
 msgid "home folder not found"
 msgstr "carpeta personal no encontrada"
 
-msgid "The thumbnail was redone."
-msgstr "La miniatura se rehízo."
-
-msgid "Thumbnail unavailable"
-msgstr "Miniatura no disponible"
+msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
+msgstr "La miniatura no se pudo generar (fallo interno al leer el PDF)."
 
 msgid "The thumbnail did not respond."
 msgstr "La miniatura no respondió."

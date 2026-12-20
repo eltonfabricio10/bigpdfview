@@ -1,11 +1,12 @@
-//! A execução dos pedidos do serviço Poppler, na thread dona.
+//! A execução dos pedidos do serviço Poppler: a fila principal na
+//! thread dona, e `execute_thumbnail` nas threads do pool de
+//! miniaturas (cada uma com o seu `DocumentStore`).
 //!
 //! É o único lugar, junto com `engine`, que encosta no Poppler.
 //! Trabalho longo (busca, tamanhos, composição de folhas da
 //! impressão) é fatiado: `execute` faz uma fatia e devolve o pedido
 //! como continuação, que volta para a fila atrás de qualquer página
-//! que a pessoa pediu. Miniatura é uma página por pedido, então a
-//! fila já é a fatia.
+//! que a pessoa pediu.
 
 use crate::document_store::DocumentStore;
 use crate::engine::{DocumentSearchResult, RenderError, RenderRequest, RenderResult};
@@ -57,10 +58,6 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
                 Ok(None) => None,
                 Err(()) => None,
             }
-        }
-        JobKind::Thumbnail(job) => {
-            execute_thumbnail(shared, store, owner, job);
-            None
         }
         JobKind::Outline(job) => {
             execute_outline(shared, store, owner, job);
@@ -165,7 +162,7 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
             None
         }
         JobKind::ForgetDocument { path } => {
-            store.forget(&path);
+            store.forget(shared, &path);
             None
         }
         #[cfg(test)]
@@ -324,18 +321,18 @@ fn execute_print_preview(
     }
 }
 
-/// Miniatura de uma página (cancelada se a geração passou).
-fn execute_thumbnail(
+/// Miniatura de uma página, numa thread do pool (cancelada se a
+/// geração passou).
+pub(crate) fn execute_thumbnail(
     shared: &Shared,
     store: &mut DocumentStore,
-    owner: Option<OwnerKey>,
+    owner: OwnerKey,
     job: crate::service_jobs::ThumbnailJob,
 ) {
-    let owner = owner.expect("thumbnail has owner");
     let result = if is_current(shared, owner, WorkKind::Thumbnail, job.generation) {
         store
             .get_or_open(shared, &job.path)
-            .map_err(|error| error.to_string())
+            .map_err(|error| crate::engine::ThumbnailError::Failed(error.to_string()))
             .and_then(|entry| {
                 crate::engine::render_thumbnail(
                     &entry.document,
@@ -343,9 +340,11 @@ fn execute_thumbnail(
                     job.rotation,
                     job.max_edge_px,
                 )
+                .map_err(crate::engine::ThumbnailError::Failed)
             })
     } else {
-        Err(crate::i18n::tr("Thumbnail cancelled."))
+        // Geração velha: cancelado, não erro da página.
+        Err(crate::engine::ThumbnailError::Cancelled)
     };
     let _ = job.reply.send(result);
     (job.wake)();
@@ -383,7 +382,12 @@ fn execute_open(
         wake();
     }
 }
-fn is_current(shared: &Shared, owner: OwnerKey, kind: WorkKind, generation: u64) -> bool {
+pub(crate) fn is_current(
+    shared: &Shared,
+    owner: OwnerKey,
+    kind: WorkKind,
+    generation: u64,
+) -> bool {
     shared
         .lock_queue()
         .is_current_generation(owner, kind, generation)
@@ -398,7 +402,7 @@ fn execute_render(
     let Some(owner) = owner else { return };
     // Caixa do dono cheia de render pronto que a interface ainda
     // não drenou: pré-busca nova seria descartada na entrega, então
-    // nem renderiza — a thread única fica livre para a página que
+    // nem renderiza — a thread principal fica livre para a página que
     // a pessoa está olhando.
     if request.background
         && shared.owner_backlog_bytes(owner) > crate::service_queue::MAX_UNDELIVERED_BYTES / 2

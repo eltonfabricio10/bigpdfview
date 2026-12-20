@@ -50,6 +50,7 @@ mod tab_page;
 mod tab_toolbar;
 mod tab_wire;
 mod temp_file;
+mod thumbnail_pool;
 mod ui_commands;
 mod ui_dispatch;
 mod ui_helpers;

@@ -1,8 +1,12 @@
 //! Os pedidos tipados da fila do serviço Poppler: o que pode ser
 //! pedido, por quem, e como responder "cancelado" a quem esperava um
 //! pedido que saiu da fila. A execução fica em `service_work`.
+//! Miniatura tem fila própria no pool (`thumbnail_pool`), mas o
+//! pedido dela (`ThumbnailJob`) mora aqui junto dos outros.
 
-use crate::engine::{DocumentTextMatch, OpenError, OutlineEntry, RenderRequest, ThumbnailImage};
+use crate::engine::{
+    DocumentTextMatch, OpenError, OutlineEntry, RenderRequest, ThumbnailImage, ThumbnailResult,
+};
 use crate::page_ops::{PageTextInfo, SelectedText};
 use crate::service_queue::Priority;
 use crate::ui_dispatch::WakeFn;
@@ -102,33 +106,6 @@ impl Job {
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn thumbnail(
-        priority: Priority,
-        owner: OwnerKey,
-        generation: u64,
-        path: PathBuf,
-        page_index: i32,
-        rotation: i32,
-        max_edge_px: i32,
-        reply: mpsc::Sender<Result<ThumbnailImage, String>>,
-        wake: WakeFn,
-    ) -> Self {
-        Self::new(
-            priority,
-            Some(owner),
-            JobKind::Thumbnail(ThumbnailJob {
-                generation,
-                path,
-                page_index,
-                rotation,
-                max_edge_px,
-                reply,
-                wake,
-            }),
-        )
-    }
-
     pub(crate) fn outline(
         owner: OwnerKey,
         generation: u64,
@@ -171,7 +148,6 @@ impl Job {
         match &self.kind {
             JobKind::Render(request) => Some(&request.path),
             JobKind::Search(job) => Some(&job.path),
-            JobKind::Thumbnail(job) => Some(&job.path),
             JobKind::Outline(job) => Some(&job.path),
             JobKind::Properties(job) => Some(&job.path),
             JobKind::PageSizes(job) => Some(&job.path),
@@ -193,7 +169,6 @@ impl Job {
 pub(crate) enum JobKind {
     Render(RenderRequest),
     Search(SearchJob),
-    Thumbnail(ThumbnailJob),
     Outline(MetadataJob<Vec<OutlineEntry>>),
     Properties(MetadataJob<Vec<(String, String)>>),
     PageSizes(PageSizesJob),
@@ -251,7 +226,7 @@ pub(crate) struct ThumbnailJob {
     pub(crate) page_index: i32,
     pub(crate) rotation: i32,
     pub(crate) max_edge_px: i32,
-    pub(crate) reply: mpsc::Sender<Result<ThumbnailImage, String>>,
+    pub(crate) reply: mpsc::Sender<ThumbnailResult>,
     pub(crate) wake: WakeFn,
 }
 
@@ -350,10 +325,6 @@ pub(crate) struct PageImageJob {
 /// executar, para nenhum tratador da interface ficar pendurado.
 pub(crate) fn cancel_job(job: Job) {
     match job.kind {
-        JobKind::Thumbnail(job) => {
-            let _ = job.reply.send(Err(crate::i18n::tr("Thumbnail cancelled.")));
-            (job.wake)();
-        }
         JobKind::Outline(job) => {
             let _ = job
                 .reply
@@ -491,11 +462,6 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
                 );
             }))
         }
-        JobKind::Thumbnail(job) => error_responder(
-            job.reply.clone(),
-            Some(job.wake.clone()),
-            crate::i18n::tr("The thumbnail could not be generated (internal failure while reading the PDF)."),
-        ),
         JobKind::Outline(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),

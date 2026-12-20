@@ -326,7 +326,11 @@ pub fn translate_lp_error(stderr: &str, printer: Option<&str>) -> String {
         return tr("Sending to the printer failed with no explanation from the system. Check that the printer is on and try again.");
     }
     let short: String = detail.chars().take(160).collect();
-    trf("Could not send to the printer. Check that it is on, has paper and shows no error, and try again. System detail: {detail}", &[("detail", short)])
+    format!(
+        "{}\n\n{}",
+        tr("Could not send to the printer. Check that it is on, has paper and shows no error, and try again."),
+        trf("System detail: {detail}", &[("detail", short)])
+    )
 }
 
 #[cfg(test)]

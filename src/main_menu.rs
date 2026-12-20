@@ -1,5 +1,6 @@
-//! Menu principal enxuto, lista plana sem setinhas: só o essencial
-//! do objetivo (abrir e imprimir rápido). Os itens vivem em grupos
+//! Menu principal enxuto: só o essencial do objetivo (abrir e
+//! imprimir rápido), com os recentes num submenu do grupo
+//! Arquivo. Os itens vivem em grupos
 //! únicos (Arquivo/Editar/Exibir/Ajuda/Sair) que mudam de lugar
 //! entre o hambúrguer e a barra de menu clássica — mesmas ações,
 //! mesmos atalhos, nenhum item duplicado ou morto.
@@ -133,8 +134,8 @@ pub(crate) fn append_menu_separator(menu_box: &gtk::Box) {
     menu_box.append(&sep);
 }
 
-/// Botão hambúrguer do menu principal: menu oculto atrás dele,
-/// lista plana, sem setinhas de submenu.
+/// Botão hambúrguer do menu principal: menu oculto atrás dele;
+/// o único submenu é o de recentes, no grupo Arquivo.
 pub(crate) fn create_hamburger_button() -> (gtk::MenuButton, gtk::Box, gtk::Popover) {
     let button = gtk::MenuButton::new();
     button.set_icon_name("bigpdfview-menu-2-symbolic");
@@ -156,17 +157,6 @@ pub(crate) fn create_hamburger_button() -> (gtk::MenuButton, gtk::Box, gtk::Popo
     button.set_popover(Some(&popover));
 
     (button, menu_box, popover)
-}
-
-pub(crate) fn append_menu_section_label(menu_box: &gtk::Box, label: &str) {
-    let title = gtk::Label::new(Some(label));
-    title.set_xalign(0.0);
-    title.set_margin_start(10);
-    title.set_margin_top(6);
-    title.set_margin_bottom(2);
-    title.add_css_class("dim-label");
-    title.add_css_class("caption-heading");
-    menu_box.append(&title);
 }
 
 pub(crate) fn append_menu_item<F>(menu_box: &gtk::Box, label: &str, on_click: F) -> gtk::Button
@@ -228,13 +218,14 @@ where
     item.set_child(Some(&content));
     item.connect_clicked(move |_| on_click());
     // Item de menu fecha o menu: sem isso o popover fica aberto
-    // sobre o documento depois do clique.
+    // sobre o documento depois do clique. Fecha todos os
+    // popovers ancestrais — item do submenu de recentes fecha o
+    // submenu e o menu principal juntos.
     item.connect_clicked(|button| {
         let mut ancestor = button.clone().upcast::<gtk::Widget>();
         while let Some(parent) = ancestor.parent() {
             if let Ok(popover) = parent.clone().downcast::<gtk::Popover>() {
                 popover.popdown();
-                break;
             }
             ancestor = parent;
         }

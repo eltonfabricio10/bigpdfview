@@ -117,6 +117,9 @@ msgstr "无法启动打印服务：{error}"
 msgid "Got it"
 msgstr "知道了"
 
+msgid "System detail: {detail}"
+msgstr "系统详情：{detail}"
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "轻量级 PDF 阅读器，打印支持出色，渲染快速，可复制文本。许可证：GPL-2.0-or-later。"
 
@@ -935,8 +938,8 @@ msgstr "默认打印机已暂停或被禁用。请重新启用打印机后重试
 msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
 msgstr "发送到打印机失败，系统未给出说明。请检查打印机是否已开启，然后重试。"
 
-msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again. System detail: {detail}"
-msgstr "无法发送到打印机。请检查它是否已开启、有纸且无错误，然后重试。系统详细信息：{detail}"
+msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again."
+msgstr "无法发送到打印机。请检查它是否已开启、有纸且无错误，然后重试。"
 
 msgid "One side only"
 msgstr "仅单面"
@@ -1468,12 +1471,6 @@ msgstr "无法搜索打印机：未找到 lpstat (CUPS) 命令。请安装 cups-
 msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
 msgstr "搜索打印机耗时过长（超过 {seconds} 秒），已被停止。请检查打印服务 (CUPS) 是否正常工作，然后重试；您仍可保存为 PDF。"
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF. System detail: {error}"
-msgstr "无法搜索打印机。请检查打印服务 (CUPS) 是否正在运行，然后重试；您仍可保存为 PDF。系统详细信息：{error}"
-
-msgid "{base} System detail: {detail}"
-msgstr "{base} 系统详细信息：{detail}"
-
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
 msgstr "每张页数无效：{count}。请使用 1、2、4、6、9 或 16。"
 
@@ -1501,8 +1498,8 @@ msgstr "PDF 受密码保护，尚未用密码打开。请打开文档，输入�
 msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
 msgstr "保存的密码无法打开此 PDF。请打开文档，输入正确的密码后再次尝试打印。"
 
-msgid "Could not open the PDF for printing. It may be corrupted. System detail: {detail}"
-msgstr "无法打开 PDF 进行打印。它可能已损坏。系统详细信息：{detail}"
+msgid "Could not open the PDF for printing. It may be corrupted."
+msgstr "无法打开 PDF 进行打印。它可能已损坏。"
 
 msgid "the file or folder was not found"
 msgstr "未找到文件或文件夹"
@@ -1573,8 +1570,8 @@ msgstr "作业 {job_id} 已在打印机队列中取消。"
 msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
 msgstr "作业 {job_id} 已不在队列中：它已经打印，或此前已被取消。"
 
-msgid "Could not cancel job {job_id}. Cancel from the system's print queue. System detail: {detail}"
-msgstr "无法取消作业 {job_id}。请从系统的打印队列中取消。系统详细信息：{detail}"
+msgid "Could not cancel job {job_id}. Cancel from the system's print queue."
+msgstr "无法取消作业 {job_id}。请从系统的打印队列中取消。"
 
 msgid "Failed to create the temporary file for printing: {error}."
 msgstr "创建打印临时文件失败：{error}。"
@@ -1690,9 +1687,6 @@ msgstr "第 1 个匹配项，共 {total} 个（第 {page} 页；仅显示最前�
 msgid "The search failed: {error}"
 msgstr "搜索失败：{error}"
 
-msgid "Thumbnail cancelled."
-msgstr "缩略图已取消。"
-
 msgid "Reading the outline cancelled."
 msgstr "目录读取已取消。"
 
@@ -1722,9 +1716,6 @@ msgstr "无法显示该页（读取 PDF 时内部故障）。请重试；如果�
 
 msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
 msgstr "搜索因读取 PDF 时的内部故障而中断。请重试。"
-
-msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
-msgstr "无法生成缩略图（读取 PDF 时内部故障）。"
 
 msgid "The outline could not be read (internal failure while reading the PDF)."
 msgstr "无法读取目录（读取 PDF 时内部故障）。"
@@ -1771,11 +1762,8 @@ msgstr "无法确定用于保存设置的主文件夹 (HOME)。"
 msgid "home folder not found"
 msgstr "未找到主文件夹"
 
-msgid "The thumbnail was redone."
-msgstr "缩略图已重新生成。"
-
-msgid "Thumbnail unavailable"
-msgstr "缩略图不可用"
+msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
+msgstr "无法生成缩略图（读取 PDF 时内部故障）。"
 
 msgid "The thumbnail did not respond."
 msgstr "缩略图无响应。"

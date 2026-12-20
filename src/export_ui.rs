@@ -262,7 +262,7 @@ fn choose_extract_destination(
                         );
                     }
                 }
-                Err(error) if error.matches(gtk::gio::IOErrorEnum::Cancelled) => {}
+                Err(error) if crate::dialogs::is_dialog_cancelled(&error) => {}
                 Err(error) => controller.show_error_dialog(
                     &tr("Extract pages"),
                     &trf(
@@ -497,7 +497,7 @@ fn choose_image_destination(
                         );
                     }
                 }
-                Err(error) if error.matches(gtk::gio::IOErrorEnum::Cancelled) => {}
+                Err(error) if crate::dialogs::is_dialog_cancelled(&error) => {}
                 Err(error) => controller.show_error_dialog(
                     &tr("Save page as image"),
                     &trf(

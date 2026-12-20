@@ -29,7 +29,7 @@ const RENDER_SCALE_LIMIT: f64 = 8.0;
 const PAGE_MEMORY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
 /// Pré-busca (±2) de página que renderizaria maior que isto é
 /// pulada: vizinha gigante não vale dezenas de MiB nem segundos da
-/// thread única antes de a pessoa chegar nela. A página explícita
+/// thread principal antes de a pessoa chegar nela. A página explícita
 /// e a companheira visível renderizam sempre (no teto acima).
 const PREFETCH_MEMORY_LIMIT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_PDF_FILE_BYTES: u64 = 512 * 1024 * 1024;
@@ -109,6 +109,19 @@ pub struct ThumbnailImage {
     pub stride: i32,
     pub pixels: Vec<u8>,
 }
+
+/// Por que uma miniatura não veio. `Cancelled` não é erro da
+/// página: é a fila dizendo "agora não" (teto de pendentes,
+/// geração trocada, aba fechada, serviço encerrando). Quem pede
+/// distingue sem comparar texto traduzido — cancelamento não
+/// queima tentativa de erro na barra de miniaturas.
+#[derive(Debug)]
+pub enum ThumbnailError {
+    Cancelled,
+    Failed(String),
+}
+
+pub type ThumbnailResult = Result<ThumbnailImage, ThumbnailError>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutlineEntry {
@@ -683,7 +696,7 @@ fn render_to_pixels(
     }
     if request.background && pixel_bytes > PREFETCH_MEMORY_LIMIT_BYTES {
         // Vizinha gigante: pular a pré-busca é melhor que segurar a
-        // thread única e dezenas de MiB por uma página que a pessoa
+        // thread principal e dezenas de MiB por uma página que a pessoa
         // talvez nem abra. Ao chegar nela, o pedido explícito
         // renderiza no teto normal.
         return Err(crate::i18n::tr("Prefetch skipped: page too large."));

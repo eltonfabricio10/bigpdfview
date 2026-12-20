@@ -163,6 +163,35 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     }
 }
 
+/// Cartão de aviso em largura total: fundo discreto do tema
+/// (classe `card` do libadwaita, clara/escura) com respiro interno,
+/// para mensagem de erro/aviso não ficar misturada aos controles.
+/// Tem × próprio: fechar esconde o bloco sem deixar buraco (a
+/// linha da grade colapsa) e ele não volta sozinho nesta abertura
+/// do diálogo — só um erro novo ou reabrir o diálogo mostra de
+/// novo, com o "Procurar de novo" junto.
+fn notice_card(child: &impl IsA<gtk::Widget>) -> gtk::Box {
+    let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    card.add_css_class("card");
+    let close_button = gtk::Button::from_icon_name("bigpdfview-x-symbolic");
+    crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
+    close_button.set_has_frame(false);
+    close_button.set_valign(gtk::Align::Start);
+    close_button.set_tooltip_text(Some(&tr("Close")));
+    let card_to_close = card.clone();
+    close_button.connect_clicked(move |_| card_to_close.set_visible(false));
+    let inner = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    inner.set_margin_top(10);
+    inner.set_margin_bottom(10);
+    inner.set_margin_start(12);
+    inner.set_margin_end(6);
+    child.set_hexpand(true);
+    inner.append(child);
+    inner.append(&close_button);
+    card.append(&inner);
+    card
+}
+
 /// Controles montados + destino de arquivo padrão.
 pub(crate) struct BuiltControls {
     pub(crate) controls: DialogControls,
@@ -201,14 +230,17 @@ fn build_destination_controls(
     document_path: &Path,
 ) -> (DestinationControls, Rc<RefCell<Option<PathBuf>>>, String) {
     let mut row = *next_row;
-    // Aviso quando não há CUPS: só dá para salvar como PDF.
+    // Aviso quando não há CUPS: bloco próprio em largura total,
+    // separado dos controles — erro misturado entre componentes
+    // fica espremido e ilegível. Só dá para salvar como PDF.
     let cups_warning_label = wrap_label(Some(&tr("Printing to a printer unavailable: the lp (CUPS) command was not found. Install the cups-client package to print; you can still save as PDF.")));
-    cups_warning_label.set_visible(!cups_available);
     // Rótulo com quebra dentro do grid: largura natural limitada,
     // senão a altura mínima dele (medida na largura mínima das
     // colunas) passa da altura natural e o grid mede inconsistente.
     cups_warning_label.set_max_width_chars(52);
-    grid.attach(&cups_warning_label, 0, row, 2, 1);
+    let cups_warning_box = notice_card(&cups_warning_label);
+    cups_warning_box.set_visible(!cups_available);
+    grid.attach(&cups_warning_box, 0, row, 2, 1);
     row += 1;
 
     attach_label(grid, &tr("Destination"), row);
@@ -222,22 +254,42 @@ fn build_destination_controls(
     grid.attach(&destination_combo, 1, row, 1, 1);
     row += 1;
 
+    // Descoberta de impressoras: bloco de aviso em largura total.
+    // Procurando: spinner + texto. Falhou/não achou: mensagem na
+    // largura toda, detalhe do sistema em linha secundária apagada
+    // e "Procurar de novo" em tamanho natural, à direita, embaixo
+    // do texto — nunca esticado ao lado dele.
     let discovery_spinner = gtk::Spinner::new();
     discovery_spinner.set_visible(false);
+    discovery_spinner.set_valign(gtk::Align::Start);
     let discovery_label = wrap_label(None);
     discovery_label.set_max_width_chars(52);
     discovery_label.set_hexpand(true);
-    discovery_label.set_visible(false);
+    let discovery_message_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    discovery_message_row.append(&discovery_spinner);
+    discovery_message_row.append(&discovery_label);
+    let discovery_detail_label = wrap_label(None);
+    discovery_detail_label.set_max_width_chars(52);
+    discovery_detail_label.add_css_class("dim-label");
+    discovery_detail_label.add_css_class("caption");
+    discovery_detail_label.set_visible(false);
     let retry_discovery_button = gtk::Button::with_label(&tr("Search again"));
+    retry_discovery_button.set_halign(gtk::Align::End);
+    retry_discovery_button.set_valign(gtk::Align::Center);
     retry_discovery_button.set_visible(false);
-    let discovery_box = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    discovery_box.append(&discovery_spinner);
-    discovery_box.append(&discovery_label);
-    discovery_box.append(&retry_discovery_button);
+    let discovery_inner = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    discovery_inner.append(&discovery_message_row);
+    discovery_inner.append(&discovery_detail_label);
+    discovery_inner.append(&retry_discovery_button);
+    let discovery_box = notice_card(&discovery_inner);
+    discovery_box.set_visible(false);
     grid.attach(&discovery_box, 0, row, 2, 1);
     row += 1;
 
-    // Linha do arquivo de destino (só visível para "Salvar como PDF…").
+    // Linha do arquivo de destino (só visível para "Salvar como
+    // PDF…"): rótulo próprio na coluna de rótulos; na coluna de
+    // controles, caminho ocupando o espaço (elipse no meio, caminho
+    // completo no tooltip) e "Escolher…" em tamanho natural.
     let default_file_name = document_path
         .file_stem()
         .map(|stem| {
@@ -253,23 +305,34 @@ fn build_destination_controls(
         .unwrap_or_else(|| PathBuf::from(&default_file_name));
     let file_path: Rc<RefCell<Option<PathBuf>>> =
         Rc::new(RefCell::new(Some(default_file_path.clone())));
+    let file_label = attach_label(grid, &tr("File"), row);
+    file_label.set_visible(!cups_available);
     let file_path_label = gtk::Label::new(Some(&default_file_path.display().to_string()));
     file_path_label.set_halign(gtk::Align::Start);
+    file_path_label.set_valign(gtk::Align::Center);
     file_path_label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-    file_path_label.set_max_width_chars(30);
-    file_path_label.set_visible(!cups_available);
-    grid.attach(&file_path_label, 0, row, 1, 1);
+    file_path_label.set_max_width_chars(40);
+    file_path_label.set_hexpand(true);
+    file_path_label.set_tooltip_text(Some(&default_file_path.display().to_string()));
     let choose_file_button = gtk::Button::with_label(&tr("Choose…"));
-    choose_file_button.set_visible(!cups_available);
-    grid.attach(&choose_file_button, 1, row, 1, 1);
+    choose_file_button.set_valign(gtk::Align::Center);
+    let file_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    file_row.append(&file_path_label);
+    file_row.append(&choose_file_button);
+    file_row.set_visible(!cups_available);
+    grid.attach(&file_row, 1, row, 1, 1);
     row += 1;
     *next_row = row;
     (
         DestinationControls {
             destination_combo,
+            discovery_box,
             discovery_spinner,
             discovery_label,
+            discovery_detail_label,
             retry_discovery_button,
+            file_label,
+            file_row,
             file_path_label,
             choose_file_button,
         },

@@ -93,6 +93,58 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
         KeyAction::NextMatch => controller.search_next_match(),
         KeyAction::PreviousMatch => controller.search_previous_match(),
         KeyAction::ZoomActual => set_zoom(controller, 1.0),
+        KeyAction::ScrollDown => scroll_by_arrow(controller, 1.0),
+        KeyAction::ScrollUp => scroll_by_arrow(controller, -1.0),
+    }
+}
+
+/// Alvo da rolagem por seta ↑/↓, ou `None` se já está no limite.
+/// Passo de 1/8 da altura visível, entre 48 e 120 px: umas três
+/// linhas de texto por toque, proporcional à janela sem virar
+/// salto de página em tela grande nem passo de formiga em tela
+/// pequena. Função pura para o teste cobrir limite e passo.
+fn arrow_scroll_target(
+    value: f64,
+    lower: f64,
+    max_value: f64,
+    page_size: f64,
+    direction: f64,
+) -> Option<f64> {
+    let step = (page_size / 8.0).clamp(48.0, 120.0);
+    let target = (value + direction * step).clamp(lower, max_value.max(lower));
+    if (target - value).abs() < 0.5 {
+        None
+    } else {
+        Some(target)
+    }
+}
+
+/// Seta ↑/↓ na tela principal: rola como a rolagem da pessoa —
+/// `set_value` direto, sem `set_scroll_value_programmatic`, para a
+/// sincronização atualizar a página atual no modo contínuo. No
+/// limite da rolagem e fora do contínuo, a seta vira virada de
+/// página (página que cabe inteira na tela: ↓ avança, ↑ volta).
+fn scroll_by_arrow(controller: &ViewerController, direction: f64) {
+    let adjustment = controller.widgets.scrolled.vadjustment();
+    let lower = adjustment.lower();
+    let max_value = (adjustment.upper() - adjustment.page_size()).max(lower);
+    match arrow_scroll_target(
+        adjustment.value(),
+        lower,
+        max_value,
+        adjustment.page_size(),
+        direction,
+    ) {
+        Some(target) => adjustment.set_value(target),
+        None => {
+            let (layout_mode, page_index) = {
+                let state = controller.runtime.state.borrow();
+                (state.layout_mode, state.page_index)
+            };
+            if layout_mode != LayoutMode::Continuous {
+                navigate_to(controller, page_index + direction as i32);
+            }
+        }
     }
 }
 
@@ -405,8 +457,40 @@ pub(crate) fn refit_if_needed(controller: &ViewerController) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::fit_scale;
+    use super::{arrow_scroll_target, fit_scale};
     use crate::viewer_state::{LayoutMode, ZoomMode};
+
+    #[test]
+    fn arrow_scroll_steps_and_stops_at_the_limit() {
+        // Janela de 800 px: passo de 100 px (1/8 da altura).
+        assert_eq!(
+            arrow_scroll_target(0.0, 0.0, 2000.0, 800.0, 1.0),
+            Some(100.0)
+        );
+        assert_eq!(
+            arrow_scroll_target(500.0, 0.0, 2000.0, 800.0, -1.0),
+            Some(400.0)
+        );
+        // Perto do fim, o alvo encosta no limite sem passar.
+        assert_eq!(
+            arrow_scroll_target(1950.0, 0.0, 2000.0, 800.0, 1.0),
+            Some(2000.0)
+        );
+        // No limite: None, e quem chama decide virar a página.
+        assert_eq!(arrow_scroll_target(2000.0, 0.0, 2000.0, 800.0, 1.0), None);
+        assert_eq!(arrow_scroll_target(0.0, 0.0, 2000.0, 800.0, -1.0), None);
+        // Página que cabe inteira (sem rolagem): None nos dois
+        // sentidos. Janela pequena/grande: passo preso em 48..120.
+        assert_eq!(arrow_scroll_target(0.0, 0.0, 0.0, 800.0, 1.0), None);
+        assert_eq!(
+            arrow_scroll_target(0.0, 0.0, 2000.0, 200.0, 1.0),
+            Some(48.0)
+        );
+        assert_eq!(
+            arrow_scroll_target(0.0, 0.0, 4000.0, 2000.0, 1.0),
+            Some(120.0)
+        );
+    }
 
     #[test]
     fn fit_page_uses_the_tighter_dimension() {

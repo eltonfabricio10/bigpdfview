@@ -53,6 +53,7 @@ src/tab_page.rs
 src/tab_toolbar.rs
 src/tab_wire.rs
 src/temp_file.rs
+src/thumbnail_pool.rs
 src/ui_commands.rs
 src/ui_dispatch.rs
 src/ui_helpers.rs

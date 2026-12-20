@@ -117,6 +117,9 @@ msgstr "Der Druckdienst konnte nicht gestartet werden: {error}"
 msgid "Got it"
 msgstr "Verstanden"
 
+msgid "System detail: {detail}"
+msgstr "Systemdetail: {detail}"
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "Leichtgewichtiger PDF-Betrachter mit ausgezeichneter Druckunterstützung, schnellem Rendern und Textkopieren. Lizenz: GPL-2.0-or-later."
 
@@ -937,8 +940,8 @@ msgstr "Der Standarddrucker ist angehalten oder deaktiviert. Aktivieren Sie den 
 msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
 msgstr "Das Senden an den Drucker ist ohne Erklärung des Systems fehlgeschlagen. Prüfen Sie, ob der Drucker eingeschaltet ist, und versuchen Sie es erneut."
 
-msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again. System detail: {detail}"
-msgstr "Es konnte nicht an den Drucker gesendet werden. Prüfen Sie, ob er eingeschaltet ist, Papier hat und keinen Fehler zeigt, und versuchen Sie es erneut. Systemdetails: {detail}"
+msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again."
+msgstr "Es konnte nicht an den Drucker gesendet werden. Prüfen Sie, ob er eingeschaltet ist, Papier hat und keinen Fehler zeigt, und versuchen Sie es erneut."
 
 msgid "One side only"
 msgstr "Nur einseitig"
@@ -1472,12 +1475,6 @@ msgstr "Die Drucker konnten nicht gesucht werden: Der Befehl lpstat (CUPS) wurde
 msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
 msgstr "Die Druckersuche hat zu lange gedauert (mehr als {seconds} Sekunden) und wurde gestoppt. Prüfen Sie, ob der Druckdienst (CUPS) funktioniert, und versuchen Sie es erneut; Sie können weiterhin als PDF speichern."
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF. System detail: {error}"
-msgstr "Die Drucker konnten nicht gesucht werden. Prüfen Sie, ob der Druckdienst (CUPS) läuft, und versuchen Sie es erneut; Sie können weiterhin als PDF speichern. Systemdetails: {error}"
-
-msgid "{base} System detail: {detail}"
-msgstr "{base} Systemdetails: {detail}"
-
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
 msgstr "Ungültige Seiten pro Blatt: {count}. Verwenden Sie 1, 2, 4, 6, 9 oder 16."
 
@@ -1505,8 +1502,8 @@ msgstr "Das PDF ist passwortgeschützt und wurde noch nicht mit dem Passwort ge�
 msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
 msgstr "Das gespeicherte Passwort öffnet dieses PDF nicht. Öffnen Sie das Dokument, geben Sie das richtige Passwort ein und versuchen Sie erneut zu drucken."
 
-msgid "Could not open the PDF for printing. It may be corrupted. System detail: {detail}"
-msgstr "Das PDF konnte nicht zum Drucken geöffnet werden. Es ist möglicherweise beschädigt. Systemdetails: {detail}"
+msgid "Could not open the PDF for printing. It may be corrupted."
+msgstr "Das PDF konnte nicht zum Drucken geöffnet werden. Es ist möglicherweise beschädigt."
 
 msgid "the file or folder was not found"
 msgstr "die Datei oder der Ordner wurde nicht gefunden"
@@ -1577,8 +1574,8 @@ msgstr "Auftrag {job_id} in der Druckerwarteschlange abgebrochen."
 msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
 msgstr "Auftrag {job_id} ist nicht mehr in der Warteschlange: Er wurde bereits gedruckt oder war bereits abgebrochen worden."
 
-msgid "Could not cancel job {job_id}. Cancel from the system's print queue. System detail: {detail}"
-msgstr "Auftrag {job_id} konnte nicht abgebrochen werden. Brechen Sie über die Druckwarteschlange des Systems ab. Systemdetails: {detail}"
+msgid "Could not cancel job {job_id}. Cancel from the system's print queue."
+msgstr "Auftrag {job_id} konnte nicht abgebrochen werden. Brechen Sie über die Druckwarteschlange des Systems ab."
 
 msgid "Failed to create the temporary file for printing: {error}."
 msgstr "Die temporäre Datei für den Druck zu erstellen ist fehlgeschlagen: {error}."
@@ -1694,9 +1691,6 @@ msgstr "Treffer 1 von {total} (Seite {page}; nur die ersten Ergebnisse werden an
 msgid "The search failed: {error}"
 msgstr "Die Suche ist fehlgeschlagen: {error}"
 
-msgid "Thumbnail cancelled."
-msgstr "Miniaturansicht abgebrochen."
-
 msgid "Reading the outline cancelled."
 msgstr "Das Lesen des Inhaltsverzeichnisses abgebrochen."
 
@@ -1726,9 +1720,6 @@ msgstr "Die Seite konnte nicht angezeigt werden (interner Fehler beim Lesen des 
 
 msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
 msgstr "Die Suche wurde durch einen internen Fehler beim Lesen des PDFs unterbrochen. Versuchen Sie es erneut."
-
-msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
-msgstr "Die Miniaturansicht konnte nicht erzeugt werden (interner Fehler beim Lesen des PDFs)."
 
 msgid "The outline could not be read (internal failure while reading the PDF)."
 msgstr "Das Inhaltsverzeichnis konnte nicht gelesen werden (interner Fehler beim Lesen des PDFs)."
@@ -1775,11 +1766,8 @@ msgstr "Der persönliche Ordner (HOME) zum Speichern der Einstellungen konnte ni
 msgid "home folder not found"
 msgstr "persönlicher Ordner nicht gefunden"
 
-msgid "The thumbnail was redone."
-msgstr "Die Miniaturansicht wurde neu erstellt."
-
-msgid "Thumbnail unavailable"
-msgstr "Miniaturansicht nicht verfügbar"
+msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
+msgstr "Die Miniaturansicht konnte nicht erzeugt werden (interner Fehler beim Lesen des PDFs)."
 
 msgid "The thumbnail did not respond."
 msgstr "Die Miniaturansicht hat nicht geantwortet."

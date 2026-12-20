@@ -1,6 +1,7 @@
 //! Grupos do menu principal: Arquivo, Editar, Exibir e
 //! Ajuda/Sair. Os itens são os mesmos nas duas apresentações.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -15,8 +16,8 @@ use crate::ui_commands::{dispatch_ui_command, UiCommand};
 use crate::window::active_controller;
 
 use crate::main_menu::{
-    append_menu_item_full, append_menu_item_with_icon, append_menu_section_label,
-    append_menu_separator, toggle_sidebar_visibility, MenuContext,
+    append_menu_item_full, append_menu_item_with_icon, append_menu_separator, menu_popover,
+    toggle_sidebar_visibility, MenuContext,
 };
 
 /// Grupo Arquivo: abrir, imprimir logo abaixo e recentes
@@ -55,13 +56,116 @@ pub(crate) fn build_arquivo_group(
         },
     );
     append_menu_separator(&arquivo_box);
-    // Recentes direto na lista (sem submenu), refeitos a cada
-    // abertura do menu para refletir o último documento aberto.
+    // Recentes num submenu: um item só no grupo Arquivo (ícone +
+    // chevron) abrindo um popover aninhado para o lado com os
+    // até 5 recentes, refeitos a cada abertura do menu. O grupo
+    // muda de pai entre hambúrguer e barra clássica, mas o botão
+    // e o popover dele viajam juntos dentro do grupo.
+    let recents_button = gtk::MenuButton::new();
+    recents_button.set_halign(gtk::Align::Fill);
+    recents_button.set_hexpand(true);
+    recents_button.set_has_frame(false);
+    recents_button.add_css_class("flat");
+    recents_button.set_always_show_arrow(false);
+    recents_button.set_direction(gtk::ArrowType::Right);
+    {
+        let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        content.set_halign(gtk::Align::Fill);
+        content.set_hexpand(true);
+        let icon = gtk::Image::from_icon_name("bigpdfview-history-symbolic");
+        icon.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
+        content.append(&icon);
+        let title = gtk::Label::new(Some(&tr("Recent")));
+        title.set_xalign(0.0);
+        title.set_hexpand(true);
+        content.append(&title);
+        let chevron = gtk::Image::from_icon_name("bigpdfview-chevron-right-symbolic");
+        chevron.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
+        chevron.add_css_class("dim-label");
+        content.append(&chevron);
+        recents_button.set_child(Some(&content));
+    }
     let recents_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    arquivo_box.append(&recents_box);
+    recents_box.set_margin_start(6);
+    recents_box.set_margin_end(6);
+    recents_box.set_margin_top(6);
+    recents_box.set_margin_bottom(6);
+    recents_box.set_size_request(280, -1);
+    // Mesmo teto/rolagem do menu principal: caminho comprido
+    // elipsa no item, submenu não alarga nem passa da janela.
+    let recents_popover = menu_popover(&recents_box);
+    recents_button.set_popover(Some(&recents_popover));
+    arquivo_box.append(&recents_button);
+    // Passar o mouse abre (com uma pausa curta para não abrir
+    // só de atravessar o menu); sair antes da pausa cancela.
+    // Clique e teclado (Enter/Espaço/→) abrem pelo MenuButton;
+    // Esc fecha só o submenu, pelo grab do popover aninhado.
+    {
+        let hover_generation = Rc::new(Cell::new(0u64));
+        let motion = gtk::EventControllerMotion::new();
+        motion.connect_enter({
+            let hover_generation = hover_generation.clone();
+            let recents_button = recents_button.clone();
+            move |_, _, _| {
+                if !recents_button.is_sensitive() {
+                    return;
+                }
+                let generation = hover_generation.get().wrapping_add(1);
+                hover_generation.set(generation);
+                let hover_generation = hover_generation.clone();
+                let recents_button = recents_button.clone();
+                gtk::glib::timeout_add_local_once(
+                    std::time::Duration::from_millis(300),
+                    move || {
+                        if hover_generation.get() == generation && recents_button.is_sensitive() {
+                            recents_button.popup();
+                        }
+                    },
+                );
+            }
+        });
+        motion.connect_leave({
+            let hover_generation = hover_generation.clone();
+            move |_| {
+                hover_generation.set(hover_generation.get().wrapping_add(1));
+            }
+        });
+        recents_button.add_controller(motion);
+        // → abre com o item focado; ← dentro do submenu fecha e
+        // devolve o foco ao item, como menu de verdade.
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed({
+            let recents_button = recents_button.clone();
+            move |_, keyval, _, _| {
+                if keyval == gtk::gdk::Key::Right && recents_button.is_sensitive() {
+                    recents_button.popup();
+                    gtk::glib::Propagation::Stop
+                } else {
+                    gtk::glib::Propagation::Proceed
+                }
+            }
+        });
+        recents_button.add_controller(keys);
+        let submenu_keys = gtk::EventControllerKey::new();
+        submenu_keys.connect_key_pressed({
+            let recents_popover = recents_popover.clone();
+            let recents_button = recents_button.clone();
+            move |_, keyval, _, _| {
+                if keyval == gtk::gdk::Key::Left {
+                    recents_popover.popdown();
+                    recents_button.grab_focus();
+                    gtk::glib::Propagation::Stop
+                } else {
+                    gtk::glib::Propagation::Proceed
+                }
+            }
+        });
+        recents_box.add_controller(submenu_keys);
+    }
     let refresh_recents = {
         let recents_context = ctx.base_open_context.clone();
         let recents_box = recents_box.clone();
+        let recents_button = recents_button.clone();
         let refresh_recents: Rc<dyn Fn()> = Rc::new(move || {
             while let Some(child) = recents_box.first_child() {
                 recents_box.remove(&child);
@@ -71,10 +175,9 @@ pub(crate) fn build_arquivo_group(
                 .filter(|path| path.is_file())
                 .take(5)
                 .collect();
-            if recents.is_empty() {
-                return;
-            }
-            append_menu_section_label(&recents_box, &tr("Recent"));
+            // Sem recentes o item fica desabilitado: nada de
+            // submenu vazio nem item morto clicável.
+            recents_button.set_sensitive(!recents.is_empty());
             for path in recents {
                 // Nome + pasta: dois "boleto.pdf" de pastas
                 // diferentes precisam ser distinguíveis.
@@ -88,6 +191,9 @@ pub(crate) fn build_arquivo_group(
                 };
                 let context = recents_context.clone();
                 let tooltip = path.to_string_lossy().into_owned();
+                // append_menu_item_full fecha todos os popovers
+                // ancestrais: clicar num recente fecha o submenu
+                // e o menu principal juntos.
                 let item = append_menu_item_full(
                     &recents_box,
                     Some("bigpdfview-history-symbolic"),

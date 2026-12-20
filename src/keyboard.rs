@@ -25,6 +25,11 @@ pub(crate) enum KeyAction {
     NextMatch,
     PreviousMatch,
     ZoomActual,
+    /// Setas ↑/↓: rolar a tela principal (não são configuráveis;
+    /// remapear próxima/anterior página não as mata, nem elas
+    /// matam os aliases de página).
+    ScrollDown,
+    ScrollUp,
 }
 
 fn normalize_shortcut_fragment(value: &str) -> String {
@@ -174,6 +179,8 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
         match lowered.as_str() {
             "pagedown" | "space" | "right" | "j" => Some(KeyAction::NextPage),
             "pageup" | "left" | "k" => Some(KeyAction::PreviousPage),
+            "down" | "kpdown" => Some(KeyAction::ScrollDown),
+            "up" | "kpup" => Some(KeyAction::ScrollUp),
             "home" => Some(KeyAction::FirstPage),
             "end" => Some(KeyAction::LastPage),
             "plus" | "equal" | "kpadd" => Some(KeyAction::ZoomIn),
@@ -218,6 +225,12 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         KeyAction::NextMatch => "next_match",
         KeyAction::PreviousMatch => "previous_match",
         KeyAction::ZoomActual => "zoom_actual",
+        // Sem linha nas Configurações nem padrão em
+        // default_shortcuts: a chave só existe para o mapa ser
+        // exaustivo, e a ausência de padrão é o que impede um
+        // remapeamento de página de matar as setas de rolagem.
+        KeyAction::ScrollDown => "scroll_down",
+        KeyAction::ScrollUp => "scroll_up",
     }
 }
 
@@ -398,6 +411,52 @@ mod tests {
         assert_eq!(
             resolve_key_action_with_settings("c", CTRL, &settings),
             Some(KeyAction::CopySelection)
+        );
+    }
+
+    #[test]
+    fn arrow_keys_scroll_and_require_no_modifiers() {
+        assert_eq!(resolve_key_action("Down", 0), Some(KeyAction::ScrollDown));
+        assert_eq!(resolve_key_action("Up", 0), Some(KeyAction::ScrollUp));
+        assert_eq!(
+            resolve_key_action("KP_Down", 0),
+            Some(KeyAction::ScrollDown)
+        );
+        assert_eq!(resolve_key_action("KP_Up", 0), Some(KeyAction::ScrollUp));
+        // Com modificador, seta não é rolagem (Ctrl+↓ continua livre
+        // para o sistema/campo focado).
+        assert_eq!(resolve_key_action("Down", CTRL), None);
+        assert_eq!(resolve_key_action("Up", SHIFT), None);
+        // ←/→ continuam trocando de página.
+        assert_eq!(resolve_key_action("Right", 0), Some(KeyAction::NextPage));
+        assert_eq!(resolve_key_action("Left", 0), Some(KeyAction::PreviousPage));
+    }
+
+    #[test]
+    fn remapping_page_keys_does_not_kill_scroll_arrows() {
+        let mut settings = crate::session::AppSettings::default();
+        settings
+            .shortcuts
+            .insert("next_page".to_string(), "N".to_string());
+        settings
+            .shortcuts
+            .insert("previous_page".to_string(), "B".to_string());
+        // Aliases de página morrem, setas de rolagem ficam.
+        assert_eq!(
+            resolve_key_action_with_settings("Right", 0, &settings),
+            None
+        );
+        assert_eq!(
+            resolve_key_action_with_settings("Down", 0, &settings),
+            Some(KeyAction::ScrollDown)
+        );
+        assert_eq!(
+            resolve_key_action_with_settings("Up", 0, &settings),
+            Some(KeyAction::ScrollUp)
+        );
+        assert_eq!(
+            resolve_key_action_with_settings("n", 0, &settings),
+            Some(KeyAction::NextPage)
         );
     }
 

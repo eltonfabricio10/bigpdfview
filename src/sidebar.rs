@@ -37,7 +37,6 @@ struct ThumbnailContext {
     poppler: Arc<crate::poppler_service::PopplerService>,
     owner: u64,
     model: gtk4::StringList,
-    selection: gtk4::SingleSelection,
     list_view: gtk4::ListView,
     placeholder: gtk4::Label,
     scrolled: gtk4::ScrolledWindow,
@@ -50,6 +49,11 @@ struct ThumbnailContext {
     /// resultado de render que chega depois de o item ser reciclado
     /// para outra página é descartado.
     bound_tokens: Rc<RefCell<HashMap<i32, u64>>>,
+    /// Caixa de cada item visível (página -> widget): o destaque
+    /// da página atual é classe CSS nesta caixa, não a seleção do
+    /// GtkListView — rolar a barra arrastava a seleção junto e o
+    /// fundo pulava para longe e voltava no "settle".
+    bound_contents: Rc<RefCell<HashMap<i32, gtk4::Box>>>,
     /// Cobrança no orçamento global das miniaturas visíveis cuja
     /// inserção no cache foi recusada pelo teto: sem ela, cada
     /// miniatura ligada segurava pixels não contados.
@@ -125,6 +129,52 @@ fn thumbnail_page_visible(
     top >= scroll_value && bottom <= scroll_value + page_size
 }
 
+/// Este item é o da página atual (o que ganha o fundo de
+/// destaque)? Página atual inválida não destaca nada.
+fn thumbnail_is_current(page_index: i32, current_page: i32) -> bool {
+    current_page >= 0 && page_index == current_page
+}
+
+/// Aplica/remove o fundo de destaque nos itens visíveis conforme
+/// a página atual. Chamado quando a página muda e depois de
+/// refazer o modelo (bind pode ter acontecido com a página
+/// anterior ainda registrada).
+fn refresh_thumbnail_highlight(thumbnail: &ThumbnailContext) {
+    let current = thumbnail.last_current_page.get();
+    for (page_index, content) in thumbnail.bound_contents.borrow().iter() {
+        if thumbnail_is_current(*page_index, current) {
+            content.add_css_class("thumbnail-current");
+        } else {
+            content.remove_css_class("thumbnail-current");
+        }
+    }
+}
+
+/// CSS do destaque da miniatura atual, instalado uma vez. Cor de
+/// destaque do tema (Adwaita), translúcida para a miniatura e o
+/// número continuarem legíveis em tema claro e escuro.
+fn install_thumbnail_highlight_css() {
+    thread_local! {
+        static INSTALLED: Cell<bool> = const { Cell::new(false) };
+    }
+    INSTALLED.with(|installed| {
+        if installed.replace(true) {
+            return;
+        }
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_string(
+            ".thumbnail-current { background-color: alpha(@accent_bg_color, 0.28); border-radius: 8px; }",
+        );
+        if let Some(display) = gtk4::gdk::Display::default() {
+            gtk4::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
+}
+
 fn draw_thumbnail(
     context: &gtk4::cairo::Context,
     sizing: ThumbnailSizing,
@@ -185,29 +235,55 @@ fn draw_thumbnail(
     context.restore().ok();
 }
 
-/// Espera antes de tentar a miniatura de novo, ou `None` quando
-/// já tentou o bastante. Rolar rápido um documento grande enche a
-/// fila (teto de 32) e os pedidos mais antigos são cancelados;
-/// tentar uma vez só, na hora, caía no mesmo teto e o item ficava
-/// "indisponível" mesmo visível. Com espera crescente, a nova
-/// tentativa chega depois que a enxurrada da rolagem passou.
-fn thumbnail_retry_delay(attempts: u8) -> Option<Duration> {
-    match attempts {
-        0 => Some(Duration::from_millis(250)),
-        1 => Some(Duration::from_millis(600)),
-        2 => Some(Duration::from_millis(1_200)),
-        3 => Some(Duration::from_millis(2_500)),
-        4 => Some(Duration::from_millis(5_000)),
-        _ => None,
+/// Espera antes de tentar a miniatura de novo, pela quantidade
+/// de falhas seguidas (cancelamentos + erros). Cresce até um
+/// teto e NUNCA acaba: miniatura visível não fica terminal em
+/// "indisponível" — enquanto o item estiver na tela, ela continua
+/// tentando espaçado (arquivo regenerado, fila que esvaziou,
+/// senha digitada depois). Antes eram 5 tentativas e pronto:
+/// abrir documento grande enchia a fila, os cancelamentos pelo
+/// teto de pendentes queimavam as tentativas em ~10 s e algumas
+/// miniaturas ficavam "indisponível" até rolar para longe e
+/// voltar.
+fn thumbnail_retry_delay(failures: u32) -> Duration {
+    match failures {
+        0 | 1 => Duration::from_millis(250),
+        2 => Duration::from_millis(600),
+        3 => Duration::from_millis(1_200),
+        4 => Duration::from_millis(2_500),
+        5 => Duration::from_millis(5_000),
+        6 => Duration::from_millis(10_000),
+        _ => Duration::from_millis(15_000),
     }
 }
 
-/// Pede o render de uma miniatura visível ao serviço Poppler (atrás
-/// da página principal na fila). Cancelamento/erro com o item ainda
-/// visível tenta de novo sozinho (com espera crescente), mostrando
-/// "carregando" em vez de "indisponível" permanente; só depois de
-/// esgotar as tentativas o erro aparece, com o motivo no tooltip —
-/// e rolar para longe e voltar (novo bind) tenta outra vez.
+/// Contadores da nova tentativa: cancelamento (fila cheia,
+/// geração trocada) não é erro da página e não queima tentativa
+/// de erro — só espaça a espera. Devolve (erros, cancelamentos)
+/// já contando esta falha.
+fn thumbnail_retry_counts(attempts: u32, cancellations: u32, cancelled: bool) -> (u32, u32) {
+    if cancelled {
+        (attempts, cancellations.saturating_add(1))
+    } else {
+        (attempts.saturating_add(1), cancellations)
+    }
+}
+
+/// A partir de quantos erros seguidos o motivo aparece no
+/// tooltip (o rótulo continua "carregando": a tentativa periódica
+/// não para, então "indisponível" seria mentira).
+const THUMBNAIL_REASON_AFTER_ERRORS: u32 = 5;
+
+fn thumbnail_retry_shows_reason(attempts: u32) -> bool {
+    attempts >= THUMBNAIL_REASON_AFTER_ERRORS
+}
+
+/// Pede o render de uma miniatura visível ao pool de miniaturas.
+/// Cancelamento/erro com o item ainda visível tenta de novo
+/// sozinho, com espera crescente até o teto, mostrando
+/// "carregando" — nunca "indisponível" terminal. Erro repetido
+/// mostra o motivo no tooltip, mas a tentativa periódica
+/// continua enquanto o item estiver na tela.
 struct ThumbnailRenderRequest {
     page_index: i32,
     token: u64,
@@ -222,13 +298,14 @@ struct ThumbnailRenderRequest {
 }
 
 fn request_thumbnail_render(thumbnail: &ThumbnailContext, request: ThumbnailRenderRequest) {
-    request_thumbnail_render_retry(thumbnail, request, 0);
+    request_thumbnail_render_retry(thumbnail, request, 0, 0);
 }
 
 fn request_thumbnail_render_retry(
     thumbnail: &ThumbnailContext,
     request: ThumbnailRenderRequest,
-    attempts: u8,
+    attempts: u32,
+    cancellations: u32,
 ) {
     let ThumbnailRenderRequest {
         page_index,
@@ -247,7 +324,9 @@ fn request_thumbnail_render_retry(
     // Miniatura pelo serviço Poppler: atrás da página principal na
     // fila, uma página por pedido (a fila é a fatia), geração velha
     // descartada. A resposta acorda a interface por evento.
-    let receiver: crate::ui_dispatch::ReplyReceiver<crate::engine::ThumbnailImage> =
+    // Canal tipado: cancelamento não é erro da página (ver
+    // ThumbnailError), então não passa pelo ReplyReceiver comum.
+    let receiver: Rc<RefCell<Option<mpsc::Receiver<crate::engine::ThumbnailResult>>>> =
         Rc::new(RefCell::new(None));
     let receiver_slot = receiver.clone();
     let thumbnail = thumbnail.clone();
@@ -271,7 +350,7 @@ fn request_thumbnail_render_retry(
                     .borrow_mut()
                     .remove(&(page_index, sizing.max_edge));
             } else if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
-                retry_or_give_up(
+                retry_thumbnail(
                     thumbnail,
                     ThumbnailRenderRequest {
                         page_index,
@@ -285,7 +364,8 @@ fn request_thumbnail_render_retry(
                         prefetch,
                     },
                     attempts,
-                    &tr("The thumbnail was redone."),
+                    cancellations,
+                    crate::engine::ThumbnailError::Cancelled,
                 );
             }
             return false;
@@ -322,15 +402,12 @@ fn request_thumbnail_render_retry(
                             preview.queue_draw();
                         }
                     }
-                } else if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
-                    label.set_text(&tr("Thumbnail unavailable"));
-                }
-                false
-            }
-            Some(Ok(Err(error))) => {
-                let still_bound = thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token);
-                if still_bound {
-                    retry_or_give_up(
+                } else if !prefetch
+                    && thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token)
+                {
+                    // Superfície não montou: tenta de novo como
+                    // qualquer falha, nada de terminal silencioso.
+                    retry_thumbnail(
                         thumbnail,
                         ThumbnailRenderRequest {
                             page_index,
@@ -344,7 +421,40 @@ fn request_thumbnail_render_retry(
                             prefetch,
                         },
                         attempts,
-                        &error,
+                        cancellations,
+                        crate::engine::ThumbnailError::Failed(tr(
+                            "The thumbnail could not be generated (internal failure while reading the PDF).",
+                        )),
+                    );
+                }
+                false
+            }
+            Some(Ok(Err(error))) => {
+                if prefetch {
+                    // Pré-busca que não veio: libera a marca para
+                    // um bind futuro pedir de novo (visível ou
+                    // pré-busca), sem retry escondido.
+                    thumbnail
+                        .prefetch_requested
+                        .borrow_mut()
+                        .remove(&(page_index, sizing.max_edge));
+                } else if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
+                    retry_thumbnail(
+                        thumbnail,
+                        ThumbnailRenderRequest {
+                            page_index,
+                            token,
+                            path: retry_path.clone(),
+                            rotation,
+                            sizing,
+                            surface_state: retry_surface_state.clone(),
+                            preview: retry_preview.clone(),
+                            label: retry_label.clone(),
+                            prefetch,
+                        },
+                        attempts,
+                        cancellations,
+                        error,
                     );
                 }
                 false
@@ -352,8 +462,13 @@ fn request_thumbnail_render_retry(
             Some(Err(mpsc::TryRecvError::Disconnected)) => {
                 // Canal caiu sem resposta: mesmo tratamento, nada
                 // de miniatura morta em silêncio.
-                if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
-                    retry_or_give_up(
+                if prefetch {
+                    thumbnail
+                        .prefetch_requested
+                        .borrow_mut()
+                        .remove(&(page_index, sizing.max_edge));
+                } else if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
+                    retry_thumbnail(
                         thumbnail,
                         ThumbnailRenderRequest {
                             page_index,
@@ -367,7 +482,8 @@ fn request_thumbnail_render_retry(
                             prefetch,
                         },
                         attempts,
-                        &tr("The thumbnail did not respond."),
+                        cancellations,
+                        crate::engine::ThumbnailError::Failed(tr("The thumbnail did not respond.")),
                     );
                 }
                 false
@@ -388,25 +504,43 @@ fn request_thumbnail_render_retry(
     *receiver.borrow_mut() = Some(rx);
 }
 
-/// Tenta de novo (com espera) enquanto o item continua visível;
-/// esgotadas as tentativas, mostra o erro com o motivo. O rótulo
-/// durante a espera é "carregando", nunca "indisponível" preso.
-fn retry_or_give_up(
+/// Tenta de novo (com espera crescente até o teto) enquanto o
+/// item continua visível — sem desistir. O rótulo é sempre
+/// "carregando"; erro repetido mostra o motivo no tooltip, mas
+/// a tentativa periódica continua (o arquivo pode ter sido
+/// regenerado, a senha pode ter sido digitada, a fila esvaziou).
+/// O retry para sozinho quando o item desvincula, recicla para
+/// outra página ou o documento/tamanho troca: o token guardado
+/// deixa de conferir e o timer morre sem pedir nada. Cada
+/// tentativa registra um tratador novo e o anterior já retornou
+/// `false` (removido do registro), então nada vaza por retry.
+fn retry_thumbnail(
     thumbnail: &ThumbnailContext,
     request: ThumbnailRenderRequest,
-    attempts: u8,
-    error: &str,
+    attempts: u32,
+    cancellations: u32,
+    failure: crate::engine::ThumbnailError,
 ) {
-    let Some(delay) = thumbnail_retry_delay(attempts) else {
-        request.label.set_text(&tr("Thumbnail unavailable"));
-        request.label.set_tooltip_text(Some(error));
-        return;
-    };
+    let (attempts, cancellations) = thumbnail_retry_counts(
+        attempts,
+        cancellations,
+        matches!(failure, crate::engine::ThumbnailError::Cancelled),
+    );
+    let delay = thumbnail_retry_delay(attempts.saturating_add(cancellations));
     request.label.set_text(&trf(
         "{page} · loading…",
         &[("page", (request.page_index + 1).to_string())],
     ));
-    request.label.set_tooltip_text(None);
+    match &failure {
+        crate::engine::ThumbnailError::Failed(reason) if thumbnail_retry_shows_reason(attempts) => {
+            request.label.set_tooltip_text(Some(reason));
+        }
+        crate::engine::ThumbnailError::Failed(_) => {
+            request.label.set_tooltip_text(None);
+        }
+        // Cancelamento não apaga o motivo já mostrado.
+        crate::engine::ThumbnailError::Cancelled => {}
+    }
     let thumbnail = thumbnail.clone();
     let page_index = request.page_index;
     let token = request.token;
@@ -414,7 +548,7 @@ fn retry_or_give_up(
         // Só tenta se o item ainda mostra esta página (não foi
         // reciclado nem saiu da vista no meio da espera).
         if thumbnail.bound_tokens.borrow().get(&page_index) == Some(&token) {
-            request_thumbnail_render_retry(&thumbnail, request, attempts + 1);
+            request_thumbnail_render_retry(&thumbnail, request, attempts, cancellations);
         }
     });
 }
@@ -454,6 +588,15 @@ fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Obj
         .bound_tokens
         .borrow_mut()
         .insert(page_index, token);
+    bind_thumbnail
+        .bound_contents
+        .borrow_mut()
+        .insert(page_index, content.clone());
+    if thumbnail_is_current(page_index, bind_thumbnail.last_current_page.get()) {
+        content.add_css_class("thumbnail-current");
+    } else {
+        content.remove_css_class("thumbnail-current");
+    }
     content.set_size_request(sizing.frame_width + 8, sizing.item_height());
     preview.set_content_width(sizing.frame_width);
     preview.set_content_height(sizing.frame_height);
@@ -553,12 +696,16 @@ fn build_thumbnail_list(
     tab_manager: &Rc<RefCell<DocumentTabManager>>,
     poppler: Arc<crate::poppler_service::PopplerService>,
 ) -> (gtk4::ScrolledWindow, gtk4::Label, ThumbnailContext) {
+    install_thumbnail_highlight_css();
     let model = gtk4::StringList::new(&[]);
-    let selection = gtk4::SingleSelection::new(Some(model.clone()));
-    selection.set_autoselect(false);
-    selection.set_can_unselect(true);
+    // Sem seleção: o destaque da página atual é classe CSS
+    // própria. Com SingleSelection, rolar a barra arrastava a
+    // seleção (o fundo) para longe da página atual e ele voltava
+    // depois — o "fundo pulando". Clicar continua ativando o
+    // item (connect_activate), seleção nunca foi o clique.
+    let selection = gtk4::NoSelection::new(Some(model.clone()));
     let factory = gtk4::SignalListItemFactory::new();
-    let list_view = gtk4::ListView::new(Some(selection.clone()), Some(factory.clone()));
+    let list_view = gtk4::ListView::new(Some(selection), Some(factory.clone()));
     list_view.set_single_click_activate(true);
     list_view.set_vexpand(true);
 
@@ -582,7 +729,6 @@ fn build_thumbnail_list(
         poppler,
         owner: crate::app::next_controller_id(),
         model,
-        selection,
         list_view: list_view.clone(),
         placeholder: placeholder.clone(),
         scrolled: scrolled.clone(),
@@ -590,6 +736,7 @@ fn build_thumbnail_list(
         shown: Rc::new(RefCell::new(None)),
         last_current_page: Rc::new(Cell::new(-1)),
         bound_tokens: Rc::new(RefCell::new(HashMap::new())),
+        bound_contents: Rc::new(RefCell::new(HashMap::new())),
         bound_charges: Rc::new(RefCell::new(HashMap::new())),
         next_token: Rc::new(Cell::new(0)),
         last_fingerprint: Rc::new(RefCell::new(None)),
@@ -633,12 +780,20 @@ fn build_thumbnail_list(
             .bound_charges
             .borrow_mut()
             .remove(&(item.position() as i32));
+        if let Some(content) = unbind_thumbnail
+            .bound_contents
+            .borrow_mut()
+            .remove(&(item.position() as i32))
+        {
+            // Item reciclado não carrega o destaque para a
+            // próxima página que ele mostrar.
+            content.remove_css_class("thumbnail-current");
+        }
     });
 
-    // Clicar numa miniatura vai para a página. É o sinal de
-    // ativação, não a mudança de seleção: rolar a barra com a roda
-    // também mexe na seleção do GtkListView, e isso não pode
-    // arrastar a tela principal junto — a barra rola independente.
+    // Clicar numa miniatura vai para a página, pelo sinal de
+    // ativação. Rolar a barra não navega nem mexe no destaque: a
+    // barra rola independente da tela principal.
     let activate_thumbnail = thumbnail.clone();
     list_view.connect_activate(move |_, position| {
         let page_index = position as i32;
@@ -654,33 +809,12 @@ fn build_thumbnail_list(
         }
     });
 
-    // Rolar a barra mexe na seleção do GtkListView; o destaque tem
-    // que continuar sendo a página atual. Quando a rolagem para,
-    // a seleção volta para ela (sem rolar a barra de volta).
-    let scroll_settle = Rc::new(Cell::new(0u64));
-    let settle_thumbnail = thumbnail.clone();
-    scrolled.vadjustment().connect_value_changed(move |_| {
-        let generation = scroll_settle.get().wrapping_add(1);
-        scroll_settle.set(generation);
-        let scroll_settle = scroll_settle.clone();
-        let thumbnail = settle_thumbnail.clone();
-        gtk4::glib::timeout_add_local_once(Duration::from_millis(200), move || {
-            if scroll_settle.get() != generation {
-                return;
-            }
-            let current = thumbnail.last_current_page.get();
-            if current >= 0 && thumbnail.selection.selected() as i32 != current {
-                thumbnail.selection.set_selected(current as u32);
-            }
-        });
-    });
-
     (scrolled, placeholder, thumbnail)
 }
 
 /// Sincroniza a barra com o documento/página atuais. Chamado a cada
-/// mudança de estado; no caminho comum (só navegação) mexe apenas na
-/// seleção e, se a página saiu da vista, rola a barra até ela.
+/// mudança de estado; no caminho comum (só navegação) mexe apenas no
+/// destaque e, se a página saiu da vista, rola a barra até ela.
 /// − desabilita em Pequenas, + em Grandes (degraus existentes).
 fn refresh_thumbnail_size_buttons(thumbnail: &ThumbnailContext) {
     if let Some((smaller, larger)) = thumbnail.size_buttons.borrow().as_ref() {
@@ -702,6 +836,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
         thumbnail.prefetch_requested.borrow_mut().clear();
         thumbnail.bound_tokens.borrow_mut().clear();
         thumbnail.bound_charges.borrow_mut().clear();
+        thumbnail.last_current_page.set(-1);
         let count = thumbnail.model.n_items();
         if count > 0 {
             thumbnail.model.splice(0, count, &[]);
@@ -752,12 +887,10 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
         let refs: Vec<&str> = vec![""; page_count.max(0) as usize];
         let old_count = thumbnail.model.n_items();
         thumbnail.model.splice(0, old_count, &refs);
-        if page_count > 0 {
-            thumbnail
-                .selection
-                .set_selected(current_page.clamp(0, page_count - 1) as u32);
-        }
         thumbnail.last_current_page.set(current_page);
+        // Bind durante o splice pode ter destacado a página
+        // anterior; o fundo certo é o da página atual.
+        refresh_thumbnail_highlight(thumbnail);
         if page_count > 0 {
             let target = current_page.clamp(0, page_count - 1) as u32;
             thumbnail
@@ -793,7 +926,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
     // Só a página mudou: destaca a atual e acompanha se ela saiu da
     // vista da barra (sem brigar com a rolagem do usuário).
     if thumbnail.last_current_page.replace(current_page) != current_page {
-        thumbnail.selection.set_selected(current_page as u32);
+        refresh_thumbnail_highlight(thumbnail);
         let adjustment = thumbnail.scrolled.vadjustment();
         if !thumbnail_page_visible(
             adjustment.value(),
@@ -1511,7 +1644,9 @@ fn subscribe_sidebar_updates(
 #[cfg(test)]
 mod tests {
     use super::{
-        stepped_thumbnail_size, thumbnail_page_visible, thumbnail_retry_delay, thumbnail_sizing,
+        stepped_thumbnail_size, thumbnail_is_current, thumbnail_page_visible,
+        thumbnail_retry_counts, thumbnail_retry_delay, thumbnail_retry_shows_reason,
+        thumbnail_sizing,
     };
 
     #[test]
@@ -1530,12 +1665,53 @@ mod tests {
     }
 
     #[test]
-    fn thumbnail_retry_waits_increasingly_then_gives_up() {
-        let delays: Vec<u64> = (0..6)
-            .filter_map(|attempts| thumbnail_retry_delay(attempts).map(|d| d.as_millis() as u64))
+    fn thumbnail_retry_waits_increasingly_and_never_gives_up() {
+        // Miniatura visível nunca fica terminal: a espera cresce
+        // até o teto de 15 s e continua para sempre enquanto o
+        // item estiver na tela.
+        let delays: Vec<u64> = (1..=9)
+            .map(|failures| thumbnail_retry_delay(failures).as_millis() as u64)
             .collect();
-        assert_eq!(delays, vec![250, 600, 1_200, 2_500, 5_000]);
-        assert!(thumbnail_retry_delay(5).is_none());
+        assert_eq!(
+            delays,
+            vec![250, 600, 1_200, 2_500, 5_000, 10_000, 15_000, 15_000, 15_000]
+        );
+        assert_eq!(thumbnail_retry_delay(1_000).as_millis(), 15_000);
+        assert_eq!(thumbnail_retry_delay(u32::MAX).as_millis(), 15_000);
+    }
+
+    #[test]
+    fn thumbnail_cancellation_does_not_burn_error_attempts() {
+        // Fila cheia/geração trocada espaça a espera sem contar
+        // como erro da página; o motivo só aparece depois de
+        // erros de verdade repetidos.
+        let (attempts, cancellations) = thumbnail_retry_counts(0, 0, true);
+        assert_eq!((attempts, cancellations), (0, 1));
+        let (attempts, cancellations) = thumbnail_retry_counts(attempts, cancellations, true);
+        assert_eq!((attempts, cancellations), (0, 2));
+        assert!(!thumbnail_retry_shows_reason(attempts));
+        let (attempts, cancellations) = thumbnail_retry_counts(attempts, cancellations, false);
+        assert_eq!((attempts, cancellations), (1, 2));
+        assert!(!thumbnail_retry_shows_reason(4));
+        assert!(thumbnail_retry_shows_reason(5));
+        assert!(thumbnail_retry_shows_reason(50));
+        // Contadores saturam em vez de transbordar.
+        assert_eq!(
+            thumbnail_retry_counts(u32::MAX, u32::MAX, false),
+            (u32::MAX, u32::MAX)
+        );
+    }
+
+    #[test]
+    fn thumbnail_highlight_is_only_the_current_page() {
+        // O fundo de destaque é da página atual e de nenhuma
+        // outra; sem página atual (carregando/fechado), nada
+        // destaca — e rolar a barra não entra nesta conta.
+        assert!(thumbnail_is_current(7, 7));
+        assert!(!thumbnail_is_current(6, 7));
+        assert!(!thumbnail_is_current(8, 7));
+        assert!(!thumbnail_is_current(0, -1));
+        assert!(!thumbnail_is_current(-1, -1));
     }
 
     #[test]

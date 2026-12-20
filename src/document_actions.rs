@@ -193,7 +193,7 @@ pub(crate) fn show_open_dialog(
                 }
                 open_paths_with_feedback(&context, paths);
             }
-            Err(error) if error.matches(gtk4::gio::IOErrorEnum::Cancelled) => {}
+            Err(error) if crate::dialogs::is_dialog_cancelled(&error) => {}
             Err(error) => {
                 crate::dialogs::show_error_dialog(
                     &context.window,

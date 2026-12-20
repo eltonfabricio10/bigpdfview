@@ -2,6 +2,8 @@
 <!-- Icon in the Tabler outline style (MIT-style geometry), drawn as
      clean filled shapes for GTK symbolic recoloring at 24px. -->
 <svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
-  <path fill="#2e3436" d="M16.50,4.21 A9.0,9.0 0 1 1 7.50,4.21 L8.50,5.94 A7.0,7.0 0 1 0 15.50,5.94 Z M15.0,5.07 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z M7.0,5.07 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z"/>
-  <path fill="#2e3436" d="M20.6,3.8 L20.8,9.4 L15.6,6.6 Z"/>
+  <g fill="#2e3436">
+    <path d="M19.79,7.50 A9,9 0 1 1 15.08,3.54 L14.39,5.42 A7,7 0 1 0 18.06,8.50 Z"/>
+    <path d="M17.56,5.51 L13.88,0.98 L11.83,6.62 Z"/>
+  </g>
 </svg>

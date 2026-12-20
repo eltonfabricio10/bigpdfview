@@ -1,4 +1,5 @@
-//! Serviço Poppler único (Fase 3): uma thread dona de tudo que é Poppler.
+//! Serviço Poppler único (Fase 3): uma thread principal dona da
+//! leitura e da impressão, mais um pool paralelo só de miniaturas.
 //!
 //! Antes, cada parte do programa abria o documento por conta própria
 //! (render, busca, miniaturas, sumário, propriedades, tamanhos,
@@ -6,37 +7,44 @@
 //! documento frio parseado de novo a cada miniatura, busca segurando a
 //! virada de página, respostas coletadas por poll/timer.
 //!
-//! Agora há uma thread só, dona dos documentos abertos (cache pequeno,
-//! 2 documentos, o menos usado sai), com uma fila de pedidos tipados
-//! por prioridade:
+//! A thread principal tem uma fila de pedidos tipados por prioridade:
 //!
 //! 1. página principal (a que a pessoa está olhando / abrindo);
 //! 2. página companheira visível (duas páginas, faixa do contínuo);
 //! 3. impressão (inspecionar, compor folhas, prévia) — o caminho rápido
 //!    ao CUPS nem passa por aqui, continua enviando o PDF original;
 //! 4. pré-busca das páginas vizinhas (±2);
-//! 5. miniaturas visíveis da barra;
-//! 6. metadados (tamanhos, sumário, propriedades — calculados uma vez
+//! 5. metadados (tamanhos, sumário, propriedades — calculados uma vez
 //!    e guardados no documento aberto);
-//! 7. busca no documento, fatiada: cada fatia volta para o fim da fila
+//! 6. busca no documento, fatiada: cada fatia volta para o fim da fila
 //!    e cede lugar a qualquer pedido acima.
+//!
+//! Miniatura não passa mais por essa fila: PDF escaneado custa
+//! ~78 ms por miniatura (decodifica a imagem inteira da página), e
+//! uma atrás da outra, atrás da pré-busca, a barra demorava a
+//! preencher. O pool (`thumbnail_pool`, 3 threads) renderiza as
+//! visíveis ao mesmo tempo, com fila própria (visível na frente da
+//! pré-busca de vizinhas) e sem competir com a página principal.
 //!
 //! Respostas são roteadas ao dono (aba/painel) que pediu e acordam a
 //! interface por evento (`ui_dispatch`), sem poll. Fechar uma aba
 //! cancela os pedidos dela sem afetar as outras.
 //!
 //! O serviço é único no processo: `PopplerService::new()` devolve um
-//! identificador (handle) para o mesmo serviço global. Isso mantém a
-//! garantia antiga do lock — só uma thread toca o Poppler — sem lock:
-//! a thread dona é a única que chama o Poppler, e os documentos nascem
-//! e morrem nela.
+//! identificador (handle) para o mesmo serviço global. Nenhum
+//! documento é compartilhado entre threads: a principal e cada
+//! thread do pool têm o seu `DocumentStore` (cache pequeno, 2
+//! documentos, o menos usado sai) e abrem a própria cópia — as
+//! senhas é que são compartilhadas, pelo `Shared`, para a cópia do
+//! pool abrir documento protegido. Fechar a última aba esquece a
+//! senha e fecha todas as cópias: fechar é trancar.
 
 use crate::document_store::DocumentStore;
 use crate::engine::{
     normalize_rotation, sanitize_request_scale, OpenError, OutlineEntry, RenderRequest,
     ThumbnailImage,
 };
-use crate::service_jobs::{Job, JobKind, OwnerKey, WorkKind};
+use crate::service_jobs::{Job, JobKind, OwnerKey, ThumbnailJob, WorkKind};
 pub use crate::service_queue::{EventReceiver, PrefetchRequest, ServiceEvent};
 use crate::service_queue::{OwnerRoute, Priority, Shared};
 use crate::service_work::execute;
@@ -58,11 +66,10 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 const MAX_PENDING_PREFETCHES: usize = 4;
 const MAX_PENDING_COMPANIONS: usize = 4;
 const MAX_TOTAL_PREFETCHES: usize = 12;
-const MAX_PENDING_THUMBNAILS: usize = 32;
 /// Tetos dos pedidos de uso diário por aba: sem teto, página
 /// visível atrás de página visível (contínuo com páginas
 /// minúsculas), Ctrl+C repetido e exportação repetida enfileiravam
-/// trabalho atômico sem limite na thread única.
+/// trabalho atômico sem limite na thread principal.
 const MAX_PENDING_PAGE_INFOS: usize = 8;
 const MAX_PENDING_SELECTED_TEXTS: usize = 2;
 const MAX_PENDING_PAGE_IMAGES: usize = 2;
@@ -74,8 +81,9 @@ const MAX_PENDING_PAGE_IMAGES: usize = 2;
 const BLOCKING_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Identificador do serviço Poppler único. Vários identificadores
-/// apontam para o mesmo serviço (a thread é uma só); cada um tem seu
-/// espaço de donos, para fechar um não cancelar o trabalho do outro.
+/// apontam para o mesmo serviço (thread principal + pool de
+/// miniaturas); cada um tem seu espaço de donos, para fechar um não
+/// cancelar o trabalho do outro.
 pub struct PopplerService {
     shared: Arc<Shared>,
     instance: u64,
@@ -109,13 +117,16 @@ impl PopplerService {
     }
 
     fn ensure_worker(&self) -> Result<(), std::io::Error> {
-        if self.shared.worker_alive.load(Ordering::Relaxed) {
-            return Ok(());
-        }
         if self.shared.lock_queue().stopped {
             return Err(std::io::Error::other(crate::i18n::tr(
                 "the Poppler service has shut down",
             )));
+        }
+        // O pool de miniaturas sobe junto (uma vez só, mesmo se a
+        // thread principal reiniciar depois de um pânico).
+        self.shared.thumbnails.ensure_workers(&self.shared)?;
+        if self.shared.worker_alive.load(Ordering::Relaxed) {
+            return Ok(());
         }
         // Marca antes de subir a thread para dois identificadores não
         // subirem duas threads donas ao mesmo tempo.
@@ -189,13 +200,19 @@ impl PopplerService {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .remove(&owner);
         let key = self.owner_key(owner);
-        let mut queue = self.shared.lock_queue();
-        queue.remove_owner_jobs(key);
-        queue.routes.remove(&key);
-        queue
-            .latest_generation
-            .retain(|(route_owner, _), _| *route_owner != key);
-        queue.latest_render_generation.remove(&key);
+        {
+            let mut queue = self.shared.lock_queue();
+            queue.remove_owner_jobs(key);
+            queue.routes.remove(&key);
+            queue
+                .latest_generation
+                .retain(|(route_owner, _), _| *route_owner != key);
+            queue.latest_render_generation.remove(&key);
+        }
+        // Miniaturas enfileiradas do dono também cancelam, no pool.
+        for job in self.shared.thumbnails.cancel_owner(key) {
+            crate::thumbnail_pool::cancel_thumbnail(job);
+        }
         self.shared.wake_worker.notify_one();
     }
 
@@ -214,8 +231,8 @@ impl PopplerService {
         }
     }
 
-    /// Encerra o serviço inteiro (fechar o programa): a thread dona
-    /// fecha os documentos e sai.
+    /// Encerra o serviço inteiro (fechar o programa): a thread
+    /// principal e as do pool fecham os documentos e saem.
     pub fn shutdown_service(&self) {
         let jobs = {
             let mut queue = self.shared.lock_queue();
@@ -224,6 +241,10 @@ impl PopplerService {
             self.shared.wake_worker.notify_one();
             jobs
         };
+        // Miniaturas pendentes no pool também recebem "cancelado".
+        for job in self.shared.thumbnails.shutdown() {
+            crate::thumbnail_pool::cancel_thumbnail(job);
+        }
         // Quem esperava um pedido enfileirado recebe "cancelado",
         // não um canal que fecha em silêncio. A superfície Cairo de
         // uma composição pendente morre aqui com o pedido — ela
@@ -240,6 +261,17 @@ impl PopplerService {
     /// visível e ordem da fila garantem que roda antes de uma
     /// reabertura pedida depois.
     pub fn forget_document(&self, path: PathBuf) {
+        // Senha esquecida já, antes de qualquer fila: miniatura que
+        // chegar depois disto não abre o documento protegido com a
+        // senha velha. As cópias abertas fecham nos despejos — o da
+        // thread principal pelo pedido abaixo, os do pool pelo
+        // `evict` (que não mexe na senha, para uma reabertura no
+        // meio não perder a senha nova).
+        self.shared.forget_password(&path);
+        for job in self.shared.thumbnails.cancel_path(&path) {
+            crate::thumbnail_pool::cancel_thumbnail(job);
+        }
+        self.shared.thumbnails.evict(path.clone());
         let job = Job::new(Priority::Visible, None, JobKind::ForgetDocument { path });
         let _ = self.shared.submit(job);
     }
@@ -249,8 +281,13 @@ impl PopplerService {
     pub fn invalidate(&self, owner: u64) -> u64 {
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         let key = self.owner_key(owner);
-        let mut queue = self.shared.lock_queue();
-        queue.remove_owner_jobs(key);
+        {
+            let mut queue = self.shared.lock_queue();
+            queue.remove_owner_jobs(key);
+        }
+        for job in self.shared.thumbnails.cancel_owner(key) {
+            crate::thumbnail_pool::cancel_thumbnail(job);
+        }
         self.shared.wake_worker.notify_one();
         generation
     }
@@ -282,16 +319,24 @@ impl PopplerService {
     /// O arquivo mudou no disco: trabalho de fundo dele está velho e o
     /// documento aberto precisa reabrir antes do próximo pedido.
     pub fn reload_document(&self, path: &Path) {
-        let mut queue = self.shared.lock_queue();
-        queue.reload_paths.insert(path.to_path_buf());
-        for job in queue.take_where(|job| {
-            matches!(
-                job.priority,
-                Priority::Companion | Priority::Prefetch | Priority::Thumbnail
-            ) && job.path() == Some(path)
-        }) {
-            crate::service_work::cancel_job(job);
+        {
+            let mut queue = self.shared.lock_queue();
+            queue.reload_paths.insert(path.to_path_buf());
+            for job in queue.take_where(|job| {
+                matches!(job.priority, Priority::Companion | Priority::Prefetch)
+                    && job.path() == Some(path)
+            }) {
+                crate::service_work::cancel_job(job);
+            }
         }
+        // No pool: miniatura enfileirada do arquivo velho cancela e
+        // as cópias abertas fecham, para a próxima miniatura ler o
+        // arquivo novo. A senha fica: se o arquivo trocou, a
+        // impressão digital não casa e ela é esquecida na abertura.
+        for job in self.shared.thumbnails.cancel_path(path) {
+            crate::thumbnail_pool::cancel_thumbnail(job);
+        }
+        self.shared.thumbnails.evict(path.to_path_buf());
         self.shared.wake_worker.notify_one();
     }
 
@@ -455,10 +500,12 @@ impl PopplerService {
         self.shared.wake_worker.notify_one();
     }
 
-    /// Miniatura de uma página (prioridade atrás da página principal,
-    /// companheira, impressão e pré-busca). A resposta volta pelo canal
+    /// Miniatura de uma página, pelo pool paralelo (3 threads,
+    /// visível na frente da pré-busca de vizinhas, sem competir
+    /// com a página principal). A resposta volta pelo canal
     /// devolvido e o acorde acorda quem pediu; geração velha (barra
-    /// refeita, documento trocado) é descartada na fila.
+    /// refeita, documento trocado) é descartada ao sair da fila do
+    /// pool.
     #[allow(clippy::too_many_arguments)]
     pub fn thumbnail(
         &self,
@@ -470,57 +517,42 @@ impl PopplerService {
         max_edge_px: i32,
         wake: WakeFn,
         prefetch: bool,
-    ) -> mpsc::Receiver<Result<ThumbnailImage, String>> {
+    ) -> mpsc::Receiver<crate::engine::ThumbnailResult> {
         let (sender, receiver) = mpsc::channel();
         let key = self.owner_key(owner);
-        let mut queue = self.shared.lock_queue();
-        queue.note_generation(key, WorkKind::Thumbnail, generation);
-        if queue.stopped {
-            let _ = sender.send(Err(crate::i18n::tr("The PDF service has shut down.")));
-            return receiver;
+        {
+            let mut queue = self.shared.lock_queue();
+            queue.note_generation(key, WorkKind::Thumbnail, generation);
+            if queue.stopped {
+                let _ = sender.send(Err(crate::engine::ThumbnailError::Cancelled));
+                return receiver;
+            }
         }
-        queue.push(Job::thumbnail(
-            if prefetch {
-                Priority::ThumbnailPrefetch
-            } else {
-                Priority::Thumbnail
-            },
-            key,
+        let job = ThumbnailJob {
             generation,
             path,
             page_index,
             rotation,
             max_edge_px,
-            sender,
+            reply: sender,
             wake,
-        ));
-        // Teto de miniaturas por dono: rolar rápido pela barra não
-        // enfileira centenas de renders; a mais antiga sai (e responde
-        // cancelada para quem esperava não ficar pendurado).
-        loop {
-            let own: Vec<usize> = queue
-                .jobs
-                .iter()
-                .enumerate()
-                .filter(|(_, job)| {
-                    job.owner == Some(key) && matches!(job.kind, JobKind::Thumbnail(_))
-                })
-                .map(|(position, _)| position)
-                .collect();
-            if own.len() <= MAX_PENDING_THUMBNAILS {
-                break;
+        };
+        match self.shared.thumbnails.submit(key, prefetch, job) {
+            Ok(dropped) => {
+                // Despejados pelo teto por dono respondem
+                // "cancelado", para quem esperava não ficar pendurado.
+                for job in dropped {
+                    crate::thumbnail_pool::cancel_thumbnail(job);
+                }
             }
-            // Sai primeiro a pré-busca mais antiga; visível só sai
-            // se não houver pré-busca para sacrificar.
-            let drop_at = own
-                .iter()
-                .copied()
-                .find(|&position| queue.jobs[position].priority == Priority::ThumbnailPrefetch)
-                .unwrap_or(own[0]);
-            let dropped = queue.jobs.remove(drop_at).expect("position checked");
-            crate::service_work::cancel_job(dropped);
+            Err(job) => {
+                // Pool encerrado: cancelado, não erro da página.
+                let _ = job
+                    .reply
+                    .send(Err(crate::engine::ThumbnailError::Cancelled));
+                (job.wake)();
+            }
         }
-        self.shared.wake_worker.notify_one();
         receiver
     }
 
@@ -1195,7 +1227,7 @@ fn worker_loop(shared: Arc<Shared>) {
             }
             Ok(None) => {}
             Err(_) => {
-                store.clear();
+                store.clear(&shared);
                 if let Some(responder) = panic_responder {
                     responder(&shared);
                 }

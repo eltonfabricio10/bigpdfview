@@ -85,9 +85,15 @@ pub(crate) struct PreviewWidgets {
 /// Controles de destino: impressora/arquivo e descoberta.
 pub(crate) struct DestinationControls {
     pub(crate) destination_combo: gtk::ComboBoxText,
+    /// Bloco de aviso da descoberta (largura total, separado dos
+    /// controles): mensagem, detalhe do sistema e "Procurar de novo".
+    pub(crate) discovery_box: gtk::Box,
     pub(crate) discovery_spinner: gtk::Spinner,
     pub(crate) discovery_label: gtk::Label,
+    pub(crate) discovery_detail_label: gtk::Label,
     pub(crate) retry_discovery_button: gtk::Button,
+    pub(crate) file_label: gtk::Label,
+    pub(crate) file_row: gtk::Box,
     pub(crate) file_path_label: gtk::Label,
     pub(crate) choose_file_button: gtk::Button,
 }

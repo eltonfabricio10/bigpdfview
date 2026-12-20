@@ -1,5 +1,6 @@
 //! A fila do serviço Poppler: prioridades, eventos aos donos e o
-//! estado compartilhado entre os identificadores e a thread dona.
+//! estado compartilhado entre os identificadores, a thread
+//! principal e o pool de miniaturas.
 //!
 //! Quem pede não espera segurando nada: o pedido entra na fila e a
 //! resposta volta ao dono pela caixa dele, acordando a interface por
@@ -13,6 +14,7 @@
 
 use crate::engine::{DocumentSearchResult, RenderRequest, RenderResult};
 use crate::service_jobs::{Job, OwnerKey, WorkKind};
+use crate::thumbnail_pool::ThumbnailPool;
 use crate::ui_dispatch::WakeFn;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -382,7 +384,11 @@ impl Queue {
     }
 }
 
-/// Estado compartilhado entre os identificadores e a thread do serviço.
+/// Senhas guardadas: caminho -> (impressão digital, senha).
+pub(crate) type PasswordMap = HashMap<PathBuf, (Option<(u128, u64)>, String)>;
+
+/// Estado compartilhado entre os identificadores, a thread
+/// principal do serviço e as threads do pool de miniaturas.
 pub(crate) struct Shared {
     pub(crate) queue: Mutex<Queue>,
     pub(crate) wake_worker: Condvar,
@@ -390,6 +396,15 @@ pub(crate) struct Shared {
     pub(crate) opens_by_path: Mutex<HashMap<PathBuf, usize>>,
     pub(crate) document_hits: AtomicU64,
     pub(crate) metadata_hits: AtomicU64,
+    /// Senhas já informadas, compartilhadas entre a thread
+    /// principal e o pool de miniaturas (cada thread abre a sua
+    /// cópia do documento protegido). Só em memória, nunca em
+    /// disco/log/argv, vinculadas à impressão digital do arquivo:
+    /// arquivo trocado no disco não recebe a senha velha. Fechar a
+    /// última aba esquece a senha e fecha todas as cópias.
+    pub(crate) passwords: Mutex<PasswordMap>,
+    /// Pool paralelo de miniaturas (fila e threads próprias).
+    pub(crate) thumbnails: ThumbnailPool,
 }
 
 impl Shared {
@@ -401,6 +416,8 @@ impl Shared {
             opens_by_path: Mutex::new(HashMap::new()),
             document_hits: AtomicU64::new(0),
             metadata_hits: AtomicU64::new(0),
+            passwords: Mutex::new(HashMap::new()),
+            thumbnails: ThumbnailPool::new(),
         }
     }
 
@@ -476,6 +493,63 @@ impl Shared {
         for wake in wakes {
             wake();
         }
+    }
+
+    fn lock_passwords(&self) -> std::sync::MutexGuard<'_, PasswordMap> {
+        self.passwords
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Senha guardada para o arquivo exato (impressão digital
+    /// igual). Impressão diferente: a senha velha é esquecida e a
+    /// abertura pede a nova, em vez de tentar a velha.
+    pub(crate) fn password_for(
+        &self,
+        path: &Path,
+        fingerprint: Option<(u128, u64)>,
+    ) -> Option<String> {
+        let mut passwords = self.lock_passwords();
+        match passwords.get(path) {
+            Some((stored_fingerprint, password))
+                if *stored_fingerprint == fingerprint && fingerprint.is_some() =>
+            {
+                Some(password.clone())
+            }
+            Some(_) => {
+                passwords.remove(path);
+                None
+            }
+            None => None,
+        }
+    }
+
+    pub(crate) fn remember_password(&self, path: &Path, password: &str) {
+        self.lock_passwords().insert(
+            path.to_path_buf(),
+            (crate::cache::file_fingerprint(path), password.to_string()),
+        );
+    }
+
+    /// Esquece a senha guardada, se ainda for esta: uma abertura
+    /// nova pode ter guardado outra no meio (reabertura), e ela
+    /// não pode cair junto com a velha que não abriu mais.
+    pub(crate) fn forget_password_if(&self, path: &Path, password: &str) {
+        let mut passwords = self.lock_passwords();
+        if passwords
+            .get(path)
+            .is_some_and(|(_, stored)| stored == password)
+        {
+            passwords.remove(path);
+        }
+    }
+
+    pub(crate) fn forget_password(&self, path: &Path) {
+        self.lock_passwords().remove(path);
+    }
+
+    pub(crate) fn clear_passwords(&self) {
+        self.lock_passwords().clear();
     }
 
     pub(crate) fn submit(&self, job: Job) -> bool {

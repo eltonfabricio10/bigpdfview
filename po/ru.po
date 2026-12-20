@@ -117,6 +117,9 @@ msgstr "Не удалось запустить службу печати: {error
 msgid "Got it"
 msgstr "Понятно"
 
+msgid "System detail: {detail}"
+msgstr "Сведения системы: {detail}"
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "Лёгкая программа просмотра PDF с отличной поддержкой печати, быстрым рендерингом и копированием текста. Лицензия: GPL-2.0-or-later."
 
@@ -939,8 +942,8 @@ msgstr "Принтер по умолчанию на паузе или отклю
 msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
 msgstr "Отправка на принтер не удалась без объяснения от системы. Проверьте, что принтер включён, и попробуйте снова."
 
-msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again. System detail: {detail}"
-msgstr "Не удалось отправить на принтер. Проверьте, что он включён, в нём есть бумага и нет ошибок, и попробуйте снова. Подробности системы: {detail}"
+msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again."
+msgstr "Не удалось отправить на принтер. Проверьте, что он включён, в нём есть бумага и нет ошибок, и попробуйте снова."
 
 msgid "One side only"
 msgstr "Только одна сторона"
@@ -1476,12 +1479,6 @@ msgstr "Не удалось найти принтеры: команда lpstat (
 msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
 msgstr "Поиск принтеров занял слишком много времени (больше {seconds} секунд) и был остановлен. Проверьте, что служба печати (CUPS) работает, и попробуйте снова; сохранить как PDF по-прежнему можно."
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF. System detail: {error}"
-msgstr "Не удалось найти принтеры. Проверьте, что служба печати (CUPS) работает, и попробуйте снова; сохранить как PDF по-прежнему можно. Подробности системы: {error}"
-
-msgid "{base} System detail: {detail}"
-msgstr "{base} Подробности системы: {detail}"
-
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
 msgstr "Недопустимое число страниц на листе: {count}. Используйте 1, 2, 4, 6, 9 или 16."
 
@@ -1509,8 +1506,8 @@ msgstr "PDF защищён паролем и ещё не был открыт с 
 msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
 msgstr "Сохранённый пароль не открывает этот PDF. Откройте документ, введите правильный пароль и попробуйте напечатать снова."
 
-msgid "Could not open the PDF for printing. It may be corrupted. System detail: {detail}"
-msgstr "Не удалось открыть PDF для печати. Возможно, он повреждён. Подробности системы: {detail}"
+msgid "Could not open the PDF for printing. It may be corrupted."
+msgstr "Не удалось открыть PDF для печати. Возможно, он повреждён."
 
 msgid "the file or folder was not found"
 msgstr "файл или папка не найдены"
@@ -1581,8 +1578,8 @@ msgstr "Задание {job_id} отменено в очереди принте�
 msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
 msgstr "Задания {job_id} больше нет в очереди: оно уже напечатано или уже было отменено."
 
-msgid "Could not cancel job {job_id}. Cancel from the system's print queue. System detail: {detail}"
-msgstr "Не удалось отменить задание {job_id}. Отмените через системную очередь печати. Подробности системы: {detail}"
+msgid "Could not cancel job {job_id}. Cancel from the system's print queue."
+msgstr "Не удалось отменить задание {job_id}. Отмените через системную очередь печати."
 
 msgid "Failed to create the temporary file for printing: {error}."
 msgstr "Не удалось создать временный файл для печати: {error}."
@@ -1698,9 +1695,6 @@ msgstr "Совпадение 1 из {total} (страница {page}; показ
 msgid "The search failed: {error}"
 msgstr "Поиск не удался: {error}"
 
-msgid "Thumbnail cancelled."
-msgstr "Создание миниатюры отменено."
-
 msgid "Reading the outline cancelled."
 msgstr "Чтение оглавления отменено."
 
@@ -1730,9 +1724,6 @@ msgstr "Не удалось отобразить страницу (внутре�
 
 msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
 msgstr "Поиск был прерван внутренним сбоем при чтении PDF. Попробуйте снова."
-
-msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
-msgstr "Не удалось создать миниатюру (внутренний сбой при чтении PDF)."
 
 msgid "The outline could not be read (internal failure while reading the PDF)."
 msgstr "Не удалось прочитать оглавление (внутренний сбой при чтении PDF)."
@@ -1779,11 +1770,8 @@ msgstr "Не удалось определить домашнюю папку (HO
 msgid "home folder not found"
 msgstr "домашняя папка не найдена"
 
-msgid "The thumbnail was redone."
-msgstr "Миниатюра создана заново."
-
-msgid "Thumbnail unavailable"
-msgstr "Миниатюра недоступна"
+msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
+msgstr "Не удалось создать миниатюру (внутренний сбой при чтении PDF)."
 
 msgid "The thumbnail did not respond."
 msgstr "Миниатюра не ответила."

@@ -150,14 +150,8 @@ impl PrintDialog {
             .map(|id| id.to_string())
             .unwrap_or_else(|| "default".to_string());
         let is_file = destination == "file";
-        self.controls
-            .destination
-            .file_path_label
-            .set_visible(is_file);
-        self.controls
-            .destination
-            .choose_file_button
-            .set_visible(is_file);
+        self.controls.destination.file_label.set_visible(is_file);
+        self.controls.destination.file_row.set_visible(is_file);
         let printer = destination
             .strip_prefix("printer:")
             .map(|name| name.to_string());
@@ -263,6 +257,10 @@ impl PrintDialog {
                                     .destination
                                     .file_path_label
                                     .set_text(&path.display().to_string());
+                                this.controls
+                                    .destination
+                                    .file_path_label
+                                    .set_tooltip_text(Some(&path.display().to_string()));
                                 *this.state.file_path.borrow_mut() = Some(path);
                                 this.user_changed();
                             }
@@ -312,11 +310,7 @@ impl PrintDialog {
                     .destination
                     .destination_combo
                     .append(Some("file"), &tr("Save as PDF…"));
-                self.controls.destination.discovery_label.set_visible(false);
-                self.controls
-                    .destination
-                    .retry_discovery_button
-                    .set_visible(false);
+                self.controls.destination.discovery_box.set_visible(false);
                 if user_chose
                     && (previous == "file"
                         || printers
@@ -347,12 +341,10 @@ impl PrintDialog {
                     .destination
                     .destination_combo
                     .append(Some("file"), &tr("Save as PDF…"));
-                self.controls.destination.discovery_label.set_text(&tr("No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."));
-                self.controls.destination.discovery_label.set_visible(true);
-                self.controls
-                    .destination
-                    .retry_discovery_button
-                    .set_visible(true);
+                self.show_discovery_notice(
+                    &tr("No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."),
+                    None,
+                );
                 if user_chose && previous == "file" {
                     previous
                 } else {
@@ -360,6 +352,7 @@ impl PrintDialog {
                 }
             }
             Err(error) => {
+                let (message, detail) = (error.message, error.detail);
                 self.controls
                     .destination
                     .destination_combo
@@ -368,12 +361,7 @@ impl PrintDialog {
                     .destination
                     .destination_combo
                     .append(Some("file"), &tr("Save as PDF…"));
-                self.controls.destination.discovery_label.set_text(&error);
-                self.controls.destination.discovery_label.set_visible(true);
-                self.controls
-                    .destination
-                    .retry_discovery_button
-                    .set_visible(true);
+                self.show_discovery_notice(&message, detail.as_deref());
                 if user_chose && (previous == "file" || previous == "default") {
                     previous
                 } else {
@@ -388,6 +376,26 @@ impl PrintDialog {
         self.state.flags.applying.set(false);
     }
 
+    /// Mostra o bloco de aviso da descoberta: mensagem na largura
+    /// toda, detalhe do sistema (se houver) em linha secundária
+    /// apagada e "Procurar de novo" em tamanho natural.
+    fn show_discovery_notice(&self, message: &str, detail: Option<&str>) {
+        let destination = &self.controls.destination;
+        destination.discovery_label.set_text(message);
+        match detail {
+            Some(detail) => {
+                destination.discovery_detail_label.set_text(&trf(
+                    "System detail: {detail}",
+                    &[("detail", detail.to_string())],
+                ));
+                destination.discovery_detail_label.set_visible(true);
+            }
+            None => destination.discovery_detail_label.set_visible(false),
+        }
+        destination.retry_discovery_button.set_visible(true);
+        destination.discovery_box.set_visible(true);
+    }
+
     pub(crate) fn start_discovery(&self, force_refresh: bool) {
         self.controls
             .destination
@@ -398,11 +406,15 @@ impl PrintDialog {
             .destination
             .discovery_label
             .set_text(&tr("Searching for printers…"));
-        self.controls.destination.discovery_label.set_visible(true);
+        self.controls
+            .destination
+            .discovery_detail_label
+            .set_visible(false);
         self.controls
             .destination
             .retry_discovery_button
             .set_visible(false);
+        self.controls.destination.discovery_box.set_visible(true);
         *self.state.discovery_rx.borrow_mut() = Some(discover_printers_async(
             self.backend.clone(),
             force_refresh,

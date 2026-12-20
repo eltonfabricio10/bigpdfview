@@ -19,6 +19,16 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
+/// Cancelar um diálogo de arquivo não é erro: o GtkFileDialog
+/// devolve DialogError::Dismissed (não o Cancelled do GIO, que o
+/// código tratava antes — por isso o erro aparecia ao cancelar).
+/// Quem chama usa isto para fechar em silêncio.
+pub(crate) fn is_dialog_cancelled(error: &gtk::glib::Error) -> bool {
+    error.matches(gtk::DialogError::Dismissed)
+        || error.matches(gtk::DialogError::Cancelled)
+        || error.matches(gtk::gio::IOErrorEnum::Cancelled)
+}
+
 pub(crate) fn register_menu_style_applier(applier: MenuStyleApplier) {
     MENU_STYLE_APPLIER.with(|slot| *slot.borrow_mut() = Some(applier));
 }
@@ -68,14 +78,38 @@ pub(crate) fn activate_on_enter(widget: &impl IsA<gtk::Widget>, button: &gtk::Bu
 /// de status — que nem existe sem documento — e o usuário via um
 /// programa vazio sem explicação.
 pub(crate) fn show_error_dialog(parent: &impl IsA<gtk::Widget>, heading: &str, body: &str) {
+    // Detalhe cru do sistema vem em parágrafo próprio no fim da
+    // mensagem ("Detalhe do sistema: ..."): sai do corpo e vira
+    // linha secundária apagada, sem misturar inglês cru ao texto
+    // para a pessoa.
+    let (body, detail) = split_system_detail(body);
     let dialog = libadwaita::AlertDialog::builder()
         .heading(heading)
         .body(body)
         .build();
+    if let Some(detail) = detail {
+        let detail_label = gtk::Label::new(Some(detail));
+        detail_label.set_xalign(0.0);
+        detail_label.set_wrap(true);
+        detail_label.add_css_class("dim-label");
+        detail_label.add_css_class("caption");
+        dialog.set_extra_child(Some(&detail_label));
+    }
     dialog.add_response("ok", &tr("Got it"));
     dialog.set_default_response(Some("ok"));
     dialog.set_close_response("ok");
     dialog.present(Some(parent));
+}
+
+/// Separa o parágrafo final "Detalhe do sistema: ..." do corpo da
+/// mensagem, quando ele existe. Pura, para testar sem GUI.
+fn split_system_detail(body: &str) -> (&str, Option<&str>) {
+    let prefix = crate::i18n::trf("System detail: {detail}", &[("detail", String::new())]);
+    let prefix = prefix.trim_end();
+    match body.rsplit_once("\n\n") {
+        Some((main, detail)) if detail.starts_with(prefix) => (main, Some(detail)),
+        _ => (body, None),
+    }
 }
 
 /// The About window (B51/F17): the old "Sobre" only wrote a line in
@@ -788,6 +822,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&zoom_row);
     let zoom_error = gtk::Label::new(None);
     zoom_error.set_xalign(0.0);
+    zoom_error.set_wrap(true);
     zoom_error.add_css_class("error");
     zoom_error.set_visible(false);
     view_options.append(&zoom_error);
@@ -880,7 +915,7 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
 
 #[cfg(test)]
 mod tests {
-    use super::properties_dialog_size;
+    use super::{gtk, is_dialog_cancelled, properties_dialog_size, split_system_detail};
 
     fn rows(count: usize, value_len: usize) -> Vec<(String, String)> {
         (0..count)
@@ -903,5 +938,29 @@ mod tests {
         // Janela estreita: largura acompanha sem cortar.
         let (width, _) = properties_dialog_size(420, 700, &rows(10, 20));
         assert_eq!(width, 380);
+    }
+
+    #[test]
+    fn cancelling_a_file_dialog_is_not_an_error() {
+        for error in [
+            gtk::glib::Error::new(gtk::DialogError::Dismissed, "Dismissed by user"),
+            gtk::glib::Error::new(gtk::DialogError::Cancelled, "Cancelled"),
+            gtk::glib::Error::new(gtk::gio::IOErrorEnum::Cancelled, "Cancelled"),
+        ] {
+            assert!(is_dialog_cancelled(&error), "{error}");
+        }
+        let real = gtk::glib::Error::new(gtk::gio::IOErrorEnum::NotFound, "missing");
+        assert!(!is_dialog_cancelled(&real));
+    }
+
+    #[test]
+    fn system_detail_leaves_the_error_body() {
+        let (main, detail) = split_system_detail("Could not print.\n\nSystem detail: lp: boom");
+        assert_eq!(main, "Could not print.");
+        assert_eq!(detail, Some("System detail: lp: boom"));
+        // Parágrafo comum não é detalhe: fica no corpo.
+        let (main, detail) = split_system_detail("Um.\n\nDois.");
+        assert_eq!(main, "Um.\n\nDois.");
+        assert_eq!(detail, None);
     }
 }

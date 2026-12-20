@@ -383,7 +383,7 @@ fn is_executable(_path: &Path) -> bool {
 ///
 /// Esta função bloqueia até `DISCOVERY_TIMEOUT`; quem chama a partir
 /// da interface deve usar `discover_printers_async`.
-pub fn list_printers(backend: &PrintBackend) -> Result<Vec<PrinterInfo>, String> {
+pub fn list_printers(backend: &PrintBackend) -> Result<Vec<PrinterInfo>, DiscoveryError> {
     // Procura o lpstat de novo se ele não existia quando o backend foi
     // detectado: instalar o cups-client com o programa aberto passa a
     // funcionar sem reiniciar.
@@ -391,8 +391,9 @@ pub fn list_printers(backend: &PrintBackend) -> Result<Vec<PrinterInfo>, String>
         .lpstat
         .clone()
         .or_else(|| find_in_path("lpstat"))
-        .ok_or_else(|| {
-            tr("Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF.")
+        .ok_or_else(|| DiscoveryError {
+            message: tr("Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF."),
+            detail: None,
         })?;
     let detailed = {
         let lpstat = lpstat.clone();
@@ -426,7 +427,7 @@ pub fn list_printers(backend: &PrintBackend) -> Result<Vec<PrinterInfo>, String>
 }
 
 /// Roda o `lpstat` com idioma forçado e traduz a falha para português.
-fn run_lpstat(lpstat: &Path, args: &[&str]) -> Result<String, String> {
+fn run_lpstat(lpstat: &Path, args: &[&str]) -> Result<String, DiscoveryError> {
     let mut command = Command::new(lpstat);
     command.args(args).env("LC_ALL", "C").env("LANG", "C");
     let cancel = AtomicBool::new(false);
@@ -440,31 +441,43 @@ fn run_lpstat(lpstat: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+/// Falha da descoberta de impressoras, em duas partes: a mensagem
+/// para a pessoa (curta, clara, no idioma da interface) e o detalhe
+/// cru do sistema, separado — a interface mostra o detalhe numa
+/// linha secundária apagada, nunca misturado ao texto principal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveryError {
+    pub message: String,
+    pub detail: Option<String>,
+}
+
 /// Erro de execução do `lpstat` (não iniciou, estourou o tempo) em
 /// português claro, dizendo o que a pessoa ainda pode fazer.
-fn discovery_error_message(error: &CommandRunError) -> String {
+fn discovery_error_message(error: &CommandRunError) -> DiscoveryError {
     if matches!(error, CommandRunError::Timeout(_)) {
-        trf("Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF.", &[("seconds", DISCOVERY_TIMEOUT.as_secs().to_string())])
+        DiscoveryError {
+            message: trf("Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF.", &[("seconds", DISCOVERY_TIMEOUT.as_secs().to_string())]),
+            detail: None,
+        }
     } else {
-        trf("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF. System detail: {error}", &[("error", error.message())])
+        DiscoveryError {
+            message: tr("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."),
+            detail: Some(error.message()),
+        }
     }
 }
 
 /// Erro quando o `lpstat` rodou mas falhou (CUPS parado, servidor
 /// inacessível...). A explicação é em português; o detalhe cru do
-/// sistema vai no fim, curto, só para ajudar a diagnosticar.
-fn discovery_failure_message(stderr: &str) -> String {
-    let base = tr("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF.");
-    let detail = stderr.lines().map(str::trim).find(|line| !line.is_empty());
-    match detail {
-        Some(detail) => {
-            let detail: String = detail.chars().take(160).collect();
-            trf(
-                "{base} System detail: {detail}",
-                &[("base", base), ("detail", detail)],
-            )
-        }
-        None => base,
+/// sistema vai separado, curto, só para ajudar a diagnosticar.
+fn discovery_failure_message(stderr: &str) -> DiscoveryError {
+    DiscoveryError {
+        message: tr("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."),
+        detail: stderr
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .map(|detail| detail.chars().take(160).collect()),
     }
 }
 
@@ -576,7 +589,7 @@ pub fn merge_printer_names(
 }
 
 /// Resultado de uma descoberta de impressoras.
-pub type PrinterDiscoveryResult = Result<Vec<PrinterInfo>, String>;
+pub type PrinterDiscoveryResult = Result<Vec<PrinterInfo>, DiscoveryError>;
 
 #[derive(Default)]
 struct PrinterDiscoveryState {
@@ -1002,7 +1015,14 @@ pub(crate) fn print_open_error(error: &crate::engine::OpenError) -> String {
             detail: Some(detail),
         } => {
             let _ = message;
-            trf("Could not open the PDF for printing. It may be corrupted. System detail: {detail}", &[("detail", short_detail(detail))])
+            format!(
+                "{}\n\n{}",
+                tr("Could not open the PDF for printing. It may be corrupted."),
+                trf(
+                    "System detail: {detail}",
+                    &[("detail", short_detail(detail))]
+                )
+            )
         }
         OpenError::Invalid { message, .. } => message.clone(),
     }
@@ -1849,7 +1869,20 @@ fn run_cancel_command(backend: &PrintBackend, job_id: &str) -> Result<String, St
         {
             Err(trf("Job {job_id} is no longer in the queue: it has already printed or had already been cancelled.", &[("job_id", job_id.to_string())]))
         } else {
-            Err(trf("Could not cancel job {job_id}. Cancel from the system's print queue. System detail: {detail}", &[("job_id", job_id.to_string()), ("detail", short_detail(&String::from_utf8_lossy(&output.stderr)))]))
+            Err(format!(
+                "{}\n\n{}",
+                trf(
+                    "Could not cancel job {job_id}. Cancel from the system's print queue.",
+                    &[("job_id", job_id.to_string())]
+                ),
+                trf(
+                    "System detail: {detail}",
+                    &[(
+                        "detail",
+                        short_detail(&String::from_utf8_lossy(&output.stderr))
+                    )]
+                )
+            ))
         }
     }
 }
@@ -2778,10 +2811,11 @@ mod tests {
         expand_print_pages, is_same_file, list_printers, lp_arguments, merge_printer_names,
         needs_raster, orientation_requested_value, parse_lpoptions_values, parse_lpstat_names,
         parse_lpstat_printers, print_to_file, print_to_file_is_plain_copy, render_for_printing,
-        render_print_preview, run_command_with_timeout, sheet_grid, Duplex, ManualPassKind,
-        PageSet, PaperSize, PrintBackend, PrintColor, PrintOptions, PrintOrientation,
-        PrintPathKind, PrintScale, PrintService, PrinterDiscoveryCache, PrinterInfo, TemporaryPdf,
-        DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS, PRINTER_CACHE_TTL,
+        render_print_preview, run_command_with_timeout, sheet_grid, DiscoveryError, Duplex,
+        ManualPassKind, PageSet, PaperSize, PrintBackend, PrintColor, PrintOptions,
+        PrintOrientation, PrintPathKind, PrintScale, PrintService, PrinterDiscoveryCache,
+        PrinterInfo, TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS,
+        PRINTER_CACHE_TTL,
     };
     use cairo::{Context, PdfSurface};
     use std::path::{Path, PathBuf};
@@ -3503,8 +3537,11 @@ mod tests {
             cancel: None,
         };
         let error = list_printers(&backend).expect_err("failing lpstat must be an error");
-        assert!(error.contains("Could not search for printers"));
-        assert!(error.contains("save as PDF"));
+        assert!(error.message.contains("Could not search for printers"));
+        assert!(error.message.contains("save as PDF"));
+        // O detalhe cru do sistema vem separado da mensagem.
+        assert_eq!(error.detail.as_deref(), Some("lpstat: Connection refused"));
+        assert!(!error.message.contains("Connection refused"));
     }
 
     #[test]
@@ -3560,7 +3597,10 @@ mod tests {
             let result = failing_cache
                 .request(false, None, move || {
                     attempts.fetch_add(1, Ordering::SeqCst);
-                    Err("CUPS parado".to_string())
+                    Err(DiscoveryError {
+                        message: "CUPS parado".to_string(),
+                        detail: None,
+                    })
                 })
                 .recv_timeout(Duration::from_secs(5))
                 .expect("failing discovery");

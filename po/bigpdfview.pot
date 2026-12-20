@@ -114,6 +114,9 @@ msgstr ""
 msgid "Got it"
 msgstr ""
 
+msgid "System detail: {detail}"
+msgstr ""
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr ""
 
@@ -934,7 +937,7 @@ msgstr ""
 msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
 msgstr ""
 
-msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again. System detail: {detail}"
+msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again."
 msgstr ""
 
 msgid "One side only"
@@ -1469,12 +1472,6 @@ msgstr ""
 msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
 msgstr ""
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF. System detail: {error}"
-msgstr ""
-
-msgid "{base} System detail: {detail}"
-msgstr ""
-
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
 msgstr ""
 
@@ -1502,7 +1499,7 @@ msgstr ""
 msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
 msgstr ""
 
-msgid "Could not open the PDF for printing. It may be corrupted. System detail: {detail}"
+msgid "Could not open the PDF for printing. It may be corrupted."
 msgstr ""
 
 msgid "the file or folder was not found"
@@ -1574,7 +1571,7 @@ msgstr ""
 msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
 msgstr ""
 
-msgid "Could not cancel job {job_id}. Cancel from the system's print queue. System detail: {detail}"
+msgid "Could not cancel job {job_id}. Cancel from the system's print queue."
 msgstr ""
 
 msgid "Failed to create the temporary file for printing: {error}."
@@ -1691,9 +1688,6 @@ msgstr ""
 msgid "The search failed: {error}"
 msgstr ""
 
-msgid "Thumbnail cancelled."
-msgstr ""
-
 msgid "Reading the outline cancelled."
 msgstr ""
 
@@ -1722,9 +1716,6 @@ msgid "The page could not be displayed (internal failure while reading the PDF).
 msgstr ""
 
 msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
-msgstr ""
-
-msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
 msgstr ""
 
 msgid "The outline could not be read (internal failure while reading the PDF)."
@@ -1772,10 +1763,7 @@ msgstr ""
 msgid "home folder not found"
 msgstr ""
 
-msgid "The thumbnail was redone."
-msgstr ""
-
-msgid "Thumbnail unavailable"
+msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
 msgstr ""
 
 msgid "The thumbnail did not respond."

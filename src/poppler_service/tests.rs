@@ -1,5 +1,6 @@
 //! Testes do serviço Poppler único: prioridade, cancelamento,
-//! fatias, cache de documentos, senha e não-regressão de parse.
+//! fatias, cache de documentos, senha, pool de miniaturas e
+//! não-regressão de parse.
 
 use super::{validate_pdf_content, PopplerService};
 use crate::engine::{OpenError, RenderResult};
@@ -457,8 +458,12 @@ fn thumbnail_stale_generation_is_cancelled_in_the_queue() {
     let fresh = service.thumbnail(9, 2, path, 0, 0, 184, wake, false);
     let mut cancelled = 0;
     for receiver in receivers {
-        if let Ok(Err(_)) = receiver.recv_timeout(Duration::from_secs(15)) {
-            cancelled += 1;
+        match receiver.recv_timeout(Duration::from_secs(15)) {
+            // Geração velha volta cancelada tipada, nunca como
+            // erro da página: a barra não queima tentativa com isso.
+            Ok(Err(crate::engine::ThumbnailError::Cancelled)) => cancelled += 1,
+            Ok(Ok(_)) => {}
+            other => panic!("miniatura velha respondeu estranho: {other:?}"),
         }
     }
     assert!(cancelled > 0, "miniaturas de geração velha canceladas");
@@ -468,6 +473,101 @@ fn thumbnail_stale_generation_is_cancelled_in_the_queue() {
         .expect("fresh thumbnail");
     assert!(image.width > 0 && image.height > 0);
     assert!(image.width.max(image.height) <= 184);
+    service.shutdown();
+}
+
+#[test]
+fn thumbnail_pool_renders_many_pages_correctly() {
+    // 30 miniaturas de uma vez (abaixo do teto de 32 por dono):
+    // o pool renderiza em paralelo e todas voltam certas, sem
+    // passar pela fila da página principal.
+    let service = service_with_owner(11);
+    let path = PathBuf::from("tests/fixtures/large-long.pdf");
+    let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
+    let receivers: Vec<_> = (0..30)
+        .map(|page| service.thumbnail(11, 1, path.clone(), page, 0, 184, wake.clone(), false))
+        .collect();
+    for receiver in receivers {
+        let image = receiver
+            .recv_timeout(Duration::from_secs(15))
+            .expect("thumbnail reply")
+            .expect("thumbnail");
+        assert!(image.width > 0 && image.height > 0);
+        assert!(image.width.max(image.height) <= 184);
+        assert!(!image.pixels.is_empty());
+    }
+    service.shutdown();
+}
+
+#[test]
+fn thumbnail_pool_opens_protected_document_and_forget_locks_it() {
+    // Documento protegido aberto com senha: a miniatura sai pelo
+    // pool (cópia própria, senha compartilhada). Depois do
+    // forget_document, fechar é trancar também no pool: a
+    // miniatura seguinte não abre sem a senha de novo.
+    let encoded = fs::read_to_string("tests/fixtures/encrypted.pdf.b64").expect("read b64 fixture");
+    let bytes = decode_base64(&encoded);
+    let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+    let directory = std::env::temp_dir().join(format!(
+        "bigpdfview-service-encrypted-thumb-{}-{id}",
+        std::process::id()
+    ));
+    let _ = fs::create_dir_all(&directory);
+    let path = directory.join("encrypted.pdf");
+    fs::write(&path, &bytes).expect("write decoded fixture");
+
+    let service = service_with_owner(12);
+    service
+        .open_and_validate(&path, Some("senha123"))
+        .expect("right password opens");
+    let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
+    let image = service
+        .thumbnail(12, 1, path.clone(), 0, 0, 184, wake.clone(), false)
+        .recv_timeout(Duration::from_secs(15))
+        .expect("thumbnail reply")
+        .expect("miniatura de documento protegido pelo pool");
+    assert!(image.width > 0 && image.height > 0);
+
+    service.forget_document(path.clone());
+    let locked = service
+        .thumbnail(12, 2, path.clone(), 0, 0, 184, wake, false)
+        .recv_timeout(Duration::from_secs(15))
+        .expect("thumbnail reply after forget");
+    assert!(
+        locked.is_err(),
+        "depois do forget, o pool não abre sem senha"
+    );
+    service.shutdown();
+    let _ = fs::remove_dir_all(&directory);
+}
+
+/// Medição do pool: miniaturas de PDF escaneado em paralelo.
+/// Rodar com: cargo test --release bench_pool -- --ignored --nocapture
+/// (precisa do fixture /tmp/scan.pdf, imagem 2480x3508 por página).
+#[test]
+#[ignore = "benchmark manual do pool de miniaturas"]
+fn bench_pool_miniaturas_escaneadas() {
+    let path = PathBuf::from("/tmp/scan.pdf");
+    if !path.exists() {
+        println!("BENCH pool: /tmp/scan.pdf não existe, pulando");
+        return;
+    }
+    let service = service_with_owner(13);
+    let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
+    let t = Instant::now();
+    let receivers: Vec<_> = (0..30)
+        .map(|page| service.thumbnail(13, 1, path.clone(), page, 0, 184, wake.clone(), false))
+        .collect();
+    for receiver in receivers {
+        let _ = receiver
+            .recv_timeout(Duration::from_secs(30))
+            .expect("thumbnail reply")
+            .expect("thumbnail");
+    }
+    println!(
+        "BENCH pool miniaturas30_escaneadas_total={:.1}ms",
+        t.elapsed().as_secs_f64() * 1000.0
+    );
     service.shutdown();
 }
 
@@ -780,18 +880,15 @@ fn prefetch_and_thumbnail_queues_are_bounded_per_owner() {
         receivers.push(service.thumbnail(4, 1, path.clone(), page, 0, 184, wake.clone(), false));
     }
     let key = service.owner_key(4);
-    let queue = service.shared.lock_queue();
-    let prefetches = queue
+    let prefetches = service
+        .shared
+        .lock_queue()
         .jobs
         .iter()
         .filter(|job| job.owner == Some(key) && job.priority == Priority::Prefetch)
         .count();
-    let thumbnails = queue
-        .jobs
-        .iter()
-        .filter(|job| job.owner == Some(key) && job.priority == Priority::Thumbnail)
-        .count();
-    drop(queue);
+    // Miniaturas moram no pool, com o mesmo teto por dono.
+    let thumbnails = service.shared.thumbnails.queued_for_owner(key);
     assert!(prefetches <= 4, "pré-busca na fila: {prefetches}");
     assert!(thumbnails <= 32, "miniaturas na fila: {thumbnails}");
     service.shutdown();

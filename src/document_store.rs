@@ -1,16 +1,19 @@
-//! Os documentos abertos do serviço Poppler: cache pequeno (2, o
-//! menos usado sai) com sumário, tamanhos e propriedades calculados
-//! uma vez e guardados junto. Só a thread dona encosta aqui — os
-//! documentos nascem, vivem e morrem nela.
+//! Os documentos abertos de uma thread do serviço Poppler: cache
+//! pequeno (2, o menos usado sai) com sumário, tamanhos e
+//! propriedades calculados uma vez e guardados junto. Cada thread
+//! (a principal e as do pool de miniaturas) tem o seu
+//! `DocumentStore`: nenhum documento é compartilhado entre
+//! threads, cada uma abre a sua cópia — as senhas é que são
+//! compartilhadas, pelo `Shared`.
 
 use crate::engine::{OpenError, OutlineEntry};
 use crate::service_queue::Shared;
 use poppler::Document;
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
-/// Documento aberto e seus metadados já calculados. Só a thread do
-/// serviço encosta nisto.
+/// Documento aberto e seus metadados já calculados. Só a thread
+/// dona deste `DocumentStore` encosta nisto.
 pub(crate) struct OpenDocument {
     pub(crate) path: PathBuf,
     pub(crate) fingerprint: Option<(u128, u64)>,
@@ -27,18 +30,14 @@ pub(crate) struct OpenDocument {
     pub(crate) properties: Option<Vec<(String, String)>>,
 }
 
-/// Os documentos abertos (no máximo 2, o menos usado sai) e as senhas
-/// já informadas — só em memória, nunca em disco/log/argv, para
-/// reabrir um documento protegido que saiu do cache enquanto ele
-/// continua aberto em alguma aba. Fechar a última aba daquele
-/// caminho esquece a senha e fecha o documento: fechar é trancar,
-/// reabrir pede a senha de novo. A senha é vinculada à impressão
-/// digital do arquivo (mtime/tamanho): arquivo trocado no disco
-/// não recebe a senha velha — pede a nova.
+/// Os documentos abertos desta thread (no máximo 2, o menos
+/// usado sai). As senhas já informadas vivem no `Shared`,
+/// compartilhadas entre as threads: fechar a última aba daquele
+/// caminho esquece a senha e fecha todas as cópias — fechar é
+/// trancar, reabrir pede a senha de novo.
 #[derive(Default)]
 pub(crate) struct DocumentStore {
     pub(crate) documents: VecDeque<OpenDocument>,
-    pub(crate) passwords: HashMap<PathBuf, (Option<(u128, u64)>, String)>,
 }
 
 const MAX_OPEN_DOCUMENTS: usize = 2;
@@ -72,29 +71,17 @@ impl DocumentStore {
         }
         // Fora do cache ou arquivo mudou: descarta a cópia velha e abre.
         self.documents.retain(|entry| entry.path != path);
-        // Senha só vale para o arquivo exato em que foi informada:
-        // impressão digital diferente, senha esquecida e a abertura
-        // pede a senha nova em vez de tentar a velha.
-        let password = match self.passwords.get(path) {
-            Some((stored_fingerprint, password))
-                if *stored_fingerprint == fingerprint && fingerprint.is_some() =>
-            {
-                Some(password.clone())
-            }
-            Some(_) => {
-                self.passwords.remove(path);
-                None
-            }
-            None => None,
-        };
+        // Senha compartilhada, só para o arquivo exato em que foi
+        // informada (o `Shared` esquece a de impressão diferente).
+        let password = shared.password_for(path, fingerprint);
         let opened_with_password = password.is_some();
         let document = match crate::engine::open_document(path, password.as_deref()) {
             Ok(document) => document,
             Err(error) => {
                 // Senha guardada que não abre mais não fica para
                 // tentar de novo: a próxima abertura pede a senha.
-                if password.is_some() {
-                    self.passwords.remove(path);
+                if let Some(password) = &password {
+                    shared.forget_password_if(path, password);
                 }
                 return Err(error);
             }
@@ -113,7 +100,8 @@ impl DocumentStore {
             properties: None,
         });
         while self.documents.len() > MAX_OPEN_DOCUMENTS {
-            // O documento menos usado fecha aqui, na thread dona.
+            // O documento menos usado fecha aqui, na thread dona
+            // deste cache.
             self.documents.pop_back();
         }
         Ok(self.documents.front_mut().expect("just inserted"))
@@ -136,13 +124,7 @@ impl DocumentStore {
         shared.note_open(path);
         let page_count = document.n_pages();
         let encrypted = document_is_encrypted(&document, true);
-        self.passwords.insert(
-            path.to_path_buf(),
-            (
-                crate::cache::file_fingerprint(path),
-                password.expect("checked").to_string(),
-            ),
-        );
+        shared.remember_password(path, password.expect("checked"));
         self.documents.retain(|entry| entry.path != path);
         self.documents.push_front(OpenDocument {
             path: path.to_path_buf(),
@@ -164,15 +146,26 @@ impl DocumentStore {
         self.documents.retain(|entry| entry.path != path);
     }
 
-    /// Última aba deste caminho fechou: fecha o documento e
-    /// esquece a senha. Reabrir pede a senha de novo.
-    pub(crate) fn forget(&mut self, path: &Path) {
+    /// Última aba deste caminho fechou: fecha a cópia desta
+    /// thread e esquece a senha compartilhada. Reabrir pede a
+    /// senha de novo. As cópias do pool são fechadas pelo despejo
+    /// enfileirado no `forget_document`.
+    pub(crate) fn forget(&mut self, shared: &Shared, path: &Path) {
         self.evict(path);
-        self.passwords.remove(path);
+        shared.forget_password(path);
     }
 
-    pub(crate) fn clear(&mut self) {
+    /// Fecha só os documentos desta thread, sem tocar nas senhas
+    /// compartilhadas: é o caminho do pânico numa thread do pool,
+    /// que não pode trancar o documento para as outras.
+    pub(crate) fn clear_documents(&mut self) {
         self.documents.clear();
-        self.passwords.clear();
+    }
+
+    /// Fecha os documentos desta thread e esquece todas as
+    /// senhas: pânico na thread principal, como antes do pool.
+    pub(crate) fn clear(&mut self, shared: &Shared) {
+        self.documents.clear();
+        shared.clear_passwords();
     }
 }
