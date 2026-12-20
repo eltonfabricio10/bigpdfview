@@ -1,11 +1,19 @@
-# Lançamento manual: sobe a versão sozinho, tagueia, compila o
+# Lançamento: sobe a versão sozinho, tagueia, compila o
 # binário aqui no GitHub, grava o sha256 do tarball binário no
 # PKGBUILD, cria o GitHub Release com o tarball binário + .sha256
 # e publica o pacote único bigpdfview no AUR (instala sem compilar
-# na máquina do usuário). Disparo: Actions -> Lançamento.
+# na máquina do usuário). Disparo automático: push na main que
+# passar na CI lança patch sozinho. Manual continua em
+# Actions -> Lançamento (patch/minor/major). Os commits que este
+# workflow empurra usam o token do Actions, que não dispara
+# workflow novo, então não há laço de lançamento.
 name: Lançamento
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       bump:
@@ -24,11 +32,21 @@ permissions:
 
 jobs:
   release:
+    # Automático só depois de CI verde vinda de push na main
+    # (PR verde não lança). Manual sempre roda.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
+          # Sempre a ponta atual da main: se outro push entrou
+          # enquanto a CI rodava, o bump parte dele e o push do
+          # lançamento continua fast-forward.
+          ref: main
           fetch-depth: 0
 
       - name: Dependências de sistema
@@ -57,7 +75,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash scripts/bump-version.sh "${{ inputs.bump }}" --check
+          bash scripts/bump-version.sh "${{ inputs.bump || 'patch' }}" --check
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           git commit -am "Lançamento v$version"
