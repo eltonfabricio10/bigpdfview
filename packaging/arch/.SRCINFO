@@ -24,6 +24,6 @@ pkgbase = bigpdfview
 	optdepends = tesseract-data-chi_sim: OCR em chinês simplificado
 	optdepends = tesseract-data-jpn: OCR em japonês
 	source = bigpdfview-1.2.0.tar.gz::https://github.com/eltonfabricio10/bigpdfview/archive/refs/tags/v1.2.0.tar.gz
-	sha256sums = SKIP
+	sha256sums = e529c832c8b4f5655cf6e15cd2bfaa25c5aafa0c23a1483bb9809f60b3adfa91
 
 pkgname = bigpdfview

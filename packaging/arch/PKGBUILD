@@ -22,7 +22,7 @@ optdepends=('tesseract: OCR de documentos escaneados (só-imagem)'
             'tesseract-data-jpn: OCR em japonês')
 makedepends=('rust' 'pkgconf' 'python')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/eltonfabricio10/bigpdfview/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('e529c832c8b4f5655cf6e15cd2bfaa25c5aafa0c23a1483bb9809f60b3adfa91')
 
 build() {
   cd "bigpdfview-$pkgver"  # pasta do tarball segue o nome do repositório
