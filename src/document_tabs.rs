@@ -1,5 +1,5 @@
 use gtk4::prelude::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -48,6 +48,73 @@ pub struct DocumentTabManager {
     tabs: Rc<RefCell<HashMap<usize, TabMetadata>>>,
     controllers: Controllers,
     hooks: TabHooks,
+    /// Durante a restauração da sessão, abrir aba a aba não pode
+    /// gravar sessões parciais por cima da salva (um fechamento
+    /// no meio perderia as abas que ainda não voltaram). Quem
+    /// restaura desliga no fim e grava uma vez só.
+    session_save_suppressed: Rc<Cell<bool>>,
+}
+
+/// Foto da sessão a partir do notebook: caminhos na ordem das
+/// abas e o índice da ativa entre eles. Aba sem caminho (não
+/// acontece no uso normal) fica fora sem deslocar a ativa.
+fn session_snapshot(
+    notebook: &gtk4::Notebook,
+    tabs: &Rc<RefCell<HashMap<usize, TabMetadata>>>,
+) -> (Vec<PathBuf>, Option<usize>) {
+    session_snapshot_with_current(notebook, tabs, notebook.current_page())
+}
+
+/// Como `session_snapshot`, com a página ativa informada: no
+/// sinal de troca de aba o `current_page` ainda é o anterior, e
+/// quem sabe a nova é o próprio sinal.
+fn session_snapshot_with_current(
+    notebook: &gtk4::Notebook,
+    tabs: &Rc<RefCell<HashMap<usize, TabMetadata>>>,
+    current: Option<u32>,
+) -> (Vec<PathBuf>, Option<usize>) {
+    let tabs = tabs.borrow();
+    let mut paths = Vec::new();
+    let mut active = None;
+    for index in 0..notebook.n_pages() {
+        let Some(page) = notebook.nth_page(Some(index)) else {
+            continue;
+        };
+        let Some(path) = tabs
+            .get(&(page.as_ptr() as usize))
+            .and_then(|metadata| metadata.path.clone())
+        else {
+            continue;
+        };
+        if current == Some(index) {
+            active = Some(paths.len());
+        }
+        paths.push(path);
+    }
+    (paths, active)
+}
+
+/// Grava a sessão das abas como estão agora (se a retomada
+/// estiver ligada e ninguém estiver restaurando).
+fn save_tab_session(
+    notebook: &gtk4::Notebook,
+    tabs: &Rc<RefCell<HashMap<usize, TabMetadata>>>,
+    suppressed: &Rc<Cell<bool>>,
+) {
+    save_tab_session_with_current(notebook, tabs, suppressed, notebook.current_page());
+}
+
+fn save_tab_session_with_current(
+    notebook: &gtk4::Notebook,
+    tabs: &Rc<RefCell<HashMap<usize, TabMetadata>>>,
+    suppressed: &Rc<Cell<bool>>,
+    current: Option<u32>,
+) {
+    if suppressed.get() {
+        return;
+    }
+    let (paths, active) = session_snapshot_with_current(notebook, tabs, current);
+    crate::tab_session::remember_open_tabs(paths, active);
 }
 
 pub fn should_show_tabs(page_count: u32) -> bool {
@@ -87,6 +154,7 @@ fn remove_page(
     tabs: &Rc<RefCell<HashMap<usize, TabMetadata>>>,
     controllers: &Controllers,
     hooks: &TabHooks,
+    session_save_suppressed: &Rc<Cell<bool>>,
 ) -> bool {
     let Some(page_index) = notebook.page_num(page) else {
         return false;
@@ -125,6 +193,9 @@ fn remove_page(
             }
         }
     }
+    // Fechar a aba tira ela da sessão: ela não volta na próxima
+    // abertura. Fechar o programa, ao contrário, mantém tudo.
+    save_tab_session(notebook, tabs, session_save_suppressed);
     true
 }
 
@@ -132,10 +203,14 @@ impl DocumentTabManager {
     pub fn new(notebook: gtk4::Notebook) -> Self {
         let controllers = Rc::new(RefCell::new(HashMap::new()));
         let hooks = TabHooks::default();
+        let tabs = Rc::new(RefCell::new(HashMap::new()));
+        let session_save_suppressed = Rc::new(Cell::new(false));
         let weak_controllers: Weak<RefCell<HashMap<usize, Rc<ViewerController>>>> =
             Rc::downgrade(&controllers);
         let weak_hooks = Rc::downgrade(&hooks.active_controller);
-        notebook.connect_switch_page(move |_, page, _| {
+        let weak_tabs = Rc::downgrade(&tabs);
+        let weak_suppressed = Rc::downgrade(&session_save_suppressed);
+        notebook.connect_switch_page(move |notebook, page, page_num| {
             let Some(controllers) = weak_controllers.upgrade() else {
                 return;
             };
@@ -149,13 +224,33 @@ impl DocumentTabManager {
                         hook(controller.clone());
                     }
                 }
+                // Aba protegida restaurada em segundo plano só pede
+                // a senha quando a pessoa chega nela.
+                crate::open_flow::show_pending_password(&controller);
+            }
+            // Trocar de aba muda qual é a ativa da sessão. O
+            // índice novo vem do sinal: o `current_page` ainda
+            // aponta para a aba anterior neste momento.
+            if let (Some(tabs), Some(suppressed)) = (weak_tabs.upgrade(), weak_suppressed.upgrade())
+            {
+                save_tab_session_with_current(notebook, &tabs, &suppressed, Some(page_num));
+            }
+        });
+        let weak_tabs = Rc::downgrade(&tabs);
+        let weak_suppressed = Rc::downgrade(&session_save_suppressed);
+        notebook.connect_page_reordered(move |notebook, _, _| {
+            // Arrastar a aba muda a ordem da sessão.
+            if let (Some(tabs), Some(suppressed)) = (weak_tabs.upgrade(), weak_suppressed.upgrade())
+            {
+                save_tab_session(notebook, &tabs, &suppressed);
             }
         });
         Self {
             notebook: Some(notebook),
-            tabs: Rc::new(RefCell::new(HashMap::new())),
+            tabs,
             controllers,
             hooks,
+            session_save_suppressed,
         }
     }
 
@@ -168,6 +263,7 @@ impl DocumentTabManager {
             tabs: Rc::new(RefCell::new(HashMap::new())),
             controllers: Rc::new(RefCell::new(HashMap::new())),
             hooks: TabHooks::default(),
+            session_save_suppressed: Rc::new(Cell::new(false)),
         }
     }
 
@@ -188,10 +284,10 @@ impl DocumentTabManager {
         let label_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 4);
         label_box.set_halign(gtk4::Align::Center);
         label_box.set_valign(gtk4::Align::Center);
-        label_box.set_margin_start(8);
-        label_box.set_margin_end(8);
-        label_box.set_margin_top(2);
-        label_box.set_margin_bottom(2);
+        label_box.set_margin_start(4);
+        label_box.set_margin_end(2);
+        label_box.set_margin_top(0);
+        label_box.set_margin_bottom(0);
 
         let title_label = gtk4::Label::new(Some(title));
         title_label.set_margin_start(2);
@@ -203,16 +299,9 @@ impl DocumentTabManager {
         }
         label_box.append(&title_label);
 
-        let close_button = gtk4::Button::builder()
-            .icon_name("bigpdfview-x-symbolic")
-            .tooltip_text(tr("Close tab"))
-            .has_frame(false)
-            .focus_on_click(false)
-            .build();
-        crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
-        close_button.set_size_request(22, 22);
+        let close_button = crate::ui_helpers::small_close_button(&tr("Close tab"));
         close_button.set_margin_start(2);
-        close_button.set_margin_end(2);
+        close_button.set_margin_end(0);
 
         // Use weak GTK references here. The Notebook owns the tab label and its
         // close button; capturing a strong Notebook/manager reference from the
@@ -222,12 +311,20 @@ impl DocumentTabManager {
         let tabs = Rc::clone(&self.tabs);
         let controllers = Rc::clone(&self.controllers);
         let hooks = self.hooks.clone();
+        let suppressed = Rc::clone(&self.session_save_suppressed);
         close_button.connect_clicked(move |_| {
             let (Some(notebook), Some(page)) = (weak_notebook.upgrade(), weak_page.upgrade())
             else {
                 return;
             };
-            let _ = remove_page(&notebook, page.upcast_ref(), &tabs, &controllers, &hooks);
+            let _ = remove_page(
+                &notebook,
+                page.upcast_ref(),
+                &tabs,
+                &controllers,
+                &hooks,
+                &suppressed,
+            );
         });
         label_box.append(&close_button);
 
@@ -243,6 +340,25 @@ impl DocumentTabManager {
         }
         notebook.set_show_tabs(should_show_tabs(notebook.n_pages()));
         fire_tabs_changed(&self.hooks.tabs_changed);
+        // Aba nova entra na sessão já ao nascer (mesmo ainda
+        // abrindo ou esperando a senha): fechar o programa no
+        // meio não perde o documento.
+        save_tab_session(notebook, &self.tabs, &self.session_save_suppressed);
+    }
+
+    /// Liga/desliga o salvamento da sessão (restauração em
+    /// andamento grava uma vez só, no fim).
+    pub fn set_tab_session_save_suppressed(&self, suppressed: bool) {
+        self.session_save_suppressed.set(suppressed);
+    }
+
+    /// Grava a sessão como está agora, mesmo com o salvamento
+    /// suprimido (fim da restauração, fechamento do programa).
+    pub fn save_tab_session_now(&self) {
+        if let Some(notebook) = self.notebook.as_ref() {
+            let (paths, active) = session_snapshot(notebook, &self.tabs);
+            crate::tab_session::remember_open_tabs(paths, active);
+        }
     }
 
     pub fn subscribe_tabs_changed<F>(&self, hook: F)
@@ -344,6 +460,7 @@ impl DocumentTabManager {
             &self.tabs,
             &self.controllers,
             &self.hooks,
+            &self.session_save_suppressed,
         )
     }
 
@@ -373,6 +490,7 @@ impl DocumentTabManager {
                         &self.tabs,
                         &self.controllers,
                         &self.hooks,
+                        &self.session_save_suppressed,
                     );
                 }
             }

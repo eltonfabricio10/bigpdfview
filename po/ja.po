@@ -159,8 +159,8 @@ msgstr "増分を許容範囲（0.05–1.00）に調整しました。値を確�
 msgid "Could not save the settings: {error}"
 msgstr "設定を保存できませんでした: {error}"
 
-msgid "The settings were saved, but the option to reopen the last document was not: {error}"
-msgstr "設定は保存されましたが、最後の文書を再度開くオプションは保存されませんでした: {error}"
+msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
+msgstr "設定は保存されましたが、前回の文書を再度開くオプションは保存されませんでした: {error}"
 
 msgid "Settings saved and applied."
 msgstr "設定を保存して適用しました。"
@@ -216,8 +216,8 @@ msgstr "中"
 msgid "Large"
 msgstr "大"
 
-msgid "Reopen the last document on startup"
-msgstr "起動時に最後の文書を再度開く"
+msgid "Reopen the documents from last time on startup"
+msgstr "起動時に前回の文書を再度開く"
 
 msgid "Recent documents on the home screen:"
 msgstr "ホーム画面の最近の文書:"
@@ -766,6 +766,9 @@ msgstr "{filename} を開いています…"
 
 msgid "Opening was interrupted before it finished. Try again."
 msgstr "開く処理が完了前に中断されました。もう一度お試しください。"
+
+msgid "Could not reopen {filename}; its tab was skipped."
+msgstr "{filename} を再度開けませんでした。タブはスキップされました。"
 
 msgid "Opening of {filename} cancelled."
 msgstr "{filename} を開く処理をキャンセルしました。"
@@ -1972,6 +1975,10 @@ msgstr "PDF 文書を開く"
 
 msgid "Send the current PDF to the default printer"
 msgstr "現在の PDF を既定のプリンターに送信"
+
+msgid "{count} document from last time could not be reopened and was skipped."
+msgid_plural "{count} documents from last time could not be reopened and were skipped."
+msgstr[0] "前回の文書 {count} 件を再度開けず、スキップしました。"
 
 msgid "The last document was not found; I opened the recent {name}."
 msgstr "最後の文書が見つかりませんでした。最近の {name} を開きました。"

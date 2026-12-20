@@ -9,6 +9,16 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 fn main() {
+    // Sem isto, ícone novo/alterado não entra no GResource em
+    // build incremental e aparece quebrado na janela. Um aviso
+    // por arquivo: o da pasta só dispara ao criar/apagar arquivo,
+    // não ao editar o conteúdo de um ícone existente.
+    println!("cargo:rerun-if-changed=icons/bigpdfview.gresource.xml");
+    if let Ok(entries) = std::fs::read_dir("icons/scalable/actions") {
+        for entry in entries.flatten() {
+            println!("cargo:rerun-if-changed={}", entry.path().display());
+        }
+    }
     glib_build_tools::compile_resources(
         &["icons"],
         "icons/bigpdfview.gresource.xml",

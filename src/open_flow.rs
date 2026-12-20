@@ -37,6 +37,11 @@ pub(crate) struct Opening {
     /// aba. Sem isto (aba inicial retomando o último documento),
     /// erro/cancelamento volta ao estado vazio.
     pub(crate) close_tab: bool,
+    /// Abertura de restauração de sessão: erro vira toast e a aba
+    /// é pulada, sem diálogo modal bloqueando a abertura do
+    /// programa por um arquivo só (vários ruins empilhariam
+    /// diálogos). Abertura pedida pela pessoa continua modal.
+    pub(crate) quiet_error: bool,
 }
 
 fn filename_of(path: &std::path::Path) -> String {
@@ -47,6 +52,21 @@ fn filename_of(path: &std::path::Path) -> String {
 
 /// Começa a abrir `path` nesta aba, sem bloquear a interface.
 pub(crate) fn begin_open(controller: &Rc<ViewerController>, path: PathBuf, close_tab: bool) {
+    begin_open_with(controller, path, close_tab, false);
+}
+
+/// Como `begin_open`, para aba restaurada da sessão: erro não
+/// vira modal, só toast, e a aba é pulada.
+pub(crate) fn begin_open_restoring(controller: &Rc<ViewerController>, path: PathBuf) {
+    begin_open_with(controller, path, true, true);
+}
+
+fn begin_open_with(
+    controller: &Rc<ViewerController>,
+    path: PathBuf,
+    close_tab: bool,
+    quiet_error: bool,
+) {
     let generation = NEXT_OPENING_GENERATION.fetch_add(1, Ordering::Relaxed);
     // Abertura anterior desta aba ainda esperando: cancela na fila.
     controller
@@ -57,12 +77,16 @@ pub(crate) fn begin_open(controller: &Rc<ViewerController>, path: PathBuf, close
         path: path.clone(),
         generation,
         close_tab,
+        quiet_error,
     });
     // Estado visível "abrindo…": título com o nome, spinner, status
-    // nomeando o arquivo e botão de cancelar ao lado.
-    controller.chrome.title.set_text(&filename_of(&path));
-    controller.chrome.toolbar_host.set_sensitive(true);
-    controller.chrome.print_button.set_sensitive(false);
+    // nomeando o arquivo e botão de cancelar ao lado. O cabeçalho
+    // compartilhado só muda se esta for a aba ativa.
+    if controller.is_active_tab() {
+        controller.chrome.title.set_text(&filename_of(&path));
+        controller.chrome.toolbar_host.set_sensitive(true);
+        controller.chrome.print_button.set_sensitive(false);
+    }
     controller.widgets.page_spin.set_sensitive(false);
     controller.widgets.previous_button.set_sensitive(false);
     controller.widgets.next_button.set_sensitive(false);
@@ -139,22 +163,55 @@ fn finish_open(controller: &Rc<ViewerController>, generation: u64, result: Resul
         Err(OpenError::NeedsPassword) => {
             controller.set_render_spinner(false);
             controller.runtime.first_page_pending.set(false);
-            let cancel_controller = controller.clone();
-            let close_tab = opening.close_tab;
-            crate::password_dialog::show_password_dialog(controller, opening.path, move || {
-                abandon_open(&cancel_controller, close_tab);
-            });
+            if is_active_tab(controller) {
+                let cancel_controller = controller.clone();
+                let close_tab = opening.close_tab;
+                crate::password_dialog::show_password_dialog(controller, opening.path, move || {
+                    abandon_open(&cancel_controller, close_tab);
+                });
+            } else {
+                // Aba em segundo plano (restauração com várias
+                // abas): guarda o pedido e só mostra o diálogo
+                // quando a pessoa chegar nesta aba — modal de aba
+                // escondida travaria as outras.
+                controller.show_status(&crate::i18n::tr("This PDF is password-protected."));
+                *controller.runtime.password_pending.borrow_mut() = Some(opening.path);
+            }
         }
         Err(error) => {
             controller.set_render_spinner(false);
             controller.runtime.first_page_pending.set(false);
-            controller.show_error_dialog(
-                &crate::i18n::tr("Could not open the PDF"),
-                &error.to_string(),
-            );
+            if opening.quiet_error {
+                controller.show_toast(&crate::i18n::trf(
+                    "Could not reopen {filename}; its tab was skipped.",
+                    &[("filename", filename_of(&opening.path))],
+                ));
+            } else {
+                controller.show_error_dialog(
+                    &crate::i18n::tr("Could not open the PDF"),
+                    &error.to_string(),
+                );
+            }
             abandon_open(controller, opening.close_tab);
         }
     }
+}
+
+fn is_active_tab(controller: &Rc<ViewerController>) -> bool {
+    controller.is_active_tab()
+}
+
+/// A aba ficou ativa e tinha senha pendente (restaurada em
+/// segundo plano): mostra o diálogo agora. Cancelar fecha a aba,
+/// como na abertura normal.
+pub(crate) fn show_pending_password(controller: &Rc<ViewerController>) {
+    let Some(path) = controller.runtime.password_pending.borrow_mut().take() else {
+        return;
+    };
+    let cancel_controller = controller.clone();
+    crate::password_dialog::show_password_dialog(controller, path, move || {
+        abandon_open(&cancel_controller, true);
+    });
 }
 
 /// Botão Cancelar do estado "abrindo…".
@@ -179,6 +236,7 @@ pub(crate) fn cancel_opening(controller: &Rc<ViewerController>) {
 /// o documento ou volta a aba inicial ao estado vazio. Nunca fica
 /// aba fantasma com título de documento que não abriu.
 fn abandon_open(controller: &Rc<ViewerController>, close_tab: bool) {
+    *controller.runtime.password_pending.borrow_mut() = None;
     if close_tab && crate::password_dialog::close_tab_of(controller) {
         return;
     }

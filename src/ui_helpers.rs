@@ -18,6 +18,47 @@ pub(crate) fn set_button_icon_size(button: &gtk::Button, size: i32) {
     }
 }
 
+/// Fechar (×) pequeno e discreto das abas e dos cabeçalhos de
+/// painel (pedido do Elton: o de 24px era grande demais ali).
+/// Ícone redesenhado na grade de 16px, botão de 20px — área de
+/// clique ainda confortável, hover do tema pela classe `flat`.
+pub(crate) fn small_close_button(tooltip: &str) -> gtk::Button {
+    install_close_button_css();
+    let button = gtk::Button::from_icon_name("bigpdfview-x-small-symbolic");
+    set_button_icon_size(&button, 16);
+    button.set_tooltip_text(Some(tooltip));
+    button.set_has_frame(false);
+    button.set_focus_on_click(false);
+    button.add_css_class("flat");
+    button.add_css_class("bigpdfview-close-button");
+    button.set_size_request(20, 20);
+    button.set_valign(gtk::Align::Center);
+    button
+}
+
+fn install_close_button_css() {
+    thread_local! {
+        static INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    INSTALLED.with(|installed| {
+        if installed.replace(true) {
+            return;
+        }
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(
+            ".bigpdfview-close-button { min-width: 18px; min-height: 18px; \
+               padding: 1px; border-radius: 9999px; }",
+        );
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
+}
+
 pub(crate) fn action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon_name);
     set_button_icon_size(&button, ICON_PIXEL_SIZE);

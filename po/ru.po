@@ -159,8 +159,8 @@ msgstr "Шаг был скорректирован до допустимого �
 msgid "Could not save the settings: {error}"
 msgstr "Не удалось сохранить настройки: {error}"
 
-msgid "The settings were saved, but the option to reopen the last document was not: {error}"
-msgstr "Настройки сохранены, но параметр повторного открытия последнего документа — нет: {error}"
+msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
+msgstr "Настройки сохранены, но параметр повторного открытия документов с прошлого раза — нет: {error}"
 
 msgid "Settings saved and applied."
 msgstr "Настройки сохранены и применены."
@@ -216,8 +216,8 @@ msgstr "Средние"
 msgid "Large"
 msgstr "Крупные"
 
-msgid "Reopen the last document on startup"
-msgstr "Открывать последний документ при запуске"
+msgid "Reopen the documents from last time on startup"
+msgstr "Снова открывать документы с прошлого раза при запуске"
 
 msgid "Recent documents on the home screen:"
 msgstr "Недавние документы на начальном экране:"
@@ -770,6 +770,9 @@ msgstr "Открытие {filename}…"
 
 msgid "Opening was interrupted before it finished. Try again."
 msgstr "Открытие было прервано до завершения. Попробуйте снова."
+
+msgid "Could not reopen {filename}; its tab was skipped."
+msgstr "Не удалось снова открыть {filename}; его вкладка пропущена."
 
 msgid "Opening of {filename} cancelled."
 msgstr "Открытие {filename} отменено."
@@ -1982,6 +1985,12 @@ msgstr "Открыть документ PDF"
 
 msgid "Send the current PDF to the default printer"
 msgstr "Отправить текущий PDF на принтер по умолчанию"
+
+msgid "{count} document from last time could not be reopened and was skipped."
+msgid_plural "{count} documents from last time could not be reopened and were skipped."
+msgstr[0] "{count} документ с прошлого раза не удалось открыть снова, он пропущен."
+msgstr[1] "{count} документа с прошлого раза не удалось открыть снова, они пропущены."
+msgstr[2] "{count} документов с прошлого раза не удалось открыть снова, они пропущены."
 
 msgid "The last document was not found; I opened the recent {name}."
 msgstr "Последний документ не найден; открыт недавний {name}."

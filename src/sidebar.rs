@@ -424,7 +424,6 @@ fn install_thumbnail_highlight_css() {
         let provider = gtk4::CssProvider::new();
         provider.load_from_string(
             ".thumbnail-item { padding: 4px; border-radius: 8px; } \
-             .thumbnail-panel-button { min-width: 24px; min-height: 24px; padding: 2px; } \
              .thumbnail-current { background-color: alpha(@accent_bg_color, 0.28); }",
         );
         if let Some(display) = gtk4::gdk::Display::default() {
@@ -1771,9 +1770,9 @@ fn build_thumbnail_panel(
 
     let panel_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 2);
     panel_header.set_margin_start(12);
-    panel_header.set_margin_end(4);
-    panel_header.set_margin_top(6);
-    panel_header.set_margin_bottom(6);
+    panel_header.set_margin_end(8);
+    panel_header.set_margin_top(5);
+    panel_header.set_margin_bottom(5);
     let panel_title = gtk4::Label::new(Some(&tr("Thumbnails")));
     panel_title.set_xalign(0.0);
     panel_title.set_hexpand(true);
@@ -1782,13 +1781,7 @@ fn build_thumbnail_panel(
     panel_title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     panel_title.set_tooltip_text(Some(&tr("Thumbnails")));
     panel_header.append(&panel_title);
-    let close_button = gtk4::Button::from_icon_name("bigpdfview-x-symbolic");
-    crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
-    close_button.set_has_frame(false);
-    close_button.add_css_class("flat");
-    close_button.add_css_class("thumbnail-panel-button");
-    close_button.set_size_request(24, 24);
-    close_button.set_tooltip_text(Some(&tr("Hide panel")));
+    let close_button = crate::ui_helpers::small_close_button(&tr("Hide panel"));
     panel_header.append(&close_button);
     sidebar_root.append(&panel_header);
     sidebar_root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
@@ -1815,17 +1808,14 @@ fn build_auxiliary_shell() -> (gtk4::Box, gtk4::Stack) {
     auxiliary_sidebar.add_css_class("sidebar");
     let auxiliary_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 4);
     auxiliary_header.set_margin_start(12);
-    auxiliary_header.set_margin_end(12);
-    auxiliary_header.set_margin_top(6);
-    auxiliary_header.set_margin_bottom(6);
+    auxiliary_header.set_margin_end(8);
+    auxiliary_header.set_margin_top(5);
+    auxiliary_header.set_margin_bottom(5);
     let auxiliary_title = gtk4::Label::new(Some(&tr("Outline")));
     auxiliary_title.set_xalign(0.0);
     auxiliary_title.set_hexpand(true);
     auxiliary_header.append(&auxiliary_title);
-    let auxiliary_close = gtk4::Button::from_icon_name("bigpdfview-x-symbolic");
-    crate::ui_helpers::set_button_icon_size(&auxiliary_close, crate::ui_helpers::ICON_PIXEL_SIZE);
-    auxiliary_close.set_has_frame(false);
-    auxiliary_close.set_tooltip_text(Some(&tr("Hide side panel")));
+    let auxiliary_close = crate::ui_helpers::small_close_button(&tr("Hide side panel"));
     auxiliary_header.append(&auxiliary_close);
     auxiliary_sidebar.append(&auxiliary_header);
     auxiliary_sidebar.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));

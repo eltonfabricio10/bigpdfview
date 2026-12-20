@@ -50,6 +50,7 @@ src/session.rs
 src/sidebar.rs
 src/tab_build.rs
 src/tab_page.rs
+src/tab_session.rs
 src/tab_toolbar.rs
 src/tab_wire.rs
 src/temp_file.rs

@@ -99,9 +99,14 @@ pub(crate) fn wire_header_and_close(
         // Poppler e a impressão; fechar aba só desregistra o dono.
         close_poppler.shutdown_service();
         close_printer.shutdown();
-        // Lembrar a última aba: o documento da aba ativa é o que
-        // reabre (se a configuração estiver ligada). A preferência
-        // em si não é tocada aqui.
+        // Fechar o programa mantém a sessão: todas as abas, na
+        // ordem, com a ativa — é o que reabre na próxima vez (se
+        // a configuração estiver ligada). Só fechar uma aba tira
+        // ela da sessão.
+        close_tab_manager.borrow().save_tab_session_now();
+        // Lembrar a última aba: o documento da aba ativa é a
+        // reserva de quem ainda não tem sessão salva. A
+        // preferência em si não é tocada aqui.
         if let Some(controller) = active_controller(&close_tab_manager) {
             if let Some(path) = controller.runtime.state.borrow().path.clone() {
                 remember_last_document(&path);

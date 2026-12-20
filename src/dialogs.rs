@@ -609,7 +609,7 @@ fn save_settings(ctx: &SettingsSave) {
         crate::session::remember_resume_last_document(resume_switch_for_save.is_active())
     {
         settings_error_for_save.set_text(&trf(
-            "The settings were saved, but the option to reopen the last document was not: {error}",
+            "The settings were saved, but the option to reopen the documents from last time was not: {error}",
             &[("error", error.to_string())],
         ));
         settings_error_for_save.set_visible(true);
@@ -786,7 +786,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&thumbnail_row);
 
     let resume_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let resume_label = gtk::Label::new(Some(&tr("Reopen the last document on startup")));
+    let resume_label = gtk::Label::new(Some(&tr("Reopen the documents from last time on startup")));
     resume_label.set_xalign(0.0);
     resume_label.set_hexpand(true);
     let resume_switch = gtk::Switch::new();

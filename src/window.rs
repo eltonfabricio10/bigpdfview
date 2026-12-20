@@ -94,8 +94,6 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     // do CUPS é avisada onde importa: no diálogo de impressão e na
     // falha rápida de `submit_print_with_options`, antes de renderizar.
 
-    crate::window_parts::resume_last_document(&initial, &tab_manager, &toast_overlay);
-
     let (sidebar, auxiliary_sidebar) =
         crate::window_parts::build_sidebars(&initial, &tab_manager, &poppler);
 
@@ -169,6 +167,10 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     );
     toast_overlay.set_child(Some(&shell));
     window.set_content(Some(&toast_overlay));
+    // Sessão de abas por último, com menu/barra/miniaturas já
+    // ligados: cada aba restaurada aciona os hooks como uma
+    // abertura normal, e a ativa final é a que estava ativa.
+    crate::window_parts::restore_tab_session(&base_open_context);
     window.present();
     Some(initial)
 }

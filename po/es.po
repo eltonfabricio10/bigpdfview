@@ -159,8 +159,8 @@ msgstr "El incremento se ajustó al intervalo permitido (0,05–1,00). Revisa el
 msgid "Could not save the settings: {error}"
 msgstr "No se pudieron guardar los ajustes: {error}"
 
-msgid "The settings were saved, but the option to reopen the last document was not: {error}"
-msgstr "Los ajustes se guardaron, pero la opción de reabrir el último documento no: {error}"
+msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
+msgstr "Los ajustes se guardaron, pero la opción de reabrir los documentos de la última vez no: {error}"
 
 msgid "Settings saved and applied."
 msgstr "Ajustes guardados y aplicados."
@@ -216,8 +216,8 @@ msgstr "Medianas"
 msgid "Large"
 msgstr "Grandes"
 
-msgid "Reopen the last document on startup"
-msgstr "Reabrir el último documento al iniciar"
+msgid "Reopen the documents from last time on startup"
+msgstr "Reabrir los documentos de la última vez al iniciar"
 
 msgid "Recent documents on the home screen:"
 msgstr "Documentos recientes en la pantalla de inicio:"
@@ -768,6 +768,9 @@ msgstr "Abriendo {filename}…"
 
 msgid "Opening was interrupted before it finished. Try again."
 msgstr "La apertura se interrumpió antes de terminar. Inténtalo de nuevo."
+
+msgid "Could not reopen {filename}; its tab was skipped."
+msgstr "No se pudo reabrir {filename}; su pestaña se omitió."
 
 msgid "Opening of {filename} cancelled."
 msgstr "Apertura de {filename} cancelada."
@@ -1977,6 +1980,11 @@ msgstr "Abrir un documento PDF"
 
 msgid "Send the current PDF to the default printer"
 msgstr "Enviar el PDF actual a la impresora predeterminada"
+
+msgid "{count} document from last time could not be reopened and was skipped."
+msgid_plural "{count} documents from last time could not be reopened and were skipped."
+msgstr[0] "{count} documento de la última vez no se pudo reabrir y se omitió."
+msgstr[1] "{count} documentos de la última vez no se pudieron reabrir y se omitieron."
 
 msgid "The last document was not found; I opened the recent {name}."
 msgstr "No se encontró el último documento; abrí el reciente {name}."

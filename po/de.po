@@ -159,8 +159,8 @@ msgstr "Der Schritt wurde an den zulässigen Bereich angepasst (0,05–1,00). Pr
 msgid "Could not save the settings: {error}"
 msgstr "Die Einstellungen konnten nicht gespeichert werden: {error}"
 
-msgid "The settings were saved, but the option to reopen the last document was not: {error}"
-msgstr "Die Einstellungen wurden gespeichert, die Option zum erneuten Öffnen des letzten Dokuments jedoch nicht: {error}"
+msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
+msgstr "Die Einstellungen wurden gespeichert, die Option zum erneuten Öffnen der Dokumente vom letzten Mal jedoch nicht: {error}"
 
 msgid "Settings saved and applied."
 msgstr "Einstellungen gespeichert und angewendet."
@@ -216,8 +216,8 @@ msgstr "Mittel"
 msgid "Large"
 msgstr "Groß"
 
-msgid "Reopen the last document on startup"
-msgstr "Das letzte Dokument beim Start erneut öffnen"
+msgid "Reopen the documents from last time on startup"
+msgstr "Die Dokumente vom letzten Mal beim Start erneut öffnen"
 
 msgid "Recent documents on the home screen:"
 msgstr "Zuletzt verwendete Dokumente auf der Startseite:"
@@ -768,6 +768,9 @@ msgstr "{filename} wird geöffnet…"
 
 msgid "Opening was interrupted before it finished. Try again."
 msgstr "Das Öffnen wurde unterbrochen, bevor es abgeschlossen war. Versuchen Sie es erneut."
+
+msgid "Could not reopen {filename}; its tab was skipped."
+msgstr "{filename} konnte nicht erneut geöffnet werden; der Tab wurde übersprungen."
 
 msgid "Opening of {filename} cancelled."
 msgstr "Das Öffnen von {filename} wurde abgebrochen."
@@ -1977,6 +1980,11 @@ msgstr "Ein PDF-Dokument öffnen"
 
 msgid "Send the current PDF to the default printer"
 msgstr "Das aktuelle PDF an den Standarddrucker senden"
+
+msgid "{count} document from last time could not be reopened and was skipped."
+msgid_plural "{count} documents from last time could not be reopened and were skipped."
+msgstr[0] "{count} Dokument vom letzten Mal konnte nicht erneut geöffnet werden und wurde übersprungen."
+msgstr[1] "{count} Dokumente vom letzten Mal konnten nicht erneut geöffnet werden und wurden übersprungen."
 
 msgid "The last document was not found; I opened the recent {name}."
 msgstr "Das letzte Dokument wurde nicht gefunden; ich habe das zuletzt verwendete {name} geöffnet."

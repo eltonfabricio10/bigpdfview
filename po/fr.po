@@ -159,8 +159,8 @@ msgstr "L’incrément a été ajusté à l’intervalle autorisé (0,05–1,00)
 msgid "Could not save the settings: {error}"
 msgstr "Impossible d’enregistrer les réglages : {error}"
 
-msgid "The settings were saved, but the option to reopen the last document was not: {error}"
-msgstr "Les réglages ont été enregistrés, mais pas l’option de rouvrir le dernier document : {error}"
+msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
+msgstr "Les réglages ont été enregistrés, mais pas l'option de rouvrir les documents de la dernière fois : {error}"
 
 msgid "Settings saved and applied."
 msgstr "Réglages enregistrés et appliqués."
@@ -216,8 +216,8 @@ msgstr "Moyennes"
 msgid "Large"
 msgstr "Grandes"
 
-msgid "Reopen the last document on startup"
-msgstr "Rouvrir le dernier document au démarrage"
+msgid "Reopen the documents from last time on startup"
+msgstr "Rouvrir les documents de la dernière fois au démarrage"
 
 msgid "Recent documents on the home screen:"
 msgstr "Documents récents sur l’écran d’accueil :"
@@ -768,6 +768,9 @@ msgstr "Ouverture de {filename}…"
 
 msgid "Opening was interrupted before it finished. Try again."
 msgstr "L’ouverture a été interrompue avant la fin. Réessayez."
+
+msgid "Could not reopen {filename}; its tab was skipped."
+msgstr "Impossible de rouvrir {filename} ; son onglet a été ignoré."
 
 msgid "Opening of {filename} cancelled."
 msgstr "Ouverture de {filename} annulée."
@@ -1977,6 +1980,11 @@ msgstr "Ouvrir un document PDF"
 
 msgid "Send the current PDF to the default printer"
 msgstr "Envoyer le PDF actuel à l’imprimante par défaut"
+
+msgid "{count} document from last time could not be reopened and was skipped."
+msgid_plural "{count} documents from last time could not be reopened and were skipped."
+msgstr[0] "{count} document de la dernière fois n'a pas pu être rouvert et a été ignoré."
+msgstr[1] "{count} documents de la dernière fois n'ont pas pu être rouverts et ont été ignorés."
 
 msgid "The last document was not found; I opened the recent {name}."
 msgstr "Le dernier document est introuvable ; j’ai ouvert le récent {name}."

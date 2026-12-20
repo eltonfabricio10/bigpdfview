@@ -47,6 +47,7 @@ mod session;
 mod sidebar;
 mod tab_build;
 mod tab_page;
+mod tab_session;
 mod tab_toolbar;
 mod tab_wire;
 mod temp_file;

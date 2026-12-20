@@ -177,11 +177,8 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
 fn notice_card(child: &impl IsA<gtk::Widget>) -> gtk::Box {
     let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
     card.add_css_class("card");
-    let close_button = gtk::Button::from_icon_name("bigpdfview-x-symbolic");
-    crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
-    close_button.set_has_frame(false);
+    let close_button = crate::ui_helpers::small_close_button(&tr("Close"));
     close_button.set_valign(gtk::Align::Start);
-    close_button.set_tooltip_text(Some(&tr("Close")));
     let card_to_close = card.clone();
     close_button.connect_clicked(move |_| card_to_close.set_visible(false));
     let inner = gtk::Box::new(gtk::Orientation::Horizontal, 4);

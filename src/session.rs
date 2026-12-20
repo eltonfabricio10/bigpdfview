@@ -45,7 +45,7 @@ fn try_persist_session_file(path: &Path, contents: &[u8]) -> Result<(), String> 
     })
 }
 
-fn persist_session_file(path: &Path, contents: &[u8]) {
+pub(crate) fn persist_session_file(path: &Path, contents: &[u8]) {
     if let Err(error) = try_persist_session_file(path, contents) {
         eprintln!("{error}");
     }
@@ -659,6 +659,10 @@ pub fn remember_resume_last_document_for_home(
     try_persist_session_file(&resume_last_document_file_for_home(home), value.as_bytes())?;
     if !should_resume {
         clear_last_document_for_home(home);
+        // Desligar a retomada apaga também a sessão de abas:
+        // religar depois não ressuscita o que estava aberto.
+        let _ =
+            fs::remove_file(session_storage_dir_for(home).join(crate::tab_session::OPEN_TABS_FILE));
     }
     Ok(())
 }

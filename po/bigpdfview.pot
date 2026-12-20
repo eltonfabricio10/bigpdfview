@@ -156,7 +156,7 @@ msgstr ""
 msgid "Could not save the settings: {error}"
 msgstr ""
 
-msgid "The settings were saved, but the option to reopen the last document was not: {error}"
+msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
 msgstr ""
 
 msgid "Settings saved and applied."
@@ -213,7 +213,7 @@ msgstr ""
 msgid "Large"
 msgstr ""
 
-msgid "Reopen the last document on startup"
+msgid "Reopen the documents from last time on startup"
 msgstr ""
 
 msgid "Recent documents on the home screen:"
@@ -764,6 +764,9 @@ msgid "Opening {filename}…"
 msgstr ""
 
 msgid "Opening was interrupted before it finished. Try again."
+msgstr ""
+
+msgid "Could not reopen {filename}; its tab was skipped."
 msgstr ""
 
 msgid "Opening of {filename} cancelled."
@@ -1974,6 +1977,11 @@ msgstr ""
 
 msgid "Send the current PDF to the default printer"
 msgstr ""
+
+msgid "{count} document from last time could not be reopened and was skipped."
+msgid_plural "{count} documents from last time could not be reopened and were skipped."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "The last document was not found; I opened the recent {name}."
 msgstr ""

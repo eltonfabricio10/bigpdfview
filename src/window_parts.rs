@@ -1,7 +1,7 @@
 //! Peças da janela principal: casca (header/hosts/notebook),
-//! retomada do último documento, layout com painéis, estado vazio,
-//! arrastar-e-soltar e atalhos da janela inteira. `window::build_ui`
-//! só orquestra a ordem de montagem.
+//! restauração da sessão de abas, layout com painéis, estado
+//! vazio, arrastar-e-soltar e atalhos da janela inteira.
+//! `window::build_ui` só orquestra a ordem de montagem.
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -11,12 +11,12 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 use libadwaita as adw;
 
-use crate::app::ViewerController;
 use crate::document_actions::{
-    open_paths_with_feedback, show_open_dialog, split_dropped_paths, OpenDocumentContext,
+    open_document_in_new_tab, open_document_in_new_tab_restoring, open_paths_with_feedback,
+    show_open_dialog, split_dropped_paths, OpenDocumentContext,
 };
 use crate::document_tabs::DocumentTabManager;
-use crate::i18n::{tr, trf};
+use crate::i18n::{ntr, tr, trf};
 use crate::keyboard::KeyAction;
 use crate::session::{
     last_directory_for_home_path, last_window_geometry_for_home_path,
@@ -60,10 +60,10 @@ fn install_tab_css() {
         }
         let provider = gtk::CssProvider::new();
         provider.load_from_string(
-            ".bigpdfview-tabs > header { padding: 2px 4px 0 4px; } \
+            ".bigpdfview-tabs > header { padding: 1px 4px 0 4px; } \
              .bigpdfview-tabs > header > tabs > tab { \
-               min-height: 22px; padding: 1px 4px 1px 10px; \
-               margin: 2px 2px 0 2px; border-radius: 8px 8px 0 0; }",
+               min-height: 19px; padding: 1px 3px 1px 8px; \
+               margin: 2px 2px 0 2px; border-radius: 7px 7px 0 0; }",
         );
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
@@ -162,45 +162,83 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     }
 }
 
-/// Reabre o último documento (ou o recente mais novo, avisando).
-pub(crate) fn resume_last_document(
-    initial: &Rc<ViewerController>,
-    tab_manager: &Rc<RefCell<DocumentTabManager>>,
-    toast_overlay: &adw::ToastOverlay,
-) {
-    if should_resume_last_document() {
-        let last = crate::session::last_opened_document();
-        let fell_back = last.is_none();
-        let restore_path = last.or_else(|| newest_valid_recent_document(&load_recent_documents()));
-        if let Some(path) = restore_path {
-            if fell_back {
-                // Último documento sumiu: abrir outro em silêncio
-                // confunde — avisa qual abriu e por quê.
-                toast_overlay.add_toast(adw::Toast::new(&trf(
-                    "The last document was not found; I opened the recent {name}.",
-                    &[(
-                        "name",
-                        path.file_name()
-                            .map(|name| name.to_string_lossy().into_owned())
-                            .unwrap_or_else(|| tr("document")),
-                    )],
-                )));
-            }
-            let title_text = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .map(str::to_string)
-                .unwrap_or_else(|| tr("Document"));
-            tab_manager.borrow().add_tab_with_path(
-                &initial.widgets.root,
-                &title_text,
-                Some(path.clone()),
-            );
-            tab_manager
-                .borrow()
-                .register_controller(&initial.widgets.root, initial.clone());
-            initial.open_document_resume(path);
+/// Restaura a sessão de abas: todas as abas da última vez, na
+/// ordem, cada uma na página/zoom/largura guardados por
+/// documento, com a ativa sendo a que estava ativa. Arquivo que
+/// sumiu pula com toast, sem modal travando a abertura; aba
+/// protegida pede a senha quando a pessoa chegar nela.
+///
+/// Sem sessão salva (primeiro uso, arquivo inválido), vale a
+/// reserva antiga: último documento, ou o recente mais novo
+/// avisando. Sessão salva vazia (fechou todas as abas) abre no
+/// estado vazio — nada ressuscita.
+///
+/// Abrir pelo gerenciador de arquivos passa por aqui também (a
+/// janela é construída antes de abrir o arquivo pedido), então
+/// as abas voltam e o arquivo pedido abre/foca por cima, sem
+/// duplicar.
+pub(crate) fn restore_tab_session(context: &OpenDocumentContext) {
+    if !should_resume_last_document() {
+        return;
+    }
+    let Some(session) = crate::tab_session::load_tab_session() else {
+        resume_last_document_fallback(context);
+        return;
+    };
+    let plan = crate::tab_session::restorable_tabs(session, |path| {
+        path.is_file()
+            && path
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"))
+    });
+    if plan.skipped > 0 {
+        context.toast_overlay.add_toast(adw::Toast::new(&ntr(
+            "{count} document from last time could not be reopened and was skipped.",
+            "{count} documents from last time could not be reopened and were skipped.",
+            plan.skipped as u64,
+            &[("count", plan.skipped.to_string())],
+        )));
+    }
+    let tab_manager = &context.tab_manager;
+    // Abrir aba a aba não grava sessões parciais: grava uma vez
+    // só no fim, já com a ativa certa.
+    tab_manager.borrow().set_tab_session_save_suppressed(true);
+    for path in &plan.session.paths {
+        let _ = open_document_in_new_tab_restoring(context, path.clone());
+    }
+    if let Some(active) = plan
+        .session
+        .active
+        .and_then(|index| plan.session.paths.get(index))
+    {
+        tab_manager.borrow().activate_path(active);
+    }
+    tab_manager.borrow().set_tab_session_save_suppressed(false);
+    tab_manager.borrow().save_tab_session_now();
+}
+
+/// Reserva de quem ainda não tem sessão de abas salva: reabre o
+/// último documento (ou o recente mais novo, avisando), como
+/// antes da sessão completa.
+fn resume_last_document_fallback(context: &OpenDocumentContext) {
+    let last = crate::session::last_opened_document();
+    let fell_back = last.is_none();
+    let restore_path = last.or_else(|| newest_valid_recent_document(&load_recent_documents()));
+    if let Some(path) = restore_path {
+        if fell_back {
+            // Último documento sumiu: abrir outro em silêncio
+            // confunde — avisa qual abriu e por quê.
+            context.toast_overlay.add_toast(adw::Toast::new(&trf(
+                "The last document was not found; I opened the recent {name}.",
+                &[(
+                    "name",
+                    path.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| tr("document")),
+                )],
+            )));
         }
+        let _ = open_document_in_new_tab(context, path);
     }
 }
 

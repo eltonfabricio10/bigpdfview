@@ -265,6 +265,10 @@ pub(crate) struct TabRuntime {
     /// Abertura assíncrona em andamento nesta aba (estado visível
     /// "abrindo…" com cancelar), se houver.
     pub(crate) opening: Rc<RefCell<Option<crate::open_flow::Opening>>>,
+    /// Documento protegido esperando a senha nesta aba: o diálogo
+    /// só aparece quando a aba fica ativa, para uma aba restaurada
+    /// em segundo plano não travar as outras com um modal.
+    pub(crate) password_pending: Rc<RefCell<Option<PathBuf>>>,
 }
 
 /// Controlador de uma aba: só agrupa as quatro responsabilidades
@@ -630,6 +634,7 @@ impl ViewerController {
             .prefetch_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.runtime.prefetch_scheduled.set(false);
+        *self.runtime.password_pending.borrow_mut() = None;
         self.runtime.first_page_pending.set(false);
         self.runtime.search_in_flight.set(0);
         *self.runtime.page_sizes_in_flight.borrow_mut() = None;
@@ -917,20 +922,24 @@ impl ViewerController {
         }
     }
 
-    /// Retomada do último documento: a aba nasceu para ele, então
-    /// erro/cancelamento fecha a aba e mostra o estado vazio —
-    /// nunca a aba fantasma com título de documento que não abriu.
-    pub(crate) fn open_document_resume(&self, path: PathBuf) {
-        if let Some(controller) = self.runtime.weak_self.borrow().upgrade() {
-            crate::open_flow::begin_open(&controller, path, true);
-        }
-    }
-
     /// Opens a document that was already validated (by
     /// `open_document_in_new_tab`, which validates before creating the
     /// tab so a bad file leaves no empty tab behind).
+    /// Esta aba é a ativa? Documento que termina de abrir em
+    /// segundo plano (restauração de sessão) não pode tocar no
+    /// cabeçalho compartilhado nem virar o "último documento".
+    pub(crate) fn is_active_tab(&self) -> bool {
+        self.services
+            .tab_manager
+            .upgrade()
+            .and_then(|manager| manager.borrow().active_controller())
+            .is_some_and(|active| active.runtime.id == self.runtime.id)
+    }
+
     pub(crate) fn open_document_validated(&self, path: PathBuf) {
-        remember_last_document(&path);
+        if self.is_active_tab() {
+            remember_last_document(&path);
+        }
         self.runtime
             .search_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -942,15 +951,17 @@ impl ViewerController {
         self.widgets.page_indicator.set_visible_child_name("page");
         self.widgets.page_total.set_text("/ …");
         self.widgets.zoom_button.set_label("—");
-        self.chrome.print_button.set_sensitive(true);
-        // A aba é criada antes de o documento abrir: o hook de aba
-        // ativa viu "sem documento" e desabilitou a toolbar.
-        self.chrome.toolbar_host.set_sensitive(true);
-        let filename = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| crate::i18n::tr("PDF document"));
-        self.chrome.title.set_text(&filename);
+        if self.is_active_tab() {
+            self.chrome.print_button.set_sensitive(true);
+            // A aba é criada antes de o documento abrir: o hook de aba
+            // ativa viu "sem documento" e desabilitou a toolbar.
+            self.chrome.toolbar_host.set_sensitive(true);
+            let filename = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| crate::i18n::tr("PDF document"));
+            self.chrome.title.set_text(&filename);
+        }
 
         {
             // Configurações em memória, sem reler o disco.

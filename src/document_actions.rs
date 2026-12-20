@@ -107,6 +107,23 @@ pub(crate) fn open_document_in_new_tab(
     context: &OpenDocumentContext,
     path: PathBuf,
 ) -> Result<Rc<ViewerController>, String> {
+    open_document_in_new_tab_with(context, path, false)
+}
+
+/// Aba restaurada da sessão: erro de abertura vira toast e a aba
+/// é pulada, sem modal bloqueando a abertura do programa.
+pub(crate) fn open_document_in_new_tab_restoring(
+    context: &OpenDocumentContext,
+    path: PathBuf,
+) -> Result<Rc<ViewerController>, String> {
+    open_document_in_new_tab_with(context, path, true)
+}
+
+fn open_document_in_new_tab_with(
+    context: &OpenDocumentContext,
+    path: PathBuf,
+    restoring: bool,
+) -> Result<Rc<ViewerController>, String> {
     // A aba nasce em estado "abrindo…" e a validação roda no
     // serviço, sem congelar a janela: senha pede no diálogo
     // próprio, erro claro fecha a aba que nasceu para ele (sem aba
@@ -138,7 +155,11 @@ pub(crate) fn open_document_in_new_tab(
         .tab_manager
         .borrow()
         .register_controller(&new_controller.widgets.root, new_controller.clone());
-    crate::open_flow::begin_open(&new_controller, path, true);
+    if restoring {
+        crate::open_flow::begin_open_restoring(&new_controller, path);
+    } else {
+        crate::open_flow::begin_open(&new_controller, path, true);
+    }
     Ok(new_controller)
 }
 

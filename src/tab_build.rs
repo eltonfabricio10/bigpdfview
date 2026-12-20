@@ -195,6 +195,7 @@ pub(crate) fn create_document_controller(
             print_expectations: Rc::new(RefCell::new(std::collections::VecDeque::new())),
             daily: Rc::new(RefCell::new(crate::daily_state::DailyState::default())),
             opening: Rc::new(RefCell::new(None)),
+            password_pending: Rc::new(RefCell::new(None)),
         },
     });
     wire_dispatch_and_page(&controller, &widgets);
