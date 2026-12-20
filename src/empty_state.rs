@@ -11,7 +11,11 @@
 //! quadro encolhe até eles (sem vazio enorme); com muitos, para em
 //! 45% da altura útil (percentual, para a proporção ser a mesma em
 //! resolução maior ou menor) e rola por dentro — nunca toma a
-//! tela. O título dos recentes fica colado no quadro.
+//! tela. O título dos recentes fica colado no quadro e
+//! centralizado sobre ele, e o bloco desce um tanto: o respiro
+//! entre o botão Abrir e os recentes é proporcional à altura
+//! (com piso e teto), para o conjunto ficar equilibrado em
+//! janela baixa e alta, sem colar no fundo nem estourar.
 
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -40,6 +44,24 @@ const RECENTS_MIN_HEIGHT: i32 = 48;
 /// mesmos valores usados na montagem abaixo.
 const RECENTS_ROW_SPACING: i32 = 4;
 const RECENTS_VERTICAL_MARGINS: i32 = 12;
+/// Respiro extra acima do bloco de recentes (além do
+/// espaçamento normal da coluna): 6% da altura útil, preso entre
+/// piso e teto. Em janela alta o bloco desce mais; em janela
+/// baixa, o piso mantém um respiro sem espremer a lista; o teto
+/// impede o bloco de descolar do botão em tela gigante.
+const RECENTS_TOP_GAP_PERCENT: i32 = 6;
+const RECENTS_TOP_GAP_MIN: i32 = 20;
+const RECENTS_TOP_GAP_MAX: i32 = 64;
+
+/// Respiro acima dos recentes para a altura útil atual. Sem
+/// altura medida ainda (abertura), vale o piso; o tick corrige
+/// assim que a janela é medida.
+fn recents_top_gap(root_height: i32) -> i32 {
+    if root_height <= 0 {
+        return RECENTS_TOP_GAP_MIN;
+    }
+    (root_height * RECENTS_TOP_GAP_PERCENT / 100).clamp(RECENTS_TOP_GAP_MIN, RECENTS_TOP_GAP_MAX)
+}
 
 /// Teto suave do quadro de recentes: 45% da altura útil, preso
 /// entre o piso de uma linha e a trava de ~9 linhas. Sem altura
@@ -102,8 +124,11 @@ impl EmptyState {
         open_button.set_halign(gtk::Align::Center);
         open_button.connect_clicked(move |_| on_open());
 
+        // Título centralizado sobre o quadro, colado nele.
         let recents_label = gtk::Label::new(Some(&tr("Recent documents")));
-        recents_label.set_xalign(0.0);
+        recents_label.set_xalign(0.5);
+        recents_label.set_halign(gtk::Align::Center);
+        recents_label.set_justify(gtk::Justification::Center);
         recents_label.add_css_class("heading");
 
         let recents_box = gtk::Box::new(gtk::Orientation::Vertical, RECENTS_ROW_SPACING);
@@ -128,9 +153,12 @@ impl EmptyState {
         recents_card.add_css_class("card");
         recents_card.set_child(Some(&recents_scroll));
 
-        // Título colado no quadro: respiro pequeno entre os dois,
-        // maior só antes do bloco dos recentes.
+        // Título colado no quadro: respiro pequeno entre os dois.
+        // Antes do bloco, respiro maior e proporcional à altura
+        // (recents_top_gap, aplicado no tick): o bloco desce sem
+        // colar no fundo.
         let recents = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        recents.set_margin_top(RECENTS_TOP_GAP_MIN);
         recents.append(&recents_label);
         recents.append(&recents_card);
 
@@ -160,16 +188,22 @@ impl EmptyState {
         root.set_margin_end(18);
         root.append(&clamp);
 
-        // Teto acompanhando a janela: 45% da altura útil, com a
-        // trava de linhas. O tick só mexe quando o valor muda
+        // Teto e respiro acompanhando a janela: 45% da altura útil
+        // com a trava de linhas, e o bloco descendo na proporção
+        // da altura. O tick só mexe quando o valor muda
         // (redimensionar), sem custo por quadro.
         let recents_rows_cap = Rc::new(Cell::new(recents_rows_cap(56)));
         let scroll_for_tick = recents_scroll.clone();
         let cap_for_tick = recents_rows_cap.clone();
+        let recents_for_tick = recents.clone();
         root.add_tick_callback(move |root, _clock| {
             let cap = recents_max_height(root.height(), cap_for_tick.get());
             if scroll_for_tick.max_content_height() != cap {
                 scroll_for_tick.set_max_content_height(cap);
+            }
+            let gap = recents_top_gap(root.height());
+            if recents_for_tick.margin_top() != gap {
+                recents_for_tick.set_margin_top(gap);
             }
             gtk::glib::ControlFlow::Continue
         });
@@ -296,6 +330,19 @@ mod tests {
         assert_eq!(recents_max_height(80, rows_cap), RECENTS_MIN_HEIGHT);
         // Sem altura medida ainda: vale a trava, tick corrige.
         assert_eq!(recents_max_height(0, rows_cap), rows_cap);
+    }
+
+    #[test]
+    fn recents_top_gap_is_proportional_with_floor_and_ceiling() {
+        // Janela baixa: piso, respiro sem espremer a lista.
+        assert_eq!(recents_top_gap(300), RECENTS_TOP_GAP_MIN);
+        // Janela comum e alta: desce na proporção de 6%.
+        assert_eq!(recents_top_gap(700), 42);
+        assert_eq!(recents_top_gap(1000), 60);
+        // Tela gigante: teto, bloco não descola do botão.
+        assert_eq!(recents_top_gap(2000), RECENTS_TOP_GAP_MAX);
+        // Sem altura medida ainda: piso, tick corrige.
+        assert_eq!(recents_top_gap(0), RECENTS_TOP_GAP_MIN);
     }
 
     #[test]
