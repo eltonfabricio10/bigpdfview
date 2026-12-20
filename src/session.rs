@@ -387,6 +387,7 @@ pub fn default_shortcuts() -> HashMap<String, String> {
         ("fit_page".to_string(), "G".to_string()),
         ("rotate_left".to_string(), "L".to_string()),
         ("rotate_right".to_string(), "R".to_string()),
+        ("tab_list".to_string(), "Ctrl+Shift+L".to_string()),
     ])
 }
 

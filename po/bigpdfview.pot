@@ -156,7 +156,7 @@ msgstr ""
 msgid "Could not save the settings: {error}"
 msgstr ""
 
-msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
+msgid "The settings were saved, but the option to reopen the last session was not: {error}"
 msgstr ""
 
 msgid "Settings saved and applied."
@@ -213,7 +213,7 @@ msgstr ""
 msgid "Large"
 msgstr ""
 
-msgid "Reopen the documents from last time on startup"
+msgid "Reopen the last session on startup"
 msgstr ""
 
 msgid "Recent documents on the home screen:"
@@ -265,6 +265,9 @@ msgid "Rotate left"
 msgstr ""
 
 msgid "Rotate right"
+msgstr ""
+
+msgid "List of tabs"
 msgstr ""
 
 msgid "The document is already open; showing its tab."
@@ -596,6 +599,9 @@ msgid "Toggle outline and details"
 msgstr ""
 
 msgid "Close document"
+msgstr ""
+
+msgid "Close all tabs"
 msgstr ""
 
 msgid "About"
@@ -1843,6 +1849,27 @@ msgstr ""
 msgid "Document details"
 msgstr ""
 
+msgid "Printing and text recognition (OCR) are in progress."
+msgstr ""
+
+msgid "Printing is in progress."
+msgstr ""
+
+msgid "Text recognition (OCR) is in progress."
+msgstr ""
+
+msgid "Close all tabs?"
+msgstr ""
+
+msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
+msgstr ""
+
+msgid "Keep tabs open"
+msgstr ""
+
+msgid "Close all anyway"
+msgstr ""
+
 msgid "Not now"
 msgstr ""
 
@@ -1924,15 +1951,6 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr ""
-
-msgid "Printing is in progress."
-msgstr ""
-
-msgid "Text recognition (OCR) is in progress."
-msgstr ""
-
 msgid "Close BigPDFView?"
 msgstr ""
 
@@ -1978,12 +1996,12 @@ msgstr ""
 msgid "Send the current PDF to the default printer"
 msgstr ""
 
-msgid "{count} document from last time could not be reopened and was skipped."
-msgid_plural "{count} documents from last time could not be reopened and were skipped."
+msgid "{count} document from the last session could not be reopened and was skipped."
+msgid_plural "{count} documents from the last session could not be reopened and were skipped."
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "The last document was not found; I opened the recent {name}."
+msgid "The document from the last session was not found; I opened the recent {name}."
 msgstr ""
 
 msgid "Drop a PDF file to open it."

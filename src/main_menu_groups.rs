@@ -509,6 +509,19 @@ pub(crate) fn build_ajuda_sair_groups(
         },
     );
     doc_sensitive_items.push(file_close_item);
+    // Fechar todas: a mesma ação do fim da lista de abas, aqui
+    // ao lado do fechar documento para quem procura no menu.
+    let close_all_manager = ctx.tab_manager.clone();
+    let close_all_window = ctx.window.clone();
+    let close_all_item = append_menu_item_with_icon(
+        &sair_box,
+        "bigpdfview-x-symbolic",
+        &tr("Close all tabs"),
+        move || {
+            crate::tab_list::close_all_tabs(&close_all_manager, &close_all_window);
+        },
+    );
+    doc_sensitive_items.push(close_all_item);
     let about_window = ctx.window.clone();
     let help_about_item = append_menu_item_with_icon(
         &ajuda_box,

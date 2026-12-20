@@ -159,8 +159,8 @@ msgstr "Шаг был скорректирован до допустимого �
 msgid "Could not save the settings: {error}"
 msgstr "Не удалось сохранить настройки: {error}"
 
-msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
-msgstr "Настройки сохранены, но параметр повторного открытия документов с прошлого раза — нет: {error}"
+msgid "The settings were saved, but the option to reopen the last session was not: {error}"
+msgstr "Настройки сохранены, но параметр открытия последней сессии — нет: {error}"
 
 msgid "Settings saved and applied."
 msgstr "Настройки сохранены и применены."
@@ -216,8 +216,8 @@ msgstr "Средние"
 msgid "Large"
 msgstr "Крупные"
 
-msgid "Reopen the documents from last time on startup"
-msgstr "Снова открывать документы с прошлого раза при запуске"
+msgid "Reopen the last session on startup"
+msgstr "Открывать последнюю сессию при запуске"
 
 msgid "Recent documents on the home screen:"
 msgstr "Недавние документы на начальном экране:"
@@ -269,6 +269,9 @@ msgstr "Повернуть влево"
 
 msgid "Rotate right"
 msgstr "Повернуть вправо"
+
+msgid "List of tabs"
+msgstr "Список вкладок"
 
 msgid "The document is already open; showing its tab."
 msgstr "Документ уже открыт; показана его вкладка."
@@ -602,6 +605,9 @@ msgstr "Показать/скрыть оглавление и сведения"
 
 msgid "Close document"
 msgstr "Закрыть документ"
+
+msgid "Close all tabs"
+msgstr "Закрыть все вкладки"
 
 msgid "About"
 msgstr "О программе"
@@ -1851,6 +1857,27 @@ msgstr "Обновить"
 msgid "Document details"
 msgstr "Сведения о документе"
 
+msgid "Printing and text recognition (OCR) are in progress."
+msgstr "Выполняются печать и распознавание текста (OCR)."
+
+msgid "Printing is in progress."
+msgstr "Выполняется печать."
+
+msgid "Text recognition (OCR) is in progress."
+msgstr "Выполняется распознавание текста (OCR)."
+
+msgid "Close all tabs?"
+msgstr "Закрыть все вкладки?"
+
+msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
+msgstr "{what} Закрытие всех вкладок сейчас отменит это задание; оно могло ещё не дойти до принтера."
+
+msgid "Keep tabs open"
+msgstr "Оставить вкладки открытыми"
+
+msgid "Close all anyway"
+msgstr "Всё равно закрыть все"
+
 msgid "Not now"
 msgstr "Не сейчас"
 
@@ -1932,15 +1959,6 @@ msgstr "Введите номер страницы (от 1 до {page_count}):"
 msgid "Go"
 msgstr "Перейти"
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr "Выполняются печать и распознавание текста (OCR)."
-
-msgid "Printing is in progress."
-msgstr "Выполняется печать."
-
-msgid "Text recognition (OCR) is in progress."
-msgstr "Выполняется распознавание текста (OCR)."
-
 msgid "Close BigPDFView?"
 msgstr "Закрыть BigPDFView?"
 
@@ -1986,14 +2004,14 @@ msgstr "Открыть документ PDF"
 msgid "Send the current PDF to the default printer"
 msgstr "Отправить текущий PDF на принтер по умолчанию"
 
-msgid "{count} document from last time could not be reopened and was skipped."
-msgid_plural "{count} documents from last time could not be reopened and were skipped."
-msgstr[0] "{count} документ с прошлого раза не удалось открыть снова, он пропущен."
-msgstr[1] "{count} документа с прошлого раза не удалось открыть снова, они пропущены."
-msgstr[2] "{count} документов с прошлого раза не удалось открыть снова, они пропущены."
+msgid "{count} document from the last session could not be reopened and was skipped."
+msgid_plural "{count} documents from the last session could not be reopened and were skipped."
+msgstr[0] "{count} документ из последней сессии не удалось открыть, он пропущен."
+msgstr[1] "{count} документов из последней сессии не удалось открыть, они пропущены."
+msgstr[2] "{count} документа из последней сессии не удалось открыть, они пропущены."
 
-msgid "The last document was not found; I opened the recent {name}."
-msgstr "Последний документ не найден; открыт недавний {name}."
+msgid "The document from the last session was not found; I opened the recent {name}."
+msgstr "Документ из последней сессии не найден; я открыл недавний {name}."
 
 msgid "Drop a PDF file to open it."
 msgstr "Перетащите сюда файл PDF, чтобы открыть его."

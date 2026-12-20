@@ -445,7 +445,7 @@ struct SettingsSave {
     controller: Option<Rc<ViewerController>>,
     settings: AppSettings,
     shortcut_entries: Vec<gtk::Entry>,
-    shortcut_actions: [(&'static str, String); 13],
+    shortcut_actions: [(&'static str, String); 14],
     layout_combo: gtk::DropDown,
     layout_ids: [&'static str; 3],
     zoom_mode_combo: gtk::DropDown,
@@ -609,7 +609,7 @@ fn save_settings(ctx: &SettingsSave) {
         crate::session::remember_resume_last_document(resume_switch_for_save.is_active())
     {
         settings_error_for_save.set_text(&trf(
-            "The settings were saved, but the option to reopen the documents from last time was not: {error}",
+            "The settings were saved, but the option to reopen the last session was not: {error}",
             &[("error", error.to_string())],
         ));
         settings_error_for_save.set_visible(true);
@@ -786,7 +786,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&thumbnail_row);
 
     let resume_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let resume_label = gtk::Label::new(Some(&tr("Reopen the documents from last time on startup")));
+    let resume_label = gtk::Label::new(Some(&tr("Reopen the last session on startup")));
     resume_label.set_xalign(0.0);
     resume_label.set_hexpand(true);
     let resume_switch = gtk::Switch::new();
@@ -852,7 +852,7 @@ struct ShortcutsSection {
     section: gtk::Frame,
     entries: Vec<gtk::Entry>,
     error: gtk::Label,
-    actions: [(&'static str, String); 13],
+    actions: [(&'static str, String); 14],
 }
 
 /// Seção "Atalhos de teclado": uma entrada por ação.
@@ -882,6 +882,7 @@ fn build_shortcuts_section(settings: &AppSettings) -> ShortcutsSection {
         ("fit_page", tr("Fit page")),
         ("rotate_left", tr("Rotate left")),
         ("rotate_right", tr("Rotate right")),
+        ("tab_list", tr("List of tabs")),
     ];
     let shortcut_entries = shortcut_actions
         .iter()

@@ -90,6 +90,11 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
                 manager.borrow().switch_tab(-1);
             }
         }
+        KeyAction::TabList => {
+            if let Some(manager) = controller.services.tab_manager.upgrade() {
+                manager.borrow().popup_tab_list();
+            }
+        }
         KeyAction::NextMatch => controller.search_next_match(),
         KeyAction::PreviousMatch => controller.search_previous_match(),
         KeyAction::ZoomActual => set_zoom(controller, 1.0),

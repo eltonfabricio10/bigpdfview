@@ -159,8 +159,8 @@ msgstr "增量已调整到允许范围（0.05–1.00）。请检查数值，然�
 msgid "Could not save the settings: {error}"
 msgstr "无法保存设置：{error}"
 
-msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
-msgstr "设置已保存，但重新打开上次文档的选项未保存：{error}"
+msgid "The settings were saved, but the option to reopen the last session was not: {error}"
+msgstr "设置已保存，但重新打开上次会话的选项未能保存：{error}"
 
 msgid "Settings saved and applied."
 msgstr "设置已保存并应用。"
@@ -216,8 +216,8 @@ msgstr "中"
 msgid "Large"
 msgstr "大"
 
-msgid "Reopen the documents from last time on startup"
-msgstr "启动时重新打开上次的文档"
+msgid "Reopen the last session on startup"
+msgstr "启动时重新打开上次会话"
 
 msgid "Recent documents on the home screen:"
 msgstr "主屏幕上的最近文档："
@@ -269,6 +269,9 @@ msgstr "向左旋转"
 
 msgid "Rotate right"
 msgstr "向右旋转"
+
+msgid "List of tabs"
+msgstr "标签页列表"
 
 msgid "The document is already open; showing its tab."
 msgstr "该文档已经打开，正在显示其标签页。"
@@ -598,6 +601,9 @@ msgstr "切换目录和详情"
 
 msgid "Close document"
 msgstr "关闭文档"
+
+msgid "Close all tabs"
+msgstr "关闭所有标签页"
 
 msgid "About"
 msgstr "关于"
@@ -1841,6 +1847,27 @@ msgstr "刷新"
 msgid "Document details"
 msgstr "文档详情"
 
+msgid "Printing and text recognition (OCR) are in progress."
+msgstr "打印和文字识别 (OCR) 正在进行。"
+
+msgid "Printing is in progress."
+msgstr "打印正在进行。"
+
+msgid "Text recognition (OCR) is in progress."
+msgstr "文字识别 (OCR) 正在进行。"
+
+msgid "Close all tabs?"
+msgstr "关闭所有标签页？"
+
+msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
+msgstr "{what} 现在关闭所有标签页会取消该作业；它可能尚未到达打印机。"
+
+msgid "Keep tabs open"
+msgstr "保持标签页打开"
+
+msgid "Close all anyway"
+msgstr "仍然全部关闭"
+
 msgid "Not now"
 msgstr "暂不"
 
@@ -1922,15 +1949,6 @@ msgstr "请输入页码（1 到 {page_count}）："
 msgid "Go"
 msgstr "转到"
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr "打印和文字识别 (OCR) 正在进行。"
-
-msgid "Printing is in progress."
-msgstr "打印正在进行。"
-
-msgid "Text recognition (OCR) is in progress."
-msgstr "文字识别 (OCR) 正在进行。"
-
 msgid "Close BigPDFView?"
 msgstr "关闭 BigPDFView 吗？"
 
@@ -1976,12 +1994,12 @@ msgstr "打开 PDF 文档"
 msgid "Send the current PDF to the default printer"
 msgstr "将当前 PDF 发送到默认打印机"
 
-msgid "{count} document from last time could not be reopened and was skipped."
-msgid_plural "{count} documents from last time could not be reopened and were skipped."
-msgstr[0] "上次的 {count} 个文档无法重新打开，已跳过。"
+msgid "{count} document from the last session could not be reopened and was skipped."
+msgid_plural "{count} documents from the last session could not be reopened and were skipped."
+msgstr[0] "上次会话的 {count} 个文档无法重新打开，已跳过。"
 
-msgid "The last document was not found; I opened the recent {name}."
-msgstr "未找到上次的文档；已打开最近的 {name}。"
+msgid "The document from the last session was not found; I opened the recent {name}."
+msgstr "未找到上次会话的文档；已打开最近的 {name}。"
 
 msgid "Drop a PDF file to open it."
 msgstr "放下 PDF 文件以打开它。"

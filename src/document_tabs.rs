@@ -40,6 +40,16 @@ struct TabMetadata {
     path: Option<PathBuf>,
 }
 
+/// Uma linha da lista de abas: o que a pessoa vê (nome, caminho
+/// no tooltip, marca na ativa) e para onde o clique leva.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TabListEntry {
+    pub index: u32,
+    pub title: String,
+    pub path: Option<PathBuf>,
+    pub active: bool,
+}
+
 #[derive(Clone)]
 pub struct DocumentTabManager {
     notebook: Option<gtk4::Notebook>,
@@ -53,6 +63,11 @@ pub struct DocumentTabManager {
     /// no meio perderia as abas que ainda não voltaram). Quem
     /// restaura desliga no fim e grava uma vez só.
     session_save_suppressed: Rc<Cell<bool>>,
+    /// Botão da lista de abas no fim da faixa (fraco: quem é dono
+    /// é o Notebook, como widget de ação). O atalho de teclado
+    /// abre a lista por aqui, sem a janela precisar conhecer o
+    /// botão.
+    tab_list_button: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::MenuButton>>>>,
 }
 
 /// Foto da sessão a partir do notebook: caminhos na ordem das
@@ -251,6 +266,7 @@ impl DocumentTabManager {
             controllers,
             hooks,
             session_save_suppressed,
+            tab_list_button: Rc::new(RefCell::new(None)),
         }
     }
 
@@ -264,6 +280,7 @@ impl DocumentTabManager {
             controllers: Rc::new(RefCell::new(HashMap::new())),
             hooks: TabHooks::default(),
             session_save_suppressed: Rc::new(Cell::new(false)),
+            tab_list_button: Rc::new(RefCell::new(None)),
         }
     }
 
@@ -513,6 +530,103 @@ impl DocumentTabManager {
         notebook.set_current_page(Some(next as u32));
     }
 
+    /// As abas abertas, na ordem da faixa, para a lista de abas.
+    pub fn tab_list_entries(&self) -> Vec<TabListEntry> {
+        let Some(notebook) = self.notebook.as_ref() else {
+            return Vec::new();
+        };
+        let current = notebook.current_page();
+        let tabs = self.tabs.borrow();
+        (0..notebook.n_pages())
+            .filter_map(|index| {
+                let page = notebook.nth_page(Some(index))?;
+                let metadata = tabs.get(&(page.as_ptr() as usize))?;
+                Some(TabListEntry {
+                    index,
+                    title: metadata.title.clone(),
+                    path: metadata.path.clone(),
+                    active: current == Some(index),
+                })
+            })
+            .collect()
+    }
+
+    /// Vai para a aba deste índice (clique na lista de abas).
+    pub fn activate_tab_index(&self, index: u32) {
+        if let Some(notebook) = self.notebook.as_ref() {
+            if index < notebook.n_pages() {
+                notebook.set_current_page(Some(index));
+            }
+        }
+    }
+
+    /// Registra o botão da lista de abas (widget de ação do
+    /// Notebook) para o atalho de teclado abri-la.
+    pub fn register_tab_list_button(&self, button: &gtk4::MenuButton) {
+        *self.tab_list_button.borrow_mut() = Some(button.downgrade());
+    }
+
+    /// Abre a lista de abas pelo atalho. Sem aba aberta, nada
+    /// acontece (o estado vazio já está na tela).
+    pub fn popup_tab_list(&self) {
+        if self.tab_count() == 0 {
+            return;
+        }
+        if let Some(button) = self
+            .tab_list_button
+            .borrow()
+            .as_ref()
+            .and_then(|weak| weak.upgrade())
+        {
+            button.popup();
+        }
+    }
+
+    /// Fecha todas as abas e volta ao estado vazio. A sessão
+    /// gravada no fim é a vazia: reabrir o programa não
+    /// ressuscita nenhuma. A aba ativa fecha por último, para
+    /// nenhuma vizinha virar ativa no meio (sem repovoar
+    /// miniaturas/sumário à toa) e o fechamento final ser igual
+    /// ao de fechar a última aba na mão. Quem chama confirma
+    /// antes se há impressão/OCR em andamento.
+    pub fn close_all_tabs(&self) -> usize {
+        let Some(notebook) = self.notebook.as_ref() else {
+            // Sem Notebook (testes): limpa os metadados reais.
+            let count = self.tabs.borrow().len();
+            self.tabs.borrow_mut().clear();
+            self.controllers.borrow_mut().clear();
+            return count;
+        };
+        let count = notebook.n_pages() as usize;
+        if count == 0 {
+            return 0;
+        }
+        let current = notebook.current_page();
+        let mut pages: Vec<gtk4::Widget> = (0..notebook.n_pages())
+            .filter(|index| Some(*index) != current)
+            .filter_map(|index| notebook.nth_page(Some(index)))
+            .collect();
+        if let Some(active) = current.and_then(|index| notebook.nth_page(Some(index))) {
+            pages.push(active);
+        }
+        // Fechar aba a aba não grava sessões parciais: grava uma
+        // vez só no fim, já vazia.
+        self.session_save_suppressed.set(true);
+        for page in &pages {
+            remove_page(
+                notebook,
+                page,
+                &self.tabs,
+                &self.controllers,
+                &self.hooks,
+                &self.session_save_suppressed,
+            );
+        }
+        self.session_save_suppressed.set(false);
+        self.save_tab_session_now();
+        count
+    }
+
     /// Mostra a aba que já tem este arquivo (abrir de novo não
     /// duplica nem só avisa: leva a pessoa até ele).
     pub fn activate_path(&self, path: &Path) -> bool {
@@ -605,6 +719,25 @@ mod tests {
         assert!(!should_show_tabs(0));
         assert!(should_show_tabs(1));
         assert!(should_show_tabs(2));
+    }
+
+    #[test]
+    fn close_all_tabs_clears_every_tab() {
+        let manager = DocumentTabManager::new_without_notebook();
+        for (key, title) in [(1, "Alpha"), (2, "Beta"), (3, "Gamma")] {
+            manager.tabs.borrow_mut().insert(
+                key,
+                TabMetadata {
+                    title: title.to_string(),
+                    path: Some(PathBuf::from(format!("/tmp/{title}.pdf"))),
+                },
+            );
+        }
+        assert_eq!(manager.close_all_tabs(), 3);
+        assert_eq!(manager.tab_count(), 0);
+        assert!(!manager.has_open_path(Path::new("/tmp/Alpha.pdf")));
+        // Fechar de novo, já vazio, não é erro nem fecha nada.
+        assert_eq!(manager.close_all_tabs(), 0);
     }
 
     #[test]

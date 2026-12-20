@@ -159,8 +159,8 @@ msgstr "O incremento foi ajustado para o intervalo permitido (0,05–1,00). Conf
 msgid "Could not save the settings: {error}"
 msgstr "Não foi possível salvar as configurações: {error}"
 
-msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
-msgstr "As configurações foram salvas, mas a opção de reabrir os documentos da última vez não foi: {error}"
+msgid "The settings were saved, but the option to reopen the last session was not: {error}"
+msgstr "As configurações foram salvas, mas a opção de reabrir a última sessão não: {error}"
 
 msgid "Settings saved and applied."
 msgstr "Configurações salvas e aplicadas."
@@ -216,8 +216,8 @@ msgstr "Médias"
 msgid "Large"
 msgstr "Grandes"
 
-msgid "Reopen the documents from last time on startup"
-msgstr "Reabrir os documentos da última vez ao iniciar"
+msgid "Reopen the last session on startup"
+msgstr "Reabrir a última sessão ao iniciar"
 
 msgid "Recent documents on the home screen:"
 msgstr "Documentos recentes na tela inicial:"
@@ -269,6 +269,9 @@ msgstr "Girar à esquerda"
 
 msgid "Rotate right"
 msgstr "Girar à direita"
+
+msgid "List of tabs"
+msgstr "Lista de abas"
 
 msgid "The document is already open; showing its tab."
 msgstr "O documento já está aberto; mostrei a aba dele."
@@ -600,6 +603,9 @@ msgstr "Alternar sumário e detalhes"
 
 msgid "Close document"
 msgstr "Fechar documento"
+
+msgid "Close all tabs"
+msgstr "Fechar todas as abas"
 
 msgid "About"
 msgstr "Sobre"
@@ -1846,6 +1852,27 @@ msgstr "Atualizar"
 msgid "Document details"
 msgstr "Detalhes do documento"
 
+msgid "Printing and text recognition (OCR) are in progress."
+msgstr "Há uma impressão e um reconhecimento de texto (OCR) em andamento."
+
+msgid "Printing is in progress."
+msgstr "Há uma impressão em andamento."
+
+msgid "Text recognition (OCR) is in progress."
+msgstr "Há um reconhecimento de texto (OCR) em andamento."
+
+msgid "Close all tabs?"
+msgstr "Fechar todas as abas?"
+
+msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
+msgstr "{what} Fechar todas as abas agora cancela esse trabalho; ele pode ainda não ter chegado à impressora."
+
+msgid "Keep tabs open"
+msgstr "Manter as abas abertas"
+
+msgid "Close all anyway"
+msgstr "Fechar todas assim mesmo"
+
 msgid "Not now"
 msgstr "Agora não"
 
@@ -1927,15 +1954,6 @@ msgstr "Informe o número da página (1 a {page_count}):"
 msgid "Go"
 msgstr "Ir"
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr "Há uma impressão e um reconhecimento de texto (OCR) em andamento."
-
-msgid "Printing is in progress."
-msgstr "Há uma impressão em andamento."
-
-msgid "Text recognition (OCR) is in progress."
-msgstr "Há um reconhecimento de texto (OCR) em andamento."
-
 msgid "Close BigPDFView?"
 msgstr "Fechar o BigPDFView?"
 
@@ -1981,13 +1999,13 @@ msgstr "Abrir um documento PDF"
 msgid "Send the current PDF to the default printer"
 msgstr "Enviar o PDF atual para a impressora padrão"
 
-msgid "{count} document from last time could not be reopened and was skipped."
-msgid_plural "{count} documents from last time could not be reopened and were skipped."
-msgstr[0] "{count} documento da última vez não pôde ser reaberto e foi pulado."
-msgstr[1] "{count} documentos da última vez não puderam ser reabertos e foram pulados."
+msgid "{count} document from the last session could not be reopened and was skipped."
+msgid_plural "{count} documents from the last session could not be reopened and were skipped."
+msgstr[0] "{count} documento da última sessão não pôde ser reaberto e foi pulado."
+msgstr[1] "{count} documentos da última sessão não puderam ser reabertos e foram pulados."
 
-msgid "The last document was not found; I opened the recent {name}."
-msgstr "O último documento não foi encontrado; abri o recente {name}."
+msgid "The document from the last session was not found; I opened the recent {name}."
+msgstr "O documento da última sessão não foi encontrado; abri o recente {name}."
 
 msgid "Drop a PDF file to open it."
 msgstr "Solte um arquivo PDF para abrir."

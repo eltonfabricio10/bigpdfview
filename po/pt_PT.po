@@ -159,8 +159,8 @@ msgstr "O incremento foi ajustado para o intervalo permitido (0,05–1,00). Veri
 msgid "Could not save the settings: {error}"
 msgstr "Não foi possível guardar as definições: {error}"
 
-msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
-msgstr "As definições foram guardadas, mas a opção de reabrir os documentos da última vez não foi: {error}"
+msgid "The settings were saved, but the option to reopen the last session was not: {error}"
+msgstr "As definições foram guardadas, mas a opção de reabrir a última sessão não: {error}"
 
 msgid "Settings saved and applied."
 msgstr "Definições guardadas e aplicadas."
@@ -216,8 +216,8 @@ msgstr "Médias"
 msgid "Large"
 msgstr "Grandes"
 
-msgid "Reopen the documents from last time on startup"
-msgstr "Reabrir os documentos da última vez ao iniciar"
+msgid "Reopen the last session on startup"
+msgstr "Reabrir a última sessão ao iniciar"
 
 msgid "Recent documents on the home screen:"
 msgstr "Documentos recentes no ecrã inicial:"
@@ -269,6 +269,9 @@ msgstr "Rodar para a esquerda"
 
 msgid "Rotate right"
 msgstr "Rodar para a direita"
+
+msgid "List of tabs"
+msgstr "Lista de separadores"
 
 msgid "The document is already open; showing its tab."
 msgstr "O documento já está aberto; a apresentar o respetivo separador."
@@ -600,6 +603,9 @@ msgstr "Mostrar/ocultar índice e detalhes"
 
 msgid "Close document"
 msgstr "Fechar documento"
+
+msgid "Close all tabs"
+msgstr "Fechar todos os separadores"
 
 msgid "About"
 msgstr "Acerca de"
@@ -1846,6 +1852,27 @@ msgstr "Atualizar"
 msgid "Document details"
 msgstr "Detalhes do documento"
 
+msgid "Printing and text recognition (OCR) are in progress."
+msgstr "Estão em curso uma impressão e um reconhecimento de texto (OCR)."
+
+msgid "Printing is in progress."
+msgstr "Está uma impressão em curso."
+
+msgid "Text recognition (OCR) is in progress."
+msgstr "Está um reconhecimento de texto (OCR) em curso."
+
+msgid "Close all tabs?"
+msgstr "Fechar todos os separadores?"
+
+msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
+msgstr "{what} Fechar todos os separadores agora cancela esse trabalho; pode ainda não ter chegado à impressora."
+
+msgid "Keep tabs open"
+msgstr "Manter os separadores abertos"
+
+msgid "Close all anyway"
+msgstr "Fechar todos mesmo assim"
+
 msgid "Not now"
 msgstr "Agora não"
 
@@ -1927,15 +1954,6 @@ msgstr "Introduza o número da página (1 a {page_count}):"
 msgid "Go"
 msgstr "Ir"
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr "Estão em curso uma impressão e um reconhecimento de texto (OCR)."
-
-msgid "Printing is in progress."
-msgstr "Está uma impressão em curso."
-
-msgid "Text recognition (OCR) is in progress."
-msgstr "Está um reconhecimento de texto (OCR) em curso."
-
 msgid "Close BigPDFView?"
 msgstr "Fechar o BigPDFView?"
 
@@ -1981,13 +1999,13 @@ msgstr "Abrir um documento PDF"
 msgid "Send the current PDF to the default printer"
 msgstr "Enviar o PDF atual para a impressora predefinida"
 
-msgid "{count} document from last time could not be reopened and was skipped."
-msgid_plural "{count} documents from last time could not be reopened and were skipped."
-msgstr[0] "{count} documento da última vez não pôde ser reaberto e foi ignorado."
-msgstr[1] "{count} documentos da última vez não puderam ser reabertos e foram ignorados."
+msgid "{count} document from the last session could not be reopened and was skipped."
+msgid_plural "{count} documents from the last session could not be reopened and were skipped."
+msgstr[0] "{count} documento da última sessão não pôde ser reaberto e foi ignorado."
+msgstr[1] "{count} documentos da última sessão não puderam ser reabertos e foram ignorados."
 
-msgid "The last document was not found; I opened the recent {name}."
-msgstr "O último documento não foi encontrado; abri o recente {name}."
+msgid "The document from the last session was not found; I opened the recent {name}."
+msgstr "O documento da última sessão não foi encontrado; abri o recente {name}."
 
 msgid "Drop a PDF file to open it."
 msgstr "Largue um ficheiro PDF para o abrir."

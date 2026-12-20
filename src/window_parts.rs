@@ -141,6 +141,10 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     notebook.set_vexpand(true);
 
     let tab_manager = Rc::new(RefCell::new(DocumentTabManager::new(notebook.clone())));
+    // Lista de abas no fim da faixa: trocar de documento sem
+    // caçar na faixa quando há muitas abas (pedido do Elton).
+    let tab_list_button = crate::tab_list::build_tab_list_button(&tab_manager, &window);
+    notebook.set_action_widget(&tab_list_button, gtk::PackType::End);
     WindowChromeParts {
         window,
         shell,
@@ -193,8 +197,8 @@ pub(crate) fn restore_tab_session(context: &OpenDocumentContext) {
     });
     if plan.skipped > 0 {
         context.toast_overlay.add_toast(adw::Toast::new(&ntr(
-            "{count} document from last time could not be reopened and was skipped.",
-            "{count} documents from last time could not be reopened and were skipped.",
+            "{count} document from the last session could not be reopened and was skipped.",
+            "{count} documents from the last session could not be reopened and were skipped.",
             plan.skipped as u64,
             &[("count", plan.skipped.to_string())],
         )));
@@ -229,7 +233,7 @@ fn resume_last_document_fallback(context: &OpenDocumentContext) {
             // Último documento sumiu: abrir outro em silêncio
             // confunde — avisa qual abriu e por quê.
             context.toast_overlay.add_toast(adw::Toast::new(&trf(
-                "The last document was not found; I opened the recent {name}.",
+                "The document from the last session was not found; I opened the recent {name}.",
                 &[(
                     "name",
                     path.file_name()
@@ -521,6 +525,7 @@ pub(crate) fn install_window_keys(
                 | KeyAction::CloseTab
                 | KeyAction::NextTab
                 | KeyAction::PreviousTab
+                | KeyAction::TabList
                 | KeyAction::NextMatch
                 | KeyAction::PreviousMatch => {}
                 _ => return gtk::glib::Propagation::Proceed,

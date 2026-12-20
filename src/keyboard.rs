@@ -22,6 +22,9 @@ pub(crate) enum KeyAction {
     CloseTab,
     NextTab,
     PreviousTab,
+    /// Lista de abas (Ctrl+Shift+L): abrir o popover da faixa
+    /// para trocar de documento pelo nome.
+    TabList,
     NextMatch,
     PreviousMatch,
     ZoomActual,
@@ -159,6 +162,9 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     {
         return Some(KeyAction::PreviousTab);
     }
+    if modifiers & modifier_mask == ctrl_shift && lowered == "l" {
+        return Some(KeyAction::TabList);
+    }
     if has_only_ctrl && (lowered == "plus" || lowered == "equal" || lowered == "kpadd") {
         return Some(KeyAction::ZoomIn);
     }
@@ -222,6 +228,7 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         KeyAction::CloseTab => "close_tab",
         KeyAction::NextTab => "next_tab",
         KeyAction::PreviousTab => "previous_tab",
+        KeyAction::TabList => "tab_list",
         KeyAction::NextMatch => "next_match",
         KeyAction::PreviousMatch => "previous_match",
         KeyAction::ZoomActual => "zoom_actual",
@@ -253,6 +260,7 @@ pub(crate) fn resolve_key_action_with_settings(
         ("rotate_right", KeyAction::RotateRight),
         ("first_page", KeyAction::FirstPage),
         ("last_page", KeyAction::LastPage),
+        ("tab_list", KeyAction::TabList),
     ];
 
     // Ctrl+C/Ctrl+A são fixos do sistema: uma configuração antiga
@@ -363,6 +371,13 @@ mod tests {
         assert_eq!(resolve_key_action("0", CTRL), Some(KeyAction::ZoomActual));
         assert_eq!(resolve_key_action("plus", CTRL), Some(KeyAction::ZoomIn));
         assert_eq!(resolve_key_action("minus", CTRL), Some(KeyAction::ZoomOut));
+        // Lista de abas: Ctrl+Shift+L, sem roubar o L de girar.
+        assert_eq!(
+            resolve_key_action("L", CTRL | SHIFT),
+            Some(KeyAction::TabList)
+        );
+        assert_eq!(resolve_key_action("l", 0), Some(KeyAction::RotateLeft));
+        assert_eq!(resolve_key_action("l", CTRL), None);
     }
 
     #[test]

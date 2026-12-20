@@ -29,13 +29,11 @@ use crate::session::{persist_session_file, session_storage_dir_for, should_resum
 
 pub(crate) const OPEN_TABS_FILE: &str = "open_tabs.txt";
 
-/// Teto de abas restauradas: cada aba é um controlador com
-/// abertura validada no serviço; 32 é generoso para o uso real e
-/// evita uma sessão gigante (arquivo editado, acúmulo) travar a
-/// abertura. Acima disso, restaura a janela de abas em volta da
-/// ativa e avisa quantas ficaram de fora.
-pub(crate) const MAX_RESTORED_TABS: usize = 32;
-
+/// Sem teto de abas restauradas (decisão do Elton: reabrir a
+/// última sessão "não importando o número de documentos"). A
+/// abertura de cada aba já é assíncrona e validada no serviço,
+/// então uma sessão grande não trava a janela — as abas vão
+/// nascendo em segundo plano.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TabSession {
     pub paths: Vec<PathBuf>,
@@ -47,8 +45,8 @@ pub(crate) struct TabSession {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RestorePlan {
     pub session: TabSession,
-    /// Abas que ficaram de fora (arquivo sumiu/não é PDF,
-    /// duplicada ou acima do teto): quem chama avisa, sem modal.
+    /// Abas que ficaram de fora (arquivo sumiu/não é PDF ou
+    /// duplicada): quem chama avisa, sem modal.
     pub skipped: usize,
 }
 
@@ -115,7 +113,7 @@ fn normalize_for_save(paths: Vec<PathBuf>, active: Option<usize>) -> TabSession 
     }
 }
 
-/// Filtra a sessão salva para o que existe e cabe: arquivo que
+/// Filtra a sessão salva para o que ainda existe: arquivo que
 /// sumiu ou deixou de ser PDF pula sem travar as outras abas, e
 /// a ativa cai na sobrevivente mais próxima (a dela, senão a
 /// anterior, senão a primeira).
@@ -152,22 +150,12 @@ pub(crate) fn restorable_tabs(
         }
     }
     let active = active.or_else(|| (!kept.is_empty()).then_some(0));
-
-    // Teto: janela de abas em volta da ativa, preferindo as
-    // primeiras quando a ativa está no começo.
-    let (paths, active) = if kept.len() > MAX_RESTORED_TABS {
-        let active = active.unwrap_or(0);
-        let start = active.min(kept.len() - MAX_RESTORED_TABS);
-        (
-            kept[start..start + MAX_RESTORED_TABS].to_vec(),
-            Some(active - start),
-        )
-    } else {
-        (kept, active)
-    };
     RestorePlan {
-        skipped: total - paths.len(),
-        session: TabSession { paths, active },
+        skipped: total - kept.len(),
+        session: TabSession {
+            paths: kept,
+            active,
+        },
     }
 }
 
@@ -291,21 +279,23 @@ mod tests {
     }
 
     #[test]
-    fn duplicates_collapse_and_cap_keeps_active() {
-        let mut paths: Vec<PathBuf> = (0..40)
+    fn duplicates_collapse_and_no_cap_on_session_size() {
+        // Sem teto: a última sessão volta inteira, não importa
+        // quantos documentos — só a duplicada colapsa.
+        let mut paths: Vec<PathBuf> = (0..100)
             .map(|index| PathBuf::from(format!("/docs/{index}.pdf")))
             .collect();
         paths.push(paths[3].clone());
         let plan = restorable_tabs(
             TabSession {
                 paths,
-                active: Some(39),
+                active: Some(99),
             },
             |_| true,
         );
-        assert_eq!(plan.session.paths.len(), MAX_RESTORED_TABS);
-        assert_eq!(plan.skipped, 41 - MAX_RESTORED_TABS);
+        assert_eq!(plan.session.paths.len(), 100);
+        assert_eq!(plan.skipped, 1);
         let active = plan.session.active.expect("active kept");
-        assert_eq!(plan.session.paths[active], PathBuf::from("/docs/39.pdf"));
+        assert_eq!(plan.session.paths[active], PathBuf::from("/docs/99.pdf"));
     }
 }

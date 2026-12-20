@@ -159,8 +159,8 @@ msgstr "Der Schritt wurde an den zulässigen Bereich angepasst (0,05–1,00). Pr
 msgid "Could not save the settings: {error}"
 msgstr "Die Einstellungen konnten nicht gespeichert werden: {error}"
 
-msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
-msgstr "Die Einstellungen wurden gespeichert, die Option zum erneuten Öffnen der Dokumente vom letzten Mal jedoch nicht: {error}"
+msgid "The settings were saved, but the option to reopen the last session was not: {error}"
+msgstr "Die Einstellungen wurden gespeichert, die Option zum Wiederöffnen der letzten Sitzung jedoch nicht: {error}"
 
 msgid "Settings saved and applied."
 msgstr "Einstellungen gespeichert und angewendet."
@@ -216,8 +216,8 @@ msgstr "Mittel"
 msgid "Large"
 msgstr "Groß"
 
-msgid "Reopen the documents from last time on startup"
-msgstr "Die Dokumente vom letzten Mal beim Start erneut öffnen"
+msgid "Reopen the last session on startup"
+msgstr "Letzte Sitzung beim Start wieder öffnen"
 
 msgid "Recent documents on the home screen:"
 msgstr "Zuletzt verwendete Dokumente auf der Startseite:"
@@ -269,6 +269,9 @@ msgstr "Nach links drehen"
 
 msgid "Rotate right"
 msgstr "Nach rechts drehen"
+
+msgid "List of tabs"
+msgstr "Registerkartenliste"
 
 msgid "The document is already open; showing its tab."
 msgstr "Das Dokument ist bereits geöffnet; seine Registerkarte wird angezeigt."
@@ -600,6 +603,9 @@ msgstr "Inhaltsverzeichnis und Details umschalten"
 
 msgid "Close document"
 msgstr "Dokument schließen"
+
+msgid "Close all tabs"
+msgstr "Alle Registerkarten schließen"
 
 msgid "About"
 msgstr "Info"
@@ -1846,6 +1852,27 @@ msgstr "Aktualisieren"
 msgid "Document details"
 msgstr "Dokumentdetails"
 
+msgid "Printing and text recognition (OCR) are in progress."
+msgstr "Drucken und Texterkennung (OCR) laufen."
+
+msgid "Printing is in progress."
+msgstr "Drucken läuft."
+
+msgid "Text recognition (OCR) is in progress."
+msgstr "Texterkennung (OCR) läuft."
+
+msgid "Close all tabs?"
+msgstr "Alle Registerkarten schließen?"
+
+msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
+msgstr "{what} Alle Registerkarten jetzt zu schließen bricht diesen Auftrag ab; er hat den Drucker möglicherweise noch nicht erreicht."
+
+msgid "Keep tabs open"
+msgstr "Registerkarten offen lassen"
+
+msgid "Close all anyway"
+msgstr "Trotzdem alle schließen"
+
 msgid "Not now"
 msgstr "Nicht jetzt"
 
@@ -1927,15 +1954,6 @@ msgstr "Geben Sie die Seitenzahl ein (1 bis {page_count}):"
 msgid "Go"
 msgstr "Gehen"
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr "Drucken und Texterkennung (OCR) laufen."
-
-msgid "Printing is in progress."
-msgstr "Drucken läuft."
-
-msgid "Text recognition (OCR) is in progress."
-msgstr "Texterkennung (OCR) läuft."
-
 msgid "Close BigPDFView?"
 msgstr "BigPDFView schließen?"
 
@@ -1981,13 +1999,13 @@ msgstr "Ein PDF-Dokument öffnen"
 msgid "Send the current PDF to the default printer"
 msgstr "Das aktuelle PDF an den Standarddrucker senden"
 
-msgid "{count} document from last time could not be reopened and was skipped."
-msgid_plural "{count} documents from last time could not be reopened and were skipped."
-msgstr[0] "{count} Dokument vom letzten Mal konnte nicht erneut geöffnet werden und wurde übersprungen."
-msgstr[1] "{count} Dokumente vom letzten Mal konnten nicht erneut geöffnet werden und wurden übersprungen."
+msgid "{count} document from the last session could not be reopened and was skipped."
+msgid_plural "{count} documents from the last session could not be reopened and were skipped."
+msgstr[0] "{count} Dokument der letzten Sitzung konnte nicht wieder geöffnet werden und wurde übersprungen."
+msgstr[1] "{count} Dokumente der letzten Sitzung konnten nicht wieder geöffnet werden und wurden übersprungen."
 
-msgid "The last document was not found; I opened the recent {name}."
-msgstr "Das letzte Dokument wurde nicht gefunden; ich habe das zuletzt verwendete {name} geöffnet."
+msgid "The document from the last session was not found; I opened the recent {name}."
+msgstr "Das Dokument der letzten Sitzung wurde nicht gefunden; ich habe das zuletzt verwendete {name} geöffnet."
 
 msgid "Drop a PDF file to open it."
 msgstr "Lassen Sie eine PDF-Datei fallen, um sie zu öffnen."

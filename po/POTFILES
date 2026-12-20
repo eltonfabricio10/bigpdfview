@@ -49,6 +49,7 @@ src/service_work.rs
 src/session.rs
 src/sidebar.rs
 src/tab_build.rs
+src/tab_list.rs
 src/tab_page.rs
 src/tab_session.rs
 src/tab_toolbar.rs

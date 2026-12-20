@@ -159,8 +159,8 @@ msgstr "増分を許容範囲（0.05–1.00）に調整しました。値を確�
 msgid "Could not save the settings: {error}"
 msgstr "設定を保存できませんでした: {error}"
 
-msgid "The settings were saved, but the option to reopen the documents from last time was not: {error}"
-msgstr "設定は保存されましたが、前回の文書を再度開くオプションは保存されませんでした: {error}"
+msgid "The settings were saved, but the option to reopen the last session was not: {error}"
+msgstr "設定は保存されましたが、前回のセッションを再度開くオプションは保存されませんでした: {error}"
 
 msgid "Settings saved and applied."
 msgstr "設定を保存して適用しました。"
@@ -216,8 +216,8 @@ msgstr "中"
 msgid "Large"
 msgstr "大"
 
-msgid "Reopen the documents from last time on startup"
-msgstr "起動時に前回の文書を再度開く"
+msgid "Reopen the last session on startup"
+msgstr "起動時に前回のセッションを再度開く"
 
 msgid "Recent documents on the home screen:"
 msgstr "ホーム画面の最近の文書:"
@@ -269,6 +269,9 @@ msgstr "左に回転"
 
 msgid "Rotate right"
 msgstr "右に回転"
+
+msgid "List of tabs"
+msgstr "タブの一覧"
 
 msgid "The document is already open; showing its tab."
 msgstr "その文書はすでに開いています。そのタブを表示しています。"
@@ -598,6 +601,9 @@ msgstr "目次と詳細の表示切り替え"
 
 msgid "Close document"
 msgstr "文書を閉じる"
+
+msgid "Close all tabs"
+msgstr "すべてのタブを閉じる"
 
 msgid "About"
 msgstr "バージョン情報"
@@ -1841,6 +1847,27 @@ msgstr "更新"
 msgid "Document details"
 msgstr "文書の詳細"
 
+msgid "Printing and text recognition (OCR) are in progress."
+msgstr "印刷と文字認識 (OCR) が進行中です。"
+
+msgid "Printing is in progress."
+msgstr "印刷が進行中です。"
+
+msgid "Text recognition (OCR) is in progress."
+msgstr "文字認識 (OCR) が進行中です。"
+
+msgid "Close all tabs?"
+msgstr "すべてのタブを閉じますか？"
+
+msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
+msgstr "{what} 今すべてのタブを閉じるとそのジョブがキャンセルされます。まだプリンターに届いていない可能性があります。"
+
+msgid "Keep tabs open"
+msgstr "タブを開いたままにする"
+
+msgid "Close all anyway"
+msgstr "それでもすべて閉じる"
+
 msgid "Not now"
 msgstr "今はしない"
 
@@ -1922,15 +1949,6 @@ msgstr "ページ番号を入力してください（1 から {page_count}）:"
 msgid "Go"
 msgstr "移動"
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr "印刷と文字認識 (OCR) が進行中です。"
-
-msgid "Printing is in progress."
-msgstr "印刷が進行中です。"
-
-msgid "Text recognition (OCR) is in progress."
-msgstr "文字認識 (OCR) が進行中です。"
-
 msgid "Close BigPDFView?"
 msgstr "BigPDFView を閉じますか？"
 
@@ -1976,12 +1994,12 @@ msgstr "PDF 文書を開く"
 msgid "Send the current PDF to the default printer"
 msgstr "現在の PDF を既定のプリンターに送信"
 
-msgid "{count} document from last time could not be reopened and was skipped."
-msgid_plural "{count} documents from last time could not be reopened and were skipped."
-msgstr[0] "前回の文書 {count} 件を再度開けず、スキップしました。"
+msgid "{count} document from the last session could not be reopened and was skipped."
+msgid_plural "{count} documents from the last session could not be reopened and were skipped."
+msgstr[0] "前回のセッションのドキュメント {count} 件を再度開けず、スキップしました。"
 
-msgid "The last document was not found; I opened the recent {name}."
-msgstr "最後の文書が見つかりませんでした。最近の {name} を開きました。"
+msgid "The document from the last session was not found; I opened the recent {name}."
+msgstr "前回のセッションのドキュメントが見つかりませんでした。最近の {name} を開きました。"
 
 msgid "Drop a PDF file to open it."
 msgstr "PDF ファイルをドロップして開いてください。"
