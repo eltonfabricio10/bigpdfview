@@ -1,6 +1,6 @@
 [package]
 name = "bigpdfview"
-version = "1.2.6"
+version = "1.2.7"
 edition = "2021"
 license = "GPL-2.0-or-later"
 default-run = "bigpdfview"
