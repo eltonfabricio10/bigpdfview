@@ -204,8 +204,8 @@ msgstr "メニューボタン（ハンバーガー）"
 msgid "Classic menu bar (File, Edit…)"
 msgstr "従来のメニューバー（ファイル、編集…）"
 
-msgid "Thumbnail size:"
-msgstr "サムネイルのサイズ:"
+msgid "Default thumbnail size:"
+msgstr "サムネイルのデフォルトサイズ:"
 
 msgid "Small"
 msgstr "小"
@@ -1817,12 +1817,6 @@ msgstr "読み取りが完了前に中断されました。"
 msgid "Thumbnails"
 msgstr "サムネイル"
 
-msgid "Smaller thumbnails"
-msgstr "小さいサムネイル"
-
-msgid "Larger thumbnails"
-msgstr "大きいサムネイル"
-
 msgid "Hide panel"
 msgstr "パネルを隠す"
 
@@ -1834,9 +1828,6 @@ msgstr "サイドパネルを隠す"
 
 msgid "Details"
 msgstr "詳細"
-
-msgid "Could not save the thumbnail size"
-msgstr "サムネイルのサイズを保存できませんでした"
 
 msgid "PDF outline"
 msgstr "PDF の目次"

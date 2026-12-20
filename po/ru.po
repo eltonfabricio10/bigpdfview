@@ -204,8 +204,8 @@ msgstr "Кнопка меню («гамбургер»)"
 msgid "Classic menu bar (File, Edit…)"
 msgstr "Классическая строка меню (Файл, Правка…)"
 
-msgid "Thumbnail size:"
-msgstr "Размер миниатюр:"
+msgid "Default thumbnail size:"
+msgstr "Размер миниатюр по умолчанию:"
 
 msgid "Small"
 msgstr "Мелкие"
@@ -1827,12 +1827,6 @@ msgstr "Чтение было прервано до завершения."
 msgid "Thumbnails"
 msgstr "Миниатюры"
 
-msgid "Smaller thumbnails"
-msgstr "Миниатюры мельче"
-
-msgid "Larger thumbnails"
-msgstr "Миниатюры крупнее"
-
 msgid "Hide panel"
 msgstr "Скрыть панель"
 
@@ -1844,9 +1838,6 @@ msgstr "Скрыть боковую панель"
 
 msgid "Details"
 msgstr "Сведения"
-
-msgid "Could not save the thumbnail size"
-msgstr "Не удалось сохранить размер миниатюр"
 
 msgid "PDF outline"
 msgstr "Оглавление PDF"

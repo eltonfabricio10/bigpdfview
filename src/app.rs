@@ -48,7 +48,7 @@ pub(crate) const CACHE_LIMIT_BYTES: usize = 128 * 1024 * 1024;
 
 type StateChangeHook = Rc<dyn Fn() + 'static>;
 type ShortcutSettingsHook = Rc<dyn Fn(&HashMap<String, String>) + 'static>;
-type PendingView = (Instant, PathBuf, i32, f64, i32, String, String);
+type PendingView = (Instant, PathBuf, i32, f64, i32, String, String, i32);
 /// Geometria do contínuo guardada com a chave do layout dela.
 type GeometryCacheEntry = (GeometryKey, Rc<ContinuousGeometry>);
 
@@ -511,6 +511,7 @@ impl ViewerController {
     /// Queues the current view for persistence (B24): the write itself
     /// happens 500 ms after the last change (timer único), or on
     /// close via `flush_pending_document_view`.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn schedule_remember_document_view(
         &self,
         path: PathBuf,
@@ -519,6 +520,7 @@ impl ViewerController {
         rotation: i32,
         layout_mode: &str,
         zoom_mode: &str,
+        sidebar_width: i32,
     ) {
         *self.runtime.pending_view.borrow_mut() = Some((
             Instant::now(),
@@ -528,6 +530,7 @@ impl ViewerController {
             rotation,
             layout_mode.to_string(),
             zoom_mode.to_string(),
+            sidebar_width,
         ));
         self.schedule_pending_view_flush();
     }
@@ -565,7 +568,7 @@ impl ViewerController {
 
     /// Writes the queued view to the session file now, if any (B24).
     pub(crate) fn flush_pending_document_view(&self) {
-        if let Some((_, path, page_index, scale, rotation, layout_mode, zoom_mode)) =
+        if let Some((_, path, page_index, scale, rotation, layout_mode, zoom_mode, sidebar_width)) =
             self.runtime.pending_view.borrow_mut().take()
         {
             crate::session::remember_document_view(
@@ -575,6 +578,7 @@ impl ViewerController {
                 rotation,
                 &layout_mode,
                 &zoom_mode,
+                sidebar_width,
             );
         }
     }
@@ -950,11 +954,12 @@ impl ViewerController {
 
         {
             // Configurações em memória, sem reler o disco.
-            let (default_layout, default_zoom_mode) =
+            let (default_layout, default_zoom_mode, default_sidebar_width) =
                 crate::session::with_current_app_settings(|settings| {
                     (
                         settings.default_layout.clone(),
                         settings.default_zoom_mode.clone(),
+                        crate::session::default_sidebar_width(&settings.thumbnail_size),
                     )
                 });
             let mut state = self.runtime.state.borrow_mut();
@@ -980,7 +985,14 @@ impl ViewerController {
             self.widgets.search_next_button.set_sensitive(false);
             state.search_index = 0;
             state.pending_search_rect = None;
+            // Barra por documento: a largura guardada dele, ou o
+            // padrão (última usada) para documento novo.
+            state.sidebar_width = crate::session::document_sidebar_width(0, default_sidebar_width);
             if let Some(saved) = load_document_view(&path) {
+                state.sidebar_width = crate::session::document_sidebar_width(
+                    saved.sidebar_width,
+                    default_sidebar_width,
+                );
                 // Lembrando por documento: página, layout, rotação e
                 // modo de zoom. Em modo fit, a escala salva é só o
                 // ponto de partida; a apresentação reajusta para o
@@ -1816,6 +1828,8 @@ pub fn run() {
                 continue;
             }
             if tab_manager.borrow().has_open_path(&path) {
+                // Já aberto: vai para a aba dele, não só avisa.
+                tab_manager.borrow().activate_path(&path);
                 controller.show_toast(&crate::i18n::tr("The document is already open."));
                 continue;
             }
@@ -1842,6 +1856,13 @@ pub fn run() {
                 &crate::i18n::tr("Could not open the PDF"),
                 &open_errors.join("\n"),
             );
+        }
+        // Abrir pelo gerenciador de arquivos traz o programa para a
+        // frente, na aba certa (nova ou a que já tinha o documento).
+        if let Some(window) = app.active_window() {
+            window.present();
+        } else {
+            controller.chrome.window.present();
         }
     });
     app.run();

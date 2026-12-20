@@ -201,7 +201,7 @@ msgstr ""
 msgid "Classic menu bar (File, Edit…)"
 msgstr ""
 
-msgid "Thumbnail size:"
+msgid "Default thumbnail size:"
 msgstr ""
 
 msgid "Small"
@@ -1819,12 +1819,6 @@ msgstr ""
 msgid "Thumbnails"
 msgstr ""
 
-msgid "Smaller thumbnails"
-msgstr ""
-
-msgid "Larger thumbnails"
-msgstr ""
-
 msgid "Hide panel"
 msgstr ""
 
@@ -1835,9 +1829,6 @@ msgid "Hide side panel"
 msgstr ""
 
 msgid "Details"
-msgstr ""
-
-msgid "Could not save the thumbnail size"
 msgstr ""
 
 msgid "PDF outline"

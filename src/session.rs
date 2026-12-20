@@ -202,8 +202,10 @@ pub struct AppSettings {
     /// A preferência manda sobre a memória por documento (página,
     /// escala e rotação continuam lembradas por documento).
     pub default_zoom_mode: String,
-    /// Tamanho das miniaturas da barra lateral: "small", "medium"
-    /// ou "large".
+    /// Tamanho padrão das miniaturas para documento novo:
+    /// "small", "medium" ou "large" (convertido para a largura
+    /// inicial da barra). Documento conhecido volta na largura
+    /// guardada dele, arrastada no divisor.
     pub thumbnail_size: String,
     pub zoom_step: f64,
     /// "system" (follow the desktop), "light" or "dark" (B40). The old
@@ -284,11 +286,70 @@ pub fn normalize_zoom_mode(value: &str) -> String {
     }
 }
 
+/// Limites da barra de miniaturas: abaixo de 124 o título do
+/// painel e a moldura (barra − 32 = 92, perto da antiga pequena
+/// de 84) ficam ilegíveis; acima de 256 a moldura (224) passa da
+/// antiga grande (196) e a barra começa a comer o documento.
+pub const SIDEBAR_WIDTH_MIN: i32 = 124;
+pub const SIDEBAR_WIDTH_MAX: i32 = 256;
+/// Largura do padrão médio: moldura de 140, perto da antiga
+/// média (132).
+pub const SIDEBAR_WIDTH_DEFAULT: i32 = 172;
+
+/// Tamanho padrão das miniaturas: só os três valores conhecidos;
+/// qualquer outra coisa volta para o médio.
 pub fn normalize_thumbnail_size(value: &str) -> String {
     match value.trim().to_ascii_lowercase().as_str() {
         "small" => "small".to_string(),
         "large" => "large".to_string(),
         _ => "medium".to_string(),
+    }
+}
+
+/// Largura inicial da barra para documento novo, a partir do
+/// tamanho padrão das Configurações (que continua valendo).
+pub fn default_sidebar_width(thumbnail_size: &str) -> i32 {
+    legacy_thumbnail_size_width(&normalize_thumbnail_size(thumbnail_size))
+        .unwrap_or(SIDEBAR_WIDTH_DEFAULT)
+}
+
+pub fn normalize_sidebar_width(value: i32) -> i32 {
+    value.clamp(SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX)
+}
+
+/// Migração dos tamanhos antigos P/M/G para largura de barra
+/// preservando o tamanho visual da moldura (84/132/196 com o
+/// respiro de 32): pequena 124, média 172, grande 236.
+pub fn legacy_thumbnail_size_width(value: &str) -> Option<i32> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "small" => Some(124),
+        "medium" => Some(172),
+        "large" => Some(236),
+        _ => None,
+    }
+}
+
+/// Largura guardada lida do disco: número (formato atual) ou
+/// P/M/G (formato anterior, migrado). Inválido devolve 0 =
+/// sem escolha guardada, nunca um chute.
+pub fn parse_sidebar_width(value: &str) -> i32 {
+    let value = value.trim();
+    if let Ok(parsed) = value.parse::<i32>() {
+        if parsed > 0 {
+            return normalize_sidebar_width(parsed);
+        }
+        return 0;
+    }
+    legacy_thumbnail_size_width(value).unwrap_or(0)
+}
+
+/// Largura efetiva do documento: a guardada dele, ou a do
+/// tamanho padrão das Configurações para documento novo.
+pub fn document_sidebar_width(saved: i32, default: i32) -> i32 {
+    if saved > 0 {
+        normalize_sidebar_width(saved)
+    } else {
+        normalize_sidebar_width(default)
     }
 }
 
@@ -527,6 +588,10 @@ pub struct PersistedDocumentView {
     /// leitura deles devolve "manual" com a escala salva, que era a
     /// vista que o usuário tinha.
     pub zoom_mode: String,
+    /// Largura da barra de miniaturas deste documento (px).
+    /// 0 = nunca arrastada neste documento (arquivo de sessão
+    /// antigo ou documento novo): vale o padrão (última usada).
+    pub sidebar_width: i32,
 }
 
 pub fn session_storage_dir_for(home: &Path) -> PathBuf {
@@ -836,6 +901,10 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
             continue;
         };
         let zoom_mode = parts.next().unwrap_or("manual");
+        // Coluna da barra por documento: número (atual) ou
+        // P/M/G (formato anterior, migrado na leitura); arquivo
+        // antigo sem a coluna e valor inválido caem no padrão.
+        let sidebar_width = parse_sidebar_width(parts.next().unwrap_or(""));
         states.insert(
             path_key.to_string(),
             PersistedDocumentView {
@@ -847,6 +916,7 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
                 rotation,
                 layout_mode: layout_mode.to_string(),
                 zoom_mode: zoom_mode.to_string(),
+                sidebar_width,
             },
         );
     }
@@ -854,7 +924,10 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
     states
 }
 
-fn write_document_states(home: &Path, states: &HashMap<String, PersistedDocumentView>) {
+fn write_document_states(
+    home: &Path,
+    states: &HashMap<String, PersistedDocumentView>,
+) -> Result<(), String> {
     // B37: views of deleted files accumulated forever. Prune them on
     // every write; the file only grows with documents that exist.
     let file = document_state_file(home);
@@ -864,15 +937,26 @@ fn write_document_states(home: &Path, states: &HashMap<String, PersistedDocument
             continue;
         }
         lines.push(format!(
-            "{}\t{}\t{}\t{}\t{}\t{}",
-            path, state.page_index, state.scale, state.rotation, state.layout_mode, state.zoom_mode
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            path,
+            state.page_index,
+            state.scale,
+            state.rotation,
+            state.layout_mode,
+            state.zoom_mode,
+            if state.sidebar_width > 0 {
+                normalize_sidebar_width(state.sidebar_width).to_string()
+            } else {
+                String::new()
+            }
         ));
     }
     lines.sort_unstable();
-    persist_session_file(&file, lines.join("\n").as_bytes());
+    try_persist_session_file(&file, lines.join("\n").as_bytes())
 }
 
-pub fn remember_document_view_for_home(
+#[allow(clippy::too_many_arguments)]
+pub fn try_remember_document_view_for_home(
     home: &Path,
     path: &Path,
     page_index: i32,
@@ -880,11 +964,22 @@ pub fn remember_document_view_for_home(
     rotation: i32,
     layout_mode: &str,
     zoom_mode: &str,
-) {
+    sidebar_width: i32,
+) -> Result<(), String> {
     if layout_mode.trim().is_empty() {
-        return;
+        return Ok(());
     }
     let mut states = read_document_states(home);
+    // Largura 0 não apaga a escolha guardada do documento:
+    // quem salva a vista sem arrastar a barra preserva.
+    let sidebar_width = if sidebar_width > 0 {
+        normalize_sidebar_width(sidebar_width)
+    } else {
+        states
+            .get(&document_state_key(path))
+            .map(|state| state.sidebar_width)
+            .unwrap_or(0)
+    };
     states.insert(
         document_state_key(path),
         PersistedDocumentView {
@@ -893,21 +988,52 @@ pub fn remember_document_view_for_home(
             rotation,
             layout_mode: layout_mode.to_string(),
             zoom_mode: zoom_mode.to_string(),
+            sidebar_width,
         },
     );
-    write_document_states(home, &states);
+    write_document_states(home, &states)
 }
 
-pub fn remember_document_view(
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+pub fn remember_document_view_for_home(
+    home: &Path,
     path: &Path,
     page_index: i32,
     scale: f64,
     rotation: i32,
     layout_mode: &str,
     zoom_mode: &str,
+    sidebar_width: i32,
 ) {
-    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    remember_document_view_for_home(
+    if let Err(error) = try_remember_document_view_for_home(
+        home,
+        path,
+        page_index,
+        scale,
+        rotation,
+        layout_mode,
+        zoom_mode,
+        sidebar_width,
+    ) {
+        eprintln!("{error}");
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn try_remember_document_view(
+    path: &Path,
+    page_index: i32,
+    scale: f64,
+    rotation: i32,
+    layout_mode: &str,
+    zoom_mode: &str,
+    sidebar_width: i32,
+) -> Result<(), String> {
+    let home = env::var("HOME").map_err(|_| {
+        crate::i18n::tr("Could not determine the home folder (HOME) to save the settings.")
+    })?;
+    try_remember_document_view_for_home(
         Path::new(&home),
         path,
         page_index,
@@ -915,7 +1041,31 @@ pub fn remember_document_view(
         rotation,
         layout_mode,
         zoom_mode,
-    );
+        sidebar_width,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn remember_document_view(
+    path: &Path,
+    page_index: i32,
+    scale: f64,
+    rotation: i32,
+    layout_mode: &str,
+    zoom_mode: &str,
+    sidebar_width: i32,
+) {
+    if let Err(error) = try_remember_document_view(
+        path,
+        page_index,
+        scale,
+        rotation,
+        layout_mode,
+        zoom_mode,
+        sidebar_width,
+    ) {
+        eprintln!("{error}");
+    }
 }
 
 pub fn load_document_view_for_home(home: &Path, path: &Path) -> Option<PersistedDocumentView> {
@@ -955,13 +1105,14 @@ mod tests {
         let doc = docs.join("sample.pdf");
         let _ = fs::write(&doc, b"pdf");
 
-        remember_document_view_for_home(&home, &doc, 7, 1.25, 90, "continuous", "fit-width");
+        remember_document_view_for_home(&home, &doc, 7, 1.25, 90, "continuous", "fit-width", 236);
         let restored = load_document_view_for_home(&home, &doc).expect("state should exist");
 
         assert_eq!(restored.page_index, 7);
         assert_eq!(restored.rotation, 90);
         assert_eq!(restored.layout_mode, "continuous");
         assert_eq!(restored.zoom_mode, "fit-width");
+        assert_eq!(restored.sidebar_width, 236);
         assert!((restored.scale - 1.25).abs() < 0.0001);
 
         let _ = fs::remove_dir_all(&base);
@@ -997,6 +1148,58 @@ mod tests {
         assert_eq!(restored.page_index, 2);
         assert_eq!(restored.zoom_mode, "manual");
         assert!((restored.scale - 1.5).abs() < 0.0001);
+        // Sem a coluna nova: largura 0, vale o padrão.
+        assert_eq!(restored.sidebar_width, 0);
+        assert_eq!(document_sidebar_width(restored.sidebar_width, 236), 236);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn sidebar_width_is_remembered_per_document() {
+        let base = std::env::temp_dir().join(format!(
+            "bigpdfview-docstate-thumb-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("unix epoch available")
+                .as_nanos()
+        ));
+        let home = base.join("home");
+        let docs = home.join("docs");
+        let _ = fs::create_dir_all(&docs);
+        let big = docs.join("big.pdf");
+        let small = docs.join("small.pdf");
+        let fresh = docs.join("fresh.pdf");
+        for doc in [&big, &small, &fresh] {
+            let _ = fs::write(doc, b"pdf");
+        }
+
+        remember_document_view_for_home(&home, &big, 3, 1.0, 0, "single", "manual", 240);
+        remember_document_view_for_home(&home, &small, 1, 1.0, 0, "single", "manual", 130);
+        // Salvar a vista sem arrastar a barra não apaga a largura.
+        remember_document_view_for_home(&home, &big, 4, 1.0, 0, "single", "manual", 0);
+
+        let restored_big = load_document_view_for_home(&home, &big).expect("big state");
+        assert_eq!(restored_big.sidebar_width, 240);
+        assert_eq!(restored_big.page_index, 4);
+        let restored_small = load_document_view_for_home(&home, &small).expect("small state");
+        assert_eq!(restored_small.sidebar_width, 130);
+        // Documento novo: sem estado, largura é o padrão.
+        assert!(load_document_view_for_home(&home, &fresh).is_none());
+        assert_eq!(document_sidebar_width(0, 124), 124);
+        // Migração P/M/G preserva o tamanho visual da moldura.
+        assert_eq!(parse_sidebar_width("small"), 124);
+        assert_eq!(parse_sidebar_width("medium"), 172);
+        assert_eq!(parse_sidebar_width("large"), 236);
+        // Número fora dos limites prende no limite; inválido cai
+        // no padrão, nunca num chute.
+        assert_eq!(parse_sidebar_width("999"), SIDEBAR_WIDTH_MAX);
+        assert_eq!(parse_sidebar_width("huge"), 0);
+        assert_eq!(
+            document_sidebar_width(parse_sidebar_width("huge"), 236),
+            236
+        );
 
         let _ = fs::remove_dir_all(&base);
     }
@@ -1422,11 +1625,11 @@ mod tests {
         let _ = fs::write(&gone, b"pdf");
         let _ = fs::write(&kept, b"pdf");
 
-        remember_document_view_for_home(&home, &gone, 3, 1.0, 0, "single", "manual");
-        remember_document_view_for_home(&home, &kept, 5, 1.0, 0, "single", "manual");
+        remember_document_view_for_home(&home, &gone, 3, 1.0, 0, "single", "manual", 0);
+        remember_document_view_for_home(&home, &kept, 5, 1.0, 0, "single", "manual", 124);
         fs::remove_file(&gone).expect("delete one document");
         // Saving another view rewrites the file and prunes the deleted one.
-        remember_document_view_for_home(&home, &kept, 6, 1.0, 0, "single", "fit-page");
+        remember_document_view_for_home(&home, &kept, 6, 1.0, 0, "single", "fit-page", 0);
 
         assert_eq!(load_document_view_for_home(&home, &gone), None);
         assert_eq!(

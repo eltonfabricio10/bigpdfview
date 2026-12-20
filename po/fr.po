@@ -204,8 +204,8 @@ msgstr "Bouton de menu (hamburger)"
 msgid "Classic menu bar (File, Edit…)"
 msgstr "Barre de menus classique (Fichier, Édition…)"
 
-msgid "Thumbnail size:"
-msgstr "Taille des vignettes :"
+msgid "Default thumbnail size:"
+msgstr "Taille par défaut des vignettes :"
 
 msgid "Small"
 msgstr "Petites"
@@ -1822,12 +1822,6 @@ msgstr "La lecture a été interrompue avant la fin."
 msgid "Thumbnails"
 msgstr "Vignettes"
 
-msgid "Smaller thumbnails"
-msgstr "Vignettes plus petites"
-
-msgid "Larger thumbnails"
-msgstr "Vignettes plus grandes"
-
 msgid "Hide panel"
 msgstr "Masquer le panneau"
 
@@ -1839,9 +1833,6 @@ msgstr "Masquer le panneau latéral"
 
 msgid "Details"
 msgstr "Détails"
-
-msgid "Could not save the thumbnail size"
-msgstr "Impossible d’enregistrer la taille des vignettes"
 
 msgid "PDF outline"
 msgstr "Sommaire du PDF"

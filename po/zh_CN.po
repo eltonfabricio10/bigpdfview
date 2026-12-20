@@ -204,8 +204,8 @@ msgstr "菜单按钮（汉堡菜单）"
 msgid "Classic menu bar (File, Edit…)"
 msgstr "经典菜单栏（文件、编辑…）"
 
-msgid "Thumbnail size:"
-msgstr "缩略图大小："
+msgid "Default thumbnail size:"
+msgstr "默认缩略图大小："
 
 msgid "Small"
 msgstr "小"
@@ -1817,12 +1817,6 @@ msgstr "读取在完成前被中断。"
 msgid "Thumbnails"
 msgstr "缩略图"
 
-msgid "Smaller thumbnails"
-msgstr "较小的缩略图"
-
-msgid "Larger thumbnails"
-msgstr "较大的缩略图"
-
 msgid "Hide panel"
 msgstr "隐藏面板"
 
@@ -1834,9 +1828,6 @@ msgstr "隐藏侧边栏"
 
 msgid "Details"
 msgstr "详情"
-
-msgid "Could not save the thumbnail size"
-msgstr "无法保存缩略图大小"
 
 msgid "PDF outline"
 msgstr "PDF 目录"

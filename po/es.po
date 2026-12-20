@@ -204,8 +204,8 @@ msgstr "Botón de menú (hamburguesa)"
 msgid "Classic menu bar (File, Edit…)"
 msgstr "Barra de menú clásica (Archivo, Editar…)"
 
-msgid "Thumbnail size:"
-msgstr "Tamaño de las miniaturas:"
+msgid "Default thumbnail size:"
+msgstr "Tamaño predeterminado de las miniaturas:"
 
 msgid "Small"
 msgstr "Pequeñas"
@@ -1822,12 +1822,6 @@ msgstr "La lectura se interrumpió antes de terminar."
 msgid "Thumbnails"
 msgstr "Miniaturas"
 
-msgid "Smaller thumbnails"
-msgstr "Miniaturas más pequeñas"
-
-msgid "Larger thumbnails"
-msgstr "Miniaturas más grandes"
-
 msgid "Hide panel"
 msgstr "Ocultar panel"
 
@@ -1839,9 +1833,6 @@ msgstr "Ocultar panel lateral"
 
 msgid "Details"
 msgstr "Detalles"
-
-msgid "Could not save the thumbnail size"
-msgstr "No se pudo guardar el tamaño de las miniaturas"
 
 msgid "PDF outline"
 msgstr "Índice del PDF"

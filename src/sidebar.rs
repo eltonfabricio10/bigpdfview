@@ -62,9 +62,6 @@ struct ThumbnailContext {
     /// (path, fingerprint) the thumbnail cache was built from: a file
     /// regenerated on disk must not keep showing old thumbnails.
     last_fingerprint: Rc<RefCell<Option<ThumbnailFingerprint>>>,
-    /// Botões −/+ ao lado do título (ligados depois da construção
-    /// do painel): desabilitam nos extremos Pequenas/Grandes.
-    size_buttons: Rc<RefCell<Option<(gtk4::Button, gtk4::Button)>>>,
     /// Vizinhas já pedidas em pré-busca (página, tamanho): não
     /// enfileirar a mesma de novo a cada bind.
     prefetch_requested: Rc<RefCell<std::collections::HashSet<(i32, i32)>>>,
@@ -112,32 +109,214 @@ impl ThumbnailSizing {
     }
 }
 
-/// Tamanho das miniaturas escolhido nas configurações (pequeno,
-/// médio, grande): largura fixa da moldura, para o tamanho não
-/// mudar ao arrastar o divisor nem depender da janela.
-fn thumbnail_sizing(size: &str) -> ThumbnailSizing {
-    let frame_width = match crate::session::normalize_thumbnail_size(size).as_str() {
-        "small" => 84,
-        "large" => 196,
-        _ => 132,
-    };
+/// Moldura derivada da largura da barra (contínua, sem degrau
+/// P/M/G — decisão do Elton: arrastar o divisor redimensiona a
+/// miniatura junto, e sem botões −/+ sobra espaço para o título).
+/// Moldura = barra − 32 (padding do item 8 + barra de rolagem
+/// ~14 + folgas 10): na barra mínima (124) a moldura é 92, perto
+/// da antiga pequena (84); na máxima (256), 224, acima da antiga
+/// grande (196) sem comer o documento. Altura segue a proporção
+/// da folha; girado 90/270 a moldura deita dentro da largura.
+fn thumbnail_sizing_for_width(bar_width: i32, rotation: i32) -> ThumbnailSizing {
+    let bar_width = crate::session::normalize_sidebar_width(bar_width);
+    let frame_width = bar_width - 32;
     let aspect_ratio = f64::from(THUMBNAIL_FRAME_HEIGHT) / f64::from(THUMBNAIL_FRAME_WIDTH);
-    let frame_height = ((f64::from(frame_width) * aspect_ratio).round() as i32).max(96);
+    let frame_height = if rotation.rem_euclid(180) == 0 {
+        (f64::from(frame_width) * aspect_ratio).round() as i32
+    } else {
+        (f64::from(frame_width) / aspect_ratio).round() as i32
+    };
     ThumbnailSizing {
         frame_width,
-        frame_height,
+        frame_height: frame_height.max(64),
         max_edge: frame_width.max(frame_height).clamp(96, 320),
     }
 }
 
-/// Próximo tamanho ao clicar nos botões −/+ do painel.
-fn stepped_thumbnail_size(current: &str, direction: i32) -> &'static str {
-    let sizes = ["small", "medium", "large"];
-    let index = sizes
-        .iter()
-        .position(|size| *size == crate::session::normalize_thumbnail_size(current))
-        .unwrap_or(1) as i32;
-    sizes[(index + direction).clamp(0, 2) as usize]
+/// Estado da largura da barra, compartilhado entre o painel
+/// (que sabe o documento ativo) e o divisor no layout (que sabe
+/// a posição). A largura é do documento: trocar de aba assume a
+/// guardada dele; arrastar grava para o documento ativo.
+struct SidebarWidthState {
+    current_width: Cell<i32>,
+    /// Mudança programática de posição (troca de aba/reabertura):
+    /// não é arrasto do usuário, não grava nem repovoa.
+    applying: Cell<bool>,
+    /// Geração do settle do arrasto: só o último timer vale.
+    settle_generation: Cell<u64>,
+    paned: RefCell<Option<gtk4::glib::WeakRef<gtk4::Paned>>>,
+    root: RefCell<Option<gtk4::glib::WeakRef<gtk4::Box>>>,
+    thumbnail: RefCell<Option<ThumbnailContext>>,
+}
+
+thread_local! {
+    static SIDEBAR_WIDTH: SidebarWidthState = const { SidebarWidthState {
+        current_width: Cell::new(crate::session::SIDEBAR_WIDTH_DEFAULT),
+        applying: Cell::new(false),
+        settle_generation: Cell::new(0),
+        paned: RefCell::new(None),
+        root: RefCell::new(None),
+        thumbnail: RefCell::new(None),
+    } };
+}
+
+/// Limites do divisor: os mesmos da largura guardada.
+pub(crate) fn sidebar_min_width() -> i32 {
+    crate::session::SIDEBAR_WIDTH_MIN
+}
+
+pub(crate) fn sidebar_max_width() -> i32 {
+    crate::session::SIDEBAR_WIDTH_MAX
+}
+
+/// Largura para reabrir a barra: a do documento ativo.
+pub(crate) fn sidebar_target_width() -> i32 {
+    SIDEBAR_WIDTH.with(|state| state.current_width.get())
+}
+
+/// O layout registra o divisor para o painel poder ajustar a
+/// largura ao trocar de aba.
+pub(crate) fn register_sidebar_paned(paned: &gtk4::Paned) {
+    SIDEBAR_WIDTH.with(|state| {
+        *state.paned.borrow_mut() = Some(paned.downgrade());
+    });
+}
+
+/// Aplica a largura do documento ativo no divisor (troca de
+/// aba, abertura, reabertura): sem gravar, sem repovoar — quem
+/// chama já repovoa com a moldura desta largura.
+fn apply_sidebar_width(width: i32) {
+    SIDEBAR_WIDTH.with(|state| {
+        let width = crate::session::normalize_sidebar_width(width);
+        state.current_width.set(width);
+        if let Some(root) = state.root.borrow().as_ref().and_then(|root| root.upgrade()) {
+            root.set_size_request(crate::session::SIDEBAR_WIDTH_MIN, -1);
+        }
+        if let Some(paned) = state
+            .paned
+            .borrow()
+            .as_ref()
+            .and_then(|paned| paned.upgrade())
+        {
+            let sidebar_visible = paned.start_child().is_some_and(|child| child.is_visible());
+            if sidebar_visible && paned.position() != width {
+                state.applying.set(true);
+                paned.set_position(width);
+                state.applying.set(false);
+            }
+        }
+    });
+}
+
+/// Usuário arrastou o divisor: a miniatura acompanha na hora
+/// (itens ligados redimensionam e a imagem atual escala, sem
+/// pedir render a cada pixel); ao assentar (250 ms sem mexer),
+/// grava a largura para o documento ativo e repovoa pedindo só
+/// a janela visível no tamanho novo — sem tempestade de pedidos.
+pub(crate) fn note_sidebar_drag(width: i32) {
+    let (thumbnail, generation) = SIDEBAR_WIDTH.with(|state| {
+        if state.applying.get() {
+            return (None, 0);
+        }
+        let width = crate::session::normalize_sidebar_width(width);
+        state.current_width.set(width);
+        let generation = state.settle_generation.get().wrapping_add(1);
+        state.settle_generation.set(generation);
+        (state.thumbnail.borrow().clone(), generation)
+    });
+    let Some(thumbnail) = thumbnail else {
+        return;
+    };
+    let width = crate::session::normalize_sidebar_width(width);
+    // Estado em memória já vale: navegar/trocar de aba no meio
+    // do settle não volta para a largura antiga.
+    if let Some(controller) = thumbnail
+        .tab_manager
+        .upgrade()
+        .and_then(|manager| manager.borrow().active_controller())
+    {
+        set_controller_sidebar_width(&thumbnail, &controller, width);
+    }
+    resize_bound_thumbnails(&thumbnail, width);
+    gtk4::glib::timeout_add_local_once(Duration::from_millis(250), move || {
+        let current = SIDEBAR_WIDTH.with(|state| state.settle_generation.get());
+        if current != generation {
+            return;
+        }
+        let Some(controller) = thumbnail
+            .tab_manager
+            .upgrade()
+            .and_then(|manager| manager.borrow().active_controller())
+        else {
+            return;
+        };
+        // Grava junto da vista do documento (debounce de 500 ms
+        // já existente) e repovoa na moldura nova.
+        let (path, page_index, scale, rotation, layout_mode, zoom_mode) = {
+            let state = controller.runtime.state.borrow();
+            (
+                state.path.clone(),
+                state.page_index,
+                state.scale,
+                state.rotation,
+                state.layout_mode,
+                state.zoom_mode,
+            )
+        };
+        if let Some(path) = path {
+            controller.schedule_remember_document_view(
+                path,
+                page_index,
+                scale,
+                rotation,
+                layout_mode.as_str(),
+                zoom_mode.as_str(),
+                width,
+            );
+        }
+        populate_thumbnails(&controller, &thumbnail);
+    });
+}
+
+/// Largura no estado da aba ativa e das outras abas do mesmo
+/// documento (é largura do documento, não da aba).
+fn set_controller_sidebar_width(
+    thumbnail: &ThumbnailContext,
+    controller: &ViewerController,
+    width: i32,
+) {
+    let path = controller.runtime.state.borrow().path.clone();
+    controller.runtime.state.borrow_mut().sidebar_width = width;
+    if let (Some(path), Some(manager)) = (path, thumbnail.tab_manager.upgrade()) {
+        for other in manager.borrow().all_controllers() {
+            let mut state = other.runtime.state.borrow_mut();
+            if state.path.as_ref() == Some(&path) {
+                state.sidebar_width = width;
+            }
+        }
+    }
+}
+
+/// Redimensiona os itens ligados para a moldura da largura nova
+/// durante o arrasto: a imagem que já está lá escala no desenho
+/// (draw usa a alocação), nenhum render novo é pedido aqui.
+fn resize_bound_thumbnails(thumbnail: &ThumbnailContext, bar_width: i32) {
+    let Some((_, rotation, _, _)) = thumbnail.shown.borrow().clone() else {
+        return;
+    };
+    let sizing = thumbnail_sizing_for_width(bar_width, rotation);
+    for content in thumbnail.bound_contents.borrow().values() {
+        content.set_size_request(sizing.frame_width + 8, sizing.item_height());
+        if let Some(preview) = content
+            .first_child()
+            .and_then(|child| child.downcast::<gtk4::DrawingArea>().ok())
+        {
+            preview.set_content_width(sizing.frame_width);
+            preview.set_content_height(sizing.frame_height);
+            preview.set_size_request(sizing.frame_width, sizing.frame_height);
+            preview.queue_draw();
+        }
+    }
 }
 
 /// A página atual já está visível na barra? Se estiver, a barra não
@@ -180,6 +359,21 @@ fn thumbnail_request_range(
     Some((first, last))
 }
 
+/// Altura real de cada item na lista, medida pelo ajuste
+/// (altura total / páginas). A altura presumida do dimensionamento
+/// é só o mínimo pedido: margem, fonte do número e tema podem
+/// deixar o item real mais alto, e a diferença acumula página a
+/// página — lá pela página 200 a janela calculada já não cobria
+/// os itens visíveis, que ficavam só com o número até o usuário
+/// mexer na barra (relato do Elton ao trocar de aba).
+fn effective_thumbnail_item_height(upper: f64, page_count: i32, fallback: i32) -> i32 {
+    if upper > 0.0 && page_count > 0 {
+        ((upper / f64::from(page_count)).round() as i32).max(1)
+    } else {
+        fallback
+    }
+}
+
 /// A página está na faixa que pode pedir miniatura agora?
 fn thumbnail_in_request_range(thumbnail: &ThumbnailContext, page_index: i32) -> bool {
     let Some((_, _, page_count, sizing)) = thumbnail.shown.borrow().clone() else {
@@ -189,7 +383,7 @@ fn thumbnail_in_request_range(thumbnail: &ThumbnailContext, page_index: i32) -> 
     thumbnail_request_range(
         adjustment.value(),
         adjustment.page_size(),
-        sizing.item_height(),
+        effective_thumbnail_item_height(adjustment.upper(), page_count, sizing.item_height()),
         page_count,
     )
     .is_some_and(|(first, last)| (first..=last).contains(&page_index))
@@ -229,7 +423,9 @@ fn install_thumbnail_highlight_css() {
         }
         let provider = gtk4::CssProvider::new();
         provider.load_from_string(
-            ".thumbnail-current { background-color: alpha(@accent_bg_color, 0.28); border-radius: 8px; }",
+            ".thumbnail-item { padding: 4px; border-radius: 8px; } \
+             .thumbnail-panel-button { min-width: 24px; min-height: 24px; padding: 2px; } \
+             .thumbnail-current { background-color: alpha(@accent_bg_color, 0.28); }",
         );
         if let Some(display) = gtk4::gdk::Display::default() {
             gtk4::style_context_add_provider_for_display(
@@ -243,12 +439,15 @@ fn install_thumbnail_highlight_css() {
 
 fn draw_thumbnail(
     context: &gtk4::cairo::Context,
-    sizing: ThumbnailSizing,
+    width: i32,
+    height: i32,
     surface: Option<&gtk4::cairo::ImageSurface>,
     page_index: i32,
 ) {
-    let frame_width = f64::from(sizing.frame_width);
-    let frame_height = f64::from(sizing.frame_height);
+    // A moldura é a alocação atual: arrastar a barra redimensiona
+    // o item e a imagem escala junto, sem render novo por pixel.
+    let frame_width = f64::from(width.max(1));
+    let frame_height = f64::from(height.max(1));
     context.set_source_rgb(0.18, 0.19, 0.20);
     context.rectangle(0.0, 0.0, frame_width, frame_height);
     let _ = context.fill();
@@ -284,9 +483,10 @@ fn draw_thumbnail(
     };
     let surface_width = f64::from(thumbnail.width());
     let surface_height = f64::from(thumbnail.height());
-    let scale = (page_width / surface_width)
-        .min(page_height / surface_height)
-        .min(1.0);
+    // Sem teto de 1.0: durante o arrasto a imagem atual amplia
+    // (um pouco borrada) até o settle pedir o render no tamanho
+    // novo; no tamanho assentado a superfície já vem maior.
+    let scale = (page_width / surface_width).min(page_height / surface_height);
     let draw_width = surface_width * scale;
     let draw_height = surface_height * scale;
     let draw_x = page_margin + ((page_width - draw_width) / 2.0);
@@ -653,7 +853,7 @@ fn request_visible_thumbnails(thumbnail: &ThumbnailContext) {
     let Some((first, last)) = thumbnail_request_range(
         adjustment.value(),
         adjustment.page_size(),
-        sizing.item_height(),
+        effective_thumbnail_item_height(adjustment.upper(), page_count, sizing.item_height()),
         page_count,
     ) else {
         return;
@@ -853,8 +1053,14 @@ fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Obj
     });
     let surface_state = Rc::new(RefCell::new(cached));
     let draw_surface = surface_state.clone();
-    preview.set_draw_func(move |_, context, _, _| {
-        draw_thumbnail(context, sizing, draw_surface.borrow().as_ref(), page_index);
+    preview.set_draw_func(move |_, context, width, height| {
+        draw_thumbnail(
+            context,
+            width,
+            height,
+            draw_surface.borrow().as_ref(),
+            page_index,
+        );
     });
     preview.queue_draw();
     if !exact_cached {
@@ -932,7 +1138,6 @@ fn build_thumbnail_list(
         bound_charges: Rc::new(RefCell::new(HashMap::new())),
         next_token: Rc::new(Cell::new(0)),
         last_fingerprint: Rc::new(RefCell::new(None)),
-        size_buttons: Rc::new(RefCell::new(None)),
         prefetch_requested: Rc::new(RefCell::new(std::collections::HashSet::new())),
         pending: Rc::new(RefCell::new(HashMap::new())),
     };
@@ -956,13 +1161,15 @@ fn build_thumbnail_list(
             return;
         };
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
-        content.set_margin_start(4);
-        content.set_margin_end(4);
-        content.set_margin_top(4);
-        content.set_margin_bottom(4);
+        // Respiro por padding (não margem): o fundo do destaque
+        // cobre a volta inteira da miniatura e do número, em vez
+        // de sobrar só do lado direito e embaixo.
+        content.add_css_class("thumbnail-item");
         content.set_halign(gtk4::Align::Center);
         let preview = gtk4::DrawingArea::new();
+        preview.set_halign(gtk4::Align::Center);
         let label = gtk4::Label::new(None);
+        label.set_halign(gtk4::Align::Center);
         label.add_css_class("dim-label");
         content.append(&preview);
         content.append(&label);
@@ -1034,22 +1241,24 @@ fn build_thumbnail_list(
     (scrolled, placeholder, thumbnail)
 }
 
-/// Sincroniza a barra com o documento/página atuais. Chamado a cada
-/// mudança de estado; no caminho comum (só navegação) mexe apenas no
-/// destaque e, se a página saiu da vista, rola a barra até ela.
-/// − desabilita em Pequenas, + em Grandes (degraus existentes).
-fn refresh_thumbnail_size_buttons(thumbnail: &ThumbnailContext) {
-    if let Some((smaller, larger)) = thumbnail.size_buttons.borrow().as_ref() {
-        let size = crate::session::normalize_thumbnail_size(
-            &crate::session::current_app_settings().thumbnail_size,
-        );
-        smaller.set_sensitive(size != "small");
-        larger.set_sensitive(size != "large");
-    }
+/// Largura efetiva da barra do documento desta aba: a guardada
+/// dele, ou a do tamanho padrão das Configurações (que continua
+/// valendo) para documento novo.
+fn controller_sidebar_width(controller: &ViewerController) -> i32 {
+    let saved = controller.runtime.state.borrow().sidebar_width;
+    crate::session::with_current_app_settings(|settings| {
+        crate::session::document_sidebar_width(
+            saved,
+            crate::session::default_sidebar_width(&settings.thumbnail_size),
+        )
+    })
 }
 
 fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailContext) {
-    refresh_thumbnail_size_buttons(thumbnail);
+    // A barra assume a largura deste documento (troca de aba,
+    // abertura, settle do arrasto); a moldura deriva dela.
+    let bar_width = controller_sidebar_width(controller);
+    apply_sidebar_width(bar_width);
     // First page first: thumbnails wait until it is presented
     // instead of competing with it for the Poppler lock.
     if controller.runtime.first_page_pending.get() {
@@ -1094,9 +1303,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
             state.page_index,
         )
     };
-    let sizing = crate::session::with_current_app_settings(|settings| {
-        thumbnail_sizing(&settings.thumbnail_size)
-    });
+    let sizing = thumbnail_sizing_for_width(bar_width, rotation);
     let wanted = (path.clone(), rotation, page_count, sizing);
     let rebuild = thumbnail.shown.borrow().as_ref() != Some(&wanted);
     if rebuild {
@@ -1129,8 +1336,11 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
                     thumbnail
                         .list_view
                         .scroll_to(target, gtk4::ListScrollFlags::NONE, None);
-                    request_visible_thumbnails(&thumbnail);
                 }
+                // Pede sempre, mesmo se a página mudou no meio da
+                // espera: quem está visível agora não pode ficar
+                // pendente até o usuário rolar a barra.
+                request_visible_thumbnails(&thumbnail);
             });
         }
     }
@@ -1156,7 +1366,7 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
         if !thumbnail_page_visible(
             adjustment.value(),
             adjustment.page_size(),
-            sizing.item_height(),
+            effective_thumbnail_item_height(adjustment.upper(), page_count, sizing.item_height()),
             current_page,
         ) {
             thumbnail
@@ -1164,6 +1374,15 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
                 .scroll_to(current_page as u32, gtk4::ListScrollFlags::NONE, None);
         }
     }
+    // Troca de aba sem repovoar (mesmo documento) ou navegação:
+    // a janela visível pede agora e de novo no idle, depois que
+    // o scroll_to assentar — sem depender de notify do ajuste,
+    // que não dispara se o valor não mudar.
+    request_visible_thumbnails(thumbnail);
+    let thumbnail = thumbnail.clone();
+    gtk4::glib::idle_add_local_once(move || {
+        request_visible_thumbnails(&thumbnail);
+    });
 }
 
 /// Moves only the outline selection to the current page, without
@@ -1512,13 +1731,12 @@ pub struct SidebarBuildContext {
 pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     let tab_manager = context.tab_manager.clone();
     let controller = context.controller.clone();
-    let (sidebar_root, smaller, larger, thumbnail_context) =
-        build_thumbnail_panel(context, &tab_manager);
-    *thumbnail_context.size_buttons.borrow_mut() = Some((smaller.clone(), larger.clone()));
-    refresh_thumbnail_size_buttons(&thumbnail_context);
+    let (sidebar_root, thumbnail_context) = build_thumbnail_panel(context, &tab_manager);
+    SIDEBAR_WIDTH.with(|state| {
+        *state.thumbnail.borrow_mut() = Some(thumbnail_context.clone());
+    });
     let (auxiliary_sidebar, auxiliary_stack) = build_auxiliary_shell();
     populate_thumbnails(&controller, &thumbnail_context);
-    wire_thumbnail_size_buttons(&tab_manager, &smaller, &larger, &thumbnail_context);
     let (outline_list, properties_list, outline_generation, properties_generation) =
         build_auxiliary_sections(
             &controller,
@@ -1537,48 +1755,39 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     (sidebar_root, auxiliary_sidebar)
 }
 
-/// Painel de miniaturas: título, tamanho P/M/G, fechar e lista.
+/// Painel de miniaturas: título, fechar e lista. Sem botões
+/// −/+: o tamanho é a largura da barra, arrastando o divisor —
+/// sobra o espaço todo para o texto (decisão do Elton).
 fn build_thumbnail_panel(
     context: &SidebarBuildContext,
     tab_manager: &Rc<RefCell<DocumentTabManager>>,
-) -> (gtk4::Box, gtk4::Button, gtk4::Button, ThumbnailContext) {
-    // Largura mínima legível: abaixo disso o título do painel e os
-    // botões ficam cortados. O divisor não encolhe além daqui.
+) -> (gtk4::Box, ThumbnailContext) {
     let sidebar_root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-    sidebar_root.set_size_request(236, -1);
+    sidebar_root.set_size_request(crate::session::SIDEBAR_WIDTH_MIN, -1);
     sidebar_root.add_css_class("sidebar");
+    SIDEBAR_WIDTH.with(|state| {
+        *state.root.borrow_mut() = Some(sidebar_root.downgrade());
+    });
 
     let panel_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 2);
-    panel_header.set_margin_start(6);
-    panel_header.set_margin_end(6);
+    panel_header.set_margin_start(12);
+    panel_header.set_margin_end(4);
     panel_header.set_margin_top(6);
     panel_header.set_margin_bottom(6);
     let panel_title = gtk4::Label::new(Some(&tr("Thumbnails")));
     panel_title.set_xalign(0.0);
     panel_title.set_hexpand(true);
+    // Barra no mínimo: o título encurta com elipse em vez de
+    // empurrar o fechar para fora.
+    panel_title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    panel_title.set_tooltip_text(Some(&tr("Thumbnails")));
     panel_header.append(&panel_title);
-    let smaller_thumbnails_button = gtk4::Button::from_icon_name("bigpdfview-minus-symbolic");
-    crate::ui_helpers::set_button_icon_size(
-        &smaller_thumbnails_button,
-        crate::ui_helpers::ICON_PIXEL_SIZE,
-    );
-    smaller_thumbnails_button.set_has_frame(false);
-    smaller_thumbnails_button.set_size_request(28, 28);
-    smaller_thumbnails_button.set_tooltip_text(Some(&tr("Smaller thumbnails")));
-    panel_header.append(&smaller_thumbnails_button);
-    let larger_thumbnails_button = gtk4::Button::from_icon_name("bigpdfview-plus-symbolic");
-    crate::ui_helpers::set_button_icon_size(
-        &larger_thumbnails_button,
-        crate::ui_helpers::ICON_PIXEL_SIZE,
-    );
-    larger_thumbnails_button.set_has_frame(false);
-    larger_thumbnails_button.set_size_request(28, 28);
-    larger_thumbnails_button.set_tooltip_text(Some(&tr("Larger thumbnails")));
-    panel_header.append(&larger_thumbnails_button);
     let close_button = gtk4::Button::from_icon_name("bigpdfview-x-symbolic");
     crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
     close_button.set_has_frame(false);
-    close_button.set_size_request(28, 28);
+    close_button.add_css_class("flat");
+    close_button.add_css_class("thumbnail-panel-button");
+    close_button.set_size_request(24, 24);
     close_button.set_tooltip_text(Some(&tr("Hide panel")));
     panel_header.append(&close_button);
     sidebar_root.append(&panel_header);
@@ -1594,12 +1803,7 @@ fn build_thumbnail_panel(
     sidebar_root.append(&thumbnail_placeholder);
     sidebar_root.append(&sidebar_scrolled);
 
-    (
-        sidebar_root,
-        smaller_thumbnails_button,
-        larger_thumbnails_button,
-        thumbnail_context,
-    )
+    (sidebar_root, thumbnail_context)
 }
 
 /// Casca do painel auxiliar (sumário/detalhes).
@@ -1610,8 +1814,8 @@ fn build_auxiliary_shell() -> (gtk4::Box, gtk4::Stack) {
     auxiliary_sidebar.set_size_request(220, -1);
     auxiliary_sidebar.add_css_class("sidebar");
     let auxiliary_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 4);
-    auxiliary_header.set_margin_start(8);
-    auxiliary_header.set_margin_end(8);
+    auxiliary_header.set_margin_start(12);
+    auxiliary_header.set_margin_end(12);
     auxiliary_header.set_margin_top(6);
     auxiliary_header.set_margin_bottom(6);
     let auxiliary_title = gtk4::Label::new(Some(&tr("Outline")));
@@ -1645,45 +1849,6 @@ fn build_auxiliary_shell() -> (gtk4::Box, gtk4::Stack) {
     auxiliary_sidebar.append(&auxiliary_scrolled);
 
     (auxiliary_sidebar, auxiliary_stack)
-}
-
-/// Botões de tamanho das miniaturas: salva e repovoa.
-fn wire_thumbnail_size_buttons(
-    tab_manager: &Rc<RefCell<DocumentTabManager>>,
-    smaller_thumbnails_button: &gtk4::Button,
-    larger_thumbnails_button: &gtk4::Button,
-    thumbnail_context: &ThumbnailContext,
-) {
-    for (button, direction) in [
-        (&smaller_thumbnails_button, -1),
-        (&larger_thumbnails_button, 1),
-    ] {
-        let thumbnail = thumbnail_context.clone();
-        let manager = Rc::downgrade(tab_manager);
-        button.connect_clicked(move |_| {
-            let mut settings = crate::session::current_app_settings();
-            let next = stepped_thumbnail_size(&settings.thumbnail_size, direction);
-            if next == settings.thumbnail_size {
-                return;
-            }
-            settings.thumbnail_size = next.to_string();
-            if let Err(error) = crate::session::save_current_app_settings(&settings) {
-                if let Some(controller) = manager
-                    .upgrade()
-                    .and_then(|manager| manager.borrow().active_controller())
-                {
-                    controller.show_error_dialog(&tr("Could not save the thumbnail size"), &error);
-                }
-                return;
-            }
-            if let Some(controller) = manager
-                .upgrade()
-                .and_then(|manager| manager.borrow().active_controller())
-            {
-                populate_thumbnails(&controller, &thumbnail);
-            }
-        });
-    }
 }
 
 /// Seções Sumário e Detalhes dentro do painel auxiliar.
@@ -1757,6 +1922,8 @@ fn build_auxiliary_sections(
     let auxiliary_switcher = gtk4::StackSwitcher::new();
     auxiliary_switcher.set_stack(Some(auxiliary_stack));
     auxiliary_switcher.set_halign(gtk4::Align::Center);
+    auxiliary_switcher.set_margin_start(12);
+    auxiliary_switcher.set_margin_end(12);
     auxiliary_switcher.set_margin_top(6);
     auxiliary_switcher.set_margin_bottom(10);
     auxiliary_sidebar.append(&auxiliary_switcher);
@@ -1881,10 +2048,37 @@ fn subscribe_sidebar_updates(
 #[cfg(test)]
 mod tests {
     use super::{
-        stepped_thumbnail_size, thumbnail_is_current, thumbnail_page_visible,
+        effective_thumbnail_item_height, thumbnail_is_current, thumbnail_page_visible,
         thumbnail_request_range, thumbnail_retry_counts, thumbnail_retry_delay,
-        thumbnail_retry_shows_reason, thumbnail_sizing,
+        thumbnail_retry_shows_reason, thumbnail_sizing_for_width,
     };
+
+    #[test]
+    fn thumbnail_frame_follows_sidebar_width() {
+        // Moldura = barra − 32, contínua: arrastar redimensiona.
+        assert_eq!(thumbnail_sizing_for_width(124, 0).frame_width, 92);
+        assert_eq!(thumbnail_sizing_for_width(172, 0).frame_width, 140);
+        assert_eq!(thumbnail_sizing_for_width(200, 0).frame_width, 168);
+        assert_eq!(thumbnail_sizing_for_width(256, 0).frame_width, 224);
+        // Fora dos limites, prende no limite.
+        assert_eq!(
+            thumbnail_sizing_for_width(50, 0),
+            thumbnail_sizing_for_width(crate::session::SIDEBAR_WIDTH_MIN, 0)
+        );
+        assert_eq!(
+            thumbnail_sizing_for_width(999, 0),
+            thumbnail_sizing_for_width(crate::session::SIDEBAR_WIDTH_MAX, 0)
+        );
+        // Em pé a altura segue a proporção; girado, deita dentro
+        // da mesma largura; 180 continua em pé.
+        let upright = thumbnail_sizing_for_width(172, 0);
+        assert!(upright.frame_height > upright.frame_width);
+        let turned = thumbnail_sizing_for_width(172, 90);
+        assert_eq!(turned.frame_width, upright.frame_width);
+        assert!(turned.frame_height < turned.frame_width);
+        assert_eq!(thumbnail_sizing_for_width(172, 270), turned);
+        assert_eq!(thumbnail_sizing_for_width(172, 180), upright);
+    }
 
     #[test]
     fn thumbnail_requests_only_cover_the_sidebar_window() {
@@ -1911,18 +2105,37 @@ mod tests {
     }
 
     #[test]
-    fn thumbnail_sizes_step_and_measure_consistently() {
-        assert_eq!(stepped_thumbnail_size("small", -1), "small");
-        assert_eq!(stepped_thumbnail_size("small", 1), "medium");
-        assert_eq!(stepped_thumbnail_size("medium", 1), "large");
-        assert_eq!(stepped_thumbnail_size("large", 1), "large");
-        assert_eq!(stepped_thumbnail_size("banana", 1), "large");
-        let small = thumbnail_sizing("small");
-        let medium = thumbnail_sizing("medium");
-        let large = thumbnail_sizing("large");
-        assert!(small.frame_width < medium.frame_width);
-        assert!(medium.frame_width < large.frame_width);
-        assert_eq!(thumbnail_sizing("banana").frame_width, medium.frame_width);
+    fn thumbnail_window_uses_the_real_item_height() {
+        // Regressão (troca de aba, página 200+): o item real era
+        // 8px mais alto que o presumido (margens fora do tamanho
+        // pedido). Na página 220, a janela calculada com a altura
+        // presumida começava na 226 — os itens visíveis ficavam
+        // só com o número até mexer na barra.
+        let page_count = 477;
+        let presumed = 218;
+        let real = 226;
+        let scroll = f64::from(real * 220);
+        let (first, _) =
+            thumbnail_request_range(scroll, 654.0, presumed, page_count).expect("faixa presumida");
+        assert!(first > 222, "altura presumida perde a janela: {first}");
+        let effective =
+            effective_thumbnail_item_height(f64::from(real * page_count), page_count, presumed);
+        assert_eq!(effective, real);
+        let (first, last) =
+            thumbnail_request_range(scroll, 654.0, effective, page_count).expect("faixa real");
+        assert!(
+            first <= 220 && last >= 222,
+            "janela real cobre: {first}..={last}"
+        );
+        // Sem medida ainda, vale a presumida.
+        assert_eq!(
+            effective_thumbnail_item_height(0.0, page_count, presumed),
+            presumed
+        );
+        assert_eq!(
+            effective_thumbnail_item_height(1000.0, 0, presumed),
+            presumed
+        );
     }
 
     #[test]

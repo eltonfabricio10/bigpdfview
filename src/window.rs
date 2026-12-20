@@ -36,10 +36,9 @@ pub(crate) fn active_controller(
     tab_manager.borrow().active_controller()
 }
 
-pub(crate) const SIDEBAR_DEFAULT_WIDTH: i32 = 248;
-// Largura mínima legível do painel de miniaturas: o divisor não
-// encolhe abaixo dela (só esconde se arrastar bem mais).
-pub(crate) const SIDEBAR_MIN_WIDTH: i32 = 236;
+// Arrastar o divisor até aqui esconde a barra; os limites e a
+// largura de reabertura são os da barra do documento ativo
+// (ver sidebar::sidebar_min_width).
 pub(crate) const SIDEBAR_HIDE_THRESHOLD: i32 = 100;
 
 pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {

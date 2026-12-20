@@ -24,9 +24,7 @@ use crate::session::{
     remember_window_geometry, should_resume_last_document,
 };
 use crate::ui_helpers::action_button;
-use crate::window::{
-    active_controller, SIDEBAR_DEFAULT_WIDTH, SIDEBAR_HIDE_THRESHOLD, SIDEBAR_MIN_WIDTH,
-};
+use crate::window::{active_controller, SIDEBAR_HIDE_THRESHOLD};
 
 /// Casca da janela: tudo que existe antes do primeiro documento.
 pub(crate) struct WindowChromeParts {
@@ -47,6 +45,34 @@ pub(crate) struct WindowChromeParts {
     pub(crate) toast_overlay: adw::ToastOverlay,
     pub(crate) notebook: gtk::Notebook,
     pub(crate) tab_manager: Rc<RefCell<DocumentTabManager>>,
+}
+
+/// Abas arredondadas e mais baixas (pedido do Elton), instalado
+/// uma vez. Só forma e altura: cores continuam do tema, claro e
+/// escuro.
+fn install_tab_css() {
+    thread_local! {
+        static INSTALLED: Cell<bool> = const { Cell::new(false) };
+    }
+    INSTALLED.with(|installed| {
+        if installed.replace(true) {
+            return;
+        }
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(
+            ".bigpdfview-tabs > header { padding: 2px 4px 0 4px; } \
+             .bigpdfview-tabs > header > tabs > tab { \
+               min-height: 22px; padding: 1px 4px 1px 10px; \
+               margin: 2px 2px 0 2px; border-radius: 8px 8px 0 0; }",
+        );
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
 }
 
 pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
@@ -105,6 +131,8 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     let toast_overlay = adw::ToastOverlay::new();
 
     let notebook = gtk::Notebook::new();
+    notebook.add_css_class("bigpdfview-tabs");
+    install_tab_css();
     notebook.set_scrollable(true);
     notebook.set_show_border(false);
     notebook.set_show_tabs(false);
@@ -213,7 +241,10 @@ pub(crate) fn build_layout(
     content_paned.set_resize_end_child(true);
     content_paned.set_shrink_start_child(true);
     content_paned.set_shrink_end_child(false);
-    content_paned.set_position(SIDEBAR_DEFAULT_WIDTH);
+    // A largura é a do documento ativo: a miniatura acompanha
+    // a barra ao arrastar o divisor (sem botões −/+).
+    crate::sidebar::register_sidebar_paned(&content_paned);
+    content_paned.set_position(crate::sidebar::sidebar_target_width());
 
     let sidebar_for_resize = sidebar.clone();
     let paned_for_resize = content_paned.clone();
@@ -233,11 +264,16 @@ pub(crate) fn build_layout(
             return;
         }
 
-        if current < SIDEBAR_MIN_WIDTH {
+        let clamped = current.clamp(
+            crate::sidebar::sidebar_min_width(),
+            crate::sidebar::sidebar_max_width(),
+        );
+        if clamped != current {
             resize_adjusting.set(true);
-            paned_for_resize.set_position(SIDEBAR_MIN_WIDTH);
+            paned_for_resize.set_position(clamped);
             resize_adjusting.set(false);
         }
+        crate::sidebar::note_sidebar_drag(clamped);
     });
 
     let paned_for_visibility = content_paned.clone();
@@ -247,10 +283,14 @@ pub(crate) fn build_layout(
             return;
         }
         visibility_adjusting.set(true);
+        // Reabre na largura do documento ativo.
         let restored = if paned_for_visibility.position() <= SIDEBAR_HIDE_THRESHOLD {
-            SIDEBAR_DEFAULT_WIDTH
+            crate::sidebar::sidebar_target_width()
         } else {
-            paned_for_visibility.position().max(SIDEBAR_MIN_WIDTH)
+            paned_for_visibility.position().clamp(
+                crate::sidebar::sidebar_min_width(),
+                crate::sidebar::sidebar_max_width(),
+            )
         };
         paned_for_visibility.set_position(restored);
         visibility_adjusting.set(false);

@@ -204,8 +204,8 @@ msgstr "Menüschaltfläche (Hamburger)"
 msgid "Classic menu bar (File, Edit…)"
 msgstr "Klassische Menüleiste (Datei, Bearbeiten…)"
 
-msgid "Thumbnail size:"
-msgstr "Größe der Miniaturansichten:"
+msgid "Default thumbnail size:"
+msgstr "Standardgröße der Miniaturansichten:"
 
 msgid "Small"
 msgstr "Klein"
@@ -1822,12 +1822,6 @@ msgstr "Das Lesen wurde unterbrochen, bevor es abgeschlossen war."
 msgid "Thumbnails"
 msgstr "Miniaturansichten"
 
-msgid "Smaller thumbnails"
-msgstr "Kleinere Miniaturansichten"
-
-msgid "Larger thumbnails"
-msgstr "Größere Miniaturansichten"
-
 msgid "Hide panel"
 msgstr "Leiste ausblenden"
 
@@ -1839,9 +1833,6 @@ msgstr "Seitenleiste ausblenden"
 
 msgid "Details"
 msgstr "Details"
-
-msgid "Could not save the thumbnail size"
-msgstr "Die Größe der Miniaturansichten konnte nicht gespeichert werden"
 
 msgid "PDF outline"
 msgstr "PDF-Inhaltsverzeichnis"

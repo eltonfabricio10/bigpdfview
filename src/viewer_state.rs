@@ -137,6 +137,9 @@ pub struct ViewerState {
     /// brigariam em laço.
     pub fit_target_scale: Option<f64>,
     pub rotation: i32,
+    /// Largura da barra de miniaturas deste documento (px),
+    /// lembrada por documento; 0 antes de abrir.
+    pub sidebar_width: i32,
     pub generation: u64,
     pub request_started: Option<Instant>,
     pub layout_mode: LayoutMode,

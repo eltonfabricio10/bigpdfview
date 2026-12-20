@@ -760,7 +760,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&menu_row);
 
     let thumbnail_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let thumbnail_label = gtk::Label::new(Some(&tr("Thumbnail size:")));
+    let thumbnail_label = gtk::Label::new(Some(&tr("Default thumbnail size:")));
     thumbnail_label.set_width_chars(30);
     thumbnail_label.set_xalign(0.0);
     let thumbnail_ids = ["small", "medium", "large"];

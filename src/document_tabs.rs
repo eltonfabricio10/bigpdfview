@@ -210,7 +210,7 @@ impl DocumentTabManager {
             .focus_on_click(false)
             .build();
         crate::ui_helpers::set_button_icon_size(&close_button, crate::ui_helpers::ICON_PIXEL_SIZE);
-        close_button.set_size_request(28, 28);
+        close_button.set_size_request(22, 22);
         close_button.set_margin_start(2);
         close_button.set_margin_end(2);
 

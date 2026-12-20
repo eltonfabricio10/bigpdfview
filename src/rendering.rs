@@ -422,9 +422,9 @@ fn present_cached_page(
     // B20: a cached navigation still persists the view, so reopening
     // the document resumes on this page. Debounced (B24): the write
     // acontece no flush agendado, 500 ms depois da última navegação.
-    let (layout_mode, zoom_mode) = {
+    let (layout_mode, zoom_mode, sidebar_width) = {
         let state = controller.runtime.state.borrow();
-        (state.layout_mode, state.zoom_mode)
+        (state.layout_mode, state.zoom_mode, state.sidebar_width)
     };
     controller.schedule_remember_document_view(
         path.clone(),
@@ -433,6 +433,7 @@ fn present_cached_page(
         rotation,
         layout_mode.as_str(),
         zoom_mode.as_str(),
+        sidebar_width,
     );
     // Modo fit com escala velha (janela mudou de tamanho):
     // reajusta antes de prefetch/liberar barras laterais.
@@ -701,6 +702,7 @@ fn finish_present_page(
             state.rotation,
             state.layout_mode.as_str(),
             state.zoom_mode.as_str(),
+            state.sidebar_width,
         );
         let companion_pages = state
             .companion_pages()
