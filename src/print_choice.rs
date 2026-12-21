@@ -218,6 +218,12 @@ pub(crate) fn choice_warnings(choice: &DialogChoice, validated: &ValidatedChoice
             ));
         }
     }
+    if choice.options.booklet && choice.duplex == DuplexChoice::OneSided {
+        warnings.push(tr("Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."));
+    }
+    if choice.options.booklet && choice.duplex == DuplexChoice::AutomaticLongEdge {
+        warnings.push(tr("In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."));
+    }
     if choice.options.pages_per_sheet > 1 && choice.options.scale == PrintScale::ActualSize {
         warnings.push(tr("Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."));
     }
@@ -264,6 +270,7 @@ pub(crate) fn remembered_from_choice(choice: &DialogChoice) -> RememberedPrintOp
         .to_string(),
         duplex: choice.duplex.id().to_string(),
         pages_per_sheet: options.pages_per_sheet,
+        booklet: options.booklet,
         margin_mm: options.margin_mm,
         sheet_order: match options.sheet_order {
             SheetOrder::RowsFirst => "rows",

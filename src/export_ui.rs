@@ -433,7 +433,10 @@ fn copy_page_image_allowed(controller: &Rc<ViewerController>) {
         controller.show_toast(&tr("Open a PDF before copying the page as an image."));
         return;
     };
-    let rotation = controller.runtime.state.borrow().rotation;
+    let (rotation, mirrored) = {
+        let state = controller.runtime.state.borrow();
+        (state.rotation, state.mirrored)
+    };
     controller.show_status(&tr("Generating the page image…"));
     let receiver_slot: crate::ui_dispatch::ReplyReceiver<crate::engine::ThumbnailImage> =
         Rc::new(RefCell::new(None));
@@ -444,6 +447,12 @@ fn copy_page_image_allowed(controller: &Rc<ViewerController>) {
         match result {
             Some(Ok(Ok(image))) => {
                 if let Some(controller) = weak.upgrade() {
+                    // Copiar acompanha a vista, como a rotação.
+                    let image = if mirrored {
+                        flip_image_horizontally(image)
+                    } else {
+                        image
+                    };
                     let (width, height) = (image.width, image.height);
                     match texture_from_image(image) {
                         Some(texture) => {
@@ -497,6 +506,30 @@ fn copy_page_image_allowed(controller: &Rc<ViewerController>) {
         crate::ui_dispatch::wake_fn(token),
     );
     *receiver_slot.borrow_mut() = Some(rx);
+}
+
+/// Inverte os pixels na horizontal (vista espelhada): cada
+/// linha troca a ordem dos pixels de 4 bytes, respeitando o
+/// stride. Tamanho inesperado devolve a imagem como veio.
+fn flip_image_horizontally(
+    mut image: crate::engine::ThumbnailImage,
+) -> crate::engine::ThumbnailImage {
+    let width = image.width.max(0) as usize;
+    let height = image.height.max(0) as usize;
+    let stride = image.stride.max(0) as usize;
+    if width == 0 || stride < width * 4 || image.pixels.len() < stride * height {
+        return image;
+    }
+    for row in 0..height {
+        let line = &mut image.pixels[row * stride..row * stride + width * 4];
+        for left in 0..width / 2 {
+            let right = width - 1 - left;
+            for byte in 0..4 {
+                line.swap(left * 4 + byte, right * 4 + byte);
+            }
+        }
+    }
+    image
 }
 
 /// Pixels do serviço (ARGB32 do Cairo) como textura para a área
@@ -662,7 +695,10 @@ fn run_page_image(
         );
         return;
     }
-    let rotation = controller.runtime.state.borrow().rotation;
+    let (rotation, mirrored) = {
+        let state = controller.runtime.state.borrow();
+        (state.rotation, state.mirrored)
+    };
     controller.show_status(&tr("Generating the page image…"));
     let receiver_slot: crate::ui_dispatch::ReplyReceiver<crate::engine::ThumbnailImage> =
         Rc::new(RefCell::new(None));
@@ -673,6 +709,11 @@ fn run_page_image(
         match result {
             Some(Ok(Ok(image))) => {
                 if let Some(controller) = weak.upgrade() {
+                    let image = if mirrored {
+                        flip_image_horizontally(image)
+                    } else {
+                        image
+                    };
                     let (image_width, image_height) = (image.width, image.height);
                     match crate::ocr::encode_png(image)
                         .and_then(|png| write_atomic(&destination, &png))
@@ -827,8 +868,8 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        image_dpi_for_size_index, normalize_page_range, texture_from_image, write_atomic,
-        DEFAULT_IMAGE_SIZE_INDEX,
+        flip_image_horizontally, image_dpi_for_size_index, normalize_page_range,
+        texture_from_image, write_atomic, DEFAULT_IMAGE_SIZE_INDEX,
     };
 
     #[test]
@@ -858,6 +899,23 @@ mod tests {
             pixels: Vec::new(),
         };
         assert!(texture_from_image(broken).is_none());
+    }
+
+    #[test]
+    fn flip_image_horizontally_swaps_pixels_per_row() {
+        let image = crate::engine::ThumbnailImage {
+            width: 3,
+            height: 2,
+            stride: 12,
+            pixels: vec![
+                1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6,
+            ],
+        };
+        let flipped = flip_image_horizontally(image);
+        assert_eq!(
+            flipped.pixels,
+            vec![3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 6, 6, 6, 6, 5, 5, 5, 5, 4, 4, 4, 4]
+        );
     }
 
     #[test]

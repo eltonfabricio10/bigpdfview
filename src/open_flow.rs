@@ -88,8 +88,7 @@ fn begin_open_with(
         controller.chrome.print_button.set_sensitive(false);
     }
     controller.widgets.page_spin.set_sensitive(false);
-    controller.widgets.previous_button.set_sensitive(false);
-    controller.widgets.next_button.set_sensitive(false);
+    controller.sync_page_nav_buttons(0, 0);
     controller.widgets.zoom_button.set_sensitive(false);
     controller.widgets.page_total.set_text("/ …");
     controller.runtime.first_page_pending.set(true);

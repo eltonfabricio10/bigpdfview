@@ -315,11 +315,39 @@ pub(crate) fn wire_toolbar_buttons(controller: &Rc<ViewerController>, widgets: &
     wire_view_buttons(controller, widgets);
 }
 
-/// Anterior/próxima, página digitada e zoom +/−.
+/// Primeira/anterior/próxima/última, página digitada e zoom +/−.
 pub(crate) fn wire_navigation_buttons(
     controller: &Rc<ViewerController>,
     widgets: &TabWidgetsParts,
 ) {
+    let first_page_button = widgets.first_page_button.clone();
+    let last_page_button = widgets.last_page_button.clone();
+    // Tooltip acompanha a tecla configurada: remapear nas
+    // Configurações atualiza sem reiniciar.
+    {
+        let first = first_page_button.clone();
+        let last = last_page_button.clone();
+        let mirror = widgets.mirror_button.clone();
+        controller.subscribe_shortcut_settings_changes(move |shortcuts| {
+            let (first_tooltip, last_tooltip) =
+                crate::tab_toolbar::first_last_page_tooltips(shortcuts);
+            first.set_tooltip_text(Some(&first_tooltip));
+            last.set_tooltip_text(Some(&last_tooltip));
+            mirror.set_tooltip_text(Some(&crate::tab_toolbar::mirror_page_tooltip(shortcuts)));
+        });
+    }
+    let first_controller = Rc::downgrade(controller);
+    first_page_button.connect_clicked(move |_| {
+        if let Some(controller) = first_controller.upgrade() {
+            controller.handle_key_action(crate::keyboard::KeyAction::FirstPage);
+        }
+    });
+    let last_controller = Rc::downgrade(controller);
+    last_page_button.connect_clicked(move |_| {
+        if let Some(controller) = last_controller.upgrade() {
+            controller.handle_key_action(crate::keyboard::KeyAction::LastPage);
+        }
+    });
     let previous_button = widgets.previous_button.clone();
     let next_button = widgets.next_button.clone();
     let zoom_out = widgets.zoom_out.clone();
@@ -543,6 +571,12 @@ pub(crate) fn wire_view_buttons(controller: &Rc<ViewerController>, widgets: &Tab
     rotate_right.connect_clicked(move |_| {
         if let Some(rotate_right_controller) = rotate_right_controller.upgrade() {
             rotate_right_controller.rotate_page(90);
+        }
+    });
+    let mirror_controller = Rc::downgrade(controller);
+    widgets.mirror_button.connect_clicked(move |_| {
+        if let Some(mirror_controller) = mirror_controller.upgrade() {
+            mirror_controller.handle_key_action(crate::keyboard::KeyAction::ToggleMirror);
         }
     });
 

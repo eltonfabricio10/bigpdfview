@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="/io/bigpdfview/BigPDFView/icons">
+    <file>scalable/actions/bigpdfview-arrow-bar-to-left-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-arrow-bar-to-right-symbolic.svg</file>
     <file>scalable/actions/bigpdfview-arrows-horizontal-symbolic.svg</file>
     <file>scalable/actions/bigpdfview-chevron-down-symbolic.svg</file>
     <file>scalable/actions/bigpdfview-chevron-left-symbolic.svg</file>
@@ -12,6 +14,7 @@
     <file>scalable/actions/bigpdfview-file-info-symbolic.svg</file>
     <file>scalable/actions/bigpdfview-file-symbolic.svg</file>
     <file>scalable/actions/bigpdfview-file-x-symbolic.svg</file>
+    <file>scalable/actions/bigpdfview-flip-horizontal-symbolic.svg</file>
     <file>scalable/actions/bigpdfview-folder-open-symbolic.svg</file>
     <file>scalable/actions/bigpdfview-frame-symbolic.svg</file>
     <file>scalable/actions/bigpdfview-history-symbolic.svg</file>

@@ -137,6 +137,11 @@ pub struct ViewerState {
     /// brigariam em laço.
     pub fit_target_scale: Option<f64>,
     pub rotation: i32,
+    /// Vista espelhada na horizontal (da direita para a
+    /// esquerda), como girar: só a tela/miniatura invertem —
+    /// documento, texto e impressão continuam originais.
+    /// Guardado por documento, junto da rotação.
+    pub mirrored: bool,
     /// Largura da barra de miniaturas deste documento (px),
     /// lembrada por documento; 0 antes de abrir.
     pub sidebar_width: i32,

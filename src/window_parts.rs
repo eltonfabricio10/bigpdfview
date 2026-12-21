@@ -555,21 +555,11 @@ pub(crate) fn install_window_keys(
         let Some(action) = action else {
             return gtk::glib::Propagation::Proceed;
         };
-        if editing {
+        if editing && !crate::keyboard::passes_while_editing(action) {
             // No campo: copiar/selecionar/colar e digitar são do
-            // campo. Atravessam só comandos de janela/aba/busca.
-            match action {
-                KeyAction::OpenFile
-                | KeyAction::Print
-                | KeyAction::FocusSearch
-                | KeyAction::CloseTab
-                | KeyAction::NextTab
-                | KeyAction::PreviousTab
-                | KeyAction::TabList
-                | KeyAction::NextMatch
-                | KeyAction::PreviousMatch => {}
-                _ => return gtk::glib::Propagation::Proceed,
-            }
+            // campo (Home/End movem o cursor). Atravessam só
+            // comandos de janela/aba/busca.
+            return gtk::glib::Propagation::Proceed;
         }
         match action {
             KeyAction::OpenFile => {

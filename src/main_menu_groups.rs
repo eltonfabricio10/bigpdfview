@@ -278,6 +278,32 @@ pub(crate) fn build_editar_group(
             }
         },
     );
+    // Primeira/última página logo depois do "Ir para página":
+    // mesmo destino do Home/End, com a tecla configurada ao lado.
+    let first_page_manager = ctx.tab_manager.clone();
+    let first_page_item = append_menu_item_full(
+        &editar_box,
+        Some("bigpdfview-arrow-bar-to-left-symbolic"),
+        &tr("First page"),
+        menu_shortcuts.get("first_page").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&first_page_manager) {
+                controller.handle_key_action(crate::keyboard::KeyAction::FirstPage);
+            }
+        },
+    );
+    let last_page_manager = ctx.tab_manager.clone();
+    let last_page_item = append_menu_item_full(
+        &editar_box,
+        Some("bigpdfview-arrow-bar-to-right-symbolic"),
+        &tr("Last page"),
+        menu_shortcuts.get("last_page").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&last_page_manager) {
+                controller.handle_key_action(crate::keyboard::KeyAction::LastPage);
+            }
+        },
+    );
     // Uso diário: copiar, selecionar, OCR e exportações.
     let copy_manager = ctx.tab_manager.clone();
     let copy_item = append_menu_item_full(
@@ -394,6 +420,8 @@ pub(crate) fn build_editar_group(
     let doc_sensitive_items = vec![
         edit_focus_item.clone(),
         jump_page_item.clone(),
+        first_page_item,
+        last_page_item,
         copy_item,
         print_selection_item,
         speak_item,
@@ -423,6 +451,7 @@ pub(crate) fn build_exibir_group(
     gtk::Button,
     gtk::Button,
     Vec<(gtk::Button, f64)>,
+    gtk::Button,
     gtk::Button,
     gtk::Button,
 ) {
@@ -480,6 +509,19 @@ pub(crate) fn build_exibir_group(
         },
     );
     doc_sensitive_items.push(fit_page_item.clone());
+    let mirror_manager = ctx.tab_manager.clone();
+    let mirror_item = append_menu_item_full(
+        &exibir_box,
+        Some("bigpdfview-flip-horizontal-symbolic"),
+        &tr("Mirror page horizontally"),
+        menu_shortcuts.get("mirror_page").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&mirror_manager) {
+                controller.handle_key_action(crate::keyboard::KeyAction::ToggleMirror);
+            }
+        },
+    );
+    doc_sensitive_items.push(mirror_item.clone());
     // Zoom numa linha só de botões pequenos, sem submenu.
     let zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     zoom_row.set_margin_start(10);
@@ -584,6 +626,7 @@ pub(crate) fn build_exibir_group(
         zoom_preset_items,
         view_sidebar_item,
         view_auxiliary_sidebar_item,
+        mirror_item,
     )
 }
 

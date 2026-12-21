@@ -132,6 +132,18 @@ msgstr "わかりました"
 msgid "System detail: {detail}"
 msgstr "システムの詳細: {detail}"
 
+msgid "PDF: Poppler"
+msgstr "PDF: Poppler"
+
+msgid "PDF: Poppler {version}"
+msgstr "PDF: Poppler {version}"
+
+msgid "Printing: CUPS"
+msgstr "印刷: CUPS"
+
+msgid "Interface: GTK {gtk}, libadwaita {adwaita}"
+msgstr "インターフェース: GTK {gtk}、libadwaita {adwaita}"
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "印刷サポートに優れ、描画が速く、テキストをコピーできる軽量な PDF ビューアーです。ライセンス: GPL-2.0-or-later。"
 
@@ -287,6 +299,9 @@ msgstr "左に回転"
 
 msgid "Rotate right"
 msgstr "右に回転"
+
+msgid "Mirror page horizontally"
+msgstr "ページを左右反転"
 
 msgid "List of tabs"
 msgstr "タブの一覧"
@@ -689,6 +704,12 @@ msgstr "印刷"
 msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
 msgstr "Ctrl+Pを押してプリンターとオプションを選んでください。プレビューにはページがどう出るか正確に表示されます。プリンターだけではできないオプションを選ぶと、プログラムがここでページを準備し、印刷前に知らせます。"
 
+msgid "Booklet printing"
+msgstr "小冊子の印刷"
+
+msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
+msgstr "半分に折る小冊子を作るには、印刷ダイアログで小冊子モードをオンにします。横向きの用紙の両面に2ページずつ、折り順に配置し、必要な場合は末尾に白紙を追加します。\\n1. 両面印刷を選びます。プリンターが自動で裏返せる場合は自動、そうでなければ手動を選び、プログラムの指示で束全体を裏返します。\\n2. 終わったら、順序を崩さずに束を取り、半分に折ります。\\n3. 小さな本のように順番に読めます。まず小さなテスト（4ページまたは8ページ）で、プリンターの裏返し方向を確認してください。"
+
 msgid "Manual double-sided printing"
 msgstr "手動両面印刷"
 
@@ -763,6 +784,12 @@ msgstr "終了"
 
 msgid "Open a PDF with the toolbar button or from the menu."
 msgstr "ツールバーのボタンまたはメニューから PDF を開いてください。"
+
+msgid "Mirrored view (screen only — printing uses the original)."
+msgstr "反転表示（画面のみ——印刷は元のページです）。"
+
+msgid "Mirroring off."
+msgstr "反転を解除しました。"
 
 msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
 msgstr "文字認識 (OCR) には Tesseract プログラムを使いますが、このコンピューターにはインストールされていません。Ubuntu/Debian にインストールするには、ターミナルで次を実行してください: sudo apt install tesseract-ocr tesseract-ocr-jpn — その後ここに戻って、もう一度お試しください。文書は通常どおり開いたままです。"
@@ -1152,6 +1179,12 @@ msgstr "警告: 手動両面印刷で {copies} 部あります。表の束は部
 msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
 msgstr "用紙は 1 枚だけです。裏返す裏面はなく、1 回で印刷できます。"
 
+msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
+msgstr "片面だけ印刷した小冊子はばらばらの用紙になります。折って順番に読むには両面印刷（自動または手動）を使ってください。"
+
+msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
+msgstr "小冊子では用紙が垂直の折り目を軸に回転するため、自動両面では横向き用紙の短辺を使います。そうしないと裏面が上下逆になります。"
+
 msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
 msgstr "実寸 (100%) を 1 枚に複数ページと組み合わせると、各ページの内容が切り取られます。ページを用紙に縮小するには「ページに合わせる」を使ってください。"
 
@@ -1166,6 +1199,9 @@ msgstr "この方法では印刷できません: {error}"
 
 msgid "Sending: {reason}."
 msgstr "送信方法: {reason}。"
+
+msgid "The screen view is mirrored; printing uses the original page."
+msgstr "画面表示は反転しています。印刷は元のページです。"
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "{total} 枚中 {sheet} 枚目（{side}）"
@@ -1299,6 +1335,15 @@ msgstr "行を優先"
 msgid "Columns first"
 msgstr "列を優先"
 
+msgid "Booklet"
+msgstr "小冊子"
+
+msgid "Booklet mode (fold the sheet in half)"
+msgstr "小冊子モード（用紙を半分に折る）"
+
+msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
+msgstr "横向き用紙の両面に2ページずつ、折り順に面付けします（最後+最初、2番目+最後から2番目…）。両面印刷（自動または手動）し、束を半分に折って順番に読みます。合計が4の倍数でない場合、末尾を白紙で補います。"
+
 msgid "Color"
 msgstr "カラー"
 
@@ -1328,6 +1373,9 @@ msgstr "プレビューを利用できません: {blocked}"
 
 msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
 msgstr "倍率を「ページに合わせる」に変更しました。実寸では、1 枚に複数ページが切り取られて出力されます。"
+
+msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
+msgstr "倍率を「ページに合わせる」に変更しました。小冊子モードでは実寸だと折った用紙に2ページ入りません。"
 
 msgid "Remembered options for printer {printer} applied."
 msgstr "プリンター {printer} の記憶されたオプションを適用しました。"
@@ -1577,6 +1625,16 @@ msgstr "{pages}（{sheets}）"
 msgid ", {copies} copies = {total} sheets of paper"
 msgstr "、{copies} 部で合計 {total} 枚の用紙"
 
+msgid ", booklet to fold in half"
+msgstr "、半分に折る小冊子"
+
+msgid " ({blanks} at the end)"
+msgstr "（末尾に{blanks}）"
+
+msgid "{count} blank page"
+msgid_plural "{count} blank pages"
+msgstr[0] "{count} ページの白紙"
+
 msgid ", in {passes} passes (front: {front}, back: {back})"
 msgstr "、{passes} 回に分けて印刷（表: {front}、裏: {back}）"
 
@@ -1588,6 +1646,9 @@ msgstr "すべての用紙の表を印刷してください。その後、束全
 
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr "束が裏返ってトレイにある状態で、裏を印刷してください。最初の用紙を確認してください。裏はその表と合っていなければなりません。"
+
+msgid "booklet imposition"
+msgstr "小冊子の面付け"
 
 msgid "multiple pages per sheet"
 msgstr "1 枚に複数ページ"
@@ -1669,6 +1730,9 @@ msgstr "余白が無効です。0 から 50 mm を使ってください。"
 
 msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
 msgstr "回転が無効です: {degrees}°。0°、90°、180°、270° のいずれかを使ってください。"
+
+msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
+msgstr "小冊子モードは各ページのサイズ保持（ページ抽出）と組み合わせられません。小冊子は折った用紙の両面に2ページずつ面付けします。"
 
 msgid "Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."
 msgstr "各ページのサイズの保持（ページの抽出）は、1 枚に複数ページや余白とは組み合わせられません。各ページは、それぞれの用紙にそのサイズで出力されます。"
@@ -2066,6 +2130,15 @@ msgstr "今はしない"
 
 msgid "Cancel opening"
 msgstr "開く処理をキャンセル"
+
+msgid "First page ({shortcut})"
+msgstr "最初のページ ({shortcut})"
+
+msgid "Last page ({shortcut})"
+msgstr "最後のページ ({shortcut})"
+
+msgid "Mirror page horizontally ({shortcut})"
+msgstr "ページを左右反転（{shortcut}）"
 
 msgid "Show document search"
 msgstr "文書検索を表示"

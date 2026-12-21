@@ -134,6 +134,43 @@ impl PrintDialog {
                 .collate_check
                 .connect_toggled(move |_| this.user_changed());
         }
+        {
+            let this = self.clone();
+            self.controls
+                .sheet
+                .booklet_check
+                .connect_toggled(move |check| {
+                    let booklet = check.is_active();
+                    // O livreto fixa 2 por folha deitada em linhas:
+                    // trava o que ele manda, sem apagar a escolha
+                    // anterior (desligar devolve como estava).
+                    this.controls.sheet.per_sheet_combo.set_sensitive(!booklet);
+                    this.controls.sheet.order_combo.set_sensitive(
+                        !booklet
+                            && this
+                                .controls
+                                .sheet
+                                .per_sheet_combo
+                                .active_id()
+                                .and_then(|id| id.parse::<u32>().ok())
+                                .unwrap_or(1)
+                                > 1,
+                    );
+                    this.controls
+                        .pages
+                        .orientation_combo
+                        .set_sensitive(!booklet);
+                    let auto_fit = booklet
+                        && !this.state.flags.applying.get()
+                        && this.controls.pages.scale_combo.active_id().as_deref()
+                            == Some("actual");
+                    this.user_changed();
+                    if auto_fit {
+                        this.controls.pages.scale_combo.set_active_id(Some("fit"));
+                        this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."));
+                    }
+                });
+        }
     }
 
     /// Troca de destino: arquivo mostra caminho, impressora aplica

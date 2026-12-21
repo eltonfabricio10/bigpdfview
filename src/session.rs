@@ -75,6 +75,7 @@ pub struct RememberedPrintOptions {
     /// `"one-sided"`, `"long-edge"`, `"short-edge"` ou `"manual"`.
     pub duplex: String,
     pub pages_per_sheet: u32,
+    pub booklet: bool,
     pub margin_mm: f64,
     /// `"rows"` ou `"columns"`.
     pub sheet_order: String,
@@ -92,6 +93,7 @@ impl Default for RememberedPrintOptions {
             color: "color".to_string(),
             duplex: "one-sided".to_string(),
             pages_per_sheet: 1,
+            booklet: false,
             margin_mm: 0.0,
             sheet_order: "rows".to_string(),
         }
@@ -140,7 +142,7 @@ impl RememberedPrintOptions {
         let options = self.clone().normalized();
         format!(
             "paper={};orientation={};scale={};percent={};color={};duplex={};\
-             per_sheet={};margin_mm={};order={}",
+             per_sheet={};booklet={};margin_mm={};order={}",
             options.paper,
             options.orientation,
             options.scale,
@@ -148,6 +150,7 @@ impl RememberedPrintOptions {
             options.color,
             options.duplex,
             options.pages_per_sheet,
+            u8::from(options.booklet),
             options.margin_mm,
             options.sheet_order
         )
@@ -175,6 +178,7 @@ impl RememberedPrintOptions {
                         options.pages_per_sheet = parsed;
                     }
                 }
+                "booklet" => options.booklet = field_value.trim() == "1",
                 "margin_mm" => {
                     if let Ok(parsed) = field_value.trim().replace(',', ".").parse() {
                         options.margin_mm = parsed;
@@ -246,7 +250,7 @@ pub fn normalize_recent_limit(value: usize) -> usize {
 
 /// Incremento de zoom fixo: 10% por passo (tecla, botão e roda).
 /// Decisão do Elton: sem configuração, um passo só para todos.
-pub const ZOOM_STEP: f64 = 0.1;
+pub const ZOOM_STEP: f64 = 0.05;
 
 /// Only these theme values are accepted from the settings file (B39):
 /// anything else falls back to following the system.
@@ -387,6 +391,7 @@ pub fn default_shortcuts() -> HashMap<String, String> {
         ("fit_page".to_string(), "G".to_string()),
         ("rotate_left".to_string(), "L".to_string()),
         ("rotate_right".to_string(), "R".to_string()),
+        ("mirror_page".to_string(), "M".to_string()),
         ("tab_list".to_string(), "Ctrl+Shift+L".to_string()),
         ("copy_page_image".to_string(), "Ctrl+Shift+C".to_string()),
         ("set_bookmark".to_string(), "B".to_string()),
@@ -597,6 +602,9 @@ pub struct PersistedDocumentView {
     /// Marcador rápido deste documento (página). -1 = nenhum;
     /// arquivo antigo sem a coluna também é nenhum.
     pub bookmark_page: i32,
+    /// Vista espelhada na horizontal neste documento. Arquivo
+    /// antigo sem a coluna = não espelhado.
+    pub mirrored: bool,
 }
 
 pub fn session_storage_dir_for(home: &Path) -> PathBuf {
@@ -998,6 +1006,7 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
             .and_then(|value| value.parse::<i32>().ok())
             .map(|page| page.clamp(-1, 1_000_000))
             .unwrap_or(-1);
+        let mirrored = parts.next() == Some("1");
         states.insert(
             path_key.to_string(),
             PersistedDocumentView {
@@ -1011,6 +1020,7 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
                 zoom_mode: zoom_mode.to_string(),
                 sidebar_width,
                 bookmark_page,
+                mirrored,
             },
         );
     }
@@ -1031,7 +1041,7 @@ fn write_document_states(
             continue;
         }
         lines.push(format!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
             path,
             state.page_index,
             state.scale,
@@ -1043,7 +1053,8 @@ fn write_document_states(
             } else {
                 String::new()
             },
-            state.bookmark_page
+            state.bookmark_page,
+            if state.mirrored { 1 } else { 0 }
         ));
     }
     lines.sort_unstable();
@@ -1060,6 +1071,7 @@ pub fn try_remember_document_view_for_home(
     layout_mode: &str,
     zoom_mode: &str,
     sidebar_width: i32,
+    mirrored: bool,
 ) -> Result<(), String> {
     if layout_mode.trim().is_empty() {
         return Ok(());
@@ -1090,6 +1102,7 @@ pub fn try_remember_document_view_for_home(
             zoom_mode: zoom_mode.to_string(),
             sidebar_width,
             bookmark_page,
+            mirrored,
         },
     );
     write_document_states(home, &states)
@@ -1118,6 +1131,7 @@ pub fn try_set_bookmark_for_home(
                     zoom_mode: "fit-page".to_string(),
                     sidebar_width: 0,
                     bookmark_page,
+                    mirrored: false,
                 },
             );
         }
@@ -1141,6 +1155,7 @@ pub fn remember_document_view_for_home(
     layout_mode: &str,
     zoom_mode: &str,
     sidebar_width: i32,
+    mirrored: bool,
 ) {
     if let Err(error) = try_remember_document_view_for_home(
         home,
@@ -1151,6 +1166,7 @@ pub fn remember_document_view_for_home(
         layout_mode,
         zoom_mode,
         sidebar_width,
+        mirrored,
     ) {
         eprintln!("{error}");
     }
@@ -1165,6 +1181,7 @@ pub fn try_remember_document_view(
     layout_mode: &str,
     zoom_mode: &str,
     sidebar_width: i32,
+    mirrored: bool,
 ) -> Result<(), String> {
     let home = env::var("HOME").map_err(|_| {
         crate::i18n::tr("Could not determine the home folder (HOME) to save the settings.")
@@ -1178,6 +1195,7 @@ pub fn try_remember_document_view(
         layout_mode,
         zoom_mode,
         sidebar_width,
+        mirrored,
     )
 }
 
@@ -1190,6 +1208,7 @@ pub fn remember_document_view(
     layout_mode: &str,
     zoom_mode: &str,
     sidebar_width: i32,
+    mirrored: bool,
 ) {
     if let Err(error) = try_remember_document_view(
         path,
@@ -1199,6 +1218,7 @@ pub fn remember_document_view(
         layout_mode,
         zoom_mode,
         sidebar_width,
+        mirrored,
     ) {
         eprintln!("{error}");
     }
@@ -1241,7 +1261,17 @@ mod tests {
         let doc = docs.join("sample.pdf");
         let _ = fs::write(&doc, b"pdf");
 
-        remember_document_view_for_home(&home, &doc, 7, 1.25, 90, "continuous", "fit-width", 236);
+        remember_document_view_for_home(
+            &home,
+            &doc,
+            7,
+            1.25,
+            90,
+            "continuous",
+            "fit-width",
+            236,
+            true,
+        );
         let restored = load_document_view_for_home(&home, &doc).expect("state should exist");
 
         assert_eq!(restored.page_index, 7);
@@ -1249,6 +1279,7 @@ mod tests {
         assert_eq!(restored.layout_mode, "continuous");
         assert_eq!(restored.zoom_mode, "fit-width");
         assert_eq!(restored.sidebar_width, 236);
+        assert!(restored.mirrored);
         assert!((restored.scale - 1.25).abs() < 0.0001);
 
         let _ = fs::remove_dir_all(&base);
@@ -1286,6 +1317,7 @@ mod tests {
         assert!((restored.scale - 1.5).abs() < 0.0001);
         // Sem a coluna nova: largura 0, vale o padrão.
         assert_eq!(restored.sidebar_width, 0);
+        assert!(!restored.mirrored);
         assert_eq!(document_sidebar_width(restored.sidebar_width, 236), 236);
 
         let _ = fs::remove_dir_all(&base);
@@ -1311,10 +1343,10 @@ mod tests {
             let _ = fs::write(doc, b"pdf");
         }
 
-        remember_document_view_for_home(&home, &big, 3, 1.0, 0, "single", "manual", 240);
-        remember_document_view_for_home(&home, &small, 1, 1.0, 0, "single", "manual", 130);
+        remember_document_view_for_home(&home, &big, 3, 1.0, 0, "single", "manual", 240, false);
+        remember_document_view_for_home(&home, &small, 1, 1.0, 0, "single", "manual", 130, false);
         // Salvar a vista sem arrastar a barra não apaga a largura.
-        remember_document_view_for_home(&home, &big, 4, 1.0, 0, "single", "manual", 0);
+        remember_document_view_for_home(&home, &big, 4, 1.0, 0, "single", "manual", 0, false);
 
         let restored_big = load_document_view_for_home(&home, &big).expect("big state");
         assert_eq!(restored_big.sidebar_width, 240);
@@ -1472,6 +1504,7 @@ mod tests {
             color: "gray".to_string(),
             duplex: "manual".to_string(),
             pages_per_sheet: 2,
+            booklet: true,
             margin_mm: 5.0,
             sheet_order: "columns".to_string(),
         };
@@ -1805,11 +1838,11 @@ mod tests {
         let _ = fs::write(&gone, b"pdf");
         let _ = fs::write(&kept, b"pdf");
 
-        remember_document_view_for_home(&home, &gone, 3, 1.0, 0, "single", "manual", 0);
-        remember_document_view_for_home(&home, &kept, 5, 1.0, 0, "single", "manual", 124);
+        remember_document_view_for_home(&home, &gone, 3, 1.0, 0, "single", "manual", 0, false);
+        remember_document_view_for_home(&home, &kept, 5, 1.0, 0, "single", "manual", 124, false);
         fs::remove_file(&gone).expect("delete one document");
         // Saving another view rewrites the file and prunes the deleted one.
-        remember_document_view_for_home(&home, &kept, 6, 1.0, 0, "single", "fit-page", 0);
+        remember_document_view_for_home(&home, &kept, 6, 1.0, 0, "single", "fit-page", 0, false);
 
         assert_eq!(load_document_view_for_home(&home, &gone), None);
         assert_eq!(
@@ -1842,7 +1875,7 @@ mod tests {
             load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
             Some(42)
         );
-        remember_document_view_for_home(&home, &doc, 7, 1.0, 0, "single", "fit-page", 0);
+        remember_document_view_for_home(&home, &doc, 7, 1.0, 0, "single", "fit-page", 0, false);
         let view = load_document_view_for_home(&home, &doc).unwrap();
         assert_eq!(view.page_index, 7);
         assert_eq!(view.bookmark_page, 42);

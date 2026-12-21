@@ -3,17 +3,19 @@
 use gtk4 as gtk;
 use gtk4::prelude::*;
 
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::ui_helpers::action_button;
 
 pub(crate) struct ToolbarPart {
     pub(crate) root: gtk::Box,
     pub(crate) toolbar: gtk::Box,
+    pub(crate) first_page_button: gtk::Button,
     pub(crate) previous_button: gtk::Button,
     pub(crate) page_spin: gtk::SpinButton,
     pub(crate) page_indicator: gtk::Stack,
     pub(crate) page_total: gtk::Label,
     pub(crate) next_button: gtk::Button,
+    pub(crate) last_page_button: gtk::Button,
     pub(crate) search_open_button: gtk::Button,
     pub(crate) search_entry: gtk::SearchEntry,
     pub(crate) search_button: gtk::Button,
@@ -31,9 +33,51 @@ pub(crate) struct ToolbarPart {
     pub(crate) layout_toggle: gtk::Button,
     pub(crate) rotate_left: gtk::Button,
     pub(crate) rotate_right: gtk::Button,
+    pub(crate) mirror_button: gtk::Button,
     pub(crate) close_search_button: gtk::Button,
     pub(crate) search_count_label: gtk::Label,
     pub(crate) search_bar: gtk::Box,
+}
+
+/// Tooltips de primeira/última com a tecla configurada de
+/// verdade: remapear nas Configurações troca o tooltip junto
+/// (a ligação assina a mudança), sem prometer Home/End velho.
+pub(crate) fn first_last_page_tooltips(
+    shortcuts: &std::collections::HashMap<String, String>,
+) -> (String, String) {
+    let defaults = crate::session::default_shortcuts();
+    let key = |action: &str| {
+        crate::help::pretty_shortcut(
+            shortcuts
+                .get(action)
+                .or_else(|| defaults.get(action))
+                .map(String::as_str)
+                .unwrap_or_default(),
+        )
+    };
+    (
+        trf(
+            "First page ({shortcut})",
+            &[("shortcut", key("first_page"))],
+        ),
+        trf("Last page ({shortcut})", &[("shortcut", key("last_page"))]),
+    )
+}
+
+/// Tooltip do botão espelhar com a tecla configurada.
+pub(crate) fn mirror_page_tooltip(shortcuts: &std::collections::HashMap<String, String>) -> String {
+    let defaults = crate::session::default_shortcuts();
+    let key = crate::help::pretty_shortcut(
+        shortcuts
+            .get("mirror_page")
+            .or_else(|| defaults.get("mirror_page"))
+            .map(String::as_str)
+            .unwrap_or_default(),
+    );
+    trf(
+        "Mirror page horizontally ({shortcut})",
+        &[("shortcut", key)],
+    )
 }
 
 /// Barra de ferramentas e barra de busca.
@@ -46,6 +90,14 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     toolbar.set_margin_start(8);
     toolbar.set_margin_end(8);
 
+    // Primeira/última nas pontas do conjunto de navegação, com o
+    // arrow-bar do Tabler: a barra na ponta diz "fim do documento"
+    // e se distingue das setas anterior/próxima vizinhas.
+    let (first_tooltip, last_tooltip) = crate::session::with_current_app_settings(|settings| {
+        first_last_page_tooltips(&settings.shortcuts)
+    });
+    let first_page_button = action_button("bigpdfview-arrow-bar-to-left-symbolic", &first_tooltip);
+    first_page_button.set_sensitive(false);
     let previous_button = action_button("bigpdfview-chevron-left-symbolic", &tr("Previous page"));
     previous_button.set_sensitive(false);
     let page_spin = gtk::SpinButton::with_range(1.0, 1.0, 1.0);
@@ -62,6 +114,8 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     let page_total = gtk::Label::new(Some("/ –"));
     let next_button = action_button("bigpdfview-chevron-right-symbolic", &tr("Next page"));
     next_button.set_sensitive(false);
+    let last_page_button = action_button("bigpdfview-arrow-bar-to-right-symbolic", &last_tooltip);
+    last_page_button.set_sensitive(false);
     let search_open_button = action_button(
         "bigpdfview-list-search-symbolic",
         &tr("Show document search"),
@@ -135,6 +189,13 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         &tr("Rotate left"),
     );
     let rotate_right = action_button("bigpdfview-rotate-clockwise-symbolic", &tr("Rotate right"));
+    // Espelhar como vista, ao lado de girar, com a tecla
+    // configurada no tooltip (atualiza ao remapear, como
+    // primeira/última). Marcado quando a vista está espelhada.
+    let mirror_tooltip = crate::session::with_current_app_settings(|settings| {
+        mirror_page_tooltip(&settings.shortcuts)
+    });
+    let mirror_button = action_button("bigpdfview-flip-horizontal-symbolic", &mirror_tooltip);
     let close_search_button = action_button("bigpdfview-x-symbolic", &tr("Close search (Esc)"));
     let search_count_label = gtk::Label::new(None);
     search_count_label.add_css_class("dim-label");
@@ -156,10 +217,12 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     search_bar.append(&close_search_button);
     search_bar.set_visible(false);
 
+    toolbar.append(&first_page_button);
     toolbar.append(&previous_button);
     toolbar.append(&page_indicator);
     toolbar.append(&page_total);
     toolbar.append(&next_button);
+    toolbar.append(&last_page_button);
     toolbar.append(&search_open_button);
     toolbar.append(&gtk::Separator::new(gtk::Orientation::Vertical));
     toolbar.append(&zoom_out);
@@ -170,17 +233,20 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     toolbar.append(&layout_toggle);
     toolbar.append(&rotate_left);
     toolbar.append(&rotate_right);
+    toolbar.append(&mirror_button);
     // Widget da página por textura (snapshot/append_texture):
     // rolar e dar zoom compõem a textura pronta na placa de
     // vídeo, sem repintar a página com Cairo a cada quadro.
     ToolbarPart {
         root,
         toolbar,
+        first_page_button,
         previous_button,
         page_spin,
         page_indicator,
         page_total,
         next_button,
+        last_page_button,
         search_open_button,
         search_entry,
         search_button,
@@ -198,6 +264,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         layout_toggle,
         rotate_left,
         rotate_right,
+        mirror_button,
         close_search_button,
         search_count_label,
         search_bar,

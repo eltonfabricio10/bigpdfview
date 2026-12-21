@@ -14,6 +14,7 @@ pub const CONTINUOUS_PAGE_GAP: f64 = 30.0;
 pub(crate) fn search_highlight_rects(
     page_size: (f64, f64),
     rotation: i32,
+    mirrored: bool,
     scale: f64,
     rectangles: &[(f64, f64, f64, f64)],
 ) -> Vec<(f64, f64, f64, f64)> {
@@ -27,8 +28,13 @@ pub(crate) fn search_highlight_rects(
                 (x2 - x1).abs(),
                 (y2 - y1).abs(),
             );
-            let displayed =
-                crate::selection::page_rect_to_displayed(rect, page_width, page_height, rotation);
+            let displayed = crate::selection::page_rect_to_displayed(
+                rect,
+                page_width,
+                page_height,
+                rotation,
+                mirrored,
+            );
             (
                 displayed.0 * scale,
                 displayed.1 * scale,
@@ -49,26 +55,32 @@ mod search_highlight_tests {
         // origem embaixo): sem girar, destaque perto do topo.
         let rects = [(10.0, 70.0, 50.0, 80.0)];
         assert_eq!(
-            search_highlight_rects((200.0, 100.0), 0, 1.0, &rects),
+            search_highlight_rects((200.0, 100.0), 0, false, 1.0, &rects),
             vec![(10.0, 20.0, 40.0, 10.0)]
         );
         // Girando 90° no sentido horário, o topo da página vai
         // para a direita: o destaque acompanha a palavra.
         assert_eq!(
-            search_highlight_rects((200.0, 100.0), 90, 1.0, &rects),
+            search_highlight_rects((200.0, 100.0), 90, false, 1.0, &rects),
             vec![(70.0, 10.0, 10.0, 40.0)]
         );
         assert_eq!(
-            search_highlight_rects((200.0, 100.0), 180, 1.0, &rects),
+            search_highlight_rects((200.0, 100.0), 180, false, 1.0, &rects),
             vec![(150.0, 70.0, 40.0, 10.0)]
         );
         assert_eq!(
-            search_highlight_rects((200.0, 100.0), 270, 1.0, &rects),
+            search_highlight_rects((200.0, 100.0), 270, false, 1.0, &rects),
             vec![(20.0, 150.0, 10.0, 40.0)]
+        );
+        // Espelhada: o destaque vai para o lado oposto, sobre a
+        // palavra invertida na tela.
+        assert_eq!(
+            search_highlight_rects((200.0, 100.0), 0, true, 1.0, &rects),
+            vec![(150.0, 20.0, 40.0, 10.0)]
         );
         // Escala multiplica tudo.
         assert_eq!(
-            search_highlight_rects((200.0, 100.0), 0, 2.0, &rects),
+            search_highlight_rects((200.0, 100.0), 0, false, 2.0, &rects),
             vec![(20.0, 40.0, 80.0, 20.0)]
         );
     }

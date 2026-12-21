@@ -234,12 +234,14 @@ pub fn parse_tsv(tsv: &str, image_scale: f64, page_size: (f64, f64), rotation: i
             page_size.0,
             page_size.1,
             rotation,
+            false,
         );
         let b = displayed_to_page(
             (displayed.0 + displayed.2, displayed.1 + displayed.3),
             page_size.0,
             page_size.1,
             rotation,
+            false,
         );
         let rect = (
             a.0.min(b.0),

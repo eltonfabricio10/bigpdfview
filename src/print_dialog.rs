@@ -119,6 +119,7 @@ pub(crate) struct PageControls {
 pub(crate) struct SheetControls {
     pub(crate) per_sheet_combo: gtk::ComboBoxText,
     pub(crate) order_combo: gtk::ComboBoxText,
+    pub(crate) booklet_check: gtk::CheckButton,
     pub(crate) color_combo: gtk::ComboBoxText,
     pub(crate) duplex_combo: gtk::ComboBoxText,
     pub(crate) duplex_note: gtk::Label,
@@ -200,6 +201,9 @@ pub(crate) struct PrintDialog {
     pub(crate) document_path: PathBuf,
     pub(crate) page_count: u32,
     pub(crate) current_page: u32,
+    /// Vista espelhada na tela: a impressão sai original e o
+    /// diálogo avisa (nunca espelha em silêncio nem finge).
+    pub(crate) mirrored_view: bool,
     pub(crate) backend: PrintBackend,
     pub(crate) cups_available: bool,
     pub(crate) remembered_by_printer: Rc<HashMap<String, crate::session::RememberedPrintOptions>>,
@@ -212,14 +216,20 @@ pub(crate) struct PrintDialog {
 
 /// Abre o diálogo de impressão do documento atual.
 pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
-    let (document_path, page_count, current_page, document_rotation) = {
+    let (document_path, page_count, current_page, document_rotation, mirrored_view) = {
         let state = controller.runtime.state.borrow();
         match state.path.clone() {
             Some(path) => {
                 let page_count = state.page_count.max(1) as u32;
                 let current_page =
                     (state.page_index.clamp(0, state.page_count.max(1) - 1) + 1) as u32;
-                (path, page_count, current_page, state.rotation)
+                (
+                    path,
+                    page_count,
+                    current_page,
+                    state.rotation,
+                    state.mirrored,
+                )
             }
             None => {
                 drop(state);
@@ -234,6 +244,7 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
         page_count,
         current_page,
         document_rotation,
+        mirrored_view,
         None,
     );
 }
@@ -254,6 +265,7 @@ pub(crate) fn show_print_options_dialog_for(
         page_count.max(1),
         1,
         0,
+        false,
         default_file_dir,
     );
 }
@@ -265,6 +277,7 @@ fn show_dialog(
     page_count: u32,
     current_page: u32,
     document_rotation: i32,
+    mirrored_view: bool,
     default_file_dir: Option<std::path::PathBuf>,
 ) {
     let backend = controller.services.printer.backend().clone();
@@ -290,6 +303,7 @@ fn show_dialog(
         document_path,
         page_count,
         current_page,
+        mirrored_view,
         backend,
         cups_available,
         remembered_by_printer: Rc::new(settings.print_options_by_printer),
@@ -456,6 +470,7 @@ impl PrintDialog {
                     .active_id()
                     .and_then(|id| id.parse::<u32>().ok())
                     .unwrap_or(1),
+                booklet: self.controls.sheet.booklet_check.is_active(),
                 sheet_order: match self.controls.sheet.order_combo.active_id().as_deref() {
                     Some("columns") => SheetOrder::ColumnsFirst,
                     _ => SheetOrder::RowsFirst,
@@ -537,10 +552,15 @@ impl PrintDialog {
                     path_text.push_str(&format!("\n{note}"));
                 }
                 self.shell.preview.path_label.set_text(&path_text);
-                let warnings = match &validated {
+                let mut warnings = match &validated {
                     Ok(validated) => choice_warnings(&choice, validated),
                     Err(_) => Vec::new(),
                 };
+                if self.mirrored_view {
+                    warnings.push(tr(
+                        "The screen view is mirrored; printing uses the original page.",
+                    ));
+                }
                 self.shell
                     .preview
                     .warning_label
@@ -743,6 +763,10 @@ impl PrintDialog {
             .sheet
             .order_combo
             .set_sensitive(remembered.pages_per_sheet > 1);
+        self.controls
+            .sheet
+            .booklet_check
+            .set_active(remembered.booklet);
         self.controls
             .pages
             .margin_spin

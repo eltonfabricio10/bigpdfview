@@ -44,6 +44,7 @@ mod print_selection;
 mod printing;
 mod rendering;
 mod selection;
+mod selection_autoscroll;
 mod service_jobs;
 mod service_queue;
 mod service_work;

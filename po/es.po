@@ -132,6 +132,18 @@ msgstr "Entendido"
 msgid "System detail: {detail}"
 msgstr "Detalle del sistema: {detail}"
 
+msgid "PDF: Poppler"
+msgstr "PDF: Poppler"
+
+msgid "PDF: Poppler {version}"
+msgstr "PDF: Poppler {version}"
+
+msgid "Printing: CUPS"
+msgstr "Impresión: CUPS"
+
+msgid "Interface: GTK {gtk}, libadwaita {adwaita}"
+msgstr "Interfaz: GTK {gtk}, libadwaita {adwaita}"
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "Visor de PDF ligero, con excelente compatibilidad de impresión, renderizado rápido y copia de texto. Licencia: GPL-2.0-or-later."
 
@@ -287,6 +299,9 @@ msgstr "Girar a la izquierda"
 
 msgid "Rotate right"
 msgstr "Girar a la derecha"
+
+msgid "Mirror page horizontally"
+msgstr "Reflejar página horizontalmente"
 
 msgid "List of tabs"
 msgstr "Lista de pestañas"
@@ -691,6 +706,12 @@ msgstr "Impresión"
 msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
 msgstr "Pulsa Ctrl+P y elige la impresora y las opciones. La vista previa muestra exactamente cómo saldrán las páginas. Si eliges opciones que la impresora no puede hacer por sí sola, el programa prepara las páginas aquí y te avisa antes de imprimir."
 
+msgid "Booklet printing"
+msgstr "Imprimir folleto"
+
+msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
+msgstr "Para hacer un folleto que se dobla por la mitad, activa el Modo folleto en el diálogo de impresión. Pone dos páginas en cada lado de la hoja apaisada, ya en orden de doblado, y añade páginas en blanco al final cuando hace falta.\\n1. Elige doble cara: automático si la impresora gira la hoja, o manual y gira toda la pila cuando el programa lo pida.\\n2. Al terminar, toma la pila sin desordenarla y dóblala por la mitad.\\n3. Las páginas se leen en orden, como un librito. Haz antes una prueba pequeña (4 u 8 páginas) para aprender el sentido de giro de tu impresora."
+
 msgid "Manual double-sided printing"
 msgstr "Impresión manual a doble cara"
 
@@ -765,6 +786,12 @@ msgstr "Salir"
 
 msgid "Open a PDF with the toolbar button or from the menu."
 msgstr "Abre un PDF con el botón de la barra de herramientas o desde el menú."
+
+msgid "Mirrored view (screen only — printing uses the original)."
+msgstr "Vista reflejada (solo en pantalla; la impresión usa el original)."
+
+msgid "Mirroring off."
+msgstr "Reflejo desactivado."
 
 msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
 msgstr "El reconocimiento de texto (OCR) usa el programa Tesseract, que no está instalado en este equipo. Para instalarlo en Ubuntu/Debian, ejecuta en el terminal: sudo apt install tesseract-ocr tesseract-ocr-spa — después vuelve aquí e inténtalo de nuevo. El documento permanece abierto como siempre."
@@ -1155,6 +1182,12 @@ msgstr "Atención: hay {copies} copias en impresión manual a doble cara. La pil
 msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
 msgstr "Es una sola hoja: no hay reverso que voltear, se imprime en una sola pasada."
 
+msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
+msgstr "El folleto impreso a una sola cara sale en hojas separadas: para doblar y leer en orden, usa doble cara (automático o manual)."
+
+msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
+msgstr "En el folleto la hoja gira alrededor del doblez vertical, así que el doble cara automático usa el borde corto de la hoja apaisada; si no, el reverso saldría boca abajo."
+
 msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
 msgstr "El tamaño real (100 %) con varias páginas por hoja recorta el contenido de cada página. Para reducir las páginas en la hoja, usa «Ajustar a la página»."
 
@@ -1169,6 +1202,9 @@ msgstr "No puedes imprimir así: {error}"
 
 msgid "Sending: {reason}."
 msgstr "Envío: {reason}."
+
+msgid "The screen view is mirrored; printing uses the original page."
+msgstr "La vista en pantalla está reflejada; la impresión usa la página original."
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Hoja {sheet} de {total} ({side})"
@@ -1302,6 +1338,15 @@ msgstr "Primero por filas"
 msgid "Columns first"
 msgstr "Primero por columnas"
 
+msgid "Booklet"
+msgstr "Folleto"
+
+msgid "Booklet mode (fold the sheet in half)"
+msgstr "Modo folleto (doblar la hoja por la mitad)"
+
+msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
+msgstr "Dos páginas en cada lado de la hoja apaisada, impuestas en orden de doblado (última+primera, segunda+penúltima…). Imprime a doble cara (automático o manual), dobla la pila por la mitad y lee en orden. Las páginas en blanco completan el final cuando el total no es múltiplo de 4."
+
 msgid "Color"
 msgstr "Color"
 
@@ -1331,6 +1376,9 @@ msgstr "Vista previa no disponible: {blocked}"
 
 msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
 msgstr "Escala cambiada a «Ajustar a la página»: a tamaño real, varias páginas por hoja saldrían recortadas."
+
+msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
+msgstr "Escala cambiada a «Ajustar a la página»: en modo folleto, el tamaño real no cabría dos páginas en la hoja doblada."
 
 msgid "Remembered options for printer {printer} applied."
 msgstr "Opciones recordadas de la impresora {printer} aplicadas."
@@ -1582,6 +1630,17 @@ msgstr "{pages} en {sheets}"
 msgid ", {copies} copies = {total} sheets of paper"
 msgstr ", {copies} copias = {total} hojas de papel"
 
+msgid ", booklet to fold in half"
+msgstr ", folleto para doblar por la mitad"
+
+msgid " ({blanks} at the end)"
+msgstr " ({blanks} al final)"
+
+msgid "{count} blank page"
+msgid_plural "{count} blank pages"
+msgstr[0] "{count} página en blanco"
+msgstr[1] "{count} páginas en blanco"
+
 msgid ", in {passes} passes (front: {front}, back: {back})"
 msgstr ", en {passes} pasadas (anverso: {front}, reverso: {back})"
 
@@ -1593,6 +1652,9 @@ msgstr "Imprime el anverso de todas las hojas. Después da la vuelta a toda la p
 
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr "Con la pila dada la vuelta en la bandeja, imprime el reverso. Revisa la primera hoja: el reverso debe coincidir con su anverso."
+
+msgid "booklet imposition"
+msgstr "imposición de folleto"
 
 msgid "multiple pages per sheet"
 msgstr "varias páginas por hoja"
@@ -1674,6 +1736,9 @@ msgstr "Margen no válido: usa de 0 a 50 mm."
 
 msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
 msgstr "Rotación no válida: {degrees}°. Usa 0°, 90°, 180° o 270°."
+
+msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
+msgstr "El modo folleto no se combina con conservar el tamaño de cada página (extraer páginas): el folleto impone dos páginas en cada lado de la hoja doblada."
 
 msgid "Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."
 msgstr "Conservar el tamaño de cada página (extraer páginas) no se combina con varias páginas por hoja ni con un margen: cada página sale en su propia hoja, con su propio tamaño."
@@ -2072,6 +2137,15 @@ msgstr "Ahora no"
 
 msgid "Cancel opening"
 msgstr "Cancelar apertura"
+
+msgid "First page ({shortcut})"
+msgstr "Primera página ({shortcut})"
+
+msgid "Last page ({shortcut})"
+msgstr "Última página ({shortcut})"
+
+msgid "Mirror page horizontally ({shortcut})"
+msgstr "Reflejar página horizontalmente ({shortcut})"
 
 msgid "Show document search"
 msgstr "Mostrar la búsqueda en el documento"

@@ -132,6 +132,18 @@ msgstr "Ho capito"
 msgid "System detail: {detail}"
 msgstr "Dettaglio di sistema: {detail}"
 
+msgid "PDF: Poppler"
+msgstr "PDF: Poppler"
+
+msgid "PDF: Poppler {version}"
+msgstr "PDF: Poppler {version}"
+
+msgid "Printing: CUPS"
+msgstr "Stampa: CUPS"
+
+msgid "Interface: GTK {gtk}, libadwaita {adwaita}"
+msgstr "Interfaccia: GTK {gtk}, libadwaita {adwaita}"
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "Visualizzatore PDF leggero con eccellente supporto alla stampa, rendering veloce e copia del testo. Licenza: GPL-2.0-or-later."
 
@@ -287,6 +299,9 @@ msgstr "Ruota a sinistra"
 
 msgid "Rotate right"
 msgstr "Ruota a destra"
+
+msgid "Mirror page horizontally"
+msgstr "Specchia pagina orizzontalmente"
 
 msgid "List of tabs"
 msgstr "Elenco delle schede"
@@ -691,6 +706,12 @@ msgstr "Stampa"
 msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
 msgstr "Premi Ctrl+P e scegli la stampante e le opzioni. L’anteprima mostra esattamente come usciranno le pagine. Se scegli opzioni che la stampante non può fare da sola, il programma prepara le pagine qui e ti avvisa prima di stampare."
 
+msgid "Booklet printing"
+msgstr "Stampare un libretto"
+
+msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
+msgstr "Per fare un libretto da piegare a metà, attiva la Modalità libretto nella finestra di stampa. Mette due pagine su ogni lato del foglio orizzontale, già in ordine di piega, e aggiunge pagine bianche alla fine quando serve.\\n1. Scegli fronte-retro: automatico se la stampante gira il foglio, oppure manuale e gira tutta la pila quando il programma lo chiede.\\n2. Alla fine prendi la pila senza mescolarla e piegala a metà.\\n3. Le pagine si leggono in ordine, come un libricino. Fai prima una piccola prova (4 o 8 pagine) per imparare il verso di girata della tua stampante."
+
 msgid "Manual double-sided printing"
 msgstr "Stampa fronte-retro manuale"
 
@@ -765,6 +786,12 @@ msgstr "Esci"
 
 msgid "Open a PDF with the toolbar button or from the menu."
 msgstr "Apri un PDF con il pulsante della barra degli strumenti o dal menu."
+
+msgid "Mirrored view (screen only — printing uses the original)."
+msgstr "Vista specchiata (solo a schermo — la stampa usa l'originale)."
+
+msgid "Mirroring off."
+msgstr "Specchiamento disattivato."
 
 msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
 msgstr "Il riconoscimento del testo (OCR) usa il programma Tesseract, che non è installato su questo computer. Per installarlo su Ubuntu/Debian, esegui nel terminale: sudo apt install tesseract-ocr tesseract-ocr-ita — poi torna qui e riprova. Il documento resta aperto come al solito."
@@ -1155,6 +1182,12 @@ msgstr "Attenzione: ci sono {copies} copie nella stampa fronte-retro manuale. La
 msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
 msgstr "È un foglio solo: non c'è retro da girare, stampa in un unico passaggio."
 
+msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
+msgstr "Un libretto stampato su un solo lato esce in fogli separati: per piegare e leggere in ordine usa il fronte-retro (automatico o manuale)."
+
+msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
+msgstr "Nel libretto il foglio gira attorno alla piega verticale, quindi il fronte-retro automatico usa il bordo corto del foglio orizzontale, altrimenti il retro uscirebbe capovolto."
+
 msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
 msgstr "Dimensioni reali (100%) con più pagine per foglio taglia il contenuto di ogni pagina. Per ridurre le pagine sul foglio, usa “Adatta alla pagina”."
 
@@ -1169,6 +1202,9 @@ msgstr "Non puoi stampare così: {error}"
 
 msgid "Sending: {reason}."
 msgstr "Invio: {reason}."
+
+msgid "The screen view is mirrored; printing uses the original page."
+msgstr "La vista a schermo è specchiata; la stampa usa la pagina originale."
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Foglio {sheet} di {total} ({side})"
@@ -1302,6 +1338,15 @@ msgstr "Prima le righe"
 msgid "Columns first"
 msgstr "Prima le colonne"
 
+msgid "Booklet"
+msgstr "Libretto"
+
+msgid "Booklet mode (fold the sheet in half)"
+msgstr "Modalità libretto (piegare il foglio a metà)"
+
+msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
+msgstr "Due pagine su ogni lato del foglio orizzontale, imposte in ordine di piega (ultima+prima, seconda+penultima…). Stampa fronte-retro (automatico o manuale), piega la pila a metà e leggi in ordine. Le pagine bianche completano la fine quando il totale non è multiplo di 4."
+
 msgid "Color"
 msgstr "Colore"
 
@@ -1331,6 +1376,9 @@ msgstr "Anteprima non disponibile: {blocked}"
 
 msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
 msgstr "Scala cambiata in “Adatta alla pagina”: a dimensioni reali, più pagine per foglio uscirebbero tagliate."
+
+msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
+msgstr "Scala cambiata in «Adatta alla pagina»: in modalità libretto, la dimensione reale non farebbe stare due pagine sul foglio piegato."
 
 msgid "Remembered options for printer {printer} applied."
 msgstr "Opzioni ricordate per la stampante {printer} applicate."
@@ -1582,6 +1630,17 @@ msgstr "{pages} in {sheets}"
 msgid ", {copies} copies = {total} sheets of paper"
 msgstr ", {copies} copie = {total} fogli di carta"
 
+msgid ", booklet to fold in half"
+msgstr ", libretto da piegare a metà"
+
+msgid " ({blanks} at the end)"
+msgstr " ({blanks} alla fine)"
+
+msgid "{count} blank page"
+msgid_plural "{count} blank pages"
+msgstr[0] "{count} pagina bianca"
+msgstr[1] "{count} pagine bianche"
+
 msgid ", in {passes} passes (front: {front}, back: {back})"
 msgstr ", in {passes} passaggi (fronte: {front}, retro: {back})"
 
@@ -1593,6 +1652,9 @@ msgstr "Stampa il fronte di ogni foglio. Poi gira tutta la pila (senza mescolarl
 
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr "Con la pila girata nel vassoio, stampa il retro. Controlla il primo foglio: il retro deve allinearsi con il suo fronte."
+
+msgid "booklet imposition"
+msgstr "imposizione a libretto"
 
 msgid "multiple pages per sheet"
 msgstr "più pagine per foglio"
@@ -1674,6 +1736,9 @@ msgstr "Margine non valido: usa da 0 a 50 mm."
 
 msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
 msgstr "Rotazione non valida: {degrees}°. Usa 0°, 90°, 180° o 270°."
+
+msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
+msgstr "La modalità libretto non si combina con il mantenimento della dimensione di ogni pagina (estrazione): il libretto impone due pagine su ogni lato del foglio piegato."
 
 msgid "Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."
 msgstr "Mantenere la dimensione di ogni pagina (estrazione di pagine) non si combina con più pagine per foglio o con un margine: ogni pagina esce sul proprio foglio, alla propria dimensione."
@@ -2072,6 +2137,15 @@ msgstr "Non ora"
 
 msgid "Cancel opening"
 msgstr "Annulla apertura"
+
+msgid "First page ({shortcut})"
+msgstr "Prima pagina ({shortcut})"
+
+msgid "Last page ({shortcut})"
+msgstr "Ultima pagina ({shortcut})"
+
+msgid "Mirror page horizontally ({shortcut})"
+msgstr "Specchia pagina orizzontalmente ({shortcut})"
 
 msgid "Show document search"
 msgstr "Mostra ricerca nel documento"

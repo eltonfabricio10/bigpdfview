@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tabler "arrow-bar-to-right" outline icon (MIT, tabler/tabler-icons),
+     converted from stroke to clean filled shapes for GTK symbolic
+     recoloring at 24px. -->
+<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
+  <path fill="#2e3436" d="M14.00,11.00 L4.00,11.00 L4.00,13.00 L14.00,13.00 Z M13.00,12.00 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z M3.00,12.00 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z"/>
+  <path fill="#2e3436" d="M13.29,11.29 L9.29,15.29 L10.71,16.71 L14.71,12.71 Z M13.00,12.00 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z M9.00,16.00 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z"/>
+  <path fill="#2e3436" d="M14.71,11.29 L10.71,7.29 L9.29,8.71 L13.29,12.71 Z M13.00,12.00 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z M9.00,8.00 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z"/>
+  <path fill="#2e3436" d="M19.00,4.00 L19.00,20.00 L21.00,20.00 L21.00,4.00 Z M19.00,4.00 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z M19.00,20.00 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0 Z"/>
+</svg>

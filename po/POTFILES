@@ -47,6 +47,7 @@ src/print_selection.rs
 src/printing.rs
 src/rendering.rs
 src/selection.rs
+src/selection_autoscroll.rs
 src/service_jobs.rs
 src/service_queue.rs
 src/service_work.rs

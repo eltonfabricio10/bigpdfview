@@ -29,6 +29,23 @@ pub(crate) fn scroll_zoom_direction(delta_y: f64, state: ModifierType) -> f64 {
     }
 }
 
+/// Destino de "primeira/última página": índice 0 ou o último,
+/// `None` sem documento (nada a fazer). Documento de uma página:
+/// os dois destinos são ela mesma. Função pura para o teste
+/// cobrir sem documento, uma página e muitas — o caminho de
+/// navegação em si (`navigate_to`) é o mesmo dos três modos
+/// (contínuo rola até a página, duas páginas alinha o par).
+pub(crate) fn first_last_page_target(action: KeyAction, page_count: i32) -> Option<i32> {
+    if page_count <= 0 {
+        return None;
+    }
+    match action {
+        KeyAction::FirstPage => Some(0),
+        KeyAction::LastPage => Some(page_count - 1),
+        _ => None,
+    }
+}
+
 pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction) {
     let zoom_step = crate::session::ZOOM_STEP;
     match action {
@@ -40,11 +57,10 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
             let page = controller.runtime.state.borrow().page_index - 1;
             navigate_to(controller, page);
         }
-        KeyAction::FirstPage => navigate_to(controller, 0),
-        KeyAction::LastPage => {
+        KeyAction::FirstPage | KeyAction::LastPage => {
             let page_count = controller.runtime.state.borrow().page_count;
-            if page_count > 0 {
-                navigate_to(controller, page_count - 1);
+            if let Some(page) = first_last_page_target(action, page_count) {
+                navigate_to(controller, page);
             }
         }
         KeyAction::ZoomIn => change_zoom(controller, zoom_step),
@@ -53,6 +69,7 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
         KeyAction::FitPage => fit_page(controller),
         KeyAction::RotateLeft => rotate_page(controller, -90),
         KeyAction::RotateRight => rotate_page(controller, 90),
+        KeyAction::ToggleMirror => toggle_mirror(controller),
         KeyAction::OpenFile => {
             controller.show_status(&tr("Open a PDF with the toolbar button or from the menu."));
         }
@@ -200,6 +217,52 @@ pub(crate) fn navigate_to(controller: &ViewerController, page_index: i32) {
             let max_value = (upper - page_size).max(lower);
             controller.set_scroll_value_programmatic(target.clamp(lower, max_value));
         }
+    }
+}
+
+/// Espelhar a vista na horizontal (da direita para a esquerda),
+/// como girar: só a pintura inverte — documento, texto e
+/// impressão continuam originais. Guardado por documento junto
+/// da rotação; o aviso diz a parte honesta (imprimir não
+/// espelha) na hora de ligar.
+pub(crate) fn toggle_mirror(controller: &ViewerController) {
+    let (path, page_index, scale, rotation, layout_mode, zoom_mode, sidebar_width, mirrored) = {
+        let mut state = controller.runtime.state.borrow_mut();
+        if state.path.is_none() || state.page_count <= 0 {
+            return;
+        }
+        state.mirrored = !state.mirrored;
+        (
+            state.path.clone(),
+            state.page_index,
+            state.scale,
+            state.rotation,
+            state.layout_mode,
+            state.zoom_mode,
+            state.sidebar_width,
+            state.mirrored,
+        )
+    };
+    if let Some(path) = path {
+        controller.schedule_remember_document_view(
+            path,
+            page_index,
+            scale,
+            rotation,
+            layout_mode.as_str(),
+            zoom_mode.as_str(),
+            sidebar_width,
+            mirrored,
+        );
+    }
+    controller.sync_mirror_button();
+    controller.widgets.area.queue_draw();
+    if mirrored {
+        controller.show_status(&tr(
+            "Mirrored view (screen only — printing uses the original).",
+        ));
+    } else {
+        controller.show_status(&tr("Mirroring off."));
     }
 }
 
@@ -536,8 +599,27 @@ pub(crate) fn refit_if_needed(controller: &ViewerController, anchor: RefitAnchor
 
 #[cfg(test)]
 mod tests {
-    use super::{anchored_scroll, arrow_scroll_target, fit_scale, RefitAnchor};
+    use super::{
+        anchored_scroll, arrow_scroll_target, first_last_page_target, fit_scale, RefitAnchor,
+    };
+    use crate::keyboard::KeyAction;
     use crate::viewer_state::{LayoutMode, ZoomMode};
+
+    #[test]
+    fn first_last_page_targets_cover_empty_single_and_many() {
+        // Sem documento: nenhum destino, nada acontece.
+        assert_eq!(first_last_page_target(KeyAction::FirstPage, 0), None);
+        assert_eq!(first_last_page_target(KeyAction::LastPage, 0), None);
+        assert_eq!(first_last_page_target(KeyAction::LastPage, -3), None);
+        // Uma página só: primeira e última são ela mesma.
+        assert_eq!(first_last_page_target(KeyAction::FirstPage, 1), Some(0));
+        assert_eq!(first_last_page_target(KeyAction::LastPage, 1), Some(0));
+        // Muitas: pontas do documento.
+        assert_eq!(first_last_page_target(KeyAction::FirstPage, 477), Some(0));
+        assert_eq!(first_last_page_target(KeyAction::LastPage, 477), Some(476));
+        // Outra ação não é destino de ponta.
+        assert_eq!(first_last_page_target(KeyAction::NextPage, 10), None);
+    }
 
     #[test]
     fn arrow_scroll_steps_and_stops_at_the_limit() {

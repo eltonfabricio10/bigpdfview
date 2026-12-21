@@ -3,7 +3,10 @@
 //!
 //! O arrasto não quebra rolagem (roda continua rolando), zoom
 //! com prévia nem o clique de foco: clique sem arrastar segue
-//! sendo clique (e segue link, se houver um embaixo).
+//! sendo clique (e segue link, se houver um embaixo). Arrastar
+//! até a borda de cima/baixo rola sozinho e estende a seleção
+//! junto (`selection_autoscroll`); Ctrl+arrastar (zoom na
+//! região) não rola.
 
 use crate::app::ViewerController;
 use crate::i18n::{tr, trf};
@@ -46,7 +49,10 @@ pub(crate) fn visible_pages(controller: &ViewerController) -> Vec<i32> {
 /// janela mais larga que a página, o conteúdo é menor que a área
 /// alocada e o clique cairia deslocado do que a pessoa vê.
 fn page_at_canvas(controller: &ViewerController, canvas: (f64, f64)) -> Option<(i32, (f64, f64))> {
-    let rotation = controller.runtime.state.borrow().rotation;
+    let (rotation, mirrored) = {
+        let state = controller.runtime.state.borrow();
+        (state.rotation, state.mirrored)
+    };
     for page_index in visible_pages(controller) {
         let dest = crate::page_paint::page_dest_rect(
             controller,
@@ -58,7 +64,7 @@ fn page_at_canvas(controller: &ViewerController, canvas: (f64, f64)) -> Option<(
             let page_size = crate::page_paint::unrotated_page_size(controller, page_index)?;
             return Some((
                 page_index,
-                canvas_to_page_point(canvas, dest, page_size, rotation),
+                canvas_to_page_point(canvas, dest, page_size, rotation, mirrored),
             ));
         }
     }
@@ -79,8 +85,13 @@ fn point_on_page(
         controller.widgets.area.height(),
     )?;
     let page_size = crate::page_paint::unrotated_page_size(controller, page_index)?;
-    let rotation = controller.runtime.state.borrow().rotation;
-    Some(canvas_to_page_point(canvas, dest, page_size, rotation))
+    let (rotation, mirrored) = {
+        let state = controller.runtime.state.borrow();
+        (state.rotation, state.mirrored)
+    };
+    Some(canvas_to_page_point(
+        canvas, dest, page_size, rotation, mirrored,
+    ))
 }
 
 /// Página e ponto do arrasto, mesmo fora da página inicial:
@@ -129,15 +140,31 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
     let drag_start: Rc<Cell<(f64, f64)>> = Rc::new(Cell::new((0.0, 0.0)));
     // Ctrl+arrastar é zoom na região, não seleção de texto.
     let region_mode: Rc<Cell<bool>> = Rc::new(Cell::new(false));
+    // Arrastar até a borda rola sozinho estendendo a seleção.
+    let autoscroll = crate::selection_autoscroll::SelectionAutoscroll::new();
+    let extend: crate::selection_autoscroll::ExtendSelection =
+        Rc::new(|controller: &ViewerController, canvas: (f64, f64)| {
+            if let Some((end_page, point)) = drag_target(controller, canvas) {
+                if let Some(selection) = &mut controller.runtime.daily.borrow_mut().selection {
+                    selection.end_page_index = end_page;
+                    selection.end = point;
+                    selection.page_rects.clear();
+                    selection.text = None;
+                }
+                controller.widgets.area.queue_draw();
+            }
+        });
 
     let begin_controller = Rc::downgrade(controller);
     let begin_page = drag_page.clone();
     let begin_start = drag_start.clone();
     let begin_region = region_mode.clone();
+    let begin_autoscroll = autoscroll.clone();
     drag.connect_drag_begin(move |gesture, x, y| {
         let Some(controller) = begin_controller.upgrade() else {
             return;
         };
+        begin_autoscroll.stop();
         begin_start.set((x, y));
         begin_region.set(
             gesture
@@ -165,6 +192,8 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
     let update_page = drag_page.clone();
     let update_start = drag_start.clone();
     let update_region = region_mode.clone();
+    let update_autoscroll = autoscroll.clone();
+    let update_extend = extend.clone();
     drag.connect_drag_update(move |_, offset_x, offset_y| {
         let Some(controller) = update_controller.upgrade() else {
             return;
@@ -184,22 +213,20 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
             }
             return;
         }
-        if let Some((end_page, point)) = drag_target(&controller, canvas) {
-            if let Some(selection) = &mut controller.runtime.daily.borrow_mut().selection {
-                selection.end_page_index = end_page;
-                selection.end = point;
-                selection.page_rects.clear();
-                selection.text = None;
-            }
-            controller.widgets.area.queue_draw();
-        }
+        update_extend(&controller, canvas);
+        // Encostou na borda de cima/baixo: rola sozinho e a
+        // seleção estende junto, mesmo com o mouse parado.
+        update_autoscroll.pointer_moved(&controller, canvas, &update_extend);
     });
 
     let end_controller = Rc::downgrade(controller);
     let end_page = drag_page.clone();
     let end_start = drag_start.clone();
     let end_region = region_mode.clone();
+    let end_autoscroll = autoscroll.clone();
     drag.connect_drag_end(move |_, offset_x, offset_y| {
+        // Soltou: a rolagem automática para na hora.
+        end_autoscroll.stop();
         let Some(controller) = end_controller.upgrade() else {
             return;
         };
@@ -256,6 +283,12 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
             }
         }
         end_page.set(None);
+    });
+    // Arrasto cancelado pelo sistema (troca de janela, gesto
+    // roubado): a rolagem automática também para.
+    let cancel_autoscroll = autoscroll.clone();
+    drag.connect_cancel(move |_, _| {
+        cancel_autoscroll.stop();
     });
     controller.widgets.area.add_controller(drag);
 

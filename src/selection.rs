@@ -1,12 +1,18 @@
 //! Geometria da seleção de texto e dos links: conversão entre o
 //! canvas (pixels de tela) e a página (pontos, origem em cima,
-//! sem rotação), nos três modos de exibição e nas quatro
-//! rotações. Funções puras, testáveis sem interface.
+//! sem rotação), nos três modos de exibição, nas quatro rotações
+//! e com a vista espelhada na horizontal. Funções puras,
+//! testáveis sem interface.
 //!
 //! A página desenhada gira no sentido horário (90° mostra a
 //! página deitada para a direita), como a textura é composta em
 //! `engine::render_page`: ponto sem rotação (x, y) de página
-//! (w, h) aparece em (h − y, x) no retângulo girado.
+//! (w, h) aparece em (h − y, x) no retângulo girado. Espelhar é
+//! inverter o x do retângulo já girado (da direita para a
+//! esquerda, como um espelho na vertical): a textura é invertida
+//! só na pintura, e toda coordenada que entra ou sai passa por
+//! aqui — seleção, copiar, busca e link continuam sobre a
+//! palavra certa, e o documento/impressão não mudam.
 
 use crate::page_ops::PageRect;
 
@@ -114,15 +120,32 @@ impl TextSelection {
     }
 }
 
-/// Ponto no retângulo girado da página (pontos) → ponto na página
-/// sem rotação (pontos, origem em cima).
+/// Largura do retângulo girado (90/270 trocam largura/altura).
+fn rotated_width(page_width: f64, page_height: f64, rotation: i32) -> f64 {
+    match rotation.rem_euclid(360) {
+        90 | 270 => page_height,
+        _ => page_width,
+    }
+}
+
+/// Ponto no retângulo exibido da página (pontos, girado e
+/// talvez espelhado) → ponto na página sem rotação (pontos,
+/// origem em cima). Desespelha primeiro, depois desgira.
 pub fn displayed_to_page(
     point: (f64, f64),
     page_width: f64,
     page_height: f64,
     rotation: i32,
+    mirrored: bool,
 ) -> (f64, f64) {
-    let (dx, dy) = point;
+    let (dx, dy) = if mirrored {
+        (
+            rotated_width(page_width, page_height, rotation) - point.0,
+            point.1,
+        )
+    } else {
+        point
+    };
     match rotation.rem_euclid(360) {
         90 => (dy, page_height - dx),
         180 => (page_width - dx, page_height - dy),
@@ -131,19 +154,29 @@ pub fn displayed_to_page(
     }
 }
 
-/// Ponto na página sem rotação → ponto no retângulo girado.
+/// Ponto na página sem rotação → ponto no retângulo exibido
+/// (gira, depois espelha o x se a vista estiver espelhada).
 pub fn page_to_displayed(
     point: (f64, f64),
     page_width: f64,
     page_height: f64,
     rotation: i32,
+    mirrored: bool,
 ) -> (f64, f64) {
     let (x, y) = point;
-    match rotation.rem_euclid(360) {
+    let rotated = match rotation.rem_euclid(360) {
         90 => (page_height - y, x),
         180 => (page_width - x, page_height - y),
         270 => (y, page_width - x),
         _ => (x, y),
+    };
+    if mirrored {
+        (
+            rotated_width(page_width, page_height, rotation) - rotated.0,
+            rotated.1,
+        )
+    } else {
+        rotated
     }
 }
 
@@ -154,10 +187,17 @@ pub fn page_rect_to_displayed(
     page_width: f64,
     page_height: f64,
     rotation: i32,
+    mirrored: bool,
 ) -> PageRect {
     let (x, y, width, height) = rect;
-    let a = page_to_displayed((x, y), page_width, page_height, rotation);
-    let b = page_to_displayed((x + width, y + height), page_width, page_height, rotation);
+    let a = page_to_displayed((x, y), page_width, page_height, rotation, mirrored);
+    let b = page_to_displayed(
+        (x + width, y + height),
+        page_width,
+        page_height,
+        rotation,
+        mirrored,
+    );
     (
         a.0.min(b.0),
         a.1.min(b.1),
@@ -175,6 +215,7 @@ pub fn canvas_to_page_point(
     dest: (f64, f64, f64, f64),
     page_size: (f64, f64),
     rotation: i32,
+    mirrored: bool,
 ) -> (f64, f64) {
     let (dest_x, dest_y, dest_width, dest_height) = dest;
     let (page_width, page_height) = page_size;
@@ -186,7 +227,7 @@ pub fn canvas_to_page_point(
         (canvas.0 - dest_x) / dest_width.max(1.0) * rotated_width,
         (canvas.1 - dest_y) / dest_height.max(1.0) * rotated_height,
     );
-    let point = displayed_to_page(displayed, page_width, page_height, rotation);
+    let point = displayed_to_page(displayed, page_width, page_height, rotation, mirrored);
     (
         point.0.clamp(0.0, page_width),
         point.1.clamp(0.0, page_height),
@@ -225,19 +266,49 @@ mod tests {
     fn rotation_roundtrips_points() {
         for rotation in [0, 90, 180, 270] {
             let point = (100.0, 200.0);
-            let displayed = page_to_displayed(point, 612.0, 792.0, rotation);
-            let back = displayed_to_page(displayed, 612.0, 792.0, rotation);
+            let displayed = page_to_displayed(point, 612.0, 792.0, rotation, false);
+            let back = displayed_to_page(displayed, 612.0, 792.0, rotation, false);
             assert_eq!(back, point, "rotação {rotation}");
         }
         // 90° horário: o canto superior esquerdo da página vai
         // para o canto superior direito do retângulo girado.
         assert_eq!(
-            page_to_displayed((0.0, 0.0), 612.0, 792.0, 90),
+            page_to_displayed((0.0, 0.0), 612.0, 792.0, 90, false),
             (792.0, 0.0)
         );
         assert_eq!(
-            page_rect_to_displayed((72.0, 55.0, 292.0, 24.0), 612.0, 792.0, 0),
+            page_rect_to_displayed((72.0, 55.0, 292.0, 24.0), 612.0, 792.0, 0, false),
             (72.0, 55.0, 292.0, 24.0)
+        );
+    }
+
+    #[test]
+    fn mirror_roundtrips_points_in_every_rotation() {
+        for rotation in [0, 90, 180, 270] {
+            for point in [(0.0, 0.0), (100.0, 200.0), (612.0, 792.0)] {
+                let displayed = page_to_displayed(point, 612.0, 792.0, rotation, true);
+                let back = displayed_to_page(displayed, 612.0, 792.0, rotation, true);
+                assert_eq!(back, point, "rotação {rotation} ponto {point:?}");
+            }
+        }
+        // Sem girar, espelhar troca esquerda/direita: o canto
+        // superior esquerdo da página aparece no superior direito.
+        assert_eq!(
+            page_to_displayed((0.0, 0.0), 612.0, 792.0, 0, true),
+            (612.0, 0.0)
+        );
+        // Retângulo de palavra à esquerda vira retângulo à
+        // direita, mesma largura/altura (destaque sobre a palavra).
+        assert_eq!(
+            page_rect_to_displayed((72.0, 55.0, 100.0, 24.0), 612.0, 792.0, 0, true),
+            (440.0, 55.0, 100.0, 24.0)
+        );
+        // Clique no lado direito da tela espelhada acerta o ponto
+        // do lado esquerdo da página (selecionar/copiar certos).
+        let dest = (0.0, 0.0, 612.0, 792.0);
+        assert_eq!(
+            canvas_to_page_point((540.0, 72.0), dest, (612.0, 792.0), 0, true),
+            (72.0, 72.0)
         );
     }
 
@@ -246,18 +317,18 @@ mod tests {
         // Página 612×792 desenhada em (100, 50) com 612×792 px.
         let dest = (100.0, 50.0, 612.0, 792.0);
         assert_eq!(
-            canvas_to_page_point((172.0, 122.0), dest, (612.0, 792.0), 0),
+            canvas_to_page_point((172.0, 122.0), dest, (612.0, 792.0), 0, false),
             (72.0, 72.0)
         );
         // Fora da página: preso à borda, nunca ponto impossível.
         assert_eq!(
-            canvas_to_page_point((0.0, 9999.0), dest, (612.0, 792.0), 0),
+            canvas_to_page_point((0.0, 9999.0), dest, (612.0, 792.0), 0, false),
             (0.0, 792.0)
         );
         // Zoom 2: metade dos pixels por ponto.
         let dest2 = (0.0, 0.0, 1224.0, 1584.0);
         assert_eq!(
-            canvas_to_page_point((144.0, 144.0), dest2, (612.0, 792.0), 0),
+            canvas_to_page_point((144.0, 144.0), dest2, (612.0, 792.0), 0, false),
             (72.0, 72.0)
         );
     }

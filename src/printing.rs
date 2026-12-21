@@ -194,6 +194,13 @@ pub struct PrintOptions {
     pub margin_mm: f64,
     /// Páginas por folha: 1, 2, 4, 6, 9 ou 16.
     pub pages_per_sheet: u32,
+    /// Modo livreto (saddle-stitch): folha deitada dobrada ao
+    /// meio, 2 páginas por lado na ordem de dobra, total
+    /// arredondado para múltiplo de 4 com brancos no fim.
+    /// Normalizar fixa 2 por folha e ordem em linhas; a folha
+    /// sai deitada no papel escolhido. Composição local sempre
+    /// (a imposição não existe no envio direto).
+    pub booklet: bool,
     pub sheet_order: SheetOrder,
     pub color: PrintColor,
     pub duplex: Duplex,
@@ -269,6 +276,17 @@ impl PrintOptions {
             normalized.scale = PrintScale::Percent(percent.clamp(10, 400));
         }
         normalized.rotation = normalized.rotation.rem_euclid(360);
+        if normalized.booklet {
+            normalized.pages_per_sheet = 2;
+            normalized.sheet_order = SheetOrder::RowsFirst;
+            // Folha deitada dobrada na vertical: o verso vira em
+            // torno do eixo vertical (borda curta da folha
+            // deitada), senão o verso sai de cabeça para baixo.
+            // O diálogo avisa quando troca a borda longa por isto.
+            if normalized.duplex == Duplex::LongEdge {
+                normalized.duplex = Duplex::ShortEdge;
+            }
+        }
         normalized
     }
 }
@@ -287,6 +305,7 @@ impl Default for PrintOptions {
             paper: PAPER_A4,
             margin_mm: 0.0,
             pages_per_sheet: 1,
+            booklet: false,
             sheet_order: SheetOrder::RowsFirst,
             color: PrintColor::Color,
             duplex: Duplex::OneSided,
@@ -887,6 +906,7 @@ pub fn print_to_file_is_plain_copy(
 ///
 /// O intervalo é 1-based e inclusivo; `page_set` filtra pares/ímpares
 /// pelo número da página que o usuário vê (1-based).
+#[cfg(test)]
 pub fn expand_print_pages(
     page_count: i32,
     range: Option<(u32, u32)>,
@@ -934,6 +954,9 @@ pub fn validate_print_options(options: &PrintOptions, page_count: i32) -> Result
             "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°.",
             &[("degrees", options.rotation.to_string())],
         ));
+    }
+    if options.booklet && options.preserve_page_sizes {
+        return Err(tr("Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."));
     }
     if options.preserve_page_sizes && (options.pages_per_sheet != 1 || options.margin_mm != 0.0) {
         return Err(tr("Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."));
@@ -1988,6 +2011,7 @@ fn print_pdf_inner(
         fallback_options.page_set = PageSet::All;
         fallback_options.scale = PrintScale::ActualSize;
         fallback_options.pages_per_sheet = 1;
+        fallback_options.booklet = false;
         fallback_options.margin_mm = 0.0;
         fallback_options.rotation = 0;
         fallback_options.manual_duplex_pass = None;
@@ -2095,7 +2119,12 @@ fn print_manual_pass(
         let sheets: Vec<Vec<i32>> = pass_plan
             .sheets
             .iter()
-            .map(|sheet| sheet.iter().map(|page| *page as i32 - 1).collect())
+            .map(|sheet| {
+                sheet
+                    .iter()
+                    .map(|page| if *page == 0 { -1 } else { *page as i32 - 1 })
+                    .collect()
+            })
             .collect();
         let rendered_info = render_sheets(path, &rendered.0, options, &sheets, cancel, deadline)
             .map_err(|render_error| {
@@ -2109,6 +2138,7 @@ fn print_manual_pass(
         fallback_options.page_set = PageSet::All;
         fallback_options.scale = PrintScale::ActualSize;
         fallback_options.pages_per_sheet = 1;
+        fallback_options.booklet = false;
         fallback_options.margin_mm = 0.0;
         fallback_options.rotation = 0;
         fallback_options.duplex = Duplex::OneSided;
@@ -2312,11 +2342,21 @@ pub(crate) fn render_for_printing(
 ) -> Result<RenderedInfo, String> {
     let options = options.normalized();
     let info = inspect_pdf(source)?;
-    let pages = expand_print_pages(info.page_count, options.page_range, options.page_set)?;
-    let per_sheet = options.pages_per_sheet.max(1) as usize;
-    let sheets: Vec<Vec<i32>> = pages
-        .chunks(per_sheet)
-        .map(|chunk| chunk.to_vec())
+    let selected = crate::print_plan::selected_pages(
+        info.page_count.max(0) as u32,
+        options.page_range,
+        options.page_set,
+    )?;
+    // Lados da fonte única: N-up em sequência ou imposição do
+    // livreto; branco vira -1 e a célula fica vazia.
+    let sheets: Vec<Vec<i32>> = crate::print_plan::composed_sheets(&options, &selected)
+        .into_iter()
+        .map(|sheet| {
+            sheet
+                .into_iter()
+                .map(|page| page.map(|page| page as i32 - 1).unwrap_or(-1))
+                .collect()
+        })
         .collect();
     render_sheets(source, destination, &options, &sheets, cancel, deadline)
 }
@@ -2342,7 +2382,11 @@ fn render_sheets(
     deadline: Instant,
 ) -> Result<RenderedInfo, String> {
     let options = options.normalized();
-    if sheets.is_empty() || sheets.iter().all(|sheet| sheet.is_empty()) {
+    if sheets.is_empty()
+        || sheets
+            .iter()
+            .all(|sheet| sheet.iter().all(|page| *page < 0))
+    {
         return Err(tr("The PDF contains no printable pages."));
     }
     let job = crate::service_work::PrintSheetsJob {
@@ -2373,8 +2417,10 @@ pub(crate) fn print_sheets_slice(
         .get(job.next_sheet)
         .ok_or_else(|| tr("The PDF contains no printable pages."))?
         .clone();
-    let first_page = *sheet_pages
-        .first()
+    let first_page = sheet_pages
+        .iter()
+        .copied()
+        .find(|page| *page >= 0)
         .ok_or_else(|| tr("The PDF contains no printable pages."))?;
     let (first_width, first_height) = {
         let page = document.page(first_page).ok_or_else(|| {
@@ -2463,6 +2509,9 @@ fn draw_sheet(
     preview_scale: Option<f64>,
 ) -> Result<(), String> {
     for (index, &page_index) in pages.iter().enumerate() {
+        if page_index < 0 {
+            continue; // branco do livreto: célula vazia
+        }
         let cell = geometry
             .cells
             .get(index)
@@ -2753,9 +2802,20 @@ pub(crate) fn preview_sheet(
     if page_count <= 0 {
         return Err(tr("The PDF contains no printable pages."));
     }
-    let pages = expand_print_pages(page_count, options.page_range, options.page_set)?;
-    let per_sheet = options.pages_per_sheet.max(1) as usize;
-    let sheets: Vec<&[i32]> = pages.chunks(per_sheet).collect();
+    let selected = crate::print_plan::selected_pages(
+        page_count.max(0) as u32,
+        options.page_range,
+        options.page_set,
+    )?;
+    let sheets: Vec<Vec<i32>> = crate::print_plan::composed_sheets(&options, &selected)
+        .into_iter()
+        .map(|sheet| {
+            sheet
+                .into_iter()
+                .map(|page| page.map(|page| page as i32 - 1).unwrap_or(-1))
+                .collect()
+        })
+        .collect();
     let sheet_pages = sheets.get(sheet_index as usize).ok_or_else(|| {
         trf(
             "Sheet {sheet} does not exist in this job of {total} sheet(s).",
@@ -2765,9 +2825,14 @@ pub(crate) fn preview_sheet(
             ],
         )
     })?;
+    let first_page = sheet_pages
+        .iter()
+        .copied()
+        .find(|page| *page >= 0)
+        .ok_or_else(|| tr("Could not load the first page of the sheet."))?;
     let (first_width, first_height) = {
         let page = document
-            .page(sheet_pages[0])
+            .page(first_page)
             .ok_or_else(|| tr("Could not load the first page of the sheet."))?;
         page.size()
     };

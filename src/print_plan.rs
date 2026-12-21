@@ -60,6 +60,50 @@ pub fn selected_pages(
     Ok(pages)
 }
 
+/// Lados impostos do livreto, na ordem de impressão dos lados:
+/// para cada folha física, frente e verso. Cada lado é
+/// `[esquerda, direita]` com páginas 1-based da seleção; `None`
+/// é branco de preenchimento (total arredondado para múltiplo
+/// de 4, brancos nas posições finais).
+///
+/// Ordem de dobra (saddle-stitch) para N posições: folha i tem
+/// frente `[N-2i, 2i+1]` e verso `[2i+2, N-2i-1]`. Ex.: 8
+/// páginas → [8,1] [2,7] [6,3] [4,5]; dobrando a pilha ao meio,
+/// lê-se 1,2,3… na ordem. Intervalo/filtro entram como seleção:
+/// impõe-se o que foi escolhido, na ordem escolhida.
+pub fn booklet_sides(selected: &[u32]) -> Vec<[Option<u32>; 2]> {
+    if selected.is_empty() {
+        return Vec::new();
+    }
+    let total = selected.len().div_ceil(4) * 4;
+    let at = |position: usize| selected.get(position - 1).copied();
+    let mut sides = Vec::with_capacity(total / 2);
+    for sheet in 0..total / 4 {
+        sides.push([at(total - 2 * sheet), at(2 * sheet + 1)]);
+        sides.push([at(2 * sheet + 2), at(total - 2 * sheet - 1)]);
+    }
+    sides
+}
+
+/// Folhas compostas (lados) de um trabalho, na ordem de
+/// impressão: N-up comum agrupa a seleção em sequência; livreto
+/// impõe na ordem de dobra com brancos. `None` é célula branca.
+/// É a única fonte da ordem para prévia, resumo, plano manual e
+/// composição — ninguém reagrupa por conta própria.
+pub fn composed_sheets(options: &PrintOptions, selected: &[u32]) -> Vec<Vec<Option<u32>>> {
+    let options = options.normalized();
+    if options.booklet {
+        return booklet_sides(selected)
+            .into_iter()
+            .map(|side| side.to_vec())
+            .collect();
+    }
+    selected
+        .chunks(options.pages_per_sheet.max(1) as usize)
+        .map(|chunk| chunk.iter().map(|page| Some(*page)).collect())
+        .collect()
+}
+
 /// Verdadeiro quando a seleção é o documento inteiro desde a página 1
 /// (sem intervalo, ou intervalo cobrindo tudo, e sem filtro par/ímpar).
 ///
@@ -122,7 +166,11 @@ pub fn effective_sheet_size(
     let options = options.normalized();
     let (width, height) = (options.paper.width_points, options.paper.height_points);
     let page_is_landscape = page_width > page_height;
-    let sheet_is_landscape = if matches!(options.pages_per_sheet, 2 | 6) {
+    // Livreto: folha sempre deitada no papel escolhido (dobra
+    // vertical ao meio), independente da orientação do diálogo.
+    let sheet_is_landscape = if options.booklet {
+        true
+    } else if matches!(options.pages_per_sheet, 2 | 6) {
         match options.orientation {
             PrintOrientation::Portrait => true,
             PrintOrientation::Landscape => false,
@@ -293,6 +341,10 @@ pub struct PrintSummary {
     /// Número de passadas pela impressora (1, ou 2 no manual com
     /// verso; documento de 1 folha composta não tem segunda passada).
     pub passes: u32,
+    /// Modo livreto: folhas físicas são para dobrar ao meio.
+    pub booklet: bool,
+    /// Páginas em branco de preenchimento do livreto (0 fora dele).
+    pub blank_pages: u32,
 }
 
 impl PrintSummary {
@@ -334,6 +386,23 @@ impl PrintSummary {
                     ("total", self.total_physical_sheets.to_string()),
                 ],
             ));
+        }
+        if self.booklet {
+            text.push_str(&tr(", booklet to fold in half"));
+            if self.blank_pages > 0 {
+                text.push_str(&trf(
+                    " ({blanks} at the end)",
+                    &[(
+                        "blanks",
+                        ntr(
+                            "{count} blank page",
+                            "{count} blank pages",
+                            u64::from(self.blank_pages),
+                            &[("count", self.blank_pages.to_string())],
+                        ),
+                    )],
+                ));
+            }
         }
         if self.passes > 1 {
             let sheets_word = |count: u32| {
@@ -380,7 +449,12 @@ pub fn print_summary(
     let selected = selected_pages(page_count, options.page_range, options.page_set)?;
     let options = options.normalized();
     let selected_pages = selected.len() as u32;
-    let composed = selected_pages.div_ceil(options.pages_per_sheet);
+    let composed = composed_sheets(&options, &selected).len() as u32;
+    let blank_pages = if options.booklet {
+        composed * 2 - selected_pages
+    } else {
+        0
+    };
     let (duplex_mode, sheets_per_pass) = if manual_duplex {
         let front = composed.div_ceil(2);
         let back = composed / 2;
@@ -412,6 +486,8 @@ pub fn print_summary(
         total_physical_sheets: sheets_one_copy * options.copies,
         passes: sheets_per_pass.len() as u32,
         sheets_per_pass,
+        booklet: options.booklet,
+        blank_pages,
     })
 }
 
@@ -529,8 +605,13 @@ pub fn manual_duplex_plan(
 ) -> Result<ManualDuplexPlan, String> {
     let options = options.normalized();
     let selected = selected_pages(page_count, options.page_range, options.page_set)?;
-    let per_sheet = options.pages_per_sheet as usize;
-    let composed: Vec<Vec<u32>> = selected.chunks(per_sheet).map(|c| c.to_vec()).collect();
+    // Folhas compostas da fonte única (N-up ou imposição do
+    // livreto); branco do livreto vira 0 (página 1-based nunca é
+    // 0), para a folha manter as duas células na composição.
+    let composed: Vec<Vec<u32>> = composed_sheets(&options, &selected)
+        .into_iter()
+        .map(|sheet| sheet.into_iter().map(|page| page.unwrap_or(0)).collect())
+        .collect();
     let front_sheets: Vec<Vec<u32>> = composed.iter().step_by(2).cloned().collect();
     let mut back_sheets: Vec<Vec<u32>> = composed.iter().skip(1).step_by(2).cloned().collect();
     // Verso em ordem reversa: a pilha virada apresenta a última
@@ -541,7 +622,12 @@ pub fn manual_duplex_plan(
     let whole_document =
         selection_is_whole_document(&options, page_count) && options.pages_per_sheet == 1;
     let make_pass = |kind: ManualPassKind, sheets: Vec<Vec<u32>>| {
-        let pages_in_print_order: Vec<u32> = sheets.iter().flatten().copied().collect();
+        let pages_in_print_order: Vec<u32> = sheets
+            .iter()
+            .flatten()
+            .copied()
+            .filter(|page| *page > 0)
+            .collect();
         let submission = if whole_document {
             PassSubmission::PageSet {
                 page_set: match kind {
@@ -648,7 +734,9 @@ pub struct PrintPathDecision {
 pub fn raster_reasons(options: &PrintOptions) -> Vec<String> {
     let options = options.normalized();
     let mut reasons = Vec::new();
-    if options.pages_per_sheet > 1 {
+    if options.booklet {
+        reasons.push(tr("booklet imposition"));
+    } else if options.pages_per_sheet > 1 {
         reasons.push(tr("multiple pages per sheet"));
     }
     if options.color == PrintColor::Grayscale {
@@ -1056,6 +1144,109 @@ mod tests {
         let back = plan.pass(ManualPassKind::Back).expect("back");
         assert_eq!(back.sheets, vec![vec![13, 14], vec![5, 6, 7, 8]]);
         assert_eq!(plan.total_physical_sheets, 2);
+    }
+
+    #[test]
+    fn booklet_imposition_order_for_4_8_and_5_pages() {
+        let pages = |count: u32| (1..=count).collect::<Vec<u32>>();
+        // 4 páginas, 1 folha física: frente [4,1], verso [2,3].
+        assert_eq!(
+            booklet_sides(&pages(4)),
+            vec![[Some(4), Some(1)], [Some(2), Some(3)]]
+        );
+        // 8 páginas, 2 folhas: [8,1] [2,7] [6,3] [4,5] — dobrando
+        // a pilha ao meio lê-se 1..8 na ordem.
+        assert_eq!(
+            booklet_sides(&pages(8)),
+            vec![
+                [Some(8), Some(1)],
+                [Some(2), Some(7)],
+                [Some(6), Some(3)],
+                [Some(4), Some(5)],
+            ]
+        );
+        // 5 páginas: arredonda para 8 com 3 brancos no fim.
+        assert_eq!(
+            booklet_sides(&pages(5)),
+            vec![
+                [None, Some(1)],
+                [Some(2), None],
+                [None, Some(3)],
+                [Some(4), Some(5)],
+            ]
+        );
+        // Intervalo impõe o intervalo escolhido, não o documento.
+        assert_eq!(
+            booklet_sides(&[10, 11, 12, 13]),
+            vec![[Some(13), Some(10)], [Some(11), Some(12)]]
+        );
+        assert!(booklet_sides(&[]).is_empty());
+    }
+
+    #[test]
+    fn booklet_manual_plan_fronts_then_backs_reversed() {
+        // Fluxo dele: frente = lados ímpares impostos, vira a
+        // pilha, verso = lados pares em ordem reversa.
+        let booklet = PrintOptions {
+            booklet: true,
+            ..options()
+        };
+        let plan = manual_duplex_plan(&booklet, 8).expect("plan");
+        assert_eq!(plan.composed_sheets_per_copy, 4);
+        assert_eq!(plan.total_physical_sheets, 2);
+        let front = plan.pass(ManualPassKind::Front).expect("front");
+        assert_eq!(front.sheets, vec![vec![8, 1], vec![6, 3]]);
+        let back = plan.pass(ManualPassKind::Back).expect("back");
+        assert_eq!(back.sheets, vec![vec![4, 5], vec![2, 7]]);
+        // 5 páginas: branco vira 0 na folha, fora da ordem de
+        // páginas; resumo nomeia folhas e brancos.
+        let plan = manual_duplex_plan(&booklet, 5).expect("plan");
+        let front = plan.pass(ManualPassKind::Front).expect("front");
+        assert_eq!(front.sheets, vec![vec![0, 1], vec![0, 3]]);
+        assert_eq!(front.pages_in_print_order, vec![1, 3]);
+        let summary = print_summary(&booklet, 5, true).expect("summary");
+        assert_eq!(summary.composed_sheets_per_copy, 4);
+        assert_eq!(summary.sheets_per_pass, vec![2, 2]);
+        assert_eq!(summary.total_physical_sheets, 2);
+        assert_eq!(summary.blank_pages, 3);
+        assert!(
+            summary.describe().contains("booklet"),
+            "{}",
+            summary.describe()
+        );
+        assert!(
+            summary.describe().contains("3 blank pages"),
+            "{}",
+            summary.describe()
+        );
+        // Automático: 2 folhas físicas, lados na ordem imposta.
+        let summary = print_summary(
+            &PrintOptions {
+                duplex: Duplex::ShortEdge,
+                ..booklet.clone()
+            },
+            8,
+            false,
+        )
+        .expect("summary");
+        assert_eq!(summary.total_physical_sheets, 2);
+        // Folha sempre deitada no papel escolhido, grade 2x1.
+        let geometry = sheet_geometry(&booklet, 595.0, 842.0);
+        assert_eq!(
+            (geometry.sheet_width, geometry.sheet_height),
+            (842.0, 595.0)
+        );
+        assert_eq!((geometry.cols, geometry.rows), (2, 1));
+        // Imposição compõe local, nunca envio direto.
+        assert!(needs_raster(&booklet));
+        assert_eq!(print_path(&booklet).kind, PrintPathKind::RenderedThenCups);
+        // Borda longa vira curta na normalização (dobra vertical).
+        let long = PrintOptions {
+            duplex: Duplex::LongEdge,
+            ..booklet
+        };
+        assert_eq!(long.normalized().duplex, Duplex::ShortEdge);
+        assert_eq!(long.normalized().pages_per_sheet, 2);
     }
 
     #[test]

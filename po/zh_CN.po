@@ -132,6 +132,18 @@ msgstr "知道了"
 msgid "System detail: {detail}"
 msgstr "系统详情：{detail}"
 
+msgid "PDF: Poppler"
+msgstr "PDF：Poppler"
+
+msgid "PDF: Poppler {version}"
+msgstr "PDF：Poppler {version}"
+
+msgid "Printing: CUPS"
+msgstr "打印：CUPS"
+
+msgid "Interface: GTK {gtk}, libadwaita {adwaita}"
+msgstr "界面：GTK {gtk}、libadwaita {adwaita}"
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "轻量级 PDF 阅读器，打印支持出色，渲染快速，可复制文本。许可证：GPL-2.0-or-later。"
 
@@ -287,6 +299,9 @@ msgstr "向左旋转"
 
 msgid "Rotate right"
 msgstr "向右旋转"
+
+msgid "Mirror page horizontally"
+msgstr "水平镜像页面"
 
 msgid "List of tabs"
 msgstr "标签页列表"
@@ -689,6 +704,12 @@ msgstr "打印"
 msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
 msgstr "按 Ctrl+P 并选择打印机和选项。预览会准确显示页面的输出效果。如果您选择的选项打印机无法自行完成，程序会在此处准备页面，并在打印前提醒您。"
 
+msgid "Booklet printing"
+msgstr "打印小册子"
+
+msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
+msgstr "要制作对折的小册子，请在打印对话框中打开小册子模式。它将两页放在横向纸张的每一面，已经按折叠顺序排好，必要时在末尾补空白页。\\n1. 选择双面打印：如果打印机能自动翻面就选自动，否则选手动，并在程序提示时翻转整叠纸。\\n2. 打印完成后，不要打乱顺序，拿起整叠纸对折。\\n3. 页面会像一本小书一样按顺序阅读。先做一次小测试（4 页或 8 页），了解您的打印机翻面方向。"
+
 msgid "Manual double-sided printing"
 msgstr "手动双面打印"
 
@@ -763,6 +784,12 @@ msgstr "退出"
 
 msgid "Open a PDF with the toolbar button or from the menu."
 msgstr "使用工具栏按钮或菜单打开 PDF。"
+
+msgid "Mirrored view (screen only — printing uses the original)."
+msgstr "镜像视图（仅屏幕显示——打印使用原页）。"
+
+msgid "Mirroring off."
+msgstr "镜像已关闭。"
 
 msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
 msgstr "文字识别 (OCR) 使用 Tesseract 程序，而此计算机上尚未安装。要在 Ubuntu/Debian 上安装，请在终端运行：sudo apt install tesseract-ocr tesseract-ocr-chi-sim — 然后回到这里重试。文档将照常保持打开。"
@@ -1152,6 +1179,12 @@ msgstr "警告：手动双面打印有 {copies} 份。正面纸叠将有 {total_
 msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
 msgstr "只有一张纸：没有背面可翻，一次即可打印完成。"
 
+msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
+msgstr "只打单面的小册子会变成散页：要对折并按顺序阅读，请使用双面打印（自动或手动）。"
+
+msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
+msgstr "小册子的纸张绕垂直折线翻转，因此自动双面使用横向纸张的短边——否则背面会上下颠倒。"
+
 msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
 msgstr "实际大小 (100%) 与每张多页一起使用会裁掉每页的内容。要将页面缩小到纸张上，请使用“适合页面”。"
 
@@ -1166,6 +1199,9 @@ msgstr "无法以这种方式打印：{error}"
 
 msgid "Sending: {reason}."
 msgstr "发送方式：{reason}。"
+
+msgid "The screen view is mirrored; printing uses the original page."
+msgstr "屏幕视图已镜像；打印使用原始页面。"
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "第 {sheet} 张，共 {total} 张（{side}）"
@@ -1299,6 +1335,15 @@ msgstr "先行"
 msgid "Columns first"
 msgstr "先列"
 
+msgid "Booklet"
+msgstr "小册子"
+
+msgid "Booklet mode (fold the sheet in half)"
+msgstr "小册子模式（将纸对折）"
+
+msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
+msgstr "横向纸张每面两页，按折叠顺序拼版（最后一页+第一页、第二页+倒数第二页……）。双面打印（自动或手动），将整叠纸对折后按顺序阅读。总页数不是 4 的倍数时，末尾用空白页补齐。"
+
 msgid "Color"
 msgstr "颜色"
 
@@ -1328,6 +1373,9 @@ msgstr "预览不可用：{blocked}"
 
 msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
 msgstr "缩放比例已改为“适合页面”：以实际大小打印时，每张多页会被裁掉。"
+
+msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
+msgstr "缩放已改为“适合页面”：小册子模式下实际大小无法在对折的纸上放下两页。"
 
 msgid "Remembered options for printer {printer} applied."
 msgstr "已应用打印机 {printer} 的记住选项。"
@@ -1577,6 +1625,16 @@ msgstr "{pages}，共 {sheets}"
 msgid ", {copies} copies = {total} sheets of paper"
 msgstr "，{copies} 份共 {total} 张纸"
 
+msgid ", booklet to fold in half"
+msgstr "，对折小册子"
+
+msgid " ({blanks} at the end)"
+msgstr "（末尾{blanks}）"
+
+msgid "{count} blank page"
+msgid_plural "{count} blank pages"
+msgstr[0] "{count} 页空白"
+
 msgid ", in {passes} passes (front: {front}, back: {back})"
 msgstr "，分 {passes} 次打印（正面：{front}，背面：{back}）"
 
@@ -1588,6 +1646,9 @@ msgstr "打印每张纸的正面。然后翻转整叠纸（不要打乱），放
 
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr "纸叠已翻转放在纸盒中时，打印背面。请检查第一张纸：背面必须与它的正面对齐。"
+
+msgid "booklet imposition"
+msgstr "小册子拼版"
 
 msgid "multiple pages per sheet"
 msgstr "每张多页"
@@ -1669,6 +1730,9 @@ msgstr "边距无效：请使用 0 到 50 mm。"
 
 msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
 msgstr "旋转无效：{degrees}°。请使用 0°、90°、180° 或 270°。"
+
+msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
+msgstr "小册子模式不能与保留每页尺寸（提取页面）结合：小册子将两页拼在对折纸张的每一面。"
 
 msgid "Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."
 msgstr "保留每页大小（提取页面）不能与每张多页或边距组合使用：每页都以自身大小输出在各自的纸张上。"
@@ -2066,6 +2130,15 @@ msgstr "暂不"
 
 msgid "Cancel opening"
 msgstr "取消打开"
+
+msgid "First page ({shortcut})"
+msgstr "第一页 ({shortcut})"
+
+msgid "Last page ({shortcut})"
+msgstr "最后一页 ({shortcut})"
+
+msgid "Mirror page horizontally ({shortcut})"
+msgstr "水平镜像页面（{shortcut}）"
 
 msgid "Show document search"
 msgstr "显示文档搜索"

@@ -14,6 +14,7 @@ pub(crate) enum KeyAction {
     FitPage,
     RotateLeft,
     RotateRight,
+    ToggleMirror,
     OpenFile,
     FocusSearch,
     Print,
@@ -36,6 +37,25 @@ pub(crate) enum KeyAction {
     /// matam os aliases de página).
     ScrollDown,
     ScrollUp,
+}
+
+/// Com o foco num campo de texto (busca, página digitada, senha),
+/// a tecla é do campo: Home/End movem o cursor, letras digitam.
+/// Só comandos de janela/aba/busca atravessam. Função pura para o
+/// teste travar que primeira/última página não roubam o campo.
+pub(crate) fn passes_while_editing(action: KeyAction) -> bool {
+    matches!(
+        action,
+        KeyAction::OpenFile
+            | KeyAction::Print
+            | KeyAction::FocusSearch
+            | KeyAction::CloseTab
+            | KeyAction::NextTab
+            | KeyAction::PreviousTab
+            | KeyAction::TabList
+            | KeyAction::NextMatch
+            | KeyAction::PreviousMatch
+    )
 }
 
 fn normalize_shortcut_fragment(value: &str) -> String {
@@ -196,14 +216,15 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
             "pageup" | "left" | "k" => Some(KeyAction::PreviousPage),
             "down" | "kpdown" => Some(KeyAction::ScrollDown),
             "up" | "kpup" => Some(KeyAction::ScrollUp),
-            "home" => Some(KeyAction::FirstPage),
-            "end" => Some(KeyAction::LastPage),
+            "home" | "kphome" => Some(KeyAction::FirstPage),
+            "end" | "kpend" => Some(KeyAction::LastPage),
             "plus" | "equal" | "kpadd" => Some(KeyAction::ZoomIn),
             "minus" | "kpsubtract" => Some(KeyAction::ZoomOut),
             "f" => Some(KeyAction::FitWidth),
             "g" => Some(KeyAction::FitPage),
             "l" => Some(KeyAction::RotateLeft),
             "r" => Some(KeyAction::RotateRight),
+            "m" => Some(KeyAction::ToggleMirror),
             "b" => Some(KeyAction::SetBookmark),
             _ => None,
         }
@@ -225,6 +246,7 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         KeyAction::FitPage => "fit_page",
         KeyAction::RotateLeft => "rotate_left",
         KeyAction::RotateRight => "rotate_right",
+        KeyAction::ToggleMirror => "mirror_page",
         // B54: Home/End were missing from the settings map, so a
         // custom shortcut could never override them — and the
         // "first_page"/"last_page" rows in the settings dialog wrote
@@ -271,6 +293,7 @@ pub(crate) fn resolve_key_action_with_settings(
         ("fit_page", KeyAction::FitPage),
         ("rotate_left", KeyAction::RotateLeft),
         ("rotate_right", KeyAction::RotateRight),
+        ("mirror_page", KeyAction::ToggleMirror),
         ("first_page", KeyAction::FirstPage),
         ("last_page", KeyAction::LastPage),
         ("tab_list", KeyAction::TabList),
@@ -321,7 +344,8 @@ pub(crate) fn resolve_key_action_with_settings(
 #[cfg(test)]
 mod tests {
     use super::{
-        resolve_key_action, resolve_key_action_with_settings, shortcut_matches, KeyAction,
+        passes_while_editing, resolve_key_action, resolve_key_action_with_settings,
+        shortcut_matches, KeyAction,
     };
     use gtk4 as gtk;
 
@@ -404,6 +428,9 @@ mod tests {
         );
         assert_eq!(resolve_key_action("l", 0), Some(KeyAction::RotateLeft));
         assert_eq!(resolve_key_action("l", CTRL), None);
+        assert_eq!(resolve_key_action("m", 0), Some(KeyAction::ToggleMirror));
+        assert_eq!(resolve_key_action("m", CTRL), None);
+        assert!(!passes_while_editing(KeyAction::ToggleMirror));
     }
 
     #[test]
@@ -499,6 +526,41 @@ mod tests {
             resolve_key_action_with_settings("n", 0, &settings),
             Some(KeyAction::NextPage)
         );
+    }
+
+    #[test]
+    fn home_end_jump_to_first_last_and_stay_out_of_text_fields() {
+        // Padrão: Home primeira, End última, sem modificador.
+        assert_eq!(resolve_key_action("Home", 0), Some(KeyAction::FirstPage));
+        assert_eq!(resolve_key_action("End", 0), Some(KeyAction::LastPage));
+        assert_eq!(resolve_key_action("KP_Home", 0), Some(KeyAction::FirstPage));
+        assert_eq!(resolve_key_action("KP_End", 0), Some(KeyAction::LastPage));
+        assert_eq!(resolve_key_action("Home", CTRL), None);
+        assert_eq!(resolve_key_action("End", SHIFT), None);
+        // Configurável: remapear mata o Home/End padrão e a tecla
+        // nova assume (mesmo caminho das Configurações).
+        let mut settings = crate::session::AppSettings::default();
+        settings
+            .shortcuts
+            .insert("first_page".to_string(), "Ctrl+Home".to_string());
+        settings
+            .shortcuts
+            .insert("last_page".to_string(), "Ctrl+End".to_string());
+        assert_eq!(resolve_key_action_with_settings("Home", 0, &settings), None);
+        assert_eq!(resolve_key_action_with_settings("End", 0, &settings), None);
+        assert_eq!(
+            resolve_key_action_with_settings("Home", CTRL, &settings),
+            Some(KeyAction::FirstPage)
+        );
+        assert_eq!(
+            resolve_key_action_with_settings("End", CTRL, &settings),
+            Some(KeyAction::LastPage)
+        );
+        // Dentro de campo de texto (busca/página), Home/End são do
+        // cursor: a ação não atravessa a guarda de edição.
+        assert!(!passes_while_editing(KeyAction::FirstPage));
+        assert!(!passes_while_editing(KeyAction::LastPage));
+        assert!(passes_while_editing(KeyAction::FocusSearch));
     }
 
     #[test]

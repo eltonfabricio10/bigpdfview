@@ -211,14 +211,7 @@ pub(crate) fn sync_current_page_from_scroll(controller: &ViewerController, targe
             state.page_index = target_page;
         }
         controller.set_page_spin_value(f64::from(target_page + 1));
-        controller
-            .widgets
-            .previous_button
-            .set_sensitive(target_page > 0);
-        controller
-            .widgets
-            .next_button
-            .set_sensitive(target_page + 1 < page_count);
+        controller.sync_page_nav_buttons(target_page, page_count);
         // Render/present the new current page (cache hit presents
         // immediately); the scroll position is left exactly where the
         // user put it.
@@ -255,14 +248,7 @@ pub(crate) fn request_render(
         (page_index, scale, rotation)
     };
     let page_count = controller.runtime.state.borrow().page_count;
-    controller
-        .widgets
-        .previous_button
-        .set_sensitive(page_count > 0 && page_index > 0);
-    controller
-        .widgets
-        .next_button
-        .set_sensitive(page_count > 0 && page_index + 1 < page_count);
+    controller.sync_page_nav_buttons(page_index, page_count);
     // Feedback imediato: o número da página muda no clique, não só
     // quando a renderização termina.
     controller.set_page_spin_value(f64::from(page_index + 1));
@@ -422,9 +408,14 @@ fn present_cached_page(
     // B20: a cached navigation still persists the view, so reopening
     // the document resumes on this page. Debounced (B24): the write
     // acontece no flush agendado, 500 ms depois da última navegação.
-    let (layout_mode, zoom_mode, sidebar_width) = {
+    let (layout_mode, zoom_mode, sidebar_width, mirrored) = {
         let state = controller.runtime.state.borrow();
-        (state.layout_mode, state.zoom_mode, state.sidebar_width)
+        (
+            state.layout_mode,
+            state.zoom_mode,
+            state.sidebar_width,
+            state.mirrored,
+        )
     };
     controller.schedule_remember_document_view(
         path.clone(),
@@ -434,6 +425,7 @@ fn present_cached_page(
         layout_mode.as_str(),
         zoom_mode.as_str(),
         sidebar_width,
+        mirrored,
     );
     // Modo fit com escala velha (janela mudou de tamanho):
     // reajusta antes de prefetch/liberar barras laterais.
@@ -651,14 +643,7 @@ fn finish_present_page(
         .widgets
         .zoom_button
         .set_sensitive(page.page_count > 0);
-    controller
-        .widgets
-        .previous_button
-        .set_sensitive(page.page_index > 0 && page.page_count > 0);
-    controller
-        .widgets
-        .next_button
-        .set_sensitive(page.page_index + 1 < page.page_count && page.page_count > 0);
+    controller.sync_page_nav_buttons(page.page_index, page.page_count);
     controller
         .widgets
         .page_total
@@ -707,6 +692,7 @@ fn finish_present_page(
             state.layout_mode.as_str(),
             state.zoom_mode.as_str(),
             state.sidebar_width,
+            state.mirrored,
         );
         let companion_pages = state
             .companion_pages()

@@ -509,6 +509,16 @@ fn build_sheet_controls(
     grid.attach(&per_sheet_row, 1, row, 1, 1);
     row += 1;
 
+    // Livreto: fixa 2 por folha deitada na ordem de dobra; os
+    // controles que ele fixa travam enquanto estiver ligado.
+    attach_label(grid, &tr("Booklet"), row);
+    let booklet_check = gtk::CheckButton::with_label(&tr("Booklet mode (fold the sheet in half)"));
+    booklet_check.set_tooltip_text(Some(&tr(
+        "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4.",
+    )));
+    grid.attach(&booklet_check, 1, row, 1, 1);
+    row += 1;
+
     attach_label(grid, &tr("Color"), row);
     let color_combo = gtk::ComboBoxText::new();
     color_combo.append(Some("color"), &tr("In color"));
@@ -556,6 +566,7 @@ fn build_sheet_controls(
     SheetControls {
         per_sheet_combo,
         order_combo,
+        booklet_check,
         color_combo,
         duplex_combo,
         duplex_note,

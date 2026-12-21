@@ -132,6 +132,18 @@ msgstr "Понятно"
 msgid "System detail: {detail}"
 msgstr "Сведения системы: {detail}"
 
+msgid "PDF: Poppler"
+msgstr "PDF: Poppler"
+
+msgid "PDF: Poppler {version}"
+msgstr "PDF: Poppler {version}"
+
+msgid "Printing: CUPS"
+msgstr "Печать: CUPS"
+
+msgid "Interface: GTK {gtk}, libadwaita {adwaita}"
+msgstr "Интерфейс: GTK {gtk}, libadwaita {adwaita}"
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr "Лёгкая программа просмотра PDF с отличной поддержкой печати, быстрым рендерингом и копированием текста. Лицензия: GPL-2.0-or-later."
 
@@ -287,6 +299,9 @@ msgstr "Повернуть влево"
 
 msgid "Rotate right"
 msgstr "Повернуть вправо"
+
+msgid "Mirror page horizontally"
+msgstr "Отразить страницу по горизонтали"
 
 msgid "List of tabs"
 msgstr "Список вкладок"
@@ -693,6 +708,12 @@ msgstr "Печать"
 msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
 msgstr "Нажмите Ctrl+P и выберите принтер и параметры. Предпросмотр показывает точно, как выйдут страницы. Если вы выберете параметры, которые принтер не может выполнить сам, программа подготовит страницы здесь и предупредит перед печатью."
 
+msgid "Booklet printing"
+msgstr "Печать брошюры"
+
+msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
+msgstr "Чтобы сделать брошюру, сгибаемую пополам, включите режим брошюры в диалоге печати. Он ставит по две страницы на каждую сторону альбомного листа уже в порядке сгиба и при необходимости добавляет пустые страницы в конце.\\n1. Выберите двустороннюю печать: автоматическую, если принтер переворачивает лист, или ручную — и переверните всю стопку, когда программа попросит.\\n2. В конце возьмите стопку, не перемешивая, и согните её пополам.\\n3. Страницы читаются по порядку, как маленькая книга. Сначала сделайте небольшой тест (4 или 8 страниц), чтобы узнать направление переворота вашего принтера."
+
 msgid "Manual double-sided printing"
 msgstr "Ручная двусторонняя печать"
 
@@ -767,6 +788,12 @@ msgstr "Выход"
 
 msgid "Open a PDF with the toolbar button or from the menu."
 msgstr "Откройте PDF кнопкой на панели инструментов или из меню."
+
+msgid "Mirrored view (screen only — printing uses the original)."
+msgstr "Отражённый вид (только на экране — печатается оригинал)."
+
+msgid "Mirroring off."
+msgstr "Отражение выключено."
 
 msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
 msgstr "Распознавание текста (OCR) использует программу Tesseract, которая не установлена на этом компьютере. Чтобы установить её в Ubuntu/Debian, выполните в терминале: sudo apt install tesseract-ocr tesseract-ocr-rus — затем вернитесь сюда и попробуйте снова. Документ останется открытым как обычно."
@@ -1158,6 +1185,12 @@ msgstr "Внимание: при ручной двусторонней печа�
 msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
 msgstr "Это один лист: оборотной стороны для переворота нет, печать пройдёт за один проход."
 
+msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
+msgstr "Брошюра, напечатанная только с одной стороны, выйдет отдельными листами: чтобы согнуть и читать по порядку, используйте двустороннюю печать (автоматическую или ручную)."
+
+msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
+msgstr "В брошюре лист поворачивается вокруг вертикального сгиба, поэтому автоматическая двусторонняя печать использует короткую кромку альбомного листа — иначе оборот вышел бы вверх ногами."
+
 msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
 msgstr "Фактический размер (100%) при нескольких страницах на листе обрезает содержимое каждой страницы. Чтобы уменьшить страницы на листе, используйте «По размеру страницы»."
 
@@ -1172,6 +1205,9 @@ msgstr "Так печатать нельзя: {error}"
 
 msgid "Sending: {reason}."
 msgstr "Отправка: {reason}."
+
+msgid "The screen view is mirrored; printing uses the original page."
+msgstr "Вид на экране отражён; печатается оригинальная страница."
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Лист {sheet} из {total} ({side})"
@@ -1305,6 +1341,15 @@ msgstr "Сначала по строкам"
 msgid "Columns first"
 msgstr "Сначала по столбцам"
 
+msgid "Booklet"
+msgstr "Брошюра"
+
+msgid "Booklet mode (fold the sheet in half)"
+msgstr "Режим брошюры (согнуть лист пополам)"
+
+msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
+msgstr "Две страницы на каждой стороне альбомного листа, спущенные в порядке сгиба (последняя+первая, вторая+предпоследняя…). Печатайте с двух сторон (автоматически или вручную), согните стопку пополам и читайте по порядку. Пустые страницы дополняют конец, когда общее число не кратно 4."
+
 msgid "Color"
 msgstr "Цвет"
 
@@ -1334,6 +1379,9 @@ msgstr "Предпросмотр недоступен: {blocked}"
 
 msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
 msgstr "Масштаб изменён на «По размеру страницы»: в фактическом размере несколько страниц на листе вышли бы обрезанными."
+
+msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
+msgstr "Масштаб изменён на «По размеру страницы»: в режиме брошюры при реальном размере две страницы не поместились бы на согнутом листе."
 
 msgid "Remembered options for printer {printer} applied."
 msgstr "Применены запомненные параметры принтера {printer}."
@@ -1587,6 +1635,18 @@ msgstr "{pages} на {sheets}"
 msgid ", {copies} copies = {total} sheets of paper"
 msgstr ", копий: {copies} = листов бумаги: {total}"
 
+msgid ", booklet to fold in half"
+msgstr ", брошюра для сгиба пополам"
+
+msgid " ({blanks} at the end)"
+msgstr " ({blanks} в конце)"
+
+msgid "{count} blank page"
+msgid_plural "{count} blank pages"
+msgstr[0] "{count} пустая страница"
+msgstr[1] "{count} пустые страницы"
+msgstr[2] "{count} пустых страниц"
+
 msgid ", in {passes} passes (front: {front}, back: {back})"
 msgstr ", за проходов: {passes} (лицевая: {front}, оборотная: {back})"
 
@@ -1598,6 +1658,9 @@ msgstr "Напечатайте лицевую сторону всех листо
 
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr "С перевёрнутой стопкой в лотке напечатайте оборотную сторону. Проверьте первый лист: оборотная сторона должна совпадать со своей лицевой."
+
+msgid "booklet imposition"
+msgstr "спуск брошюры"
 
 msgid "multiple pages per sheet"
 msgstr "несколько страниц на листе"
@@ -1679,6 +1742,9 @@ msgstr "Недопустимое поле: используйте от 0 до 50
 
 msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
 msgstr "Недопустимый поворот: {degrees}°. Используйте 0°, 90°, 180° или 270°."
+
+msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
+msgstr "Режим брошюры не сочетается с сохранением размера каждой страницы (извлечение страниц): брошюра спускает по две страницы на каждую сторону согнутого листа."
 
 msgid "Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."
 msgstr "Сохранение размера каждой страницы (извлечение страниц) не сочетается с несколькими страницами на листе или с полем: каждая страница выходит на своём листе, в своём размере."
@@ -2078,6 +2144,15 @@ msgstr "Не сейчас"
 
 msgid "Cancel opening"
 msgstr "Отменить открытие"
+
+msgid "First page ({shortcut})"
+msgstr "Первая страница ({shortcut})"
+
+msgid "Last page ({shortcut})"
+msgstr "Последняя страница ({shortcut})"
+
+msgid "Mirror page horizontally ({shortcut})"
+msgstr "Отразить страницу по горизонтали ({shortcut})"
 
 msgid "Show document search"
 msgstr "Показать поиск в документе"

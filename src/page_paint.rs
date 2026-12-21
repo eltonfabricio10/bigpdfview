@@ -66,11 +66,16 @@ fn highlights(
     let Some(page_size) = unrotated_page_size(controller, page_index) else {
         return;
     };
-    let rotation = controller.runtime.state.borrow().rotation;
+    let (rotation, mirrored) = {
+        let state = controller.runtime.state.borrow();
+        (state.rotation, state.mirrored)
+    };
     let (rotated_width, _) = rotated_size(page_size.0, page_size.1, rotation);
     let scale = dest.2 / rotated_width.max(1.0);
     let color = gdk::RGBA::new(1.0, 0.9, 0.1, 0.45);
-    for (left, top, width, height) in search_highlight_rects(page_size, rotation, scale, &rects) {
+    for (left, top, width, height) in
+        search_highlight_rects(page_size, rotation, mirrored, scale, &rects)
+    {
         fill(snapshot, color, dest.0 + left, dest.1 + top, width, height);
     }
 }
@@ -126,7 +131,19 @@ fn draw_page(
         );
     }
     let image = page_image(controller, path, page_index, display_scale, rotation);
+    let mirrored = controller.runtime.state.borrow().mirrored;
     match &image {
+        // Espelho é só vista: inverte a textura na pintura; o
+        // render, o cache e a impressão seguem originais.
+        // Destaques/seleção ficam fora da inversão — as
+        // coordenadas deles já vêm transformadas.
+        Some(image) if mirrored => {
+            snapshot.save();
+            snapshot.translate(&graphene::Point::new((x + width) as f32, y as f32));
+            snapshot.scale(-1.0, 1.0);
+            image.append_to(snapshot, &rect(0.0, 0.0, width, height));
+            snapshot.restore();
+        }
         Some(image) => image.append_to(snapshot, &rect(x, y, width, height)),
         None => fill(
             snapshot,
@@ -175,12 +192,20 @@ fn selection_and_link(
     let Some((page_width, page_height)) = unrotated_page_size(controller, page_index) else {
         return;
     };
-    let rotation = controller.runtime.state.borrow().rotation;
+    let (rotation, mirrored) = {
+        let state = controller.runtime.state.borrow();
+        (state.rotation, state.mirrored)
+    };
     let (rotated_width, _) = crate::layout::rotated_size(page_width, page_height, rotation);
     let scale = dest.2 / rotated_width.max(1.0);
     let paint_rect = |rect: crate::page_ops::PageRect, color: gdk::RGBA| {
-        let displayed =
-            crate::selection::page_rect_to_displayed(rect, page_width, page_height, rotation);
+        let displayed = crate::selection::page_rect_to_displayed(
+            rect,
+            page_width,
+            page_height,
+            rotation,
+            mirrored,
+        );
         fill(
             snapshot,
             color,

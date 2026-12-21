@@ -48,7 +48,7 @@ pub(crate) const CACHE_LIMIT_BYTES: usize = 128 * 1024 * 1024;
 
 type StateChangeHook = Rc<dyn Fn() + 'static>;
 type ShortcutSettingsHook = Rc<dyn Fn(&HashMap<String, String>) + 'static>;
-type PendingView = (Instant, PathBuf, i32, f64, i32, String, String, i32);
+type PendingView = (Instant, PathBuf, i32, f64, i32, String, String, i32, bool);
 /// Geometria do contínuo guardada com a chave do layout dela.
 type GeometryCacheEntry = (GeometryKey, Rc<ContinuousGeometry>);
 
@@ -135,11 +135,14 @@ pub(crate) struct SharedServices {
 pub(crate) struct TabWidgets {
     pub(crate) area: PageView,
     pub(crate) scrolled: gtk::ScrolledWindow,
+    pub(crate) first_page_button: gtk::Button,
     pub(crate) previous_button: gtk::Button,
     pub(crate) page_spin: gtk::SpinButton,
     pub(crate) page_indicator: gtk::Stack,
     pub(crate) page_total: gtk::Label,
     pub(crate) next_button: gtk::Button,
+    pub(crate) last_page_button: gtk::Button,
+    pub(crate) mirror_button: gtk::Button,
     pub(crate) layout_toggle: gtk::Button,
     pub(crate) fit_width_button: gtk::Button,
     pub(crate) fit_page_button: gtk::Button,
@@ -531,6 +534,7 @@ impl ViewerController {
         layout_mode: &str,
         zoom_mode: &str,
         sidebar_width: i32,
+        mirrored: bool,
     ) {
         *self.runtime.pending_view.borrow_mut() = Some((
             Instant::now(),
@@ -541,6 +545,7 @@ impl ViewerController {
             layout_mode.to_string(),
             zoom_mode.to_string(),
             sidebar_width,
+            mirrored,
         ));
         self.schedule_pending_view_flush();
     }
@@ -578,8 +583,17 @@ impl ViewerController {
 
     /// Writes the queued view to the session file now, if any (B24).
     pub(crate) fn flush_pending_document_view(&self) {
-        if let Some((_, path, page_index, scale, rotation, layout_mode, zoom_mode, sidebar_width)) =
-            self.runtime.pending_view.borrow_mut().take()
+        if let Some((
+            _,
+            path,
+            page_index,
+            scale,
+            rotation,
+            layout_mode,
+            zoom_mode,
+            sidebar_width,
+            mirrored,
+        )) = self.runtime.pending_view.borrow_mut().take()
         {
             crate::session::remember_document_view(
                 &path,
@@ -589,6 +603,7 @@ impl ViewerController {
                 &layout_mode,
                 &zoom_mode,
                 sidebar_width,
+                mirrored,
             );
         }
     }
@@ -693,13 +708,13 @@ impl ViewerController {
         self.widgets.search_next_button.set_sensitive(false);
         self.widgets.page_spin.set_sensitive(false);
         self.widgets.page_indicator.set_visible_child_name("empty");
-        self.widgets.previous_button.set_sensitive(false);
-        self.widgets.next_button.set_sensitive(false);
+        self.sync_page_nav_buttons(0, 0);
         self.widgets.zoom_button.set_sensitive(false);
         self.chrome.print_button.set_sensitive(false);
         self.widgets.page_total.set_text("/ –");
         self.chrome.title.set_text("BigPDFView");
         self.sync_layout_toggle_label();
+        self.sync_mirror_button();
         crate::rendering::update_canvas_size(self);
         self.widgets.area.queue_draw();
     }
@@ -780,6 +795,27 @@ impl ViewerController {
                 text.set_text(&label);
             }
         }
+    }
+
+    /// Sensibilidade do conjunto de navegação de página num lugar
+    /// só: primeira/anterior desligam na primeira página (e sem
+    /// documento), última/próxima na última. Todos os caminhos
+    /// que mudam página/contagem passam por aqui.
+    pub(crate) fn sync_page_nav_buttons(&self, page_index: i32, page_count: i32) {
+        let can_go_back = page_count > 0 && page_index > 0;
+        let can_go_forward = page_count > 0 && page_index + 1 < page_count;
+        self.widgets.first_page_button.set_sensitive(can_go_back);
+        self.widgets.previous_button.set_sensitive(can_go_back);
+        self.widgets.next_button.set_sensitive(can_go_forward);
+        self.widgets.last_page_button.set_sensitive(can_go_forward);
+    }
+
+    /// Botão espelhar marcado enquanto a vista está espelhada.
+    pub(crate) fn sync_mirror_button(&self) {
+        crate::ui_helpers::mark_active_button(
+            &self.widgets.mirror_button,
+            self.runtime.state.borrow().mirrored,
+        );
     }
 
     pub(crate) fn handle_key_action(&self, action: KeyAction) {
@@ -1008,8 +1044,7 @@ impl ViewerController {
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         remember_recent_document(&path);
         self.widgets.page_spin.set_sensitive(false);
-        self.widgets.previous_button.set_sensitive(false);
-        self.widgets.next_button.set_sensitive(false);
+        self.sync_page_nav_buttons(0, 0);
         self.widgets.zoom_button.set_sensitive(false);
         self.widgets.page_indicator.set_visible_child_name("page");
         self.widgets.page_total.set_text("/ …");
@@ -1050,6 +1085,7 @@ impl ViewerController {
             state.zoom_mode = ZoomMode::from_str(&default_zoom_mode);
             state.fit_target_scale = None;
             state.rotation = 0;
+            state.mirrored = false;
             state.layout_mode = crate::viewer_state::LayoutMode::from_str(&default_layout);
             state.search_query.clear();
             state.search_results.clear();
@@ -1078,9 +1114,11 @@ impl ViewerController {
                 // documento tinha da última vez. Página, escala e
                 // rotação lembradas continuam valendo.
                 state.rotation = crate::viewer_state::normalize_rotation(saved.rotation);
+                state.mirrored = saved.mirrored;
             }
         }
         self.sync_layout_toggle_label();
+        self.sync_mirror_button();
         self.runtime.sticky_status_page.set(None);
         self.show_routine_status(&crate::i18n::tr("Loading the first page…"));
         self.set_render_spinner(true);
@@ -1698,7 +1736,8 @@ fn search_scroll_target(
     scale: f64,
     page_top: f64,
 ) -> f64 {
-    let displayed = crate::layout::search_highlight_rects(page_size, rotation, scale, &[rect]);
+    let displayed =
+        crate::layout::search_highlight_rects(page_size, rotation, false, scale, &[rect]);
     let y_top = displayed.first().map(|rect| rect.1).unwrap_or(0.0);
     page_top + y_top.max(0.0)
 }
@@ -1892,11 +1931,11 @@ mod tests {
         use gtk4::gdk::ModifierType;
         assert_eq!(
             crate::navigation::scroll_zoom_step(-1.0, ModifierType::CONTROL_MASK),
-            0.1
+            0.05
         );
         assert_eq!(
             crate::navigation::scroll_zoom_step(1.0, ModifierType::CONTROL_MASK),
-            -0.1
+            -0.05
         );
         assert_eq!(
             crate::navigation::scroll_zoom_step(-1.0, ModifierType::SHIFT_MASK),

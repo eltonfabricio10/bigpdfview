@@ -129,6 +129,18 @@ msgstr ""
 msgid "System detail: {detail}"
 msgstr ""
 
+msgid "PDF: Poppler"
+msgstr ""
+
+msgid "PDF: Poppler {version}"
+msgstr ""
+
+msgid "Printing: CUPS"
+msgstr ""
+
+msgid "Interface: GTK {gtk}, libadwaita {adwaita}"
+msgstr ""
+
 msgid "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."
 msgstr ""
 
@@ -283,6 +295,9 @@ msgid "Rotate left"
 msgstr ""
 
 msgid "Rotate right"
+msgstr ""
+
+msgid "Mirror page horizontally"
 msgstr ""
 
 msgid "List of tabs"
@@ -688,6 +703,12 @@ msgstr ""
 msgid "Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."
 msgstr ""
 
+msgid "Booklet printing"
+msgstr ""
+
+msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
+msgstr ""
+
 msgid "Manual double-sided printing"
 msgstr ""
 
@@ -761,6 +782,12 @@ msgid "Quit"
 msgstr ""
 
 msgid "Open a PDF with the toolbar button or from the menu."
+msgstr ""
+
+msgid "Mirrored view (screen only — printing uses the original)."
+msgstr ""
+
+msgid "Mirroring off."
 msgstr ""
 
 msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
@@ -1152,6 +1179,12 @@ msgstr ""
 msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
 msgstr ""
 
+msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
+msgstr ""
+
+msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
+msgstr ""
+
 msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
 msgstr ""
 
@@ -1165,6 +1198,9 @@ msgid "You cannot print like this: {error}"
 msgstr ""
 
 msgid "Sending: {reason}."
+msgstr ""
+
+msgid "The screen view is mirrored; printing uses the original page."
 msgstr ""
 
 msgid "Sheet {sheet} of {total} ({side})"
@@ -1299,6 +1335,15 @@ msgstr ""
 msgid "Columns first"
 msgstr ""
 
+msgid "Booklet"
+msgstr ""
+
+msgid "Booklet mode (fold the sheet in half)"
+msgstr ""
+
+msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
+msgstr ""
+
 msgid "Color"
 msgstr ""
 
@@ -1327,6 +1372,9 @@ msgid "Preview unavailable: {blocked}"
 msgstr ""
 
 msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
+msgstr ""
+
+msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
 msgstr ""
 
 msgid "Remembered options for printer {printer} applied."
@@ -1579,6 +1627,17 @@ msgstr ""
 msgid ", {copies} copies = {total} sheets of paper"
 msgstr ""
 
+msgid ", booklet to fold in half"
+msgstr ""
+
+msgid " ({blanks} at the end)"
+msgstr ""
+
+msgid "{count} blank page"
+msgid_plural "{count} blank pages"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid ", in {passes} passes (front: {front}, back: {back})"
 msgstr ""
 
@@ -1589,6 +1648,9 @@ msgid "Print the front of every sheet. Then flip the whole stack (without shuffl
 msgstr ""
 
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
+msgstr ""
+
+msgid "booklet imposition"
 msgstr ""
 
 msgid "multiple pages per sheet"
@@ -1670,6 +1732,9 @@ msgid "Invalid margin: use 0 to 50 mm."
 msgstr ""
 
 msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
+msgstr ""
+
+msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
 msgstr ""
 
 msgid "Preserving each page's size (extracting pages) does not combine with multiple pages per sheet or with a margin: each page comes out on its own sheet, at its own size."
@@ -2068,6 +2133,15 @@ msgid "Not now"
 msgstr ""
 
 msgid "Cancel opening"
+msgstr ""
+
+msgid "First page ({shortcut})"
+msgstr ""
+
+msgid "Last page ({shortcut})"
+msgstr ""
+
+msgid "Mirror page horizontally ({shortcut})"
 msgstr ""
 
 msgid "Show document search"

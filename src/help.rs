@@ -151,6 +151,10 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
         &tr("Rotate right"),
         &configured("rotate_right"),
     ));
+    view.append(&shortcut_row(
+        &tr("Mirror page horizontally"),
+        &configured("mirror_page"),
+    ));
     view.append(&shortcut_row(&tr("Zoom into region"), "Ctrl + drag"));
     view.append(&shortcut_row(
         &tr("Back from region zoom"),
@@ -197,7 +201,7 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
     content.set_margin_start(18);
     content.set_margin_end(18);
 
-    let sections: [(String, String); 6] = [
+    let sections: [(String, String); 7] = [
         (
             tr("Opening documents"),
             tr("Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."),
@@ -217,6 +221,10 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
         (
             tr("Printing"),
             tr("Press Ctrl+P and choose the printer and options. The preview shows exactly how the pages will come out. If you pick options the printer cannot do by itself, the program prepares the pages here and warns you before printing."),
+        ),
+        (
+            tr("Booklet printing"),
+            tr("To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."),
         ),
         (
             tr("Manual double-sided printing"),

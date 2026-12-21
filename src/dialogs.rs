@@ -126,6 +126,49 @@ fn split_system_detail(body: &str) -> (&str, Option<&str>) {
 /// problema" do Sobre (a URL contém o dono, como a do PKGBUILD).
 const ISSUES_URL: &str = "https://github.com/eltonfabricio10/bigpdfview/issues";
 
+/// Infraestrutura que o programa realmente usa, para a página
+/// Details do Sobre (como no qpdfview): versão real detectada
+/// em tempo de execução onde a biblioteca expõe; CUPS é comando
+/// externo sem versão barata de detectar, então vai nomeado sem
+/// número inventado. Nada de PS/DjVu: fora de escopo.
+fn infrastructure_lines() -> String {
+    let poppler_version = poppler::version()
+        .map(|version| version.to_string())
+        .unwrap_or_default();
+    let pdf_line = if poppler_version.is_empty() {
+        tr("PDF: Poppler")
+    } else {
+        trf("PDF: Poppler {version}", &[("version", poppler_version)])
+    };
+    format!(
+        "{pdf_line}\n{}\n{}",
+        tr("Printing: CUPS"),
+        trf(
+            "Interface: GTK {gtk}, libadwaita {adwaita}",
+            &[
+                (
+                    "gtk",
+                    format!(
+                        "{}.{}.{}",
+                        gtk::major_version(),
+                        gtk::minor_version(),
+                        gtk::micro_version()
+                    ),
+                ),
+                (
+                    "adwaita",
+                    format!(
+                        "{}.{}.{}",
+                        libadwaita::major_version(),
+                        libadwaita::minor_version(),
+                        libadwaita::micro_version()
+                    ),
+                ),
+            ],
+        )
+    )
+}
+
 pub(crate) fn show_about_dialog(parent: &libadwaita::ApplicationWindow) {
     let dialog = libadwaita::AboutDialog::builder()
         .application_name("BigPDFView")
@@ -133,9 +176,12 @@ pub(crate) fn show_about_dialog(parent: &libadwaita::ApplicationWindow) {
         .version(env!("CARGO_PKG_VERSION"))
         .developer_name("Elton Fabrício")
         .license_type(gtk::License::Gpl20)
-        .comments(tr(
-            "Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later.",
+        .comments(format!(
+            "{} {}",
+            tr("Lightweight PDF viewer with excellent printing support, fast rendering and text copying. License: GPL-2.0-or-later."),
+            infrastructure_lines().replace('\n', " · ")
         ))
+        .debug_info(infrastructure_lines())
         .build();
     dialog.add_link(&tr("Report a problem"), ISSUES_URL);
     // Link externo segue a regra do programa: mostra o endereço
@@ -535,7 +581,7 @@ struct SettingsSave {
     settings: AppSettings,
     shortcut_buttons: Vec<gtk::Button>,
     shortcut_values: Rc<RefCell<Vec<String>>>,
-    shortcut_actions: [(&'static str, String); 17],
+    shortcut_actions: [(&'static str, String); 18],
     layout_combo: gtk::DropDown,
     layout_ids: [&'static str; 3],
     zoom_mode_combo: gtk::DropDown,
@@ -888,7 +934,7 @@ struct ShortcutsSection {
     section: gtk::Frame,
     buttons: Vec<gtk::Button>,
     values: Rc<RefCell<Vec<String>>>,
-    actions: [(&'static str, String); 17],
+    actions: [(&'static str, String); 18],
 }
 
 /// Combinação apertada virando o texto gravado ("Ctrl+Shift+L").
@@ -980,6 +1026,7 @@ fn build_shortcuts_section(settings: &AppSettings, show_toast: &SettingsToast) -
         ("fit_page", tr("Fit page")),
         ("rotate_left", tr("Rotate left")),
         ("rotate_right", tr("Rotate right")),
+        ("mirror_page", tr("Mirror page horizontally")),
         ("tab_list", tr("List of tabs")),
         ("copy_page_image", tr("Copy page as image")),
         ("set_bookmark", tr("Mark this page")),

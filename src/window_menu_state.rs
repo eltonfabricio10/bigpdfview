@@ -49,6 +49,7 @@ pub(crate) fn wire_menu_state(
         file_print_item,
         fit_width_item,
         fit_page_item,
+        mirror_item,
         zoom_preset_items,
         layout_items,
         view_sidebar_item,
@@ -66,6 +67,7 @@ pub(crate) fn wire_menu_state(
         ("print", &file_print_item),
         ("fit_width", &fit_width_item),
         ("fit_page", &fit_page_item),
+        ("mirror_page", &mirror_item),
     ] {
         if let Some(label) = crate::main_menu::menu_shortcut_label(item) {
             shortcut_label_map.insert(action.to_string(), label);
@@ -107,6 +109,7 @@ pub(crate) fn wire_menu_state(
         &layout_items,
         &fit_width_item,
         &fit_page_item,
+        &mirror_item,
         &zoom_preset_items,
         &view_sidebar_item,
         &view_auxiliary_sidebar_item,
@@ -222,6 +225,7 @@ fn make_refresh_menu_state(
     layout_items: &[(gtk::Button, String, crate::viewer_state::LayoutMode)],
     fit_width_item: &gtk::Button,
     fit_page_item: &gtk::Button,
+    mirror_item: &gtk::Button,
     zoom_preset_items: &[(gtk::Button, f64)],
     view_sidebar_item: &gtk::Button,
     view_auxiliary_sidebar_item: &gtk::Button,
@@ -241,6 +245,7 @@ fn make_refresh_menu_state(
     let layout_items = layout_items.to_vec();
     let fit_width_item = fit_width_item.clone();
     let fit_page_item = fit_page_item.clone();
+    let mirror_item = mirror_item.clone();
     let zoom_preset_items = zoom_preset_items.to_vec();
     let view_sidebar_item = view_sidebar_item.clone();
     let view_auxiliary_sidebar_item = view_auxiliary_sidebar_item.clone();
@@ -275,9 +280,9 @@ fn make_refresh_menu_state(
             }
             return;
         };
-        let (layout_mode, zoom_mode) = {
+        let (layout_mode, zoom_mode, mirrored) = {
             let state = controller.runtime.state.borrow();
-            (state.layout_mode, state.zoom_mode)
+            (state.layout_mode, state.zoom_mode, state.mirrored)
         };
         let scale = controller.display_scale();
         // Percentual atual marcado na linha de zoom, com o mesmo
@@ -303,6 +308,13 @@ fn make_refresh_menu_state(
                 trf("✓ {label}", &[("label", tr("Fit to width"))])
             } else {
                 tr("Fit to width")
+            });
+        }
+        if let Some(title) = crate::main_menu::menu_title_label(&mirror_item) {
+            title.set_text(&if mirrored {
+                trf("✓ {label}", &[("label", tr("Mirror page horizontally"))])
+            } else {
+                tr("Mirror page horizontally")
             });
         }
         if let Some(title) = crate::main_menu::menu_title_label(&fit_page_item) {

@@ -126,8 +126,8 @@ impl EmptyState {
 
         // Título centralizado sobre o quadro, colado nele.
         let recents_label = gtk::Label::new(Some(&tr("Recent documents")));
-        recents_label.set_xalign(0.5);
-        recents_label.set_halign(gtk::Align::Center);
+        recents_label.set_xalign(0.0);
+        recents_label.set_halign(gtk::Align::Start);
         recents_label.set_justify(gtk::Justification::Center);
         recents_label.add_css_class("heading");
 

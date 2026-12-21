@@ -77,7 +77,10 @@ pub(crate) fn apply(
     ) else {
         return false;
     };
-    let rotation = controller.runtime.state.borrow().rotation;
+    let (rotation, mirrored) = {
+        let state = controller.runtime.state.borrow();
+        (state.rotation, state.mirrored)
+    };
     let (rotated_width, _) = crate::layout::rotated_size(page_width, page_height, rotation);
     let canvas_scale = dest.2 / rotated_width.max(1.0);
     let region = (
@@ -86,8 +89,13 @@ pub(crate) fn apply(
         (end.0 - start.0).abs(),
         (end.1 - start.1).abs(),
     );
-    let displayed =
-        crate::selection::page_rect_to_displayed(region, page_width, page_height, rotation);
+    let displayed = crate::selection::page_rect_to_displayed(
+        region,
+        page_width,
+        page_height,
+        rotation,
+        mirrored,
+    );
     let viewport = (
         f64::from(controller.widgets.scrolled.width()),
         f64::from(controller.widgets.scrolled.height()),
@@ -150,11 +158,19 @@ fn center_on_region(controller: &ViewerController, page_index: i32, region: (f64
     ) else {
         return;
     };
-    let rotation = controller.runtime.state.borrow().rotation;
+    let (rotation, mirrored) = {
+        let state = controller.runtime.state.borrow();
+        (state.rotation, state.mirrored)
+    };
     let (rotated_width, _) = crate::layout::rotated_size(page_width, page_height, rotation);
     let canvas_scale = dest.2 / rotated_width.max(1.0);
-    let displayed =
-        crate::selection::page_rect_to_displayed(region, page_width, page_height, rotation);
+    let displayed = crate::selection::page_rect_to_displayed(
+        region,
+        page_width,
+        page_height,
+        rotation,
+        mirrored,
+    );
     let center = (
         dest.0 + (displayed.0 + displayed.2 / 2.0) * canvas_scale,
         dest.1 + (displayed.1 + displayed.3 / 2.0) * canvas_scale,

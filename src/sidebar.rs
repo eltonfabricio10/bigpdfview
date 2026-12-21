@@ -21,7 +21,7 @@ const THUMBNAIL_FRAME_HEIGHT: i32 = 156;
 type ThumbnailFingerprint = (PathBuf, (u128, u64));
 
 /// O que a lista de miniaturas mostra agora.
-type ThumbnailShown = (Option<PathBuf>, i32, i32, ThumbnailSizing);
+type ThumbnailShown = (Option<PathBuf>, i32, i32, ThumbnailSizing, bool);
 
 /// Estado da barra de miniaturas: TODAS as páginas do documento numa
 /// lista virtualizada (GtkListView) que rola por conta própria, sem
@@ -261,7 +261,7 @@ pub(crate) fn note_sidebar_drag(width: i32) {
         };
         // Grava junto da vista do documento (debounce de 500 ms
         // já existente) e repovoa na moldura nova.
-        let (path, page_index, scale, rotation, layout_mode, zoom_mode) = {
+        let (path, page_index, scale, rotation, layout_mode, zoom_mode, mirrored) = {
             let state = controller.runtime.state.borrow();
             (
                 state.path.clone(),
@@ -270,6 +270,7 @@ pub(crate) fn note_sidebar_drag(width: i32) {
                 state.rotation,
                 state.layout_mode,
                 state.zoom_mode,
+                state.mirrored,
             )
         };
         if let Some(path) = path {
@@ -281,6 +282,7 @@ pub(crate) fn note_sidebar_drag(width: i32) {
                 layout_mode.as_str(),
                 zoom_mode.as_str(),
                 width,
+                mirrored,
             );
         }
         populate_thumbnails(&controller, &thumbnail);
@@ -310,7 +312,7 @@ fn set_controller_sidebar_width(
 /// durante o arrasto: a imagem que já está lá escala no desenho
 /// (draw usa a alocação), nenhum render novo é pedido aqui.
 fn resize_bound_thumbnails(thumbnail: &ThumbnailContext, bar_width: i32) {
-    let Some((_, rotation, _, _)) = thumbnail.shown.borrow().clone() else {
+    let Some((_, rotation, _, _, _)) = thumbnail.shown.borrow().clone() else {
         return;
     };
     let sizing = thumbnail_sizing_for_width(bar_width, rotation);
@@ -385,7 +387,7 @@ fn effective_thumbnail_item_height(upper: f64, page_count: i32, fallback: i32) -
 
 /// A página está na faixa que pode pedir miniatura agora?
 fn thumbnail_in_request_range(thumbnail: &ThumbnailContext, page_index: i32) -> bool {
-    let Some((_, _, page_count, sizing)) = thumbnail.shown.borrow().clone() else {
+    let Some((_, _, page_count, sizing, _)) = thumbnail.shown.borrow().clone() else {
         return false;
     };
     let adjustment = thumbnail.scrolled.vadjustment();
@@ -451,6 +453,7 @@ fn draw_thumbnail(
     height: i32,
     surface: Option<&gtk4::cairo::ImageSurface>,
     page_index: i32,
+    mirrored: bool,
 ) {
     // A moldura é a alocação atual: arrastar a barra redimensiona
     // o item e a imagem escala junto, sem render novo por pixel.
@@ -501,8 +504,13 @@ fn draw_thumbnail(
     let draw_y = page_margin + ((page_height - draw_height) / 2.0);
 
     context.save().ok();
-    context.translate(draw_x, draw_y);
-    context.scale(scale, scale);
+    if mirrored {
+        context.translate(draw_x + draw_width, draw_y);
+        context.scale(-scale, scale);
+    } else {
+        context.translate(draw_x, draw_y);
+        context.scale(scale, scale);
+    }
     if context.set_source_surface(thumbnail, 0.0, 0.0).is_ok() {
         let _ = context.paint();
     }
@@ -854,7 +862,7 @@ fn retry_thumbnail(
 /// abertura não afogar o pool. Quem já chegou ao cache pela
 /// pré-busca pinta direto, sem pedido novo.
 fn request_visible_thumbnails(thumbnail: &ThumbnailContext) {
-    let Some((_, _, page_count, sizing)) = thumbnail.shown.borrow().clone() else {
+    let Some((_, _, page_count, sizing, _)) = thumbnail.shown.borrow().clone() else {
         return;
     };
     let adjustment = thumbnail.scrolled.vadjustment();
@@ -1008,7 +1016,9 @@ fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Obj
     else {
         return;
     };
-    let Some((path, rotation, _page_count, sizing)) = bind_thumbnail.shown.borrow().clone() else {
+    let Some((path, rotation, _page_count, sizing, mirrored)) =
+        bind_thumbnail.shown.borrow().clone()
+    else {
         return;
     };
     let token = bind_thumbnail.next_token.get().wrapping_add(1);
@@ -1068,6 +1078,7 @@ fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Obj
             height,
             draw_surface.borrow().as_ref(),
             page_index,
+            mirrored,
         );
     });
     preview.queue_draw();
@@ -1182,7 +1193,7 @@ fn build_thumbnail_list(
                         .iter()
                         .find(|(_, bound)| *bound == content)
                         .map(|(page, _)| *page)?;
-                    let (path, _, _, _) = resolve_thumbnail.shown.borrow().clone()?;
+                    let (path, _, _, _, _) = resolve_thumbnail.shown.borrow().clone()?;
                     let path = path?;
                     let controller = resolve_thumbnail
                         .tab_manager
@@ -1331,17 +1342,20 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
             *last = Some((path, fingerprint));
         }
     }
-    let (path, rotation, page_count, current_page) = {
+    let (path, rotation, page_count, current_page, mirrored) = {
         let state = controller.runtime.state.borrow();
         (
             state.path.clone(),
             state.rotation,
             state.page_count,
             state.page_index,
+            state.mirrored,
         )
     };
     let sizing = thumbnail_sizing_for_width(bar_width, rotation);
-    let wanted = (path.clone(), rotation, page_count, sizing);
+    // Espelho entra no "mostrado": alternar repovoa e redesenha
+    // invertido, reaproveitando as superfícies em cache.
+    let wanted = (path.clone(), rotation, page_count, sizing, mirrored);
     let rebuild = thumbnail.shown.borrow().as_ref() != Some(&wanted);
     if rebuild {
         thumbnail.generation.fetch_add(1, Ordering::Relaxed);
