@@ -45,6 +45,7 @@ src/print_flow.rs
 src/print_plan.rs
 src/print_selection.rs
 src/printing.rs
+src/recent_documents.rs
 src/rendering.rs
 src/selection.rs
 src/selection_autoscroll.rs
@@ -67,6 +68,10 @@ src/ui_commands.rs
 src/ui_dispatch.rs
 src/ui_helpers.rs
 src/viewer_state.rs
+src/voice.rs
+src/voice_download.rs
+src/voice_hash.rs
+src/voice_prefs.rs
 src/window.rs
 src/window_install.rs
 src/window_menu_state.rs

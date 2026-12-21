@@ -201,7 +201,7 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
     content.set_margin_start(18);
     content.set_margin_end(18);
 
-    let sections: [(String, String); 7] = [
+    let sections: [(String, String); 8] = [
         (
             tr("Opening documents"),
             tr("Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."),
@@ -216,7 +216,11 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
         ),
         (
             tr("Search, copy and OCR"),
-            tr("Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."),
+            tr("Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."),
+        ),
+        (
+            tr("Read aloud"),
+            tr("Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."),
         ),
         (
             tr("Printing"),

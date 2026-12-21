@@ -72,7 +72,15 @@ pub(crate) struct DialogShell {
 
 /// Painel da prévia da folha (imagem, navegação, resumo, avisos).
 pub(crate) struct PreviewWidgets {
-    pub(crate) picture: gtk::Picture,
+    /// Área de desenho de tamanho fixo (262×300): a folha é
+    /// desenhada sempre no mesmo retângulo dentro dela, então
+    /// trocar opção/escala/folha muda só o desenho interno —
+    /// quadro, folha e diálogo não se mexem. (Um `gtk::Picture`
+    /// pedia o tamanho natural da textura, até 480px, e o
+    /// quadro sambava a cada troca.)
+    pub(crate) picture: gtk::DrawingArea,
+    /// Superfície da folha atual, desenhada pela área acima.
+    pub(crate) surface: Rc<RefCell<Option<gtk::cairo::ImageSurface>>>,
     pub(crate) previous_sheet_button: gtk::Button,
     pub(crate) sheet_label: gtk::Label,
     pub(crate) next_sheet_button: gtk::Button,

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::env;
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -234,6 +234,9 @@ pub struct AppSettings {
     /// apaga o que já está guardado — limpar é botão próprio
     /// nas Configurações).
     pub ocr_cache_enabled: bool,
+    /// Voz da leitura em voz alta: "auto" (segue a interface)
+    /// ou locale do catálogo de vozes naturais ("pt_BR", …).
+    pub speech_voice: String,
 }
 
 /// Recentes mostrados na tela inicial por padrão.
@@ -371,6 +374,7 @@ impl Default for AppSettings {
             recent_limit: DEFAULT_RECENT_LIMIT,
             ocr_language: "auto".to_string(),
             ocr_cache_enabled: true,
+            speech_voice: "auto".to_string(),
         }
     }
 }
@@ -427,6 +431,10 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
         format!(
             "ocr_cache={}",
             if settings.ocr_cache_enabled { "1" } else { "0" }
+        ),
+        format!(
+            "speech_voice={}",
+            crate::voice::normalize_choice(&settings.speech_voice)
         ),
     ];
     let mut shortcuts = settings.shortcuts.clone();
@@ -490,6 +498,9 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
             }
             "ocr_cache" => {
                 settings.ocr_cache_enabled = value.trim() != "0";
+            }
+            "speech_voice" => {
+                settings.speech_voice = crate::voice::normalize_choice(value);
             }
             "recent_limit" => {
                 if let Ok(parsed) = value.trim().parse::<usize>() {
@@ -928,8 +939,16 @@ pub fn normalize_recent_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
     unique
 }
 
+fn recent_documents_file_for_home(home: &Path) -> PathBuf {
+    session_storage_dir_for(home).join("recent.txt")
+}
+
+fn recent_documents_file() -> PathBuf {
+    session_storage_dir().join("recent.txt")
+}
+
 pub fn remember_recent_document(path: &Path) {
-    let file = session_storage_dir().join("recent.txt");
+    let file = recent_documents_file();
     let mut docs = read_session_entries(&file);
     docs.insert(0, path.to_path_buf());
     let normalized = normalize_recent_paths(docs);
@@ -955,10 +974,31 @@ pub fn newest_valid_recent_document(paths: &[PathBuf]) -> Option<PathBuf> {
         .cloned()
 }
 
-pub fn load_recent_documents() -> Vec<PathBuf> {
-    let file = session_storage_dir().join("recent.txt");
-    let docs = read_session_entries(&file);
+pub fn load_recent_documents_for_home(home: &Path) -> Vec<PathBuf> {
+    let docs = read_session_entries(&recent_documents_file_for_home(home));
     normalize_recent_paths(docs)
+}
+
+pub fn load_recent_documents() -> Vec<PathBuf> {
+    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    load_recent_documents_for_home(Path::new(&home))
+}
+
+/// Limpa só a lista de recentes (`recent.txt`). Documentos,
+/// sessão de abas, estado por documento e cache de OCR moram em
+/// outros arquivos e não são tocados. Lista já vazia também é
+/// sucesso: limpar de novo não pode virar erro para a pessoa.
+pub fn clear_recent_documents_for_home(home: &Path) -> io::Result<()> {
+    match fs::remove_file(recent_documents_file_for_home(home)) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+pub fn clear_recent_documents() -> io::Result<()> {
+    let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    clear_recent_documents_for_home(Path::new(&home))
 }
 
 fn document_state_file(home: &Path) -> PathBuf {
@@ -1494,6 +1534,24 @@ mod tests {
     }
 
     #[test]
+    fn speech_voice_defaults_and_roundtrips() {
+        let (base, home) = settings_test_home("settings-speech-voice");
+        // Arquivo antigo, sem o campo: automático.
+        assert_eq!(load_app_settings_for_home(&home).speech_voice, "auto");
+        let settings = AppSettings {
+            speech_voice: "pt_PT".to_string(),
+            ..AppSettings::default()
+        };
+        try_save_app_settings_for_home(&home, &settings).expect("save settings");
+        assert_eq!(load_app_settings_for_home(&home).speech_voice, "pt_PT");
+        // Valor fora do catálogo volta para o automático.
+        let file = settings_file_for_home(&home);
+        fs::write(&file, "speech_voice=ja_JP\n").expect("write settings");
+        assert_eq!(load_app_settings_for_home(&home).speech_voice, "auto");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn remembered_print_options_roundtrip_per_printer() {
         let (base, home) = settings_test_home("settings-print-memory");
         let remembered = RememberedPrintOptions {
@@ -1917,6 +1975,48 @@ mod tests {
 
         let result = normalize_recent_paths(vec![doc.clone(), spelled]);
         assert_eq!(result, vec![doc]);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn clearing_recents_removes_only_the_recent_list() {
+        let (base, home) = settings_test_home("clear-recents");
+        let storage = session_storage_dir_for(&home);
+        let document = base.join("document.pdf");
+        fs::create_dir_all(&base).expect("create base dir");
+        fs::write(&document, b"pdf").expect("create document");
+        write_session_entries(
+            &recent_documents_file_for_home(&home),
+            std::slice::from_ref(&document),
+        );
+        let open_tabs = storage.join(crate::tab_session::OPEN_TABS_FILE);
+        let document_state = storage.join("document_state.txt");
+        let ocr_cache = storage.join("ocr-cache").join("document.ocr");
+        fs::create_dir_all(ocr_cache.parent().expect("ocr cache parent"))
+            .expect("create ocr cache dir");
+        fs::write(&open_tabs, "active=0\n").expect("write open tabs");
+        fs::write(&document_state, "document state\n").expect("write document state");
+        fs::write(&ocr_cache, "ocr cache\n").expect("write ocr cache");
+
+        clear_recent_documents_for_home(&home).expect("clear recents");
+        // Limpar de novo, já sem lista, continua sendo sucesso.
+        clear_recent_documents_for_home(&home).expect("clear empty recents");
+
+        assert!(load_recent_documents_for_home(&home).is_empty());
+        assert!(!recent_documents_file_for_home(&home).exists());
+        assert_eq!(fs::read(&document).expect("read document"), b"pdf");
+        assert_eq!(
+            fs::read_to_string(&open_tabs).expect("read open tabs"),
+            "active=0\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&document_state).expect("read document state"),
+            "document state\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&ocr_cache).expect("read ocr cache"),
+            "ocr cache\n"
+        );
         let _ = fs::remove_dir_all(&base);
     }
 }

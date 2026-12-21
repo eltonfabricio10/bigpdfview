@@ -369,6 +369,9 @@ msgstr "Открыть PDF…"
 msgid "Recent documents"
 msgstr "Недавние документы"
 
+msgid "Clear recent documents"
+msgstr "Очистить недавние документы"
+
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "Недавних документов пока нет. Откройте PDF, и он появится здесь."
 
@@ -705,8 +708,14 @@ msgstr "Панель миниатюр следует за документом, 
 msgid "Search, copy and OCR"
 msgstr "Поиск, копирование и OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "Нажмите Ctrl+F для поиска по тексту. Чтобы скопировать, выделите текст мышью и нажмите Ctrl+C; чтобы напечатать только выделенный фрагмент, используйте «Печать выделения» в меню «Правка»; чтобы услышать, используйте «Читать выделение вслух» в том же меню (нужен установленный espeak-ng или speech-dispatcher; Esc останавливает). Если PDF — сканированное изображение без текста, программа предложит OCR для распознавания текста, чтобы можно было искать и копировать. Распознанный текст хранится в кэше (Настройки, раздел OCR), поэтому повторное открытие не запускает OCR снова."
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Нажмите Ctrl+F, чтобы искать текст. Чтобы скопировать, выделите текст мышью и нажмите Ctrl+C; чтобы напечатать только выделенный кусок, используйте «Печать выделения» в меню «Правка»; чтобы услышать его, используйте «Читать выделение вслух» в том же меню (Esc останавливает). Если PDF — отсканированное изображение без текста, программа предлагает OCR, чтобы распознать текст и можно было искать и копировать. Распознанный текст хранится в кэше (Настройки, раздел OCR), чтобы документ открывался снова без повторного OCR."
+
+msgid "Read aloud"
+msgstr "Чтение вслух"
+
+msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "Выделите текст и выберите «Читать выделение вслух» в меню «Правка». В первый раз программа попросит скачать естественный голос (Piper, около 140 МБ вместе с движком) из официальных источников; без вашего «да» ничего не скачивается, и роботизированного голоса нет. Язык голоса следует за интерфейсом и может быть изменён или удалён в Настройках, в разделе «Чтение вслух». Нажмите Esc или снова используйте меню, чтобы остановить."
 
 msgid "Printing"
 msgstr "Печать"
@@ -1899,6 +1908,18 @@ msgstr "Листа {sheet} нет в этом задании из {total} лис
 msgid "Could not load the first page of the sheet."
 msgstr "Не удалось загрузить первую страницу листа."
 
+msgid "Clear recent documents?"
+msgstr "Очистить недавние документы?"
+
+msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
+msgstr "Это удалит только список недавних документов. Ваши PDF-файлы, открытые вкладки, позиции в документах и кэш OCR не изменятся."
+
+msgid "Recent documents cleared."
+msgstr "Список недавних документов очищен."
+
+msgid "Could not clear recent documents: {error}"
+msgstr "Не удалось очистить недавние документы: {error}"
+
 msgid "Loading page {page} of {total}…"
 msgstr "Загрузка страницы {page} из {total}…"
 
@@ -2109,11 +2130,23 @@ msgstr "Сначала выделите текст, затем выберите 
 msgid "Reading stopped."
 msgstr "Чтение остановлено."
 
-msgid "No speech synthesizer found. Install espeak-ng or speech-dispatcher (spd-say) to read aloud."
-msgstr "Синтезатор речи не найден. Установите espeak-ng или speech-dispatcher (spd-say) для чтения вслух."
+msgid "The natural voice is not available yet for Japanese or Chinese. You can choose another voice language in Settings, in the Read aloud section."
+msgstr "Естественный голос пока недоступен для японского или китайского. Вы можете выбрать другой язык голоса в Настройках, в разделе «Чтение вслух»."
+
+msgid "The natural voice could not be saved because the user folder (HOME) was not found."
+msgstr "Естественный голос не удалось сохранить, потому что папка пользователя (HOME) не найдена."
+
+msgid "Reading aloud was not started because the natural voice was not downloaded."
+msgstr "Чтение вслух не началось, потому что естественный голос не был скачан."
+
+msgid "No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."
+msgstr "Программа для воспроизведения голоса не найдена. Установите pipewire (pw-play), alsa-utils (aplay) или ffmpeg (ffplay) и попробуйте снова."
 
 msgid "Reading the selection aloud. Press Esc or use the menu to stop."
 msgstr "Чтение выделения вслух. Нажмите Esc или используйте меню для остановки."
+
+msgid "The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."
+msgstr "Естественный голос не смог прочитать выделение. Если Python был обновлён, скачайте голосовой движок снова в Настройках, в разделе «Чтение вслух»."
 
 msgid "Reading finished."
 msgstr "Чтение завершено."
@@ -2231,6 +2264,153 @@ msgstr "Введите номер страницы (от 1 до {page_count}):"
 
 msgid "Go"
 msgstr "Перейти"
+
+msgid "Portuguese (Brazil)"
+msgstr "Португальский (Бразилия)"
+
+msgid "Portuguese (Portugal)"
+msgstr "Португальский (Португалия)"
+
+msgid "English (United States)"
+msgstr "Английский (США)"
+
+msgid "Spanish (Spain)"
+msgstr "Испанский (Испания)"
+
+msgid "French (France)"
+msgstr "Французский (Франция)"
+
+msgid "German (Germany)"
+msgstr "Немецкий (Германия)"
+
+msgid "Italian (Italy)"
+msgstr "Итальянский (Италия)"
+
+msgid "Russian (Russia)"
+msgstr "Русский (Россия)"
+
+msgid "The natural voice is only available on x86_64 computers for now."
+msgstr "Естественный голос пока доступен только на компьютерах x86_64."
+
+msgid "The natural voice needs Python 3.11 to 3.14 installed (python3), which was not found on this computer."
+msgstr "Естественному голосу нужен установленный Python 3.11–3.14 (python3), который не найден на этом компьютере."
+
+msgid "The natural voice needs Python 3.11 to 3.14 installed (python3); the one on this computer does not match, so nothing was downloaded."
+msgstr "Естественному голосу нужен установленный Python 3.11–3.14 (python3); тот, что на этом компьютере, не подходит, поэтому ничего не скачалось."
+
+msgid "voice engine + {voice} voice"
+msgstr "голосовой движок + голос {voice}"
+
+msgid "voice engine"
+msgstr "голосовой движок"
+
+msgid "{voice} voice"
+msgstr "голос {voice}"
+
+msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
+msgstr "Для скачивания естественного голоса нужен установленный curl, который не найден на этом компьютере."
+
+msgid "Download the natural voice"
+msgstr "Скачать естественный голос"
+
+msgid "Another voice download is already running. Wait for it to finish."
+msgstr "Другая загрузка голоса уже идёт. Дождитесь её завершения."
+
+msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
+msgstr "Чтение вслух использует естественный голос (Piper), который ещё не скачан.\n\nРазмер загрузки: около {size} ({what}).\nИсточник: официальный пакет piper-tts на PyPI и официальные голоса rhasspy/piper-voices на Hugging Face.\nЛицензия: движок — свободное программное обеспечение (GPL-3.0-or-later), а данные голоса — CC0/CC-BY; лицензионная карточка голоса остаётся рядом с ним.\n\nСохраняется только в вашей пользовательской папке и может быть удалено в Настройках. Скачать сейчас?"
+
+msgid "Download the natural voice?"
+msgstr "Скачать естественный голос?"
+
+msgid "Download"
+msgstr "Скачать"
+
+msgid "Downloading the natural voice"
+msgstr "Скачивание естественного голоса"
+
+msgid "This happens only once. You can keep using the document; cancel stops the download and installs nothing."
+msgstr "Это происходит только один раз. Вы можете продолжать пользоваться документом; отмена останавливает загрузку и ничего не устанавливает."
+
+msgid "{done} of {total} — {item}"
+msgstr "{done} из {total} — {item}"
+
+msgid "The download did not finish"
+msgstr "Загрузка не завершилась"
+
+msgid "Nothing was installed. You can try again.\n\n{message}"
+msgstr "Ничего не было установлено. Вы можете попробовать снова.\n\n{message}"
+
+msgid "Try again"
+msgstr "Попробовать снова"
+
+msgid "Installing the voice engine…"
+msgstr "Установка голосового движка…"
+
+msgid "The natural voice could not be saved in your user folder."
+msgstr "Естественный голос не удалось сохранить в вашей пользовательской папке."
+
+msgid "The download could not start."
+msgstr "Загрузка не смогла начаться."
+
+msgid "Downloading {item} failed. Check the internet connection and try again."
+msgstr "Скачивание {item} не удалось. Проверьте подключение к интернету и попробуйте снова."
+
+msgid "The downloaded {item} did not match the expected size and check, so it was discarded. Try again."
+msgstr "Скачанный файл {item} не совпал с ожидаемым размером и проверкой, поэтому был отброшен. Попробуйте снова."
+
+msgid "The voice engine could not be unpacked."
+msgstr "Голосовой движок не удалось распаковать."
+
+msgid "Voice language:"
+msgstr "Язык голоса:"
+
+msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
+msgstr "Естественный голос (Piper), скачивается только по вашему запросу и сохраняется в вашей пользовательской папке. «Автоматически» следует за языком интерфейса. Для японского и китайского естественного голоса пока нет."
+
+msgid "Remove downloaded voice and engine"
+msgstr "Удалить скачанный голос и движок"
+
+msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
+msgstr "Естественный голос пока недоступен для японского или китайского. Выберите другой язык голоса выше."
+
+msgid "Voice engine and {voice} voice downloaded ({size} on disk)."
+msgstr "Голосовой движок и голос {voice} скачаны ({size} на диске)."
+
+msgid "Voice engine downloaded ({size} on disk); the {voice} voice is not downloaded yet."
+msgstr "Голосовой движок скачан ({size} на диске); голос {voice} ещё не скачан."
+
+msgid "The {voice} voice is downloaded ({size} on disk); the voice engine is not downloaded yet."
+msgstr "Голос {voice} скачан ({size} на диске); голосовой движок ещё не скачан."
+
+msgid "Nothing downloaded yet. The first reading asks before downloading."
+msgstr "Пока ничего не скачано. Первое чтение спросит перед скачиванием."
+
+msgid "Natural voice ready."
+msgstr "Естественный голос готов."
+
+msgid "Remove the downloaded voice?"
+msgstr "Удалить скачанный голос?"
+
+msgid "The voice engine and the downloaded voices ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
+msgstr "Голосовой движок и скачанные голоса ({size}) будут удалены из вашей пользовательской папки. Чтение вслух попросит скачать снова."
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Downloaded voice removed."
+msgstr "Скачанный голос удалён."
+
+msgid "Download engine and voice"
+msgstr "Скачать движок и голос"
+
+msgid "Download voice"
+msgstr "Скачать голос"
+
+msgid "Download voice engine"
+msgstr "Скачать голосовой движок"
+
+msgid "Downloaded"
+msgstr "Скачано"
 
 msgid "Close BigPDFView?"
 msgstr "Закрыть BigPDFView?"

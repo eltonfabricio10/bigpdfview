@@ -18,6 +18,7 @@ use crate::document_actions::{
 use crate::document_tabs::DocumentTabManager;
 use crate::i18n::{ntr, tr, trf};
 use crate::keyboard::KeyAction;
+use crate::recent_documents::confirm_clear_recent_documents;
 use crate::session::{
     last_directory_for_home_path, last_window_geometry_for_home_path,
     last_window_state_for_home_path, load_recent_documents, newest_valid_recent_document,
@@ -378,6 +379,14 @@ pub(crate) fn build_empty_state(
     let empty_open_context = base_open_context.clone();
     let empty_last_directory = last_directory.clone();
     let empty_tab_manager = tab_manager.clone();
+    // Limpar recentes da tela vazia: confirmação e toast da
+    // janela, e o quadro reconstruído ao fim (estado vazio).
+    // O slot é preenchido logo abaixo, quando o estado existe.
+    let empty_state_slot: Rc<RefCell<Option<Rc<crate::empty_state::EmptyState>>>> =
+        Rc::new(RefCell::new(None));
+    let clear_slot = empty_state_slot.clone();
+    let clear_window = window.clone();
+    let clear_toast_overlay = toast_overlay.clone();
     let empty_state = Rc::new(crate::empty_state::EmptyState::new(
         Rc::new(move || {
             show_open_dialog(
@@ -392,7 +401,20 @@ pub(crate) fn build_empty_state(
                 open_paths_with_feedback(&context, vec![path]);
             }
         }),
+        Rc::new(move || {
+            let slot = clear_slot.clone();
+            confirm_clear_recent_documents(
+                &clear_window,
+                &clear_toast_overlay,
+                Rc::new(move || {
+                    if let Some(state) = slot.borrow().clone() {
+                        state.refresh();
+                    }
+                }),
+            );
+        }),
     ));
+    *empty_state_slot.borrow_mut() = Some(empty_state.clone());
     document_stack.add_named(&empty_state.root, Some("empty"));
 
     // Coerência sem documento: estado vazio no lugar do notebook,

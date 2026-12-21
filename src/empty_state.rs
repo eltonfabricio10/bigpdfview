@@ -11,8 +11,10 @@
 //! quadro encolhe até eles (sem vazio enorme); com muitos, para em
 //! 45% da altura útil (percentual, para a proporção ser a mesma em
 //! resolução maior ou menor) e rola por dentro — nunca toma a
-//! tela. O título dos recentes fica colado no quadro e
-//! centralizado sobre ele, e o bloco desce um tanto: o respiro
+//! tela. O título dos recentes fica colado no quadro, à
+//! esquerda, com o botão discreto de limpar a lista à direita
+//! (só aparece havendo recentes guardados), e o bloco desce um
+//! tanto: o respiro
 //! entre o botão Abrir e os recentes é proporcional à altura
 //! (com piso e teto), para o conjunto ficar equilibrado em
 //! janela baixa e alta, sem colar no fundo nem estourar.
@@ -86,6 +88,7 @@ pub(crate) struct EmptyState {
     pub root: gtk::Box,
     recents_box: gtk::Box,
     recents_label: gtk::Label,
+    clear_recents_button: gtk::Button,
     recents_scroll: gtk::ScrolledWindow,
     /// Trava de ~9 linhas, recalculada a cada lista nova; o teto
     /// final é 45% da altura útil (ver tick).
@@ -94,7 +97,11 @@ pub(crate) struct EmptyState {
 }
 
 impl EmptyState {
-    pub fn new(on_open: Rc<dyn Fn()>, on_recent: Rc<dyn Fn(PathBuf)>) -> Self {
+    pub fn new(
+        on_open: Rc<dyn Fn()>,
+        on_recent: Rc<dyn Fn(PathBuf)>,
+        on_clear_recents: Rc<dyn Fn()>,
+    ) -> Self {
         // Ícone oficial do programa (embutido no GResource em
         // icons/scalable/apps/), não um documento genérico: a tela
         // vazia é a cara do programa, igual instalado ou não. Menor
@@ -124,12 +131,23 @@ impl EmptyState {
         open_button.set_halign(gtk::Align::Center);
         open_button.connect_clicked(move |_| on_open());
 
-        // Título centralizado sobre o quadro, colado nele.
+        // Título à esquerda sobre o quadro, colado nele, e o
+        // limpar discreto à direita na mesma linha. O botão só
+        // aparece havendo lista guardada (refresh decide).
         let recents_label = gtk::Label::new(Some(&tr("Recent documents")));
         recents_label.set_xalign(0.0);
         recents_label.set_halign(gtk::Align::Start);
-        recents_label.set_justify(gtk::Justification::Center);
+        recents_label.set_hexpand(true);
         recents_label.add_css_class("heading");
+        let clear_recents_button = gtk::Button::with_label(&tr("Clear recent documents"));
+        clear_recents_button.add_css_class("flat");
+        clear_recents_button.set_halign(gtk::Align::End);
+        clear_recents_button.set_valign(gtk::Align::Center);
+        clear_recents_button.set_tooltip_text(Some(&tr("Clear recent documents")));
+        clear_recents_button.connect_clicked(move |_| on_clear_recents());
+        let recents_header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        recents_header.append(&recents_label);
+        recents_header.append(&clear_recents_button);
 
         let recents_box = gtk::Box::new(gtk::Orientation::Vertical, RECENTS_ROW_SPACING);
         recents_box.set_hexpand(true);
@@ -159,7 +177,7 @@ impl EmptyState {
         // colar no fundo.
         let recents = gtk::Box::new(gtk::Orientation::Vertical, 6);
         recents.set_margin_top(RECENTS_TOP_GAP_MIN);
-        recents.append(&recents_label);
+        recents.append(&recents_header);
         recents.append(&recents_card);
 
         let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
@@ -212,6 +230,7 @@ impl EmptyState {
             root,
             recents_box,
             recents_label,
+            clear_recents_button,
             recents_scroll,
             recents_rows_cap,
             on_recent,
@@ -229,7 +248,12 @@ impl EmptyState {
             self.recents_box.remove(&child);
         }
         let limit = normalize_recent_limit(current_app_settings().recent_limit);
-        let recents: Vec<PathBuf> = load_recent_documents()
+        let stored = load_recent_documents();
+        // Limpar vale para a lista guardada inteira, inclusive
+        // entrada de arquivo que já sumiu: havendo qualquer uma,
+        // o botão aparece; lista vazia, ele some junto.
+        self.clear_recents_button.set_visible(!stored.is_empty());
+        let recents: Vec<PathBuf> = stored
             .into_iter()
             .filter(|path| path.is_file())
             .take(limit)

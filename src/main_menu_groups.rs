@@ -11,6 +11,7 @@ use gtk4::prelude::*;
 
 use crate::document_actions::{open_paths_with_feedback, show_open_dialog};
 use crate::i18n::tr;
+use crate::recent_documents::confirm_clear_recent_documents;
 use crate::session::load_recent_documents;
 use crate::ui_commands::{dispatch_ui_command, UiCommand};
 use crate::window::active_controller;
@@ -193,18 +194,25 @@ pub(crate) fn build_arquivo_group(
         let recents_context = ctx.base_open_context.clone();
         let recents_box = recents_box.clone();
         let recents_button = recents_button.clone();
+        let clear_window = ctx.window.clone();
+        let clear_toast_overlay = ctx.base_open_context.toast_overlay.clone();
+        let clear_update_empty_state = ctx.update_empty_state.clone();
         let refresh_recents: Rc<dyn Fn()> = Rc::new(move || {
             while let Some(child) = recents_box.first_child() {
                 recents_box.remove(&child);
             }
-            let recents: Vec<PathBuf> = load_recent_documents()
+            let stored = load_recent_documents();
+            let has_stored = !stored.is_empty();
+            let recents: Vec<PathBuf> = stored
                 .into_iter()
                 .filter(|path| path.is_file())
                 .take(5)
                 .collect();
-            // Sem recentes o item fica desabilitado: nada de
-            // submenu vazio nem item morto clicável.
-            recents_button.set_sensitive(!recents.is_empty());
+            let has_recents = !recents.is_empty();
+            // Sem lista guardada o item fica desabilitado: nada de
+            // submenu vazio nem item morto clicável. Lista só com
+            // arquivo sumido ainda abre, para poder limpar.
+            recents_button.set_sensitive(has_stored);
             for path in recents {
                 // Nome + pasta: dois "boleto.pdf" de pastas
                 // diferentes precisam ser distinguíveis.
@@ -231,6 +239,44 @@ pub(crate) fn build_arquivo_group(
                     },
                 );
                 item.set_tooltip_text(Some(&tooltip));
+            }
+            // Limpar no fim do submenu, separado dos documentos:
+            // mesma confirmação da tela vazia. O clique fecha os
+            // popovers (append_menu_item_full) e a confirmação
+            // abre sobre a janela; ao limpar, o submenu esvazia,
+            // o item Recentes desabilita e a tela vazia, se
+            // estiver aparecendo, volta ao estado sem recentes.
+            if has_stored {
+                if has_recents {
+                    append_menu_separator(&recents_box);
+                }
+                let clear_box = recents_box.clone();
+                let clear_button = recents_button.clone();
+                let clear_window = clear_window.clone();
+                let clear_toast_overlay = clear_toast_overlay.clone();
+                let clear_update_empty_state = clear_update_empty_state.clone();
+                append_menu_item_full(
+                    &recents_box,
+                    Some("bigpdfview-x-symbolic"),
+                    &tr("Clear recent documents"),
+                    None,
+                    move || {
+                        let clear_box = clear_box.clone();
+                        let clear_button = clear_button.clone();
+                        let clear_update_empty_state = clear_update_empty_state.clone();
+                        confirm_clear_recent_documents(
+                            &clear_window,
+                            &clear_toast_overlay,
+                            Rc::new(move || {
+                                while let Some(child) = clear_box.first_child() {
+                                    clear_box.remove(&child);
+                                }
+                                clear_button.set_sensitive(false);
+                                clear_update_empty_state();
+                            }),
+                        );
+                    },
+                );
             }
         });
         ctx.menu_popover.connect_show({

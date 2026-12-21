@@ -20,6 +20,55 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+/// Geometria externa fixa da prévia: quadro, folha e painel
+/// sempre do mesmo tamanho e no mesmo lugar, qualquer que seja
+/// escala, orientação, papel, N-up, livreto ou folha mostrada.
+/// Só o desenho dentro da folha muda.
+pub(crate) const PREVIEW_WIDTH: i32 = 262;
+pub(crate) const PREVIEW_HEIGHT: i32 = 300;
+const SHEET_WIDTH: f64 = 242.0;
+const SHEET_HEIGHT: f64 = 280.0;
+
+/// Retângulo fixo da folha dentro do quadro, centrado. Só
+/// encolhe se o quadro for alocado menor que o pedido (janela
+/// muito estreita), mantendo o centro.
+fn sheet_rect(width: i32, height: i32) -> (f64, f64, f64, f64) {
+    let sheet_w = SHEET_WIDTH.min((width - 20).max(1) as f64);
+    let sheet_h = SHEET_HEIGHT.min((height - 20).max(1) as f64);
+    (
+        (width as f64 - sheet_w) / 2.0,
+        (height as f64 - sheet_h) / 2.0,
+        sheet_w,
+        sheet_h,
+    )
+}
+
+/// Retângulo do desenho da folha composta dentro da folha
+/// fixa: proporção da folha real preservada (deitada fica
+/// deitada dentro da folha), centrado, sem tocar nas bordas
+/// quando a proporção difere.
+fn contain_rect(sheet: (f64, f64, f64, f64), image_w: f64, image_h: f64) -> (f64, f64, f64, f64) {
+    let scale = (sheet.2 / image_w).min(sheet.3 / image_h);
+    let w = image_w * scale;
+    let h = image_h * scale;
+    (
+        sheet.0 + (sheet.2 - w) / 2.0,
+        sheet.1 + (sheet.3 - h) / 2.0,
+        w,
+        h,
+    )
+}
+
+/// Combo com texto longo (nome de impressora, opção comprida)
+/// elipsa em vez de empurrar a grade e, com ela, a prévia.
+fn ellipsize_combo(combo: &gtk::ComboBoxText) {
+    for cell in combo.cells() {
+        if let Ok(text) = cell.downcast::<gtk::CellRendererText>() {
+            text.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        }
+    }
+}
+
 /// Casca: janela do diálogo, grade à esquerda, prévia à direita e
 /// ações embaixo (sempre visíveis; o conteúdo rola por dentro).
 #[allow(deprecated)]
@@ -62,29 +111,60 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     content.append(&grid);
 
     let preview_panel = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    preview_panel.set_size_request(240, -1);
+    // Largura fixa do painel: resumo/aviso com texto mais longo
+    // quebra linha dentro dela, nunca empurra o quadro.
+    preview_panel.set_size_request(PREVIEW_WIDTH, -1);
+    preview_panel.set_hexpand(false);
     preview_panel.set_valign(gtk::Align::Start);
     let preview_title = gtk::Label::new(Some(&tr("Sheet preview")));
     preview_title.add_css_class("heading");
     preview_title.set_xalign(0.0);
     preview_panel.append(&preview_title);
-    // Quadro da prévia de tamanho FIXO: a folha fica sempre
-    // centrada nele, no tamanho proporcional dela, sem pular de
-    // posição/tamanho ao trocar escala, opção ou folha. Antes o
-    // quadro acompanhava a proporção da textura (retrato alto,
-    // deitada baixo) e a folha "se mexia" dentro dele, empurrando
-    // navegação e resumo junto. Escala muda o conteúdo desenhado
-    // na folha, nunca o lugar da folha.
-    let preview_picture = gtk::Picture::new();
-    preview_picture.set_can_shrink(true);
-    preview_picture.set_content_fit(gtk::ContentFit::Contain);
-    preview_picture.set_size_request(262, 300);
+    // Quadro e folha de tamanho FIXO de verdade: área de
+    // desenho 262×300 desenhando a folha sempre no mesmo
+    // retângulo (242×280 centrado). O `gtk::Picture` anterior
+    // pedia o tamanho natural da textura (até 480px conforme
+    // orientação/papel), então quadro, folha, grade e diálogo
+    // sambavam a cada troca de opção — o `set_size_request`
+    // era só mínimo. Agora trocar escala, orientação, papel,
+    // N-up, livreto ou folha muda só o desenho interno.
+    let preview_surface: Rc<RefCell<Option<gtk::cairo::ImageSurface>>> =
+        Rc::new(RefCell::new(None));
+    let preview_picture = gtk::DrawingArea::new();
+    preview_picture.set_size_request(PREVIEW_WIDTH, PREVIEW_HEIGHT);
     preview_picture.set_hexpand(false);
     preview_picture.set_vexpand(false);
     preview_picture.set_halign(gtk::Align::Center);
     preview_picture.set_valign(gtk::Align::Center);
+    {
+        let surface = preview_surface.clone();
+        preview_picture.set_draw_func(move |_, context, width, height| {
+            let sheet = sheet_rect(width, height);
+            // Folha branca fixa com borda, mesmo sem prévia ainda.
+            context.set_source_rgb(1.0, 1.0, 1.0);
+            context.rectangle(sheet.0, sheet.1, sheet.2, sheet.3);
+            let _ = context.fill_preserve();
+            context.set_source_rgba(0.0, 0.0, 0.0, 0.35);
+            context.set_line_width(1.0);
+            let _ = context.stroke();
+            if let Some(image) = surface.borrow().as_ref() {
+                let (x, y, w, h) =
+                    contain_rect(sheet, f64::from(image.width()), f64::from(image.height()));
+                let _ = context.save();
+                context.rectangle(sheet.0, sheet.1, sheet.2, sheet.3);
+                context.clip();
+                context.translate(x, y);
+                context.scale(w / f64::from(image.width()), h / f64::from(image.height()));
+                if context.set_source_surface(image, 0.0, 0.0).is_ok() {
+                    context.source().set_filter(gtk::cairo::Filter::Good);
+                    let _ = context.paint();
+                }
+                let _ = context.restore();
+            }
+        });
+    }
     let preview_frame = gtk::Frame::new(None);
-    preview_frame.set_size_request(262, 300);
+    preview_frame.set_size_request(PREVIEW_WIDTH, PREVIEW_HEIGHT);
     preview_frame.set_halign(gtk::Align::Center);
     preview_frame.set_valign(gtk::Align::Start);
     preview_frame.set_child(Some(&preview_picture));
@@ -104,18 +184,19 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     preview_nav.append(&next_sheet_button);
     preview_panel.append(&preview_nav);
     let preview_error_label = wrap_label(None);
+    preview_error_label.set_max_width_chars(34);
     preview_error_label.add_css_class("error");
     preview_error_label.set_visible(false);
     preview_panel.append(&preview_error_label);
     let summary_label = wrap_label(None);
-    summary_label.set_max_width_chars(40);
+    summary_label.set_max_width_chars(34);
     summary_label.add_css_class("heading");
     preview_panel.append(&summary_label);
     // Detalhes do envio recolhidos: motivo e notas só para quem
     // abrir. O resumo curto e os avisos que exigem decisão ficam
     // sempre visíveis, acima/abaixo daqui.
     let details_label = wrap_label(None);
-    details_label.set_max_width_chars(40);
+    details_label.set_max_width_chars(34);
     details_label.add_css_class("dim-label");
     details_label.add_css_class("caption");
     details_label.set_margin_top(4);
@@ -124,7 +205,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     details_expander.set_expanded(false);
     preview_panel.append(&details_expander);
     let warning_label = wrap_label(None);
-    warning_label.set_max_width_chars(40);
+    warning_label.set_max_width_chars(34);
     warning_label.add_css_class("warning");
     warning_label.set_visible(false);
     preview_panel.append(&warning_label);
@@ -132,6 +213,11 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
 
     let scrolled = gtk::ScrolledWindow::new();
     scrolled.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+    // O diálogo não redimensiona sozinho quando uma opção faz o
+    // conteúdo pedir mais espaço (aviso que aparece, resumo que
+    // quebra outra linha): quem não cabe rola por dentro.
+    scrolled.set_propagate_natural_width(false);
+    scrolled.set_propagate_natural_height(false);
     scrolled.set_vexpand(true);
     scrolled.set_child(Some(&content));
 
@@ -161,6 +247,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
         grid,
         preview: PreviewWidgets {
             picture: preview_picture,
+            surface: preview_surface,
             previous_sheet_button,
             sheet_label,
             next_sheet_button,
@@ -263,6 +350,7 @@ fn build_destination_controls(
 
     attach_label(grid, &tr("Destination"), row);
     let destination_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&destination_combo);
     if cups_available {
         destination_combo.append(Some("searching"), &tr("Searching for printers…"));
     }
@@ -368,6 +456,7 @@ fn build_page_controls(
 ) -> (PageControls, gtk::SpinButton, gtk::ComboBoxText) {
     let mut row = *next_row;
     let range_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&range_combo);
     range_combo.append(Some("all"), &tr("All pages"));
     range_combo.append(Some("current"), &tr("Current page"));
     range_combo.append(Some("range"), &tr("Custom range"));
@@ -424,6 +513,7 @@ fn build_page_controls(
 
     attach_label(grid, &tr("Paper"), row);
     let paper_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&paper_combo);
     for paper in PAPER_SIZES {
         // Só Carta/Ofício têm nome traduzível; A4/A5/A3 são o mesmo
         // em qualquer idioma.
@@ -440,6 +530,7 @@ fn build_page_controls(
 
     attach_label(grid, &tr("Orientation"), row);
     let orientation_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&orientation_combo);
     orientation_combo.append(Some("auto"), &tr("Automatic (follows the page)"));
     orientation_combo.append(Some("portrait"), &tr("Portrait"));
     orientation_combo.append(Some("landscape"), &tr("Landscape"));
@@ -449,6 +540,7 @@ fn build_page_controls(
 
     attach_label(grid, &tr("Scale"), row);
     let scale_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&scale_combo);
     scale_combo.append(Some("fit"), &tr("Fit to page (enlarges or shrinks)"));
     scale_combo.append(Some("actual"), &tr("Actual size (100%)"));
     scale_combo.append(Some("percent"), &tr("Custom"));
@@ -482,6 +574,7 @@ fn build_page_controls(
     let rotation_label = gtk::Label::new(Some(&tr("Rotation")));
     rotation_label.set_valign(gtk::Align::Center);
     let rotation_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&rotation_combo);
     for degrees in ["0", "90", "180", "270"] {
         rotation_combo.append(Some(degrees), &format!("{degrees}°"));
     }
@@ -537,6 +630,7 @@ fn build_sheet_controls(
     // pega o resto da largura.
     attach_label(grid, &tr("Pages per sheet"), row);
     let per_sheet_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&per_sheet_combo);
     for count in ["1", "2", "4", "6", "9", "16"] {
         per_sheet_combo.append(Some(count), count);
     }
@@ -545,6 +639,7 @@ fn build_sheet_controls(
     let order_label = gtk::Label::new(Some(&tr("Page order")));
     order_label.set_valign(gtk::Align::Center);
     let order_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&order_combo);
     order_combo.append(Some("rows"), &tr("Rows first"));
     order_combo.append(Some("columns"), &tr("Columns first"));
     order_combo.set_active_id(Some("rows"));
@@ -569,6 +664,7 @@ fn build_sheet_controls(
 
     attach_label(grid, &tr("Color"), row);
     let color_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&color_combo);
     color_combo.append(Some("color"), &tr("In color"));
     color_combo.append(Some("gray"), &tr("Grayscale"));
     color_combo.set_active_id(Some("color"));
@@ -577,6 +673,7 @@ fn build_sheet_controls(
 
     attach_label(grid, &tr("Two-sided"), row);
     let duplex_combo = gtk::ComboBoxText::new();
+    ellipsize_combo(&duplex_combo);
     // O manual está sempre na lista; os automáticos entram/saem
     // conforme o que a impressora anuncia (rebuild_duplex_items).
     for choice in [
@@ -612,5 +709,42 @@ fn build_sheet_controls(
         duplex_combo,
         duplex_note,
         rotation_combo,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{contain_rect, sheet_rect, PREVIEW_HEIGHT, PREVIEW_WIDTH};
+
+    #[test]
+    fn sheet_rectangle_never_moves() {
+        // Quadro no tamanho pedido: folha sempre no mesmo lugar,
+        // qualquer que seja a folha composta desenhada dentro.
+        assert_eq!(
+            sheet_rect(PREVIEW_WIDTH, PREVIEW_HEIGHT),
+            (10.0, 10.0, 242.0, 280.0)
+        );
+        // Quadro maior (janela larga) centra a mesma folha.
+        assert_eq!(sheet_rect(400, 400), (79.0, 60.0, 242.0, 280.0));
+    }
+
+    #[test]
+    fn composed_sheet_fits_inside_the_fixed_sheet() {
+        let sheet = sheet_rect(PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        // Retrato A4 (339×480) e deitada (480×339): desenho
+        // centrado dentro da folha fixa, sem passar dela.
+        let portrait = contain_rect(sheet, 339.0, 480.0);
+        assert!(portrait.0 >= sheet.0 && portrait.1 >= sheet.1);
+        assert!(portrait.0 + portrait.2 <= sheet.0 + sheet.2 + 0.001);
+        assert!((portrait.3 - sheet.3).abs() < 0.001);
+        let landscape = contain_rect(sheet, 480.0, 339.0);
+        assert!((landscape.2 - sheet.2).abs() < 0.001);
+        assert!(landscape.1 > sheet.1);
+        assert!(landscape.1 + landscape.3 <= sheet.1 + sheet.3 + 0.001);
+        // Centro do desenho é o centro da folha nos dois casos.
+        for rect in [portrait, landscape] {
+            assert!((rect.0 + rect.2 / 2.0 - (sheet.0 + sheet.2 / 2.0)).abs() < 0.001);
+            assert!((rect.1 + rect.3 / 2.0 - (sheet.1 + sheet.3 / 2.0)).abs() < 0.001);
+        }
     }
 }

@@ -369,6 +369,9 @@ msgstr "PDF を開く…"
 msgid "Recent documents"
 msgstr "最近の文書"
 
+msgid "Clear recent documents"
+msgstr "最近のドキュメントを消去"
+
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "最近の文書はまだありません。PDF を開くと、ここに表示されます。"
 
@@ -701,8 +704,14 @@ msgstr "サムネイルバーは文書に追随し、サムネイルをクリッ
 msgid "Search, copy and OCR"
 msgstr "検索、コピー、OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "Ctrl+F でテキストを検索します。コピーするにはマウスでテキストを選択して Ctrl+C を押し、選択した部分だけを印刷するには編集メニューの「選択範囲を印刷」を、聞くには同じメニューの「選択範囲を読み上げ」を使います（espeak-ng または speech-dispatcher のインストールが必要。Esc で停止）。PDF がテキストのないスキャン画像の場合、プログラムは OCR を提案してテキストを認識し、検索とコピーができるようにします。認識されたテキストはキャッシュに保存されるため（設定の OCR セクション）、文書を開き直しても OCR は再実行されません。"
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Ctrl+F を押してテキストを検索します。コピーするには、マウスでテキストを選択して Ctrl+C を押します。選択した部分だけを印刷するには、「編集」メニューの「選択範囲を印刷」を使います。聞くには、同じメニューの「選択範囲を読み上げ」を使います（Esc で停止）。PDF がテキストのないスキャン画像の場合、プログラムは OCR を提案してテキストを認識し、検索やコピーができるようにします。認識されたテキストはキャッシュに保存され（設定、OCR セクション）、文書を再度開いても OCR を再実行しません。"
+
+msgid "Read aloud"
+msgstr "読み上げ"
+
+msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "テキストを選択し、「編集」メニューで「選択範囲を読み上げ」を選びます。初回は、プログラムが公式ソースから自然な音声（Piper、エンジン込みで約 140 MB）をダウンロードするよう求めます。あなたの同意なしに何もダウンロードされず、ロボットのような音声もありません。音声の言語はインターフェースに従い、設定の「読み上げ」セクションで変更または削除できます。Esc を押すか、メニューを再度使って停止します。"
 
 msgid "Printing"
 msgstr "印刷"
@@ -1887,6 +1896,18 @@ msgstr "このジョブは {total} 枚で、{sheet} 枚目は存在しません�
 msgid "Could not load the first page of the sheet."
 msgstr "用紙の最初のページを読み込めませんでした。"
 
+msgid "Clear recent documents?"
+msgstr "最近のドキュメントを消去しますか？"
+
+msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
+msgstr "削除されるのは最近のドキュメント一覧だけです。PDF ファイル、開いているタブ、ドキュメントの位置、OCR キャッシュは変更されません。"
+
+msgid "Recent documents cleared."
+msgstr "最近のドキュメント一覧を消去しました。"
+
+msgid "Could not clear recent documents: {error}"
+msgstr "最近のドキュメントを消去できませんでした: {error}"
+
 msgid "Loading page {page} of {total}…"
 msgstr "{total} ページ中 {page} ページ目を読み込んでいます…"
 
@@ -2095,11 +2116,23 @@ msgstr "まずテキストを選択してから「選択範囲を読み上げ」
 msgid "Reading stopped."
 msgstr "読み上げを停止しました。"
 
-msgid "No speech synthesizer found. Install espeak-ng or speech-dispatcher (spd-say) to read aloud."
-msgstr "音声合成が見つかりません。読み上げには espeak-ng または speech-dispatcher (spd-say) をインストールしてください。"
+msgid "The natural voice is not available yet for Japanese or Chinese. You can choose another voice language in Settings, in the Read aloud section."
+msgstr "自然な音声は日本語と中国語にはまだ対応していません。設定の「読み上げ」セクションで別の音声言語を選べます。"
+
+msgid "The natural voice could not be saved because the user folder (HOME) was not found."
+msgstr "ユーザーフォルダー（HOME）が見つからないため、自然な音声を保存できませんでした。"
+
+msgid "Reading aloud was not started because the natural voice was not downloaded."
+msgstr "自然な音声がダウンロードされていないため、読み上げは開始されませんでした。"
+
+msgid "No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."
+msgstr "音声を再生するプログラムが見つかりません。pipewire（pw-play）、alsa-utils（aplay）、ffmpeg（ffplay）のいずれかをインストールして、もう一度お試しください。"
 
 msgid "Reading the selection aloud. Press Esc or use the menu to stop."
 msgstr "選択範囲を読み上げています。Esc またはメニューで停止します。"
+
+msgid "The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."
+msgstr "自然な音声で選択範囲を読み上げられませんでした。Python が更新された場合は、設定の「読み上げ」セクションで音声エンジンを再度ダウンロードしてください。"
 
 msgid "Reading finished."
 msgstr "読み上げが終わりました。"
@@ -2217,6 +2250,153 @@ msgstr "ページ番号を入力してください（1 から {page_count}）:"
 
 msgid "Go"
 msgstr "移動"
+
+msgid "Portuguese (Brazil)"
+msgstr "ポルトガル語（ブラジル）"
+
+msgid "Portuguese (Portugal)"
+msgstr "ポルトガル語（ポルトガル）"
+
+msgid "English (United States)"
+msgstr "英語（アメリカ）"
+
+msgid "Spanish (Spain)"
+msgstr "スペイン語（スペイン）"
+
+msgid "French (France)"
+msgstr "フランス語（フランス）"
+
+msgid "German (Germany)"
+msgstr "ドイツ語（ドイツ）"
+
+msgid "Italian (Italy)"
+msgstr "イタリア語（イタリア）"
+
+msgid "Russian (Russia)"
+msgstr "ロシア語（ロシア）"
+
+msgid "The natural voice is only available on x86_64 computers for now."
+msgstr "自然な音声は現在 x86_64 コンピューターでのみ利用できます。"
+
+msgid "The natural voice needs Python 3.11 to 3.14 installed (python3), which was not found on this computer."
+msgstr "自然な音声には Python 3.11〜3.14（python3）のインストールが必要ですが、このコンピューターでは見つかりませんでした。"
+
+msgid "The natural voice needs Python 3.11 to 3.14 installed (python3); the one on this computer does not match, so nothing was downloaded."
+msgstr "自然な音声には Python 3.11〜3.14（python3）のインストールが必要です。このコンピューターのものは合わないため、何もダウンロードされませんでした。"
+
+msgid "voice engine + {voice} voice"
+msgstr "音声エンジン + {voice}の音声"
+
+msgid "voice engine"
+msgstr "音声エンジン"
+
+msgid "{voice} voice"
+msgstr "{voice}の音声"
+
+msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
+msgstr "自然な音声のダウンロードには curl のインストールが必要ですが、このコンピューターでは見つかりませんでした。"
+
+msgid "Download the natural voice"
+msgstr "自然な音声をダウンロード"
+
+msgid "Another voice download is already running. Wait for it to finish."
+msgstr "別の音声ダウンロードがすでに実行中です。終わるまでお待ちください。"
+
+msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
+msgstr "読み上げには、まだダウンロードされていない自然な音声（Piper）を使います。\n\nダウンロードサイズ：約 {size}（{what}）。\nソース：PyPI の公式 piper-tts パッケージと Hugging Face の公式 rhasspy/piper-voices 音声。\nライセンス：エンジンはフリーソフトウェア（GPL-3.0-or-later）で、音声データは CC0/CC-BY です。音声のライセンスカードは音声の隣に残ります。\n\nユーザーフォルダーにのみ保存され、設定で削除できます。今ダウンロードしますか？"
+
+msgid "Download the natural voice?"
+msgstr "自然な音声をダウンロードしますか？"
+
+msgid "Download"
+msgstr "ダウンロード"
+
+msgid "Downloading the natural voice"
+msgstr "自然な音声をダウンロード中"
+
+msgid "This happens only once. You can keep using the document; cancel stops the download and installs nothing."
+msgstr "これは一度だけです。文書はそのまま使えます。キャンセルするとダウンロードが止まり、何もインストールされません。"
+
+msgid "{done} of {total} — {item}"
+msgstr "{done} / {total} — {item}"
+
+msgid "The download did not finish"
+msgstr "ダウンロードが終わりませんでした"
+
+msgid "Nothing was installed. You can try again.\n\n{message}"
+msgstr "何もインストールされませんでした。もう一度お試しいただけます。\n\n{message}"
+
+msgid "Try again"
+msgstr "再試行"
+
+msgid "Installing the voice engine…"
+msgstr "音声エンジンをインストール中…"
+
+msgid "The natural voice could not be saved in your user folder."
+msgstr "自然な音声をユーザーフォルダーに保存できませんでした。"
+
+msgid "The download could not start."
+msgstr "ダウンロードを開始できませんでした。"
+
+msgid "Downloading {item} failed. Check the internet connection and try again."
+msgstr "{item} のダウンロードに失敗しました。インターネット接続を確認して、もう一度お試しください。"
+
+msgid "The downloaded {item} did not match the expected size and check, so it was discarded. Try again."
+msgstr "ダウンロードした {item} が期待されるサイズと確認に一致しなかったため、破棄されました。もう一度お試しください。"
+
+msgid "The voice engine could not be unpacked."
+msgstr "音声エンジンを展開できませんでした。"
+
+msgid "Voice language:"
+msgstr "音声の言語："
+
+msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
+msgstr "自然な音声（Piper）は、求めたときにだけダウンロードされ、ユーザーフォルダーに保存されます。自動はインターフェースの言語に従います。日本語と中国語にはまだ自然な音声がありません。"
+
+msgid "Remove downloaded voice and engine"
+msgstr "ダウンロードした音声とエンジンを削除"
+
+msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
+msgstr "自然な音声は日本語と中国語にはまだ対応していません。上で別の音声言語を選んでください。"
+
+msgid "Voice engine and {voice} voice downloaded ({size} on disk)."
+msgstr "音声エンジンと{voice}の音声をダウンロード済み（ディスク上 {size}）。"
+
+msgid "Voice engine downloaded ({size} on disk); the {voice} voice is not downloaded yet."
+msgstr "音声エンジンをダウンロード済み（ディスク上 {size}）。{voice}の音声はまだダウンロードされていません。"
+
+msgid "The {voice} voice is downloaded ({size} on disk); the voice engine is not downloaded yet."
+msgstr "{voice}の音声をダウンロード済み（ディスク上 {size}）。音声エンジンはまだダウンロードされていません。"
+
+msgid "Nothing downloaded yet. The first reading asks before downloading."
+msgstr "まだ何もダウンロードされていません。最初の読み上げでダウンロード前に確認します。"
+
+msgid "Natural voice ready."
+msgstr "自然な音声の準備ができました。"
+
+msgid "Remove the downloaded voice?"
+msgstr "ダウンロードした音声を削除しますか？"
+
+msgid "The voice engine and the downloaded voices ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
+msgstr "音声エンジンとダウンロードした音声（{size}）がユーザーフォルダーから削除されます。読み上げでは再度ダウンロードを求めます。"
+
+msgid "Remove"
+msgstr "削除"
+
+msgid "Downloaded voice removed."
+msgstr "ダウンロードした音声を削除しました。"
+
+msgid "Download engine and voice"
+msgstr "エンジンと音声をダウンロード"
+
+msgid "Download voice"
+msgstr "音声をダウンロード"
+
+msgid "Download voice engine"
+msgstr "音声エンジンをダウンロード"
+
+msgid "Downloaded"
+msgstr "ダウンロード済み"
 
 msgid "Close BigPDFView?"
 msgstr "BigPDFView を閉じますか？"

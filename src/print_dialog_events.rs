@@ -123,17 +123,19 @@ impl PrintDialog {
                     if generation == self.state.preview.generation.get() {
                         match result {
                             Ok(image) => {
-                                if let Some(picture) = Some(self.shell.preview.picture.clone()) {
-                                    let bytes = gtk::glib::Bytes::from_owned(image.pixels);
-                                    let texture = gtk::gdk::MemoryTexture::new(
-                                        image.width,
-                                        image.height,
-                                        gtk::gdk::MemoryFormat::B8g8r8a8Premultiplied,
-                                        &bytes,
-                                        image.stride,
-                                    );
-                                    picture.set_paintable(Some(&texture));
-                                }
+                                // A superfície vai para a área de
+                                // desenho fixa: trocar a imagem
+                                // nunca muda geometria nenhuma.
+                                let surface = gtk::cairo::ImageSurface::create_for_data(
+                                    image.pixels,
+                                    gtk::cairo::Format::ARgb32,
+                                    image.width,
+                                    image.height,
+                                    image.stride as i32,
+                                )
+                                .ok();
+                                *self.shell.preview.surface.borrow_mut() = surface;
+                                self.shell.preview.picture.queue_draw();
                                 if let Some(error_label) =
                                     Some(self.shell.preview.error_label.clone())
                                 {
@@ -142,9 +144,8 @@ impl PrintDialog {
                             }
                             Err(error) if crate::printing::is_cancellation_message(&error) => {}
                             Err(error) => {
-                                if let Some(picture) = Some(self.shell.preview.picture.clone()) {
-                                    picture.set_paintable(gtk::gdk::Paintable::NONE);
-                                }
+                                *self.shell.preview.surface.borrow_mut() = None;
+                                self.shell.preview.picture.queue_draw();
                                 if let Some(error_label) =
                                     Some(self.shell.preview.error_label.clone())
                                 {
@@ -172,9 +173,8 @@ impl PrintDialog {
             let generation = self.state.preview.generation.get() + 1;
             self.state.preview.generation.set(generation);
             if let Some(blocked) = self.state.preview.blocked.borrow().clone() {
-                if let Some(picture) = Some(self.shell.preview.picture.clone()) {
-                    picture.set_paintable(gtk::gdk::Paintable::NONE);
-                }
+                *self.shell.preview.surface.borrow_mut() = None;
+                self.shell.preview.picture.queue_draw();
                 if let Some(error_label) = Some(self.shell.preview.error_label.clone()) {
                     error_label.set_text(&trf(
                         "Preview unavailable: {blocked}",

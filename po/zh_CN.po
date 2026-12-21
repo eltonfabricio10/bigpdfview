@@ -369,6 +369,9 @@ msgstr "打开 PDF…"
 msgid "Recent documents"
 msgstr "最近的文档"
 
+msgid "Clear recent documents"
+msgstr "清除最近文档"
+
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "暂无最近的文档。打开一个 PDF 后，它会出现在这里。"
 
@@ -701,8 +704,14 @@ msgstr "缩略图栏跟随文档，单击缩略图可跳到该页。拖动分隔
 msgid "Search, copy and OCR"
 msgstr "搜索、复制和 OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "按 Ctrl+F 在文本中搜索。复制时，用鼠标选中文本并按 Ctrl+C；只打印所选片段时，使用“编辑”菜单中的“打印所选内容”；收听时，使用同一菜单中的“朗读所选内容”（需要安装 espeak-ng 或 speech-dispatcher；Esc 停止）。如果 PDF 是没有文本的扫描图像，程序会提供 OCR 来识别文本，以便搜索和复制。识别的文本保存在缓存中（设置，OCR 部分），重新打开文档不会再次运行 OCR。"
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "按 Ctrl+F 搜索文本。要复制，用鼠标选中文本并按 Ctrl+C；要只打印选中的部分，在“编辑”菜单中使用“打印所选内容”；要听它，在同一菜单中使用“朗读所选内容”（Esc 停止）。如果 PDF 是没有文本的扫描图像，程序会提供 OCR 来识别文本，以便搜索和复制。识别的文本会保存在缓存中（设置，OCR 部分），重新打开文档时无需再次运行 OCR。"
+
+msgid "Read aloud"
+msgstr "朗读"
+
+msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "选中文本，在“编辑”菜单中选择“朗读所选内容”。第一次时，程序会请求从官方来源下载自然语音（Piper，连同引擎约 140 MB）；没有你的同意不会下载任何东西，也没有机器人语音。语音语言跟随界面，可以在设置的“朗读”部分更改或删除。按 Esc 或再次使用菜单停止。"
 
 msgid "Printing"
 msgstr "打印"
@@ -1887,6 +1896,18 @@ msgstr "此作业共 {total} 张，其中不存在第 {sheet} 张。"
 msgid "Could not load the first page of the sheet."
 msgstr "无法加载纸张的第一页。"
 
+msgid "Clear recent documents?"
+msgstr "清除最近文档？"
+
+msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
+msgstr "这只会移除最近文档列表。您的 PDF 文件、打开的标签页、文档位置和 OCR 缓存不会改变。"
+
+msgid "Recent documents cleared."
+msgstr "最近文档列表已清除。"
+
+msgid "Could not clear recent documents: {error}"
+msgstr "无法清除最近文档：{error}"
+
 msgid "Loading page {page} of {total}…"
 msgstr "正在加载第 {page} 页，共 {total} 页…"
 
@@ -2095,11 +2116,23 @@ msgstr "请先选中文本，然后选择“朗读所选内容”。"
 msgid "Reading stopped."
 msgstr "朗读已停止。"
 
-msgid "No speech synthesizer found. Install espeak-ng or speech-dispatcher (spd-say) to read aloud."
-msgstr "未找到语音合成器。安装 espeak-ng 或 speech-dispatcher (spd-say) 以便朗读。"
+msgid "The natural voice is not available yet for Japanese or Chinese. You can choose another voice language in Settings, in the Read aloud section."
+msgstr "自然语音尚不支持日语或中文。你可以在设置的“朗读”部分选择其他语音语言。"
+
+msgid "The natural voice could not be saved because the user folder (HOME) was not found."
+msgstr "由于找不到用户文件夹（HOME），自然语音无法保存。"
+
+msgid "Reading aloud was not started because the natural voice was not downloaded."
+msgstr "由于自然语音尚未下载，朗读没有开始。"
+
+msgid "No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."
+msgstr "找不到播放语音的程序。请安装 pipewire（pw-play）、alsa-utils（aplay）或 ffmpeg（ffplay），然后重试。"
 
 msgid "Reading the selection aloud. Press Esc or use the menu to stop."
 msgstr "正在朗读所选内容。按 Esc 或使用菜单停止。"
+
+msgid "The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."
+msgstr "自然语音无法朗读所选内容。如果 Python 已更新，请在设置的“朗读”部分重新下载语音引擎。"
 
 msgid "Reading finished."
 msgstr "朗读完成。"
@@ -2217,6 +2250,153 @@ msgstr "请输入页码（1 到 {page_count}）："
 
 msgid "Go"
 msgstr "转到"
+
+msgid "Portuguese (Brazil)"
+msgstr "葡萄牙语（巴西）"
+
+msgid "Portuguese (Portugal)"
+msgstr "葡萄牙语（葡萄牙）"
+
+msgid "English (United States)"
+msgstr "英语（美国）"
+
+msgid "Spanish (Spain)"
+msgstr "西班牙语（西班牙）"
+
+msgid "French (France)"
+msgstr "法语（法国）"
+
+msgid "German (Germany)"
+msgstr "德语（德国）"
+
+msgid "Italian (Italy)"
+msgstr "意大利语（意大利）"
+
+msgid "Russian (Russia)"
+msgstr "俄语（俄罗斯）"
+
+msgid "The natural voice is only available on x86_64 computers for now."
+msgstr "自然语音目前仅在 x86_64 计算机上可用。"
+
+msgid "The natural voice needs Python 3.11 to 3.14 installed (python3), which was not found on this computer."
+msgstr "自然语音需要安装 Python 3.11 至 3.14（python3），在此计算机上找不到。"
+
+msgid "The natural voice needs Python 3.11 to 3.14 installed (python3); the one on this computer does not match, so nothing was downloaded."
+msgstr "自然语音需要安装 Python 3.11 至 3.14（python3）；此计算机上的版本不合适，因此没有下载任何东西。"
+
+msgid "voice engine + {voice} voice"
+msgstr "语音引擎 + {voice}语音"
+
+msgid "voice engine"
+msgstr "语音引擎"
+
+msgid "{voice} voice"
+msgstr "{voice}语音"
+
+msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
+msgstr "下载自然语音需要安装 curl，在此计算机上找不到。"
+
+msgid "Download the natural voice"
+msgstr "下载自然语音"
+
+msgid "Another voice download is already running. Wait for it to finish."
+msgstr "另一个语音下载已在进行中。请等它完成。"
+
+msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
+msgstr "朗读使用尚未下载的自然语音（Piper）。\n\n下载大小：约 {size}（{what}）。\n来源：PyPI 上的官方 piper-tts 包和 Hugging Face 上的官方 rhasspy/piper-voices 语音。\n许可证：引擎是自由软件（GPL-3.0-or-later），语音数据是 CC0/CC-BY；语音的许可证卡会保留在语音旁边。\n\n它只保存在你的用户文件夹中，可以在设置中删除。现在下载吗？"
+
+msgid "Download the natural voice?"
+msgstr "下载自然语音？"
+
+msgid "Download"
+msgstr "下载"
+
+msgid "Downloading the natural voice"
+msgstr "正在下载自然语音"
+
+msgid "This happens only once. You can keep using the document; cancel stops the download and installs nothing."
+msgstr "这只会发生一次。你可以继续使用文档；取消会停止下载且不安装任何东西。"
+
+msgid "{done} of {total} — {item}"
+msgstr "{done} / {total} — {item}"
+
+msgid "The download did not finish"
+msgstr "下载未完成"
+
+msgid "Nothing was installed. You can try again.\n\n{message}"
+msgstr "没有安装任何东西。你可以重试。\n\n{message}"
+
+msgid "Try again"
+msgstr "重试"
+
+msgid "Installing the voice engine…"
+msgstr "正在安装语音引擎…"
+
+msgid "The natural voice could not be saved in your user folder."
+msgstr "自然语音无法保存到你的用户文件夹。"
+
+msgid "The download could not start."
+msgstr "下载无法开始。"
+
+msgid "Downloading {item} failed. Check the internet connection and try again."
+msgstr "下载 {item} 失败。请检查互联网连接并重试。"
+
+msgid "The downloaded {item} did not match the expected size and check, so it was discarded. Try again."
+msgstr "下载的 {item} 与预期的大小和校验不匹配，因此已被丢弃。请重试。"
+
+msgid "The voice engine could not be unpacked."
+msgstr "语音引擎无法解压。"
+
+msgid "Voice language:"
+msgstr "语音语言："
+
+msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
+msgstr "自然语音（Piper），仅在你要求时下载并保存在你的用户文件夹中。自动跟随界面语言。日语和中文尚无自然语音。"
+
+msgid "Remove downloaded voice and engine"
+msgstr "删除已下载的语音和引擎"
+
+msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
+msgstr "自然语音尚不支持日语或中文。请在上方选择其他语音语言。"
+
+msgid "Voice engine and {voice} voice downloaded ({size} on disk)."
+msgstr "语音引擎和{voice}语音已下载（磁盘上 {size}）。"
+
+msgid "Voice engine downloaded ({size} on disk); the {voice} voice is not downloaded yet."
+msgstr "语音引擎已下载（磁盘上 {size}）；{voice}语音尚未下载。"
+
+msgid "The {voice} voice is downloaded ({size} on disk); the voice engine is not downloaded yet."
+msgstr "{voice}语音已下载（磁盘上 {size}）；语音引擎尚未下载。"
+
+msgid "Nothing downloaded yet. The first reading asks before downloading."
+msgstr "尚未下载任何东西。第一次朗读会在下载前询问。"
+
+msgid "Natural voice ready."
+msgstr "自然语音已就绪。"
+
+msgid "Remove the downloaded voice?"
+msgstr "删除已下载的语音？"
+
+msgid "The voice engine and the downloaded voices ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
+msgstr "语音引擎和已下载的语音（{size}）将从你的用户文件夹中删除。朗读会再次请求下载。"
+
+msgid "Remove"
+msgstr "删除"
+
+msgid "Downloaded voice removed."
+msgstr "已下载的语音已删除。"
+
+msgid "Download engine and voice"
+msgstr "下载引擎和语音"
+
+msgid "Download voice"
+msgstr "下载语音"
+
+msgid "Download voice engine"
+msgstr "下载语音引擎"
+
+msgid "Downloaded"
+msgstr "已下载"
 
 msgid "Close BigPDFView?"
 msgstr "关闭 BigPDFView 吗？"

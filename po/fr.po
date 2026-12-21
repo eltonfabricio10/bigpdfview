@@ -369,6 +369,9 @@ msgstr "Ouvrir un PDF…"
 msgid "Recent documents"
 msgstr "Documents récents"
 
+msgid "Clear recent documents"
+msgstr "Effacer les documents récents"
+
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "Aucun document récent pour l’instant. Ouvrez un PDF et il apparaîtra ici."
 
@@ -703,8 +706,14 @@ msgstr "La barre de miniatures suit le document et cliquer sur une miniature sau
 msgid "Search, copy and OCR"
 msgstr "Recherche, copie et OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (needs espeak-ng or speech-dispatcher installed; Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "Appuyez sur Ctrl+F pour rechercher dans le texte. Pour copier, sélectionnez le texte à la souris et appuyez sur Ctrl+C ; pour imprimer seulement le passage sélectionné, utilisez Imprimer la sélection dans le menu Édition ; pour l'entendre, utilisez Lire la sélection à voix haute dans le même menu (nécessite espeak-ng ou speech-dispatcher installé ; Échap arrête). Si le PDF est une image scannée sans texte, le programme propose l'OCR pour reconnaître le texte afin de rechercher et copier. Le texte reconnu est gardé en cache (Paramètres, section OCR), rouvrir le document ne relance donc pas l'OCR."
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Appuyez sur Ctrl+F pour rechercher le texte. Pour copier, sélectionnez le texte à la souris et appuyez sur Ctrl+C ; pour imprimer seulement le morceau sélectionné, utilisez Imprimer la sélection dans le menu Édition ; pour l'entendre, utilisez Lire la sélection à voix haute dans le même menu (Échap arrête). Si le PDF est une image numérisée sans texte, le programme propose l'OCR pour reconnaître le texte afin de pouvoir chercher et copier. Le texte reconnu est gardé en cache (Réglages, section OCR), pour rouvrir le document sans relancer l'OCR."
+
+msgid "Read aloud"
+msgstr "Lecture à voix haute"
+
+msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "Sélectionnez le texte et choisissez Lire la sélection à voix haute dans le menu Édition. La première fois, le programme demande de télécharger une voix naturelle (Piper, environ 140 Mo avec le moteur) depuis les sources officielles ; rien n'est téléchargé sans votre accord, et il n'y a pas de voix robotique. La langue de la voix suit l'interface et peut être changée ou supprimée dans les Réglages, section Lecture à voix haute. Appuyez sur Échap ou réutilisez le menu pour arrêter."
 
 msgid "Printing"
 msgstr "Impression"
@@ -1893,6 +1902,18 @@ msgstr "La feuille {sheet} n’existe pas dans cette tâche de {total} feuille(s
 msgid "Could not load the first page of the sheet."
 msgstr "Impossible de charger la première page de la feuille."
 
+msgid "Clear recent documents?"
+msgstr "Effacer les documents récents ?"
+
+msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
+msgstr "Cela supprime uniquement la liste des documents récents. Vos fichiers PDF, onglets ouverts, positions dans les documents et cache OCR ne seront pas modifiés."
+
+msgid "Recent documents cleared."
+msgstr "Liste des documents récents effacée."
+
+msgid "Could not clear recent documents: {error}"
+msgstr "Impossible d'effacer les documents récents : {error}"
+
 msgid "Loading page {page} of {total}…"
 msgstr "Chargement de la page {page} sur {total}…"
 
@@ -2102,11 +2123,23 @@ msgstr "Sélectionnez d'abord le texte, puis choisissez Lire la sélection à vo
 msgid "Reading stopped."
 msgstr "Lecture arrêtée."
 
-msgid "No speech synthesizer found. Install espeak-ng or speech-dispatcher (spd-say) to read aloud."
-msgstr "Aucun synthétiseur vocal trouvé. Installez espeak-ng ou speech-dispatcher (spd-say) pour lire à voix haute."
+msgid "The natural voice is not available yet for Japanese or Chinese. You can choose another voice language in Settings, in the Read aloud section."
+msgstr "La voix naturelle n'est pas encore disponible pour le japonais ou le chinois. Vous pouvez choisir une autre langue de voix dans les Réglages, section Lecture à voix haute."
+
+msgid "The natural voice could not be saved because the user folder (HOME) was not found."
+msgstr "La voix naturelle n'a pas pu être enregistrée car le dossier utilisateur (HOME) est introuvable."
+
+msgid "Reading aloud was not started because the natural voice was not downloaded."
+msgstr "La lecture à voix haute n'a pas commencé car la voix naturelle n'a pas été téléchargée."
+
+msgid "No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."
+msgstr "Aucun programme pour jouer la voix n'a été trouvé. Installez pipewire (pw-play), alsa-utils (aplay) ou ffmpeg (ffplay), puis réessayez."
 
 msgid "Reading the selection aloud. Press Esc or use the menu to stop."
 msgstr "Lecture de la sélection à voix haute. Appuyez sur Échap ou utilisez le menu pour arrêter."
+
+msgid "The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."
+msgstr "La voix naturelle n'a pas pu lire la sélection. Si Python a été mis à jour, téléchargez à nouveau le moteur vocal dans les Réglages, section Lecture à voix haute."
 
 msgid "Reading finished."
 msgstr "Lecture terminée."
@@ -2224,6 +2257,153 @@ msgstr "Saisissez le numéro de page (1 à {page_count}) :"
 
 msgid "Go"
 msgstr "Aller"
+
+msgid "Portuguese (Brazil)"
+msgstr "Portugais (Brésil)"
+
+msgid "Portuguese (Portugal)"
+msgstr "Portugais (Portugal)"
+
+msgid "English (United States)"
+msgstr "Anglais (États-Unis)"
+
+msgid "Spanish (Spain)"
+msgstr "Espagnol (Espagne)"
+
+msgid "French (France)"
+msgstr "Français (France)"
+
+msgid "German (Germany)"
+msgstr "Allemand (Allemagne)"
+
+msgid "Italian (Italy)"
+msgstr "Italien (Italie)"
+
+msgid "Russian (Russia)"
+msgstr "Russe (Russie)"
+
+msgid "The natural voice is only available on x86_64 computers for now."
+msgstr "La voix naturelle n'est pour l'instant disponible que sur les ordinateurs x86_64."
+
+msgid "The natural voice needs Python 3.11 to 3.14 installed (python3), which was not found on this computer."
+msgstr "La voix naturelle nécessite Python 3.11 à 3.14 installé (python3), introuvable sur cet ordinateur."
+
+msgid "The natural voice needs Python 3.11 to 3.14 installed (python3); the one on this computer does not match, so nothing was downloaded."
+msgstr "La voix naturelle nécessite Python 3.11 à 3.14 installé (python3) ; celui de cet ordinateur ne convient pas, donc rien n'a été téléchargé."
+
+msgid "voice engine + {voice} voice"
+msgstr "moteur vocal + voix {voice}"
+
+msgid "voice engine"
+msgstr "moteur vocal"
+
+msgid "{voice} voice"
+msgstr "voix {voice}"
+
+msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
+msgstr "Télécharger la voix naturelle nécessite curl installé, introuvable sur cet ordinateur."
+
+msgid "Download the natural voice"
+msgstr "Télécharger la voix naturelle"
+
+msgid "Another voice download is already running. Wait for it to finish."
+msgstr "Un autre téléchargement de voix est déjà en cours. Attendez qu'il se termine."
+
+msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
+msgstr "La lecture à voix haute utilise une voix naturelle (Piper) qui n'est pas encore téléchargée.\n\nTaille du téléchargement : environ {size} ({what}).\nSource : le paquet officiel piper-tts sur PyPI et les voix officielles rhasspy/piper-voices sur Hugging Face.\nLicence : le moteur est un logiciel libre (GPL-3.0-or-later) et les données de la voix sont CC0/CC-BY ; la carte de licence de la voix reste à côté d'elle.\n\nTout est enregistré uniquement dans votre dossier utilisateur et peut être supprimé dans les Réglages. Télécharger maintenant ?"
+
+msgid "Download the natural voice?"
+msgstr "Télécharger la voix naturelle ?"
+
+msgid "Download"
+msgstr "Télécharger"
+
+msgid "Downloading the natural voice"
+msgstr "Téléchargement de la voix naturelle"
+
+msgid "This happens only once. You can keep using the document; cancel stops the download and installs nothing."
+msgstr "Cela n'arrive qu'une fois. Vous pouvez continuer à utiliser le document ; annuler arrête le téléchargement et n'installe rien."
+
+msgid "{done} of {total} — {item}"
+msgstr "{done} sur {total} — {item}"
+
+msgid "The download did not finish"
+msgstr "Le téléchargement ne s'est pas terminé"
+
+msgid "Nothing was installed. You can try again.\n\n{message}"
+msgstr "Rien n'a été installé. Vous pouvez réessayer.\n\n{message}"
+
+msgid "Try again"
+msgstr "Réessayer"
+
+msgid "Installing the voice engine…"
+msgstr "Installation du moteur vocal…"
+
+msgid "The natural voice could not be saved in your user folder."
+msgstr "La voix naturelle n'a pas pu être enregistrée dans votre dossier utilisateur."
+
+msgid "The download could not start."
+msgstr "Le téléchargement n'a pas pu commencer."
+
+msgid "Downloading {item} failed. Check the internet connection and try again."
+msgstr "Le téléchargement de {item} a échoué. Vérifiez la connexion internet et réessayez."
+
+msgid "The downloaded {item} did not match the expected size and check, so it was discarded. Try again."
+msgstr "Le fichier téléchargé de {item} ne correspondait pas à la taille et au contrôle attendus, il a donc été rejeté. Réessayez."
+
+msgid "The voice engine could not be unpacked."
+msgstr "Le moteur vocal n'a pas pu être décompressé."
+
+msgid "Voice language:"
+msgstr "Langue de la voix :"
+
+msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
+msgstr "Voix naturelle (Piper), téléchargée seulement à votre demande et enregistrée dans votre dossier utilisateur. Automatique suit la langue de l'interface. Le japonais et le chinois n'ont pas encore de voix naturelle."
+
+msgid "Remove downloaded voice and engine"
+msgstr "Supprimer la voix et le moteur téléchargés"
+
+msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
+msgstr "La voix naturelle n'est pas encore disponible pour le japonais ou le chinois. Choisissez une autre langue de voix ci-dessus."
+
+msgid "Voice engine and {voice} voice downloaded ({size} on disk)."
+msgstr "Moteur vocal et voix {voice} téléchargés ({size} sur le disque)."
+
+msgid "Voice engine downloaded ({size} on disk); the {voice} voice is not downloaded yet."
+msgstr "Moteur vocal téléchargé ({size} sur le disque) ; la voix {voice} n'est pas encore téléchargée."
+
+msgid "The {voice} voice is downloaded ({size} on disk); the voice engine is not downloaded yet."
+msgstr "La voix {voice} est téléchargée ({size} sur le disque) ; le moteur vocal n'est pas encore téléchargé."
+
+msgid "Nothing downloaded yet. The first reading asks before downloading."
+msgstr "Rien n'est encore téléchargé. La première lecture demande avant de télécharger."
+
+msgid "Natural voice ready."
+msgstr "Voix naturelle prête."
+
+msgid "Remove the downloaded voice?"
+msgstr "Supprimer la voix téléchargée ?"
+
+msgid "The voice engine and the downloaded voices ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
+msgstr "Le moteur vocal et les voix téléchargées ({size}) seront supprimés de votre dossier utilisateur. La lecture à voix haute demandera de télécharger à nouveau."
+
+msgid "Remove"
+msgstr "Supprimer"
+
+msgid "Downloaded voice removed."
+msgstr "Voix téléchargée supprimée."
+
+msgid "Download engine and voice"
+msgstr "Télécharger le moteur et la voix"
+
+msgid "Download voice"
+msgstr "Télécharger la voix"
+
+msgid "Download voice engine"
+msgstr "Télécharger le moteur vocal"
+
+msgid "Downloaded"
+msgstr "Téléchargé"
 
 msgid "Close BigPDFView?"
 msgstr "Fermer BigPDFView ?"
