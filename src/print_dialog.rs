@@ -78,7 +78,10 @@ pub(crate) struct PreviewWidgets {
     pub(crate) next_sheet_button: gtk::Button,
     pub(crate) error_label: gtk::Label,
     pub(crate) summary_label: gtk::Label,
-    pub(crate) path_label: gtk::Label,
+    /// "Detalhes do envio" recolhido: motivo e notas do caminho,
+    /// para quem quiser saber — fora do caminho de quem só imprime.
+    pub(crate) details_expander: gtk::Expander,
+    pub(crate) details_label: gtk::Label,
     pub(crate) warning_label: gtk::Label,
 }
 
@@ -112,7 +115,6 @@ pub(crate) struct PageControls {
     pub(crate) scale_combo: gtk::ComboBoxText,
     pub(crate) scale_percent_label: gtk::Label,
     pub(crate) scale_spin: gtk::SpinButton,
-    pub(crate) margin_spin: gtk::SpinButton,
 }
 
 /// Controles de folha: páginas por folha, ordem, cor, duplex, rotação.
@@ -121,6 +123,7 @@ pub(crate) struct SheetControls {
     pub(crate) order_combo: gtk::ComboBoxText,
     pub(crate) booklet_check: gtk::CheckButton,
     pub(crate) color_combo: gtk::ComboBoxText,
+    pub(crate) margin_spin: gtk::SpinButton,
     pub(crate) duplex_combo: gtk::ComboBoxText,
     pub(crate) duplex_note: gtk::Label,
     pub(crate) rotation_combo: gtk::ComboBoxText,
@@ -462,7 +465,7 @@ impl PrintDialog {
                     .active_id()
                     .map(|id| paper_size_by_name(&id))
                     .unwrap_or(PAPER_SIZES[0]),
-                margin_mm: self.controls.pages.margin_spin.value(),
+                margin_mm: self.controls.sheet.margin_spin.value(),
                 pages_per_sheet: self
                     .controls
                     .sheet
@@ -546,19 +549,21 @@ impl PrintDialog {
                 } else {
                     print_path(&choice.options)
                 };
-                let mut path_text =
-                    trf("Sending: {reason}.", &[("reason", decision.reason.clone())]);
+                let mut details_text = decision.reason.clone();
                 for note in &decision.notes {
-                    path_text.push_str(&format!("\n{note}"));
+                    details_text.push_str(&format!("\n{note}"));
                 }
-                self.shell.preview.path_label.set_text(&path_text);
-                let mut warnings = match &validated {
-                    Ok(validated) => choice_warnings(&choice, validated),
-                    Err(_) => Vec::new(),
-                };
+                self.shell.preview.details_label.set_text(&details_text);
+                self.shell.preview.details_expander.set_visible(true);
+                // Avisos que exigem decisão ficam sempre visíveis,
+                // nunca recolhidos nos detalhes.
+                let mut warnings = decision.alerts.clone();
+                if let Ok(validated) = &validated {
+                    warnings.extend(choice_warnings(&choice, validated));
+                }
                 if self.mirrored_view {
                     warnings.push(tr(
-                        "The screen view is mirrored; printing uses the original page.",
+                        "Mirrored view on screen; printing uses the original page.",
                     ));
                 }
                 self.shell
@@ -604,7 +609,7 @@ impl PrintDialog {
                     "You cannot print like this: {error}",
                     &[("error", error.clone())],
                 ));
-                self.shell.preview.path_label.set_text("");
+                self.shell.preview.details_expander.set_visible(false);
                 self.shell.preview.warning_label.set_visible(false);
                 self.shell.preview.sheet_label.set_text(&tr("Sheet –"));
                 self.shell
@@ -695,20 +700,22 @@ impl PrintDialog {
                 .sheet
                 .duplex_combo
                 .set_active_id(Some(DuplexChoice::Manual.id()));
-            self.shell.dialog_status.set_text(&tr("This printer does not announce automatic two-sided printing, so the choice was changed to manual (you flip the stack)."));
+            self.shell.dialog_status.set_text(&tr(
+                "No automatic two-sided on this printer: changed to manual (you flip the stack).",
+            ));
         }
         self.state.flags.applying.set(false);
         if is_file {
-            self.controls.sheet.duplex_note.set_text(&tr("Two-sided printing does not apply to saving as PDF: leave “One side only” or choose a printer."));
+            self.controls.sheet.duplex_note.set_text(&tr("Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."));
             self.controls.sheet.duplex_note.set_visible(true);
         } else {
             match supported {
                 Some(list) if list.iter().all(|option| *option == Duplex::OneSided) => {
-                    self.controls.sheet.duplex_note.set_text(&tr("This printer does not announce automatic two-sided printing. Manual works on any printer: you flip the stack."));
+                    self.controls.sheet.duplex_note.set_text(&tr("This printer does not announce automatic two-sided. Manual works on any printer."));
                     self.controls.sheet.duplex_note.set_visible(true);
                 }
                 None => {
-                    self.controls.sheet.duplex_note.set_text(&tr("It was not possible to confirm whether this printer flips the sheet by itself. If you choose automatic and it comes out one side only, use manual."));
+                    self.controls.sheet.duplex_note.set_text(&tr("Could not confirm automatic two-sided. If it comes out one side only, use manual."));
                     self.controls.sheet.duplex_note.set_visible(true);
                 }
                 Some(_) => self.controls.sheet.duplex_note.set_visible(false),
@@ -768,7 +775,7 @@ impl PrintDialog {
             .booklet_check
             .set_active(remembered.booklet);
         self.controls
-            .pages
+            .sheet
             .margin_spin
             .set_value(remembered.margin_mm);
         self.controls
@@ -788,7 +795,7 @@ impl PrintDialog {
                 .sheet
                 .duplex_combo
                 .set_active_id(Some(DuplexChoice::Manual.id()));
-            self.shell.dialog_status.set_text(&tr("The remembered options asked for automatic two-sided printing, but this printer does not announce it: changed to manual (you flip the stack)."));
+            self.shell.dialog_status.set_text(&tr("Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."));
         }
         self.state.flags.applying.set(false);
         true

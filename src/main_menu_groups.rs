@@ -569,7 +569,7 @@ pub(crate) fn build_exibir_group(
     let set_bookmark_item = append_menu_item_full(
         &exibir_box,
         Some("bookmark-new-symbolic"),
-        &tr("Mark this page"),
+        &tr("Mark or unmark this page"),
         menu_shortcuts.get("set_bookmark").map(String::as_str),
         move || {
             if let Some(controller) = active_controller(&set_bookmark_manager) {

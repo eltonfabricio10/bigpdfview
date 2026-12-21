@@ -196,7 +196,7 @@ pub(crate) fn manual_copies_warning(copies: u32, front_sheets_one_copy: u32) -> 
         return None;
     }
     let total_front = copies * front_sheets_one_copy.max(1);
-    Some(trf("Warning: there are {copies} copies in manual two-sided printing. The front stack will have {total_front} sheets with the copies together; after the back, you will need to separate the copies and check the order. For a large stack, the safe way is to print 1 copy at a time.", &[("copies", copies.to_string()), ("total_front", total_front.to_string())]))
+    Some(trf("{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time.", &[("copies", copies.to_string()), ("total_front", total_front.to_string())]))
 }
 
 /// Avisos honestos sobre a escolha, para mostrar no diálogo antes
@@ -213,19 +213,19 @@ pub(crate) fn choice_warnings(choice: &DialogChoice, validated: &ValidatedChoice
             warnings.push(warning);
         }
         if !plan.needs_flip() {
-            warnings.push(tr(
-                "It is a single sheet: there is no back to flip, it prints in a single pass.",
-            ));
+            warnings.push(tr("Single sheet: no back to flip, prints in one pass."));
         }
     }
     if choice.options.booklet && choice.duplex == DuplexChoice::OneSided {
-        warnings.push(tr("Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."));
+        warnings.push(tr("Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."));
     }
     if choice.options.booklet && choice.duplex == DuplexChoice::AutomaticLongEdge {
-        warnings.push(tr("In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."));
+        warnings.push(tr("In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."));
     }
     if choice.options.pages_per_sheet > 1 && choice.options.scale == PrintScale::ActualSize {
-        warnings.push(tr("Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."));
+        warnings.push(tr(
+            "Actual size with pages per sheet cuts off content. Use “Fit to page”.",
+        ));
     }
     warnings
 }
@@ -382,7 +382,7 @@ mod tests {
         assert_eq!(validated.summary.passes, 1);
         assert!(choice_warnings(&choice, &validated)
             .iter()
-            .any(|warning| warning.contains("single sheet")));
+            .any(|warning| warning.contains("Single sheet")));
     }
 
     #[test]
@@ -392,8 +392,8 @@ mod tests {
         choice.options.page_range = Some((2, 4));
         let validated = validate_choice(&choice, 5, None).expect("manual range");
         let text = validated.summary.describe();
-        assert!(text.contains("3 pages in 2 sheets"), "{text}");
-        assert!(text.contains("front: 2 sheets, back: 1 sheet"), "{text}");
+        assert!(text.contains("3 pages · 2 sheets"), "{text}");
+        assert!(text.contains("front 2 sheets · back 1 sheet"), "{text}");
     }
 
     #[test]

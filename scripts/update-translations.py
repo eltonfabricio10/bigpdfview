@@ -10,7 +10,8 @@ Uso:
   scripts/update-translations.py --check   # só confere, sem escrever
 
 A conferência falha se algum idioma tiver entrada vazia, fuzzy,
-marcador {nome} divergente do original ou string fora do catálogo.
+marcador {nome} divergente do original, barra invertida literal
+na tradução ou string fora do catálogo.
 Só biblioteca padrão do Python; quem traduz pode usar Poedit ou
 msgmerge normalmente sobre os mesmos arquivos.
 """
@@ -31,12 +32,22 @@ PLACEHOLDER = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
 
 
 def unescape(raw: str) -> str:
-    return (
-        raw.replace('\\"', '"')
-        .replace("\\n", "\n")
-        .replace("\\t", "\t")
-        .replace("\\\\", "\\")
-    )
+    # Uma passada só, da esquerda para a direita: replaces em cadeia
+    # liam barra escapada seguida de "n" como barra + quebra de linha,
+    # e a gravação seguinte acumulava uma barra a mais, que aparecia
+    # na tela como barra invertida literal.
+    out = []
+    index = 0
+    while index < len(raw):
+        char = raw[index]
+        if char == "\\" and index + 1 < len(raw):
+            nxt = raw[index + 1]
+            out.append({"n": "\n", "t": "\t", "r": "\r"}.get(nxt, nxt))
+            index += 2
+        else:
+            out.append(char)
+            index += 1
+    return "".join(out)
 
 
 def escape(text: str) -> str:
@@ -169,6 +180,10 @@ def check(strings: dict) -> list:
             if plural:
                 expected |= set(PLACEHOLDER.findall(plural))
             for form in forms:
+                if "\\" in form:
+                    problems.append(
+                        f"{lang}: barra invertida literal em {msgid!r}: {form!r}"
+                    )
                 if not form:
                     problems.append(f"{lang}: tradução vazia em {msgid!r}")
                 elif set(PLACEHOLDER.findall(form)) != expected:

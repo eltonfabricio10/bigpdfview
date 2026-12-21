@@ -117,6 +117,9 @@ msgstr "该文档已经打开。"
 msgid "Could not start the print service: {error}"
 msgstr "无法启动打印服务：{error}"
 
+msgid "Bookmark removed from page {page}."
+msgstr "已移除第 {page} 页的书签。"
+
 msgid "Page {page} marked."
 msgstr "已标记第 {page} 页。"
 
@@ -312,8 +315,8 @@ msgstr "标签页列表"
 msgid "Copy page as image"
 msgstr "将页面复制为图像"
 
-msgid "Mark this page"
-msgstr "标记此页"
+msgid "Mark or unmark this page"
+msgstr "标记或取消标记此页"
 
 msgid "Go to marked page"
 msgstr "转到标记页"
@@ -328,7 +331,7 @@ msgid "Press the key…"
 msgstr "请按键…"
 
 msgid "This combination is already used by \"{action}\". Choose another one."
-msgstr "此组合已被 \\\"{action}\\\" 使用。请选择其他组合。"
+msgstr "此组合已被 \"{action}\" 使用。请选择其他组合。"
 
 msgid "The document is already open; showing its tab."
 msgstr "该文档已经打开，正在显示其标签页。"
@@ -711,13 +714,13 @@ msgid "Booklet printing"
 msgstr "打印小册子"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "要制作对折的小册子，请在打印对话框中打开小册子模式。它将两页放在横向纸张的每一面，已经按折叠顺序排好，必要时在末尾补空白页。\\\n1. 选择双面打印：如果打印机能自动翻面就选自动，否则选手动，并在程序提示时翻转整叠纸。\\\n2. 打印完成后，不要打乱顺序，拿起整叠纸对折。\\\n3. 页面会像一本小书一样按顺序阅读。先做一次小测试（4 页或 8 页），了解您的打印机翻面方向。"
+msgstr "要制作对折的小册子，请在打印对话框中打开小册子模式。它将两页放在横向纸张的每一面，已经按折叠顺序排好，必要时在末尾补空白页。\n1. 选择双面打印：如果打印机能自动翻面就选自动，否则选手动，并在程序提示时翻转整叠纸。\n2. 打印完成后，不要打乱顺序，拿起整叠纸对折。\n3. 页面会像一本小书一样按顺序阅读。先做一次小测试（4 页或 8 页），了解您的打印机翻面方向。"
 
 msgid "Manual double-sided printing"
 msgstr "手动双面打印"
 
 msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
-msgstr "如果您的打印机不能自动双面打印，请在打印窗口中选择手动双面：\n1. 程序先打印奇数页。\n2. 当它提示时，取出打印好的纸叠，放回打印机纸盒，不要打乱顺序。\n3. 确认后，它会在每张纸的背面打印偶数页。\\\n先做一个小测试，了解您的打印机需要纸叠以何种方式放入。"
+msgstr "如果您的打印机不能自动双面打印，请在打印窗口中选择手动双面：\n1. 程序先打印奇数页。\n2. 当它提示时，取出打印好的纸叠，放回打印机纸盒，不要打乱顺序。\n3. 确认后，它会在每张纸的背面打印偶数页。\n先做一个小测试，了解您的打印机需要纸叠以何种方式放入。"
 
 msgid "How to use"
 msgstr "使用方法"
@@ -1176,20 +1179,20 @@ msgstr "双面打印不适用于保存为 PDF。请改回仅单面和 1 份，�
 msgid "This printer does not announce automatic two-sided printing: if you send it like this, it may come out one side only without warning. Use “Manual two-sided (you flip the stack)” or “One side only”."
 msgstr "此打印机未表明支持自动双面打印：如果这样发送，可能会在无警告的情况下只打印单面。请使用“手动双面（您来翻转纸叠）”或“仅单面”。"
 
-msgid "Warning: there are {copies} copies in manual two-sided printing. The front stack will have {total_front} sheets with the copies together; after the back, you will need to separate the copies and check the order. For a large stack, the safe way is to print 1 copy at a time."
-msgstr "警告：手动双面打印有 {copies} 份。正面纸叠将有 {total_front} 张，各份混在一起；打印背面后，您需要分开各份并检查顺序。纸叠较大时，稳妥的做法是每次只打印 1 份。"
+msgid "{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time."
+msgstr "手动双面打印 {copies} 份：正面纸堆将有 {total_front} 张，各份混在一起；之后请分开并检查顺序。纸堆较大时，一次打印 1 份更稳妥。"
 
-msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
-msgstr "只有一张纸：没有背面可翻，一次即可打印完成。"
+msgid "Single sheet: no back to flip, prints in one pass."
+msgstr "单张纸：没有背面要翻，一次打印完成。"
 
-msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
-msgstr "只打单面的小册子会变成散页：要对折并按顺序阅读，请使用双面打印（自动或手动）。"
+msgid "Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."
+msgstr "小册子单面打印会成为散页。要折叠并按顺序阅读，请使用双面打印。"
 
-msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
-msgstr "小册子的纸张绕垂直折线翻转，因此自动双面使用横向纸张的短边——否则背面会上下颠倒。"
+msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
+msgstr "小册子模式下，自动双面使用横向纸的短边（垂直折线），否则背面会上下颠倒。"
 
-msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
-msgstr "实际大小 (100%) 与每张多页一起使用会裁掉每页的内容。要将页面缩小到纸张上，请使用“适合页面”。"
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
+msgstr "每张多页时使用实际大小会裁掉内容。请使用“适合页面”。"
 
 msgid "front"
 msgstr "正面"
@@ -1200,11 +1203,8 @@ msgstr "背面"
 msgid "You cannot print like this: {error}"
 msgstr "无法以这种方式打印：{error}"
 
-msgid "Sending: {reason}."
-msgstr "发送方式：{reason}。"
-
-msgid "The screen view is mirrored; printing uses the original page."
-msgstr "屏幕视图已镜像；打印使用原始页面。"
+msgid "Mirrored view on screen; printing uses the original page."
+msgstr "屏幕上为镜像视图；打印使用原始页面。"
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "第 {sheet} 张，共 {total} 张（{side}）"
@@ -1221,20 +1221,20 @@ msgstr "保存 PDF"
 msgid "Print the front"
 msgstr "打印正面"
 
-msgid "This printer does not announce automatic two-sided printing, so the choice was changed to manual (you flip the stack)."
-msgstr "此打印机未表明支持自动双面打印，因此选择已改为手动（您来翻转纸叠）。"
+msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
+msgstr "此打印机不支持自动双面：已改为手动（由您翻纸堆）。"
 
-msgid "Two-sided printing does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "双面打印不适用于保存为 PDF：请保留“仅单面”，或选择一台打印机。"
+msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
+msgstr "双面不适用于另存为 PDF：请保留“仅单面”或选择打印机。"
 
-msgid "This printer does not announce automatic two-sided printing. Manual works on any printer: you flip the stack."
-msgstr "此打印机未表明支持自动双面打印。手动方式适用于任何打印机：由您翻转纸叠。"
+msgid "This printer does not announce automatic two-sided. Manual works on any printer."
+msgstr "此打印机未声明支持自动双面。手动方式适用于任何打印机。"
 
-msgid "It was not possible to confirm whether this printer flips the sheet by itself. If you choose automatic and it comes out one side only, use manual."
-msgstr "无法确认此打印机是否能自行翻面。如果选择自动后只打印出单面，请使用手动方式。"
+msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
+msgstr "无法确认自动双面。如果只打印一面，请使用手动方式。"
 
-msgid "The remembered options asked for automatic two-sided printing, but this printer does not announce it: changed to manual (you flip the stack)."
-msgstr "记住的选项要求自动双面打印，但此打印机未表明支持：已改为手动（您来翻转纸叠）。"
+msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
+msgstr "记住的选项要求自动双面，但此打印机未声明支持：已改为手动。"
 
 msgid "Sheet preview"
 msgstr "纸张预览"
@@ -1245,8 +1245,11 @@ msgstr "上一张"
 msgid "Next sheet"
 msgstr "下一张"
 
-msgid "Printing to a printer unavailable: the lp (CUPS) command was not found. Install the cups-client package to print; you can still save as PDF."
-msgstr "无法打印到打印机：未找到 lp (CUPS) 命令。请安装 cups-client 软件包以进行打印；您仍可保存为 PDF。"
+msgid "Sending details"
+msgstr "发送详情"
+
+msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
+msgstr "没有打印机：找不到 lp (CUPS) 命令。安装 cups-client 包即可打印；另存为 PDF 仍可使用。"
 
 msgid "Destination"
 msgstr "目标"
@@ -1296,8 +1299,8 @@ msgstr "分组页面"
 msgid "Group"
 msgstr "分组"
 
-msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
-msgstr "分组：先打印整个文档，再打印下一份（1、2、3，然后 1、2、3）。不分组：先打印第 1 页的所有副本，再打印第 2 页的…"
+msgid "Grouped: whole document, then the next copy (1, 2, 3, 1, 2, 3). Not grouped: all copies of page 1, then those of page 2…"
+msgstr "分组：整份文档，然后下一份（1、2、3、1、2、3）。不分组：第 1 页的全部副本，然后第 2 页的…"
 
 msgid "Paper"
 msgstr "纸张"
@@ -1326,6 +1329,9 @@ msgstr "自定义"
 msgid "Margin (mm)"
 msgstr "边距 (mm)"
 
+msgid "Rotation"
+msgstr "旋转"
+
 msgid "Pages per sheet"
 msgstr "每张页数"
 
@@ -1344,8 +1350,8 @@ msgstr "小册子"
 msgid "Booklet mode (fold the sheet in half)"
 msgstr "小册子模式（将纸对折）"
 
-msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
-msgstr "横向纸张每面两页，按折叠顺序拼版（最后一页+第一页、第二页+倒数第二页……）。双面打印（自动或手动），将整叠纸对折后按顺序阅读。总页数不是 4 的倍数时，末尾用空白页补齐。"
+msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
+msgstr "横向纸每面 2 页，按折叠顺序。双面打印，对折后按顺序阅读。总数不是 4 的倍数时，末尾用空白页补齐。"
 
 msgid "Color"
 msgstr "颜色"
@@ -1359,11 +1365,8 @@ msgstr "灰度"
 msgid "Two-sided"
 msgstr "双面"
 
-msgid "Manual works on any printer: it prints the front, you flip the whole stack and the program prints the back."
-msgstr "手动方式适用于任何打印机：先打印正面，您翻转整叠纸，程序再打印背面。"
-
-msgid "Rotation"
-msgstr "旋转"
+msgid "Manual: prints the front, you flip the stack, the program prints the back."
+msgstr "手动：先打印正面，您翻转纸堆，程序再打印背面。"
 
 msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
 msgstr "无法搜索打印机。请检查打印服务 (CUPS) 是否正在运行，然后重试；您仍可保存为 PDF。"
@@ -1374,14 +1377,14 @@ msgstr "无法生成预览：{error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "预览不可用：{blocked}"
 
-msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
-msgstr "缩放比例已改为“适合页面”：以实际大小打印时，每张多页会被裁掉。"
+msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
+msgstr "缩放已改为“适合页面”：实际大小会裁掉每张的页面。"
 
-msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
-msgstr "缩放已改为“适合页面”：小册子模式下实际大小无法在对折的纸上放下两页。"
+msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
+msgstr "缩放已改为“适合页面”：实际大小放不进小册子的纸张。"
 
-msgid "Remembered options for printer {printer} applied."
-msgstr "已应用打印机 {printer} 的记住选项。"
+msgid "Remembered options for {printer} applied."
+msgstr "已应用 {printer} 的记住选项。"
 
 msgid "{printer} (default)"
 msgstr "{printer}（默认）"
@@ -1401,14 +1404,14 @@ msgstr "无法记住此打印机的选项：{error}"
 msgid "Printing failed: {error}"
 msgstr "打印失败：{error}"
 
-msgid "Wait a moment: we are still searching for printers. You can already choose “Save as PDF…” if you prefer."
-msgstr "请稍等：我们仍在搜索打印机。如果您愿意，现在就可以选择“保存为 PDF…”。"
+msgid "Still searching for printers. You can already choose “Save as PDF…”."
+msgstr "仍在查找打印机。您已经可以选择“另存为 PDF…”。"
 
-msgid "No printer was found. Tap “Search again” or choose “Save as PDF…”."
-msgstr "未找到打印机。请点击“重新搜索”，或选择“保存为 PDF…”。"
+msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
+msgstr "未找到打印机。点按“重新查找”或选择“另存为 PDF…”。"
 
-msgid "Printing unavailable: the lp command was not found. Choose to save as PDF."
-msgstr "打印不可用：未找到 lp 命令。请选择保存为 PDF。"
+msgid "Printing unavailable: lp command not found. Save as PDF instead."
+msgstr "无法打印：找不到 lp 命令。请另存为 PDF。"
 
 msgid "Print several copies in manual two-sided printing?"
 msgstr "要在手动双面打印中打印多份吗？"
@@ -1622,24 +1625,18 @@ msgid "{count} sheet"
 msgid_plural "{count} sheets"
 msgstr[0] "{count} 张"
 
-msgid "{pages} in {sheets}"
-msgstr "{pages}，共 {sheets}"
+msgid "{copies} copies · {total} sheets in all"
+msgstr "{copies} 份 · 共 {total} 张"
 
-msgid ", {copies} copies = {total} sheets of paper"
-msgstr "，{copies} 份共 {total} 张纸"
+msgid "booklet, fold in half"
+msgstr "小册子，对折"
 
-msgid ", booklet to fold in half"
-msgstr "，对折小册子"
+msgid "{count} blank page at the end"
+msgid_plural "{count} blank pages at the end"
+msgstr[0] "末尾 {count} 页空白"
 
-msgid " ({blanks} at the end)"
-msgstr "（末尾{blanks}）"
-
-msgid "{count} blank page"
-msgid_plural "{count} blank pages"
-msgstr[0] "{count} 页空白"
-
-msgid ", in {passes} passes (front: {front}, back: {back})"
-msgstr "，分 {passes} 次打印（正面：{front}，背面：{back}）"
+msgid "front {front} · back {back}"
+msgstr "正面 {front} · 背面 {back}"
 
 msgid "Print this pass: it is a single sheet, with no back to flip."
 msgstr "打印这一面：只有一张纸，没有背面可翻。"
@@ -1650,11 +1647,11 @@ msgstr "打印每张纸的正面。然后翻转整叠纸（不要打乱），放
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr "纸叠已翻转放在纸盒中时，打印背面。请检查第一张纸：背面必须与它的正面对齐。"
 
-msgid "booklet imposition"
-msgstr "小册子拼版"
+msgid "booklet"
+msgstr "小册子"
 
-msgid "multiple pages per sheet"
-msgstr "每张多页"
+msgid "pages per sheet"
+msgstr "每张页数"
 
 msgid "grayscale"
 msgstr "灰度"
@@ -1665,41 +1662,41 @@ msgstr "边距"
 msgid "custom scale"
 msgstr "自定义缩放比例"
 
-msgid "password-protected document"
-msgstr "受密码保护的文档"
+msgid "document with password"
+msgstr "带密码的文档"
 
-msgid "preserving each page's size"
-msgstr "保留每页的大小"
+msgid "size of each page"
+msgstr "每页大小"
 
-msgid "In direct sending, rotation turns the sheet along with it (that is what CUPS understands by orientation); the preview shows the content rotated inside the sheet. Only a real printer confirms the exact direction of the turn."
-msgstr "直接发送时，旋转会连同纸张一起转动（这正是 CUPS 对方向的理解）；预览显示的是在纸张内旋转的内容。确切的转动方向只能由真实打印机确认。"
+msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
+msgstr "旋转时纸张随内容一起转动；请在第一张上确认方向。"
 
-msgid "The copy keeps the original password/protection: the saved file stays protected."
-msgstr "副本保留原文件的密码/保护：保存的文件仍受保护。"
+msgid "The copy keeps the original password."
+msgstr "副本保留原始密码。"
 
-msgid "saving as PDF by copying the original: no option changes the content"
-msgstr "通过复制原文件保存为 PDF：没有任何选项会改变内容"
+msgid "Copies the original, without changing the content."
+msgstr "复制原件，不改变内容。"
 
-msgid "Warning: the generated file will NOT have the original password/protection. Whoever receives the new file opens it without a password."
-msgstr "警告：生成的文件将没有原文件的密码/保护。收到新文件的人无需密码即可打开。"
+msgid "The generated file will NOT have the original password: whoever receives it opens it without a password."
+msgstr "生成的文件将没有原始密码：收到的人无需密码即可打开。"
 
-msgid "paper, orientation, scale, rotation or selection different from the document"
-msgstr "纸张、方向、缩放比例、旋转或选择与文档不同"
+msgid "options different from the document"
+msgstr "与文档不同的选项"
 
-msgid "saving as PDF by generating a new file because of: {reasons}"
-msgstr "由于以下原因，通过生成新文件保存为 PDF：{reasons}"
+msgid "Generates a new PDF: {reasons}."
+msgstr "生成新的 PDF：{reasons}。"
 
-msgid "The document is password-protected: the pages are composed here, already opened, and only the result goes to the printer — the original encrypted file is never sent. In a large document, preparing may take a little longer."
-msgstr "文档受密码保护：页面在此处以已打开的状态排版，只有结果会发送到打印机——原始加密文件绝不会被发送。文档较大时，准备时间可能稍长。"
+msgid "Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."
+msgstr "带密码的文档：在此处已打开状态下排版；加密文件绝不会发送。大文档可能稍慢。"
 
-msgid "The custom scale is applied here, in the composition, so it comes out exactly at the chosen percentage; in a large document, preparing may take a little longer."
-msgstr "自定义缩放比例在此处排版时应用，因此输出恰好为所选百分比；文档较大时，准备时间可能稍长。"
+msgid "The scale is applied here to come out at the exact percentage. A large document may take a little longer."
+msgstr "缩放将在此处应用，以精确按百分比输出。大文档可能稍慢。"
 
-msgid "direct sending of the original PDF to the printer, without rendering"
-msgstr "将原始 PDF 直接发送到打印机，不进行渲染"
+msgid "Original straight to the printer, without rendering."
+msgstr "原件直达打印机，无需渲染。"
 
-msgid "local rendering before sending because of: {reasons}"
-msgstr "由于以下原因，发送前进行本地渲染：{reasons}"
+msgid "Renders here before sending: {reasons}."
+msgstr "发送前在此渲染：{reasons}。"
 
 msgid "Preparing the selected text to print…"
 msgstr "正在准备要打印的所选文本…"

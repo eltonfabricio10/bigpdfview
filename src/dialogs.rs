@@ -1029,7 +1029,7 @@ fn build_shortcuts_section(settings: &AppSettings, show_toast: &SettingsToast) -
         ("mirror_page", tr("Mirror page horizontally")),
         ("tab_list", tr("List of tabs")),
         ("copy_page_image", tr("Copy page as image")),
-        ("set_bookmark", tr("Mark this page")),
+        ("set_bookmark", tr("Mark or unmark this page")),
         ("go_to_bookmark", tr("Go to marked page")),
     ];
     let hint = gtk::Label::new(Some(&tr(

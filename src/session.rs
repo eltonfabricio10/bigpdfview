@@ -1885,6 +1885,17 @@ mod tests {
             load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
             Some(9)
         );
+        // Desmarcar (-1) limpa a coluna e sobrevive a salvar a vista.
+        try_set_bookmark_for_home(&home, &doc, -1).unwrap();
+        assert_eq!(
+            load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
+            Some(-1)
+        );
+        remember_document_view_for_home(&home, &doc, 3, 1.0, 0, "single", "fit-page", 0, false);
+        assert_eq!(
+            load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
+            Some(-1)
+        );
         let _ = fs::remove_dir_all(&base);
     }
 

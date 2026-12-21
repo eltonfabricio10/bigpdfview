@@ -101,13 +101,13 @@ impl PrintDialog {
                     this.user_changed();
                     if auto_fit {
                         this.controls.pages.scale_combo.set_active_id(Some("fit"));
-                        this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."));
+                        this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: actual size would cut off the pages per sheet."));
                     }
                 });
         }
         let this = self.clone();
         for widget in [
-            this.controls.pages.margin_spin.clone(),
+            this.controls.sheet.margin_spin.clone(),
             this.controls.pages.scale_spin.clone(),
             this.controls.pages.from_spin.clone(),
             this.controls.pages.to_spin.clone(),
@@ -167,7 +167,7 @@ impl PrintDialog {
                     this.user_changed();
                     if auto_fit {
                         this.controls.pages.scale_combo.set_active_id(Some("fit"));
-                        this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."));
+                        this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: actual size does not fit the booklet sheet."));
                     }
                 });
         }
@@ -202,7 +202,7 @@ impl PrintDialog {
                 && self.shell.dialog_status.text().is_empty()
             {
                 self.shell.dialog_status.set_text(&trf(
-                    "Remembered options for printer {printer} applied.",
+                    "Remembered options for {printer} applied.",
                     &[("printer", printer.clone())],
                 ));
             }
@@ -552,18 +552,24 @@ impl PrintDialog {
                     .as_deref()
                 {
                     Some("searching") => {
-                        this.shell.dialog_status.set_text(&tr("Wait a moment: we are still searching for printers. You can already choose “Save as PDF…” if you prefer."));
+                        this.shell.dialog_status.set_text(&tr(
+                            "Still searching for printers. You can already choose “Save as PDF…”.",
+                        ));
                         return;
                     }
                     Some("none") => {
-                        this.shell.dialog_status.set_text(&tr("No printer was found. Tap “Search again” or choose “Save as PDF…”."));
+                        this.shell.dialog_status.set_text(&tr(
+                            "No printer found. Tap “Search again” or choose “Save as PDF…”.",
+                        ));
                         return;
                     }
                     _ => {}
                 }
                 let choice = this.collect_choice();
                 if !choice.is_file() && !this.cups_available {
-                    this.shell.dialog_status.set_text(&tr("Printing unavailable: the lp command was not found. Choose to save as PDF."));
+                    this.shell.dialog_status.set_text(&tr(
+                        "Printing unavailable: lp command not found. Save as PDF instead.",
+                    ));
                     return;
                 }
                 // Validação antes de fechar: opção inválida ou

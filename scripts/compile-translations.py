@@ -17,12 +17,22 @@ PO = ROOT / "po"
 
 
 def unescape(raw: str) -> str:
-    return (
-        raw.replace('\\"', '"')
-        .replace("\\n", "\n")
-        .replace("\\t", "\t")
-        .replace("\\\\", "\\")
-    )
+    # Uma passada só, da esquerda para a direita: replaces em cadeia
+    # liam barra escapada seguida de "n" como barra + quebra de linha,
+    # e a gravação seguinte acumulava uma barra a mais, que aparecia
+    # na tela como barra invertida literal.
+    out = []
+    index = 0
+    while index < len(raw):
+        char = raw[index]
+        if char == "\\" and index + 1 < len(raw):
+            nxt = raw[index + 1]
+            out.append({"n": "\n", "t": "\t", "r": "\r"}.get(nxt, nxt))
+            index += 2
+        else:
+            out.append(char)
+            index += 1
+    return "".join(out)
 
 
 def parse_po(text: str) -> dict:

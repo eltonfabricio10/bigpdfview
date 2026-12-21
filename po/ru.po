@@ -117,6 +117,9 @@ msgstr "Документ уже открыт."
 msgid "Could not start the print service: {error}"
 msgstr "Не удалось запустить службу печати: {error}"
 
+msgid "Bookmark removed from page {page}."
+msgstr "Закладка убрана со страницы {page}."
+
 msgid "Page {page} marked."
 msgstr "Страница {page} отмечена."
 
@@ -312,8 +315,8 @@ msgstr "Список вкладок"
 msgid "Copy page as image"
 msgstr "Копировать страницу как изображение"
 
-msgid "Mark this page"
-msgstr "Отметить эту страницу"
+msgid "Mark or unmark this page"
+msgstr "Отметить или убрать отметку с этой страницы"
 
 msgid "Go to marked page"
 msgstr "Перейти к отмеченной странице"
@@ -328,7 +331,7 @@ msgid "Press the key…"
 msgstr "Нажмите клавишу…"
 
 msgid "This combination is already used by \"{action}\". Choose another one."
-msgstr "Эта комбинация уже используется действием \\\"{action}\\\". Выберите другую."
+msgstr "Эта комбинация уже используется действием \"{action}\". Выберите другую."
 
 msgid "The document is already open; showing its tab."
 msgstr "Документ уже открыт; показана его вкладка."
@@ -715,13 +718,13 @@ msgid "Booklet printing"
 msgstr "Печать брошюры"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "Чтобы сделать брошюру, сгибаемую пополам, включите режим брошюры в диалоге печати. Он ставит по две страницы на каждую сторону альбомного листа уже в порядке сгиба и при необходимости добавляет пустые страницы в конце.\\\n1. Выберите двустороннюю печать: автоматическую, если принтер переворачивает лист, или ручную — и переверните всю стопку, когда программа попросит.\\\n2. В конце возьмите стопку, не перемешивая, и согните её пополам.\\\n3. Страницы читаются по порядку, как маленькая книга. Сначала сделайте небольшой тест (4 или 8 страниц), чтобы узнать направление переворота вашего принтера."
+msgstr "Чтобы сделать брошюру, сгибаемую пополам, включите режим брошюры в диалоге печати. Он ставит по две страницы на каждую сторону альбомного листа уже в порядке сгиба и при необходимости добавляет пустые страницы в конце.\n1. Выберите двустороннюю печать: автоматическую, если принтер переворачивает лист, или ручную — и переверните всю стопку, когда программа попросит.\n2. В конце возьмите стопку, не перемешивая, и согните её пополам.\n3. Страницы читаются по порядку, как маленькая книга. Сначала сделайте небольшой тест (4 или 8 страниц), чтобы узнать направление переворота вашего принтера."
 
 msgid "Manual double-sided printing"
 msgstr "Ручная двусторонняя печать"
 
 msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
-msgstr "Если ваш принтер не печатает с двух сторон сам, выберите ручную двустороннюю печать в окне печати:\n1. Программа сначала печатает нечётные страницы.\n2. Когда она попросит, возьмите напечатанную стопку и положите её обратно в лоток принтера, не нарушая порядок.\n3. Подтвердите, и она напечатает чётные страницы на обороте каждого листа.\\\nСначала сделайте небольшой тест, чтобы узнать, как ваш принтер хочет получить стопку."
+msgstr "Если ваш принтер не печатает с двух сторон сам, выберите ручную двустороннюю печать в окне печати:\n1. Программа сначала печатает нечётные страницы.\n2. Когда она попросит, возьмите напечатанную стопку и положите её обратно в лоток принтера, не нарушая порядок.\n3. Подтвердите, и она напечатает чётные страницы на обороте каждого листа.\nСначала сделайте небольшой тест, чтобы узнать, как ваш принтер хочет получить стопку."
 
 msgid "How to use"
 msgstr "Как пользоваться"
@@ -1182,20 +1185,20 @@ msgstr "двусторонняя печать не применима к сох�
 msgid "This printer does not announce automatic two-sided printing: if you send it like this, it may come out one side only without warning. Use “Manual two-sided (you flip the stack)” or “One side only”."
 msgstr "Этот принтер не заявляет автоматическую двустороннюю печать: если отправить так, может без предупреждения напечататься только одна сторона. Используйте «Ручная двусторонняя (вы переворачиваете стопку)» или «Только одна сторона»."
 
-msgid "Warning: there are {copies} copies in manual two-sided printing. The front stack will have {total_front} sheets with the copies together; after the back, you will need to separate the copies and check the order. For a large stack, the safe way is to print 1 copy at a time."
-msgstr "Внимание: при ручной двусторонней печати задано копий: {copies}. В лицевой стопке будет листов: {total_front}, копии вместе; после оборотной стороны копии придётся разделить и проверить порядок. Для большой стопки безопаснее печатать по 1 копии за раз."
+msgid "{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time."
+msgstr "{copies} копий при ручной двусторонней печати: в стопке лицевой стороны будет {total_front} листов со всеми копиями вместе; потом разделите и проверьте порядок. Большую стопку безопаснее печатать по 1 копии."
 
-msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
-msgstr "Это один лист: оборотной стороны для переворота нет, печать пройдёт за один проход."
+msgid "Single sheet: no back to flip, prints in one pass."
+msgstr "Один лист: оборотной стороны нет, печать в один проход."
 
-msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
-msgstr "Брошюра, напечатанная только с одной стороны, выйдет отдельными листами: чтобы согнуть и читать по порядку, используйте двустороннюю печать (автоматическую или ручную)."
+msgid "Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."
+msgstr "Брошюра с одной стороны выйдет отдельными листами. Чтобы сложить и читать по порядку, используйте двустороннюю печать."
 
-msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
-msgstr "В брошюре лист поворачивается вокруг вертикального сгиба, поэтому автоматическая двусторонняя печать использует короткую кромку альбомного листа — иначе оборот вышел бы вверх ногами."
+msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
+msgstr "В режиме брошюры автоматическая двусторонняя печать использует короткую сторону горизонтального листа (вертикальный сгиб), иначе оборот выйдет вверх ногами."
 
-msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
-msgstr "Фактический размер (100%) при нескольких страницах на листе обрезает содержимое каждой страницы. Чтобы уменьшить страницы на листе, используйте «По размеру страницы»."
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
+msgstr "Реальный размер при нескольких страницах на листе обрежет содержимое. Используйте «Вписать в страницу»."
 
 msgid "front"
 msgstr "лицевая сторона"
@@ -1206,11 +1209,8 @@ msgstr "оборотная сторона"
 msgid "You cannot print like this: {error}"
 msgstr "Так печатать нельзя: {error}"
 
-msgid "Sending: {reason}."
-msgstr "Отправка: {reason}."
-
-msgid "The screen view is mirrored; printing uses the original page."
-msgstr "Вид на экране отражён; печатается оригинальная страница."
+msgid "Mirrored view on screen; printing uses the original page."
+msgstr "Зеркальный вид на экране; печатается исходная страница."
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Лист {sheet} из {total} ({side})"
@@ -1227,20 +1227,20 @@ msgstr "Сохранить PDF"
 msgid "Print the front"
 msgstr "Напечатать лицевую сторону"
 
-msgid "This printer does not announce automatic two-sided printing, so the choice was changed to manual (you flip the stack)."
-msgstr "Этот принтер не заявляет автоматическую двустороннюю печать, поэтому выбор изменён на ручную (вы переворачиваете стопку)."
+msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
+msgstr "На этом принтере нет автоматической двусторонней печати: изменено на ручную (стопку переворачиваете вы)."
 
-msgid "Two-sided printing does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "Двусторонняя печать не применима к сохранению в PDF: оставьте «Только одна сторона» или выберите принтер."
+msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
+msgstr "Двусторонняя печать не действует при сохранении в PDF: оставьте «Только одна сторона» или выберите принтер."
 
-msgid "This printer does not announce automatic two-sided printing. Manual works on any printer: you flip the stack."
-msgstr "Этот принтер не заявляет автоматическую двустороннюю печать. Ручная работает на любом принтере: вы переворачиваете стопку."
+msgid "This printer does not announce automatic two-sided. Manual works on any printer."
+msgstr "Этот принтер не заявляет автоматическую двустороннюю печать. Ручная работает на любом."
 
-msgid "It was not possible to confirm whether this printer flips the sheet by itself. If you choose automatic and it comes out one side only, use manual."
-msgstr "Не удалось подтвердить, переворачивает ли этот принтер лист сам. Если выберете автоматическую и напечатается только одна сторона, используйте ручную."
+msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
+msgstr "Не удалось подтвердить автоматическую двустороннюю печать. Если выйдет с одной стороны, используйте ручную."
 
-msgid "The remembered options asked for automatic two-sided printing, but this printer does not announce it: changed to manual (you flip the stack)."
-msgstr "Запомненные параметры требовали автоматической двусторонней печати, но этот принтер её не заявляет: изменено на ручную (вы переворачиваете стопку)."
+msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
+msgstr "Сохранённые параметры требовали автоматической двусторонней печати, которую этот принтер не заявляет: изменено на ручную."
 
 msgid "Sheet preview"
 msgstr "Предпросмотр листа"
@@ -1251,8 +1251,11 @@ msgstr "Предыдущий лист"
 msgid "Next sheet"
 msgstr "Следующий лист"
 
-msgid "Printing to a printer unavailable: the lp (CUPS) command was not found. Install the cups-client package to print; you can still save as PDF."
-msgstr "Печать на принтере недоступна: команда lp (CUPS) не найдена. Установите пакет cups-client для печати; сохранить как PDF по-прежнему можно."
+msgid "Sending details"
+msgstr "Сведения об отправке"
+
+msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
+msgstr "Нет принтера: команда lp (CUPS) не найдена. Установите пакет cups-client для печати; сохранение в PDF по-прежнему доступно."
 
 msgid "Destination"
 msgstr "Назначение"
@@ -1302,8 +1305,8 @@ msgstr "Группировать страницы"
 msgid "Group"
 msgstr "Группировать"
 
-msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
-msgstr "Сгруппировано: печатается весь документ, затем следующий экземпляр (1, 2, 3, затем 1, 2, 3). Без группировки: печатаются все копии страницы 1, затем страницы 2…"
+msgid "Grouped: whole document, then the next copy (1, 2, 3, 1, 2, 3). Not grouped: all copies of page 1, then those of page 2…"
+msgstr "Сгруппировано: весь документ, затем следующая копия (1, 2, 3, 1, 2, 3). Без группировки: все копии страницы 1, затем страницы 2…"
 
 msgid "Paper"
 msgstr "Бумага"
@@ -1332,6 +1335,9 @@ msgstr "Произвольный"
 msgid "Margin (mm)"
 msgstr "Поле (мм)"
 
+msgid "Rotation"
+msgstr "Поворот"
+
 msgid "Pages per sheet"
 msgstr "Страниц на листе"
 
@@ -1350,8 +1356,8 @@ msgstr "Брошюра"
 msgid "Booklet mode (fold the sheet in half)"
 msgstr "Режим брошюры (согнуть лист пополам)"
 
-msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
-msgstr "Две страницы на каждой стороне альбомного листа, спущенные в порядке сгиба (последняя+первая, вторая+предпоследняя…). Печатайте с двух сторон (автоматически или вручную), согните стопку пополам и читайте по порядку. Пустые страницы дополняют конец, когда общее число не кратно 4."
+msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
+msgstr "2 страницы на каждой стороне горизонтального листа, в порядке сгиба. Печатайте с двух сторон, сложите пополам и читайте по порядку. Пустые страницы дополняют конец, если итог не кратен 4."
 
 msgid "Color"
 msgstr "Цвет"
@@ -1365,11 +1371,8 @@ msgstr "Оттенки серого"
 msgid "Two-sided"
 msgstr "Двусторонняя печать"
 
-msgid "Manual works on any printer: it prints the front, you flip the whole stack and the program prints the back."
-msgstr "Ручная работает на любом принтере: печатается лицевая сторона, вы переворачиваете всю стопку, и программа печатает оборотную."
-
-msgid "Rotation"
-msgstr "Поворот"
+msgid "Manual: prints the front, you flip the stack, the program prints the back."
+msgstr "Вручную: печатает лицевую сторону, вы переворачиваете стопку, программа печатает оборот."
 
 msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
 msgstr "Не удалось найти принтеры. Проверьте, что служба печати (CUPS) работает, и попробуйте снова; сохранить как PDF по-прежнему можно."
@@ -1380,14 +1383,14 @@ msgstr "Не удалось создать предпросмотр: {error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "Предпросмотр недоступен: {blocked}"
 
-msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
-msgstr "Масштаб изменён на «По размеру страницы»: в фактическом размере несколько страниц на листе вышли бы обрезанными."
+msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
+msgstr "Масштаб изменён на «Вписать в страницу»: реальный размер обрезал бы страницы на листе."
 
-msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
-msgstr "Масштаб изменён на «По размеру страницы»: в режиме брошюры при реальном размере две страницы не поместились бы на согнутом листе."
+msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
+msgstr "Масштаб изменён на «Вписать в страницу»: реальный размер не помещается на листе брошюры."
 
-msgid "Remembered options for printer {printer} applied."
-msgstr "Применены запомненные параметры принтера {printer}."
+msgid "Remembered options for {printer} applied."
+msgstr "Сохранённые параметры для {printer} применены."
 
 msgid "{printer} (default)"
 msgstr "{printer} (по умолчанию)"
@@ -1407,14 +1410,14 @@ msgstr "Не удалось запомнить параметры этого п�
 msgid "Printing failed: {error}"
 msgstr "Ошибка печати: {error}"
 
-msgid "Wait a moment: we are still searching for printers. You can already choose “Save as PDF…” if you prefer."
-msgstr "Подождите мгновение: мы ещё ищем принтеры. Если хотите, уже можно выбрать «Сохранить как PDF…»."
+msgid "Still searching for printers. You can already choose “Save as PDF…”."
+msgstr "Поиск принтеров ещё идёт. Уже можно выбрать «Сохранить как PDF…»."
 
-msgid "No printer was found. Tap “Search again” or choose “Save as PDF…”."
+msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
 msgstr "Принтер не найден. Нажмите «Искать снова» или выберите «Сохранить как PDF…»."
 
-msgid "Printing unavailable: the lp command was not found. Choose to save as PDF."
-msgstr "Печать недоступна: команда lp не найдена. Выберите сохранение в PDF."
+msgid "Printing unavailable: lp command not found. Save as PDF instead."
+msgstr "Печать недоступна: команда lp не найдена. Сохраните как PDF."
 
 msgid "Print several copies in manual two-sided printing?"
 msgstr "Печатать несколько копий вручную с двух сторон?"
@@ -1632,26 +1635,20 @@ msgstr[0] "{count} лист"
 msgstr[1] "{count} листа"
 msgstr[2] "{count} листов"
 
-msgid "{pages} in {sheets}"
-msgstr "{pages} на {sheets}"
+msgid "{copies} copies · {total} sheets in all"
+msgstr "{copies} копий · {total} листов всего"
 
-msgid ", {copies} copies = {total} sheets of paper"
-msgstr ", копий: {copies} = листов бумаги: {total}"
+msgid "booklet, fold in half"
+msgstr "брошюра, сложить пополам"
 
-msgid ", booklet to fold in half"
-msgstr ", брошюра для сгиба пополам"
+msgid "{count} blank page at the end"
+msgid_plural "{count} blank pages at the end"
+msgstr[0] "{count} пустая страница в конце"
+msgstr[1] "{count} пустые страницы в конце"
+msgstr[2] "{count} пустых страниц в конце"
 
-msgid " ({blanks} at the end)"
-msgstr " ({blanks} в конце)"
-
-msgid "{count} blank page"
-msgid_plural "{count} blank pages"
-msgstr[0] "{count} пустая страница"
-msgstr[1] "{count} пустые страницы"
-msgstr[2] "{count} пустых страниц"
-
-msgid ", in {passes} passes (front: {front}, back: {back})"
-msgstr ", за проходов: {passes} (лицевая: {front}, оборотная: {back})"
+msgid "front {front} · back {back}"
+msgstr "лицевая {front} · оборот {back}"
 
 msgid "Print this pass: it is a single sheet, with no back to flip."
 msgstr "Напечатайте этот проход: это один лист, оборотной стороны для переворота нет."
@@ -1662,11 +1659,11 @@ msgstr "Напечатайте лицевую сторону всех листо
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr "С перевёрнутой стопкой в лотке напечатайте оборотную сторону. Проверьте первый лист: оборотная сторона должна совпадать со своей лицевой."
 
-msgid "booklet imposition"
-msgstr "спуск брошюры"
+msgid "booklet"
+msgstr "брошюра"
 
-msgid "multiple pages per sheet"
-msgstr "несколько страниц на листе"
+msgid "pages per sheet"
+msgstr "страниц на листе"
 
 msgid "grayscale"
 msgstr "оттенки серого"
@@ -1677,41 +1674,41 @@ msgstr "поля"
 msgid "custom scale"
 msgstr "произвольный масштаб"
 
-msgid "password-protected document"
-msgstr "документ, защищённый паролем"
+msgid "document with password"
+msgstr "документ с паролем"
 
-msgid "preserving each page's size"
-msgstr "сохранение размера каждой страницы"
+msgid "size of each page"
+msgstr "размер каждой страницы"
 
-msgid "In direct sending, rotation turns the sheet along with it (that is what CUPS understands by orientation); the preview shows the content rotated inside the sheet. Only a real printer confirms the exact direction of the turn."
-msgstr "При прямой отправке поворот поворачивает и сам лист (так CUPS понимает ориентацию); предпросмотр показывает содержимое повёрнутым внутри листа. Точное направление поворота подтвердит только настоящий принтер."
+msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
+msgstr "При повороте лист поворачивается вместе с содержимым; проверьте направление на первом листе."
 
-msgid "The copy keeps the original password/protection: the saved file stays protected."
-msgstr "Копия сохраняет пароль/защиту оригинала: сохранённый файл остаётся защищённым."
+msgid "The copy keeps the original password."
+msgstr "Копия сохраняет исходный пароль."
 
-msgid "saving as PDF by copying the original: no option changes the content"
-msgstr "сохранение в PDF копированием оригинала: ни один параметр не меняет содержимое"
+msgid "Copies the original, without changing the content."
+msgstr "Копирует оригинал, не меняя содержимое."
 
-msgid "Warning: the generated file will NOT have the original password/protection. Whoever receives the new file opens it without a password."
-msgstr "Внимание: в созданном файле НЕ будет пароля/защиты оригинала. Любой, кто получит новый файл, откроет его без пароля."
+msgid "The generated file will NOT have the original password: whoever receives it opens it without a password."
+msgstr "В созданном файле НЕ будет исходного пароля: получатель откроет его без пароля."
 
-msgid "paper, orientation, scale, rotation or selection different from the document"
-msgstr "бумага, ориентация, масштаб, поворот или выбор, отличающиеся от документа"
+msgid "options different from the document"
+msgstr "параметры отличаются от документа"
 
-msgid "saving as PDF by generating a new file because of: {reasons}"
-msgstr "сохранение в PDF с созданием нового файла из-за: {reasons}"
+msgid "Generates a new PDF: {reasons}."
+msgstr "Создаёт новый PDF: {reasons}."
 
-msgid "The document is password-protected: the pages are composed here, already opened, and only the result goes to the printer — the original encrypted file is never sent. In a large document, preparing may take a little longer."
-msgstr "Документ защищён паролем: страницы компонуются здесь, уже открытые, и на принтер идёт только результат — исходный зашифрованный файл никогда не отправляется. В большом документе подготовка может занять немного больше времени."
+msgid "Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."
+msgstr "Документ с паролем: собирается здесь уже открытым; зашифрованный файл никогда не отправляется. Большой документ может занять чуть больше времени."
 
-msgid "The custom scale is applied here, in the composition, so it comes out exactly at the chosen percentage; in a large document, preparing may take a little longer."
-msgstr "Произвольный масштаб применяется здесь, при компоновке, чтобы результат был ровно в выбранном проценте; в большом документе подготовка может занять немного больше времени."
+msgid "The scale is applied here to come out at the exact percentage. A large document may take a little longer."
+msgstr "Масштаб применяется здесь, чтобы выйти точно в процентах. Большой документ может занять чуть больше времени."
 
-msgid "direct sending of the original PDF to the printer, without rendering"
-msgstr "прямая отправка оригинального PDF на принтер, без рендеринга"
+msgid "Original straight to the printer, without rendering."
+msgstr "Оригинал прямо на принтер, без рендеринга."
 
-msgid "local rendering before sending because of: {reasons}"
-msgstr "локальный рендеринг перед отправкой из-за: {reasons}"
+msgid "Renders here before sending: {reasons}."
+msgstr "Рендерит здесь перед отправкой: {reasons}."
 
 msgid "Preparing the selected text to print…"
 msgstr "Подготовка выделенного текста к печати…"

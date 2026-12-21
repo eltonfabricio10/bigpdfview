@@ -117,6 +117,9 @@ msgstr "その文書はすでに開いています。"
 msgid "Could not start the print service: {error}"
 msgstr "印刷サービスを開始できませんでした: {error}"
 
+msgid "Bookmark removed from page {page}."
+msgstr "{page}ページのしおりを外しました。"
+
 msgid "Page {page} marked."
 msgstr "{page} ページをマークしました。"
 
@@ -312,8 +315,8 @@ msgstr "タブの一覧"
 msgid "Copy page as image"
 msgstr "ページを画像としてコピー"
 
-msgid "Mark this page"
-msgstr "このページをマーク"
+msgid "Mark or unmark this page"
+msgstr "このページにしおりを付ける／外す"
 
 msgid "Go to marked page"
 msgstr "マークしたページへ"
@@ -328,7 +331,7 @@ msgid "Press the key…"
 msgstr "キーを押してください…"
 
 msgid "This combination is already used by \"{action}\". Choose another one."
-msgstr "この組み合わせはすでに \\\"{action}\\\" で使われています。別のものを選んでください。"
+msgstr "この組み合わせはすでに \"{action}\" で使われています。別のものを選んでください。"
 
 msgid "The document is already open; showing its tab."
 msgstr "その文書はすでに開いています。そのタブを表示しています。"
@@ -711,13 +714,13 @@ msgid "Booklet printing"
 msgstr "小冊子の印刷"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "半分に折る小冊子を作るには、印刷ダイアログで小冊子モードをオンにします。横向きの用紙の両面に2ページずつ、折り順に配置し、必要な場合は末尾に白紙を追加します。\\\n1. 両面印刷を選びます。プリンターが自動で裏返せる場合は自動、そうでなければ手動を選び、プログラムの指示で束全体を裏返します。\\\n2. 終わったら、順序を崩さずに束を取り、半分に折ります。\\\n3. 小さな本のように順番に読めます。まず小さなテスト（4ページまたは8ページ）で、プリンターの裏返し方向を確認してください。"
+msgstr "半分に折る小冊子を作るには、印刷ダイアログで小冊子モードをオンにします。横向きの用紙の両面に2ページずつ、折り順に配置し、必要な場合は末尾に白紙を追加します。\n1. 両面印刷を選びます。プリンターが自動で裏返せる場合は自動、そうでなければ手動を選び、プログラムの指示で束全体を裏返します。\n2. 終わったら、順序を崩さずに束を取り、半分に折ります。\n3. 小さな本のように順番に読めます。まず小さなテスト（4ページまたは8ページ）で、プリンターの裏返し方向を確認してください。"
 
 msgid "Manual double-sided printing"
 msgstr "手動両面印刷"
 
 msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
-msgstr "プリンターが自動で両面印刷できない場合は、印刷ウィンドウで手動両面を選んでください。\n1. プログラムはまず奇数ページを印刷します。\n2. 指示が出たら、印刷された束を取り、順序を崩さずにプリンターのトレイに戻します。\n3. 確認すると、各用紙の裏に偶数ページを印刷します。\\\nまず小さなテストをして、プリンターが束をどの向きで欲しがるか確認してください。"
+msgstr "プリンターが自動で両面印刷できない場合は、印刷ウィンドウで手動両面を選んでください。\n1. プログラムはまず奇数ページを印刷します。\n2. 指示が出たら、印刷された束を取り、順序を崩さずにプリンターのトレイに戻します。\n3. 確認すると、各用紙の裏に偶数ページを印刷します。\nまず小さなテストをして、プリンターが束をどの向きで欲しがるか確認してください。"
 
 msgid "How to use"
 msgstr "使い方"
@@ -1176,20 +1179,20 @@ msgstr "両面印刷は PDF として保存には適用されません。片面�
 msgid "This printer does not announce automatic two-sided printing: if you send it like this, it may come out one side only without warning. Use “Manual two-sided (you flip the stack)” or “One side only”."
 msgstr "このプリンターは自動両面印刷を通知していません。このまま送信すると、警告なしに片面のみになることがあります。「手動両面（用紙の束を裏返します）」または「片面のみ」を使ってください。"
 
-msgid "Warning: there are {copies} copies in manual two-sided printing. The front stack will have {total_front} sheets with the copies together; after the back, you will need to separate the copies and check the order. For a large stack, the safe way is to print 1 copy at a time."
-msgstr "警告: 手動両面印刷で {copies} 部あります。表の束は部が混ざった状態で {total_front} 枚になります。裏の印刷後、部を分けて順序を確認する必要があります。束が大きい場合は、1 部ずつ印刷するのが安全です。"
+msgid "{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time."
+msgstr "手動両面で{copies}部：表面の束は各部が混ざって{total_front}枚になります。後で分けて順序を確認してください。束が大きい場合は1部ずつが安全です。"
 
-msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
-msgstr "用紙は 1 枚だけです。裏返す裏面はなく、1 回で印刷できます。"
+msgid "Single sheet: no back to flip, prints in one pass."
+msgstr "1枚のみ：裏返す面はなく、1回で印刷します。"
 
-msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
-msgstr "片面だけ印刷した小冊子はばらばらの用紙になります。折って順番に読むには両面印刷（自動または手動）を使ってください。"
+msgid "Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."
+msgstr "小冊子を片面だけ印刷すると別々の紙になります。折って順に読むには両面印刷を使ってください。"
 
-msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
-msgstr "小冊子では用紙が垂直の折り目を軸に回転するため、自動両面では横向き用紙の短辺を使います。そうしないと裏面が上下逆になります。"
+msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
+msgstr "小冊子モードでは、自動両面は横向き用紙の短辺（縦の折り目）を使います。そうしないと裏面が逆さまになります。"
 
-msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
-msgstr "実寸 (100%) を 1 枚に複数ページと組み合わせると、各ページの内容が切り取られます。ページを用紙に縮小するには「ページに合わせる」を使ってください。"
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
+msgstr "シートあたり複数ページで実寸にすると内容が切れます。「ページに合わせる」を使ってください。"
 
 msgid "front"
 msgstr "表"
@@ -1200,11 +1203,8 @@ msgstr "裏"
 msgid "You cannot print like this: {error}"
 msgstr "この方法では印刷できません: {error}"
 
-msgid "Sending: {reason}."
-msgstr "送信方法: {reason}。"
-
-msgid "The screen view is mirrored; printing uses the original page."
-msgstr "画面表示は反転しています。印刷は元のページです。"
+msgid "Mirrored view on screen; printing uses the original page."
+msgstr "画面は左右反転表示です。印刷は元のページを使います。"
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "{total} 枚中 {sheet} 枚目（{side}）"
@@ -1221,20 +1221,20 @@ msgstr "PDF を保存"
 msgid "Print the front"
 msgstr "表を印刷"
 
-msgid "This printer does not announce automatic two-sided printing, so the choice was changed to manual (you flip the stack)."
-msgstr "このプリンターは自動両面印刷を通知していないため、選択を手動（用紙の束を裏返します）に変更しました。"
+msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
+msgstr "このプリンターは自動両面に未対応です。手動に変更しました（束を裏返してください）。"
 
-msgid "Two-sided printing does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "両面印刷は PDF として保存には適用されません。「片面のみ」のままにするか、プリンターを選んでください。"
+msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
+msgstr "両面はPDF保存には使えません。「片面のみ」のままにするか、プリンターを選んでください。"
 
-msgid "This printer does not announce automatic two-sided printing. Manual works on any printer: you flip the stack."
-msgstr "このプリンターは自動両面印刷を通知していません。手動はどのプリンターでも使えます。用紙の束を裏返してください。"
+msgid "This printer does not announce automatic two-sided. Manual works on any printer."
+msgstr "このプリンターは自動両面を通知していません。手動はどのプリンターでも使えます。"
 
-msgid "It was not possible to confirm whether this printer flips the sheet by itself. If you choose automatic and it comes out one side only, use manual."
-msgstr "このプリンターが用紙を自動で裏返すか確認できませんでした。自動を選んで片面のみになった場合は、手動を使ってください。"
+msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
+msgstr "自動両面を確認できませんでした。片面だけ出たら手動を使ってください。"
 
-msgid "The remembered options asked for automatic two-sided printing, but this printer does not announce it: changed to manual (you flip the stack)."
-msgstr "記憶されたオプションは自動両面印刷を求めていましたが、このプリンターはそれを通知していません。手動（用紙の束を裏返します）に変更しました。"
+msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
+msgstr "保存された設定は自動両面でしたが、このプリンターは通知していません。手動に変更しました。"
 
 msgid "Sheet preview"
 msgstr "用紙のプレビュー"
@@ -1245,8 +1245,11 @@ msgstr "前の用紙"
 msgid "Next sheet"
 msgstr "次の用紙"
 
-msgid "Printing to a printer unavailable: the lp (CUPS) command was not found. Install the cups-client package to print; you can still save as PDF."
-msgstr "プリンターへ印刷できません。lp (CUPS) コマンドが見つかりませんでした。印刷するには cups-client パッケージをインストールしてください。PDF として保存はできます。"
+msgid "Sending details"
+msgstr "送信の詳細"
+
+msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
+msgstr "プリンターがありません：lp (CUPS) コマンドが見つかりません。印刷するには cups-client パッケージを入れてください。PDF保存はそのまま使えます。"
 
 msgid "Destination"
 msgstr "出力先"
@@ -1296,8 +1299,8 @@ msgstr "ページをグループ化"
 msgid "Group"
 msgstr "グループ化"
 
-msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
-msgstr "グループ化: 文書全体が出力され、次に次のコピーが出力されます (1, 2, 3、次に 1, 2, 3)。グループ化しない: 1 ページ目のコピーがすべて出力され、次に 2 ページ目のコピーが出力されます…"
+msgid "Grouped: whole document, then the next copy (1, 2, 3, 1, 2, 3). Not grouped: all copies of page 1, then those of page 2…"
+msgstr "グループ化：文書全体、次に次の部（1、2、3、1、2、3）。しない場合：1ページ目の全部、次に2ページ目…"
 
 msgid "Paper"
 msgstr "用紙"
@@ -1326,6 +1329,9 @@ msgstr "カスタム"
 msgid "Margin (mm)"
 msgstr "余白 (mm)"
 
+msgid "Rotation"
+msgstr "回転"
+
 msgid "Pages per sheet"
 msgstr "1枚あたりのページ数"
 
@@ -1344,8 +1350,8 @@ msgstr "小冊子"
 msgid "Booklet mode (fold the sheet in half)"
 msgstr "小冊子モード（用紙を半分に折る）"
 
-msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
-msgstr "横向き用紙の両面に2ページずつ、折り順に面付けします（最後+最初、2番目+最後から2番目…）。両面印刷（自動または手動）し、束を半分に折って順番に読みます。合計が4の倍数でない場合、末尾を白紙で補います。"
+msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
+msgstr "横向き用紙の各面に2ページ、折り順で配置。両面印刷して半分に折り、順に読めます。合計が4の倍数でない場合、末尾を白紙で補います。"
 
 msgid "Color"
 msgstr "カラー"
@@ -1359,11 +1365,8 @@ msgstr "グレースケール"
 msgid "Two-sided"
 msgstr "両面"
 
-msgid "Manual works on any printer: it prints the front, you flip the whole stack and the program prints the back."
-msgstr "手動はどのプリンターでも使えます。表を印刷し、用紙の束全体を裏返し、プログラムが裏を印刷します。"
-
-msgid "Rotation"
-msgstr "回転"
+msgid "Manual: prints the front, you flip the stack, the program prints the back."
+msgstr "手動：表面を印刷し、束を裏返すと、プログラムが裏面を印刷します。"
 
 msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
 msgstr "プリンターを検索できませんでした。印刷サービス (CUPS) が実行中か確認して、もう一度お試しください。PDF として保存はできます。"
@@ -1374,14 +1377,14 @@ msgstr "プレビューを生成できませんでした: {error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "プレビューを利用できません: {blocked}"
 
-msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
-msgstr "倍率を「ページに合わせる」に変更しました。実寸では、1 枚に複数ページが切り取られて出力されます。"
+msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
+msgstr "倍率を「ページに合わせる」に変更しました。実寸ではシートのページが切れます。"
 
-msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
-msgstr "倍率を「ページに合わせる」に変更しました。小冊子モードでは実寸だと折った用紙に2ページ入りません。"
+msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
+msgstr "倍率を「ページに合わせる」に変更しました。実寸は小冊子の用紙に収まりません。"
 
-msgid "Remembered options for printer {printer} applied."
-msgstr "プリンター {printer} の記憶されたオプションを適用しました。"
+msgid "Remembered options for {printer} applied."
+msgstr "{printer} の保存設定を適用しました。"
 
 msgid "{printer} (default)"
 msgstr "{printer}（既定）"
@@ -1401,14 +1404,14 @@ msgstr "このプリンターのオプションを記憶できませんでした
 msgid "Printing failed: {error}"
 msgstr "印刷に失敗しました: {error}"
 
-msgid "Wait a moment: we are still searching for printers. You can already choose “Save as PDF…” if you prefer."
-msgstr "少しお待ちください。まだプリンターを検索しています。よければ、今すぐ「PDF として保存…」を選べます。"
+msgid "Still searching for printers. You can already choose “Save as PDF…”."
+msgstr "プリンターを検索中です。「PDFとして保存…」はもう選べます。"
 
-msgid "No printer was found. Tap “Search again” or choose “Save as PDF…”."
-msgstr "プリンターが見つかりませんでした。「もう一度検索」をタップするか、「PDF として保存…」を選んでください。"
+msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
+msgstr "プリンターが見つかりません。「再検索」を押すか「PDFとして保存…」を選んでください。"
 
-msgid "Printing unavailable: the lp command was not found. Choose to save as PDF."
-msgstr "印刷を利用できません。lp コマンドが見つかりませんでした。PDF として保存を選んでください。"
+msgid "Printing unavailable: lp command not found. Save as PDF instead."
+msgstr "印刷できません：lp コマンドがありません。PDFとして保存してください。"
 
 msgid "Print several copies in manual two-sided printing?"
 msgstr "手動両面印刷で複数部を印刷しますか？"
@@ -1622,24 +1625,18 @@ msgid "{count} sheet"
 msgid_plural "{count} sheets"
 msgstr[0] "{count} 枚"
 
-msgid "{pages} in {sheets}"
-msgstr "{pages}（{sheets}）"
+msgid "{copies} copies · {total} sheets in all"
+msgstr "{copies}部 · 合計{total}枚"
 
-msgid ", {copies} copies = {total} sheets of paper"
-msgstr "、{copies} 部で合計 {total} 枚の用紙"
+msgid "booklet, fold in half"
+msgstr "小冊子、半分に折る"
 
-msgid ", booklet to fold in half"
-msgstr "、半分に折る小冊子"
+msgid "{count} blank page at the end"
+msgid_plural "{count} blank pages at the end"
+msgstr[0] "末尾に白紙{count}ページ"
 
-msgid " ({blanks} at the end)"
-msgstr "（末尾に{blanks}）"
-
-msgid "{count} blank page"
-msgid_plural "{count} blank pages"
-msgstr[0] "{count} ページの白紙"
-
-msgid ", in {passes} passes (front: {front}, back: {back})"
-msgstr "、{passes} 回に分けて印刷（表: {front}、裏: {back}）"
+msgid "front {front} · back {back}"
+msgstr "表 {front} · 裏 {back}"
 
 msgid "Print this pass: it is a single sheet, with no back to flip."
 msgstr "この面を印刷してください。用紙は 1 枚だけで、裏返す裏面はありません。"
@@ -1650,11 +1647,11 @@ msgstr "すべての用紙の表を印刷してください。その後、束全
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr "束が裏返ってトレイにある状態で、裏を印刷してください。最初の用紙を確認してください。裏はその表と合っていなければなりません。"
 
-msgid "booklet imposition"
-msgstr "小冊子の面付け"
+msgid "booklet"
+msgstr "小冊子"
 
-msgid "multiple pages per sheet"
-msgstr "1 枚に複数ページ"
+msgid "pages per sheet"
+msgstr "シートあたりのページ"
 
 msgid "grayscale"
 msgstr "グレースケール"
@@ -1665,41 +1662,41 @@ msgstr "余白"
 msgid "custom scale"
 msgstr "カスタム倍率"
 
-msgid "password-protected document"
-msgstr "パスワードで保護された文書"
+msgid "document with password"
+msgstr "パスワード付き文書"
 
-msgid "preserving each page's size"
-msgstr "各ページのサイズを保持"
+msgid "size of each page"
+msgstr "各ページのサイズ"
 
-msgid "In direct sending, rotation turns the sheet along with it (that is what CUPS understands by orientation); the preview shows the content rotated inside the sheet. Only a real printer confirms the exact direction of the turn."
-msgstr "直接送信では、回転は用紙ごと回ります（それが CUPS の向きの理解です）。プレビューは、用紙の中で回転した内容を表示します。回転の正確な向きは、実際のプリンターでしか確認できません。"
+msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
+msgstr "回転では用紙も内容と一緒に回ります。最初の1枚で向きを確認してください。"
 
-msgid "The copy keeps the original password/protection: the saved file stays protected."
-msgstr "コピーは元のパスワード/保護を保持します。保存されたファイルは保護されたままです。"
+msgid "The copy keeps the original password."
+msgstr "コピーは元のパスワードを保持します。"
 
-msgid "saving as PDF by copying the original: no option changes the content"
-msgstr "元のファイルをコピーして PDF として保存: どのオプションも内容を変更しません"
+msgid "Copies the original, without changing the content."
+msgstr "内容を変えずに原本をコピーします。"
 
-msgid "Warning: the generated file will NOT have the original password/protection. Whoever receives the new file opens it without a password."
-msgstr "警告: 生成されるファイルには元のパスワード/保護がありません。新しいファイルを受け取った人は、パスワードなしで開けます。"
+msgid "The generated file will NOT have the original password: whoever receives it opens it without a password."
+msgstr "生成ファイルには元のパスワードが付きません。受け取った人はパスワードなしで開けます。"
 
-msgid "paper, orientation, scale, rotation or selection different from the document"
-msgstr "用紙、向き、倍率、回転、または選択が文書と異なる"
+msgid "options different from the document"
+msgstr "文書と異なる設定"
 
-msgid "saving as PDF by generating a new file because of: {reasons}"
-msgstr "次の理由により、新しいファイルを生成して PDF として保存: {reasons}"
+msgid "Generates a new PDF: {reasons}."
+msgstr "新しいPDFを生成します：{reasons}。"
 
-msgid "The document is password-protected: the pages are composed here, already opened, and only the result goes to the printer — the original encrypted file is never sent. In a large document, preparing may take a little longer."
-msgstr "文書はパスワードで保護されています。ページは開かれた状態でここで構成され、結果だけがプリンターに送信されます。元の暗号化ファイルは決して送信されません。大きな文書では、準備に少し時間がかかることがあります。"
+msgid "Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."
+msgstr "パスワード付き文書：開いた状態でここで組み立てます。暗号化ファイルは送信されません。大きな文書は少し時間がかかる場合があります。"
 
-msgid "The custom scale is applied here, in the composition, so it comes out exactly at the chosen percentage; in a large document, preparing may take a little longer."
-msgstr "カスタム倍率はここでの構成時に適用されるため、選んだパーセントちょうどで出力されます。大きな文書では、準備に少し時間がかかることがあります。"
+msgid "The scale is applied here to come out at the exact percentage. A large document may take a little longer."
+msgstr "正確なパーセントで出るよう、倍率はここで適用されます。大きな文書は少し時間がかかる場合があります。"
 
-msgid "direct sending of the original PDF to the printer, without rendering"
-msgstr "描画せずに元の PDF をプリンターに直接送信"
+msgid "Original straight to the printer, without rendering."
+msgstr "原本をそのままプリンターへ、レンダリングなし。"
 
-msgid "local rendering before sending because of: {reasons}"
-msgstr "次の理由により、送信前にローカルで描画: {reasons}"
+msgid "Renders here before sending: {reasons}."
+msgstr "送信前にここでレンダリングします：{reasons}。"
 
 msgid "Preparing the selected text to print…"
 msgstr "選択したテキストを印刷用に準備しています…"

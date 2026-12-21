@@ -117,6 +117,9 @@ msgstr "El documento ya está abierto."
 msgid "Could not start the print service: {error}"
 msgstr "No se pudo iniciar el servicio de impresión: {error}"
 
+msgid "Bookmark removed from page {page}."
+msgstr "Marcador quitado de la página {page}."
+
 msgid "Page {page} marked."
 msgstr "Página {page} marcada."
 
@@ -312,8 +315,8 @@ msgstr "Lista de pestañas"
 msgid "Copy page as image"
 msgstr "Copiar página como imagen"
 
-msgid "Mark this page"
-msgstr "Marcar esta página"
+msgid "Mark or unmark this page"
+msgstr "Marcar o desmarcar esta página"
 
 msgid "Go to marked page"
 msgstr "Ir a la página marcada"
@@ -328,7 +331,7 @@ msgid "Press the key…"
 msgstr "Pulsa la tecla…"
 
 msgid "This combination is already used by \"{action}\". Choose another one."
-msgstr "Esta combinación ya la usa \\\"{action}\\\". Elige otra."
+msgstr "Esta combinación ya la usa \"{action}\". Elige otra."
 
 msgid "The document is already open; showing its tab."
 msgstr "El documento ya está abierto; mostrando su pestaña."
@@ -713,13 +716,13 @@ msgid "Booklet printing"
 msgstr "Imprimir folleto"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "Para hacer un folleto que se dobla por la mitad, activa el Modo folleto en el diálogo de impresión. Pone dos páginas en cada lado de la hoja apaisada, ya en orden de doblado, y añade páginas en blanco al final cuando hace falta.\\\n1. Elige doble cara: automático si la impresora gira la hoja, o manual y gira toda la pila cuando el programa lo pida.\\\n2. Al terminar, toma la pila sin desordenarla y dóblala por la mitad.\\\n3. Las páginas se leen en orden, como un librito. Haz antes una prueba pequeña (4 u 8 páginas) para aprender el sentido de giro de tu impresora."
+msgstr "Para hacer un folleto que se dobla por la mitad, activa el Modo folleto en el diálogo de impresión. Pone dos páginas en cada lado de la hoja apaisada, ya en orden de doblado, y añade páginas en blanco al final cuando hace falta.\n1. Elige doble cara: automático si la impresora gira la hoja, o manual y gira toda la pila cuando el programa lo pida.\n2. Al terminar, toma la pila sin desordenarla y dóblala por la mitad.\n3. Las páginas se leen en orden, como un librito. Haz antes una prueba pequeña (4 u 8 páginas) para aprender el sentido de giro de tu impresora."
 
 msgid "Manual double-sided printing"
 msgstr "Impresión manual a doble cara"
 
 msgid "If your printer does not print on both sides by itself, choose manual double-sided in the print dialog:\n1. The program prints the odd pages first.\n2. When it asks, take the printed stack and put it back in the printer tray, without shuffling the order.\n3. Confirm, and it prints the even pages on the back of each sheet.\nDo a small test first to learn which way your printer wants the stack."
-msgstr "Si tu impresora no imprime por ambas caras por sí sola, elige doble cara manual en la ventana de impresión:\n1. El programa imprime primero las páginas impares.\n2. Cuando lo pida, toma la pila impresa y vuelve a ponerla en la bandeja de la impresora, sin desordenarla.\n3. Confirma, e imprimirá las páginas pares en el reverso de cada hoja.\\\nHaz primero una prueba pequeña para aprender cómo quiere tu impresora la pila."
+msgstr "Si tu impresora no imprime por ambas caras por sí sola, elige doble cara manual en la ventana de impresión:\n1. El programa imprime primero las páginas impares.\n2. Cuando lo pida, toma la pila impresa y vuelve a ponerla en la bandeja de la impresora, sin desordenarla.\n3. Confirma, e imprimirá las páginas pares en el reverso de cada hoja.\nHaz primero una prueba pequeña para aprender cómo quiere tu impresora la pila."
 
 msgid "How to use"
 msgstr "Cómo usar"
@@ -1179,20 +1182,20 @@ msgstr "la doble cara no se aplica a guardar como PDF. Vuelve a una sola cara y 
 msgid "This printer does not announce automatic two-sided printing: if you send it like this, it may come out one side only without warning. Use “Manual two-sided (you flip the stack)” or “One side only”."
 msgstr "Esta impresora no anuncia impresión automática a doble cara: si lo envías así, puede salir a una sola cara sin aviso. Usa «Doble cara manual (tú das la vuelta a la pila)» o «Una sola cara»."
 
-msgid "Warning: there are {copies} copies in manual two-sided printing. The front stack will have {total_front} sheets with the copies together; after the back, you will need to separate the copies and check the order. For a large stack, the safe way is to print 1 copy at a time."
-msgstr "Atención: hay {copies} copias en impresión manual a doble cara. La pila del anverso tendrá {total_front} hojas con las copias juntas; después del reverso, tendrás que separar las copias y comprobar el orden. Para una pila grande, lo seguro es imprimir 1 copia cada vez."
+msgid "{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time."
+msgstr "{copies} copias en doble cara manual: la pila del frente tendrá {total_front} hojas con las copias juntas; después sepárelas y revise el orden. Una pila grande es más segura de 1 copia por vez."
 
-msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
-msgstr "Es una sola hoja: no hay reverso que voltear, se imprime en una sola pasada."
+msgid "Single sheet: no back to flip, prints in one pass."
+msgstr "Hoja única: sin reverso que voltear, imprime en una sola pasada."
 
-msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
-msgstr "El folleto impreso a una sola cara sale en hojas separadas: para doblar y leer en orden, usa doble cara (automático o manual)."
+msgid "Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."
+msgstr "El folleto de un solo lado sale en hojas separadas. Para doblar y leer en orden, use doble cara."
 
-msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
-msgstr "En el folleto la hoja gira alrededor del doblez vertical, así que el doble cara automático usa el borde corto de la hoja apaisada; si no, el reverso saldría boca abajo."
+msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
+msgstr "En modo folleto, la doble cara automática usa el borde corto de la hoja horizontal (pliegue vertical), o el reverso sale al revés."
 
-msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
-msgstr "El tamaño real (100 %) con varias páginas por hoja recorta el contenido de cada página. Para reducir las páginas en la hoja, usa «Ajustar a la página»."
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
+msgstr "El tamaño real con páginas por hoja corta el contenido. Use «Ajustar a la página»."
 
 msgid "front"
 msgstr "anverso"
@@ -1203,11 +1206,8 @@ msgstr "reverso"
 msgid "You cannot print like this: {error}"
 msgstr "No puedes imprimir así: {error}"
 
-msgid "Sending: {reason}."
-msgstr "Envío: {reason}."
-
-msgid "The screen view is mirrored; printing uses the original page."
-msgstr "La vista en pantalla está reflejada; la impresión usa la página original."
+msgid "Mirrored view on screen; printing uses the original page."
+msgstr "Vista en espejo en pantalla; la impresión usa la página original."
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Hoja {sheet} de {total} ({side})"
@@ -1224,20 +1224,20 @@ msgstr "Guardar PDF"
 msgid "Print the front"
 msgstr "Imprimir el anverso"
 
-msgid "This printer does not announce automatic two-sided printing, so the choice was changed to manual (you flip the stack)."
-msgstr "Esta impresora no anuncia impresión automática a doble cara, así que la opción se cambió a manual (tú das la vuelta a la pila)."
+msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
+msgstr "Sin doble cara automática en esta impresora: se cambió a manual (usted voltea la pila)."
 
-msgid "Two-sided printing does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "La impresión a doble cara no se aplica a guardar como PDF: deja «Una sola cara» o elige una impresora."
+msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
+msgstr "La doble cara no vale para guardar como PDF: deje «Un solo lado» o elija una impresora."
 
-msgid "This printer does not announce automatic two-sided printing. Manual works on any printer: you flip the stack."
-msgstr "Esta impresora no anuncia impresión automática a doble cara. La manual funciona en cualquier impresora: tú das la vuelta a la pila."
+msgid "This printer does not announce automatic two-sided. Manual works on any printer."
+msgstr "Esta impresora no anuncia doble cara automática. El manual funciona en cualquiera."
 
-msgid "It was not possible to confirm whether this printer flips the sheet by itself. If you choose automatic and it comes out one side only, use manual."
-msgstr "No se pudo confirmar si esta impresora voltea la hoja por sí misma. Si eliges automática y sale a una sola cara, usa la manual."
+msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
+msgstr "No se pudo confirmar la doble cara automática. Si sale de un solo lado, use el manual."
 
-msgid "The remembered options asked for automatic two-sided printing, but this printer does not announce it: changed to manual (you flip the stack)."
-msgstr "Las opciones recordadas pedían impresión automática a doble cara, pero esta impresora no la anuncia: se cambió a manual (tú das la vuelta a la pila)."
+msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
+msgstr "Las opciones recordadas pedían doble cara automática, que esta impresora no anuncia: se cambió a manual."
 
 msgid "Sheet preview"
 msgstr "Vista previa de la hoja"
@@ -1248,8 +1248,11 @@ msgstr "Hoja anterior"
 msgid "Next sheet"
 msgstr "Hoja siguiente"
 
-msgid "Printing to a printer unavailable: the lp (CUPS) command was not found. Install the cups-client package to print; you can still save as PDF."
-msgstr "Impresión en impresora no disponible: no se encontró el comando lp (CUPS). Instala el paquete cups-client para imprimir; aún puedes guardar como PDF."
+msgid "Sending details"
+msgstr "Detalles del envío"
+
+msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
+msgstr "Sin impresora: no se encontró el comando lp (CUPS). Instale el paquete cups-client para imprimir; guardar como PDF sigue disponible."
 
 msgid "Destination"
 msgstr "Destino"
@@ -1299,8 +1302,8 @@ msgstr "Agrupar páginas"
 msgid "Group"
 msgstr "Agrupar"
 
-msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
-msgstr "Agrupado: sale el documento completo y después la siguiente copia (1, 2, 3, después 1, 2, 3). Sin agrupar: salen todas las copias de la página 1, después las de la 2…"
+msgid "Grouped: whole document, then the next copy (1, 2, 3, 1, 2, 3). Not grouped: all copies of page 1, then those of page 2…"
+msgstr "Agrupado: documento entero, luego la siguiente copia (1, 2, 3, 1, 2, 3). Sin agrupar: todas las copias de la página 1, luego las de la 2…"
 
 msgid "Paper"
 msgstr "Papel"
@@ -1329,6 +1332,9 @@ msgstr "Personalizada"
 msgid "Margin (mm)"
 msgstr "Margen (mm)"
 
+msgid "Rotation"
+msgstr "Rotación"
+
 msgid "Pages per sheet"
 msgstr "Páginas por hoja"
 
@@ -1347,8 +1353,8 @@ msgstr "Folleto"
 msgid "Booklet mode (fold the sheet in half)"
 msgstr "Modo folleto (doblar la hoja por la mitad)"
 
-msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
-msgstr "Dos páginas en cada lado de la hoja apaisada, impuestas en orden de doblado (última+primera, segunda+penúltima…). Imprime a doble cara (automático o manual), dobla la pila por la mitad y lee en orden. Las páginas en blanco completan el final cuando el total no es múltiplo de 4."
+msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
+msgstr "2 páginas por lado de la hoja horizontal, en orden de pliegue. Imprima a doble cara, doble por la mitad y lea en orden. Los blancos completan el final si el total no es múltiplo de 4."
 
 msgid "Color"
 msgstr "Color"
@@ -1362,11 +1368,8 @@ msgstr "Escala de grises"
 msgid "Two-sided"
 msgstr "Doble cara"
 
-msgid "Manual works on any printer: it prints the front, you flip the whole stack and the program prints the back."
-msgstr "La manual funciona en cualquier impresora: imprime el anverso, tú das la vuelta a toda la pila y el programa imprime el reverso."
-
-msgid "Rotation"
-msgstr "Rotación"
+msgid "Manual: prints the front, you flip the stack, the program prints the back."
+msgstr "Manual: imprime el frente, usted voltea la pila y el programa imprime el reverso."
 
 msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
 msgstr "No se pudieron buscar impresoras. Comprueba que el servicio de impresión (CUPS) esté en ejecución e inténtalo de nuevo; aún puedes guardar como PDF."
@@ -1377,14 +1380,14 @@ msgstr "No se pudo generar la vista previa: {error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "Vista previa no disponible: {blocked}"
 
-msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
-msgstr "Escala cambiada a «Ajustar a la página»: a tamaño real, varias páginas por hoja saldrían recortadas."
+msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
+msgstr "La escala cambió a «Ajustar a la página»: el tamaño real cortaría las páginas por hoja."
 
-msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
-msgstr "Escala cambiada a «Ajustar a la página»: en modo folleto, el tamaño real no cabría dos páginas en la hoja doblada."
+msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
+msgstr "La escala cambió a «Ajustar a la página»: el tamaño real no cabe en la hoja del folleto."
 
-msgid "Remembered options for printer {printer} applied."
-msgstr "Opciones recordadas de la impresora {printer} aplicadas."
+msgid "Remembered options for {printer} applied."
+msgstr "Opciones recordadas de {printer} aplicadas."
 
 msgid "{printer} (default)"
 msgstr "{printer} (predeterminada)"
@@ -1404,14 +1407,14 @@ msgstr "No se pudieron recordar las opciones de esta impresora: {error}"
 msgid "Printing failed: {error}"
 msgstr "La impresión falló: {error}"
 
-msgid "Wait a moment: we are still searching for printers. You can already choose “Save as PDF…” if you prefer."
-msgstr "Espera un momento: aún estamos buscando impresoras. Ya puedes elegir «Guardar como PDF…» si lo prefieres."
+msgid "Still searching for printers. You can already choose “Save as PDF…”."
+msgstr "Todavía buscando impresoras. Ya puede elegir «Guardar como PDF…»."
 
-msgid "No printer was found. Tap “Search again” or choose “Save as PDF…”."
-msgstr "No se encontró ninguna impresora. Toca «Buscar de nuevo» o elige «Guardar como PDF…»."
+msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
+msgstr "No se encontró ninguna impresora. Toque «Buscar de nuevo» o elija «Guardar como PDF…»."
 
-msgid "Printing unavailable: the lp command was not found. Choose to save as PDF."
-msgstr "Impresión no disponible: no se encontró el comando lp. Elige guardar como PDF."
+msgid "Printing unavailable: lp command not found. Save as PDF instead."
+msgstr "Impresión no disponible: comando lp no encontrado. Guarde como PDF."
 
 msgid "Print several copies in manual two-sided printing?"
 msgstr "¿Imprimir varias copias en impresión manual a doble cara?"
@@ -1627,25 +1630,19 @@ msgid_plural "{count} sheets"
 msgstr[0] "{count} hoja"
 msgstr[1] "{count} hojas"
 
-msgid "{pages} in {sheets}"
-msgstr "{pages} en {sheets}"
+msgid "{copies} copies · {total} sheets in all"
+msgstr "{copies} copias · {total} hojas en total"
 
-msgid ", {copies} copies = {total} sheets of paper"
-msgstr ", {copies} copias = {total} hojas de papel"
+msgid "booklet, fold in half"
+msgstr "folleto, doblar por la mitad"
 
-msgid ", booklet to fold in half"
-msgstr ", folleto para doblar por la mitad"
+msgid "{count} blank page at the end"
+msgid_plural "{count} blank pages at the end"
+msgstr[0] "{count} página en blanco al final"
+msgstr[1] "{count} páginas en blanco al final"
 
-msgid " ({blanks} at the end)"
-msgstr " ({blanks} al final)"
-
-msgid "{count} blank page"
-msgid_plural "{count} blank pages"
-msgstr[0] "{count} página en blanco"
-msgstr[1] "{count} páginas en blanco"
-
-msgid ", in {passes} passes (front: {front}, back: {back})"
-msgstr ", en {passes} pasadas (anverso: {front}, reverso: {back})"
+msgid "front {front} · back {back}"
+msgstr "frente {front} · reverso {back}"
 
 msgid "Print this pass: it is a single sheet, with no back to flip."
 msgstr "Imprime esta pasada: es una sola hoja, sin reverso que voltear."
@@ -1656,11 +1653,11 @@ msgstr "Imprime el anverso de todas las hojas. Después da la vuelta a toda la p
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr "Con la pila dada la vuelta en la bandeja, imprime el reverso. Revisa la primera hoja: el reverso debe coincidir con su anverso."
 
-msgid "booklet imposition"
-msgstr "imposición de folleto"
+msgid "booklet"
+msgstr "folleto"
 
-msgid "multiple pages per sheet"
-msgstr "varias páginas por hoja"
+msgid "pages per sheet"
+msgstr "páginas por hoja"
 
 msgid "grayscale"
 msgstr "escala de grises"
@@ -1671,41 +1668,41 @@ msgstr "márgenes"
 msgid "custom scale"
 msgstr "escala personalizada"
 
-msgid "password-protected document"
-msgstr "documento protegido con contraseña"
+msgid "document with password"
+msgstr "documento con contraseña"
 
-msgid "preserving each page's size"
-msgstr "conservar el tamaño de cada página"
+msgid "size of each page"
+msgstr "tamaño de cada página"
 
-msgid "In direct sending, rotation turns the sheet along with it (that is what CUPS understands by orientation); the preview shows the content rotated inside the sheet. Only a real printer confirms the exact direction of the turn."
-msgstr "En el envío directo, la rotación gira también la hoja (eso es lo que CUPS entiende por orientación); la vista previa muestra el contenido girado dentro de la hoja. Solo una impresora real confirma la dirección exacta del giro."
+msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
+msgstr "Con rotación, la hoja gira junto con el contenido; revise la dirección en la primera hoja."
 
-msgid "The copy keeps the original password/protection: the saved file stays protected."
-msgstr "La copia conserva la contraseña/protección original: el archivo guardado sigue protegido."
+msgid "The copy keeps the original password."
+msgstr "La copia mantiene la contraseña del original."
 
-msgid "saving as PDF by copying the original: no option changes the content"
-msgstr "guardar como PDF copiando el original: ninguna opción cambia el contenido"
+msgid "Copies the original, without changing the content."
+msgstr "Copia el original, sin cambiar el contenido."
 
-msgid "Warning: the generated file will NOT have the original password/protection. Whoever receives the new file opens it without a password."
-msgstr "Atención: el archivo generado NO tendrá la contraseña/protección original. Quien reciba el archivo nuevo podrá abrirlo sin contraseña."
+msgid "The generated file will NOT have the original password: whoever receives it opens it without a password."
+msgstr "El archivo generado NO tendrá la contraseña del original: quien lo reciba lo abre sin contraseña."
 
-msgid "paper, orientation, scale, rotation or selection different from the document"
-msgstr "papel, orientación, escala, rotación o selección diferentes de los del documento"
+msgid "options different from the document"
+msgstr "opciones diferentes del documento"
 
-msgid "saving as PDF by generating a new file because of: {reasons}"
-msgstr "guardar como PDF generando un archivo nuevo por: {reasons}"
+msgid "Generates a new PDF: {reasons}."
+msgstr "Genera un PDF nuevo: {reasons}."
 
-msgid "The document is password-protected: the pages are composed here, already opened, and only the result goes to the printer — the original encrypted file is never sent. In a large document, preparing may take a little longer."
-msgstr "El documento está protegido con contraseña: las páginas se componen aquí, ya abiertas, y solo el resultado va a la impresora — el archivo cifrado original nunca se envía. En un documento grande, la preparación puede tardar un poco más."
+msgid "Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."
+msgstr "Documento con contraseña: se compone aquí ya abierto; el archivo cifrado nunca se envía. Un documento grande puede tardar un poco más."
 
-msgid "The custom scale is applied here, in the composition, so it comes out exactly at the chosen percentage; in a large document, preparing may take a little longer."
-msgstr "La escala personalizada se aplica aquí, en la composición, para que salga exactamente en el porcentaje elegido; en un documento grande, la preparación puede tardar un poco más."
+msgid "The scale is applied here to come out at the exact percentage. A large document may take a little longer."
+msgstr "La escala se aplica aquí para salir en el porcentaje exacto. Un documento grande puede tardar un poco más."
 
-msgid "direct sending of the original PDF to the printer, without rendering"
-msgstr "envío directo del PDF original a la impresora, sin renderizar"
+msgid "Original straight to the printer, without rendering."
+msgstr "Original directo a la impresora, sin renderizar."
 
-msgid "local rendering before sending because of: {reasons}"
-msgstr "renderizado local antes de enviar por: {reasons}"
+msgid "Renders here before sending: {reasons}."
+msgstr "Renderiza aquí antes de enviar: {reasons}."
 
 msgid "Preparing the selected text to print…"
 msgstr "Preparando el texto seleccionado para imprimir…"

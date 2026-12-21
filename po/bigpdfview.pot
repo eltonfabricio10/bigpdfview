@@ -114,6 +114,9 @@ msgstr ""
 msgid "Could not start the print service: {error}"
 msgstr ""
 
+msgid "Bookmark removed from page {page}."
+msgstr ""
+
 msgid "Page {page} marked."
 msgstr ""
 
@@ -309,7 +312,7 @@ msgstr ""
 msgid "Copy page as image"
 msgstr ""
 
-msgid "Mark this page"
+msgid "Mark or unmark this page"
 msgstr ""
 
 msgid "Go to marked page"
@@ -1176,19 +1179,19 @@ msgstr ""
 msgid "This printer does not announce automatic two-sided printing: if you send it like this, it may come out one side only without warning. Use “Manual two-sided (you flip the stack)” or “One side only”."
 msgstr ""
 
-msgid "Warning: there are {copies} copies in manual two-sided printing. The front stack will have {total_front} sheets with the copies together; after the back, you will need to separate the copies and check the order. For a large stack, the safe way is to print 1 copy at a time."
+msgid "{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time."
 msgstr ""
 
-msgid "It is a single sheet: there is no back to flip, it prints in a single pass."
+msgid "Single sheet: no back to flip, prints in one pass."
 msgstr ""
 
-msgid "Booklet mode printed one side only comes out as separate sheets: to fold and read in order, use two-sided (automatic or manual)."
+msgid "Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."
 msgstr ""
 
-msgid "In booklet mode the sheet flips around its vertical fold, so automatic two-sided uses the short edge of the landscape sheet — otherwise the back would come out upside down."
+msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
 msgstr ""
 
-msgid "Actual size (100%) with multiple pages per sheet cuts off the content of each page. To shrink the pages onto the sheet, use “Fit to page”."
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
 msgstr ""
 
 msgid "front"
@@ -1200,10 +1203,7 @@ msgstr ""
 msgid "You cannot print like this: {error}"
 msgstr ""
 
-msgid "Sending: {reason}."
-msgstr ""
-
-msgid "The screen view is mirrored; printing uses the original page."
+msgid "Mirrored view on screen; printing uses the original page."
 msgstr ""
 
 msgid "Sheet {sheet} of {total} ({side})"
@@ -1221,19 +1221,19 @@ msgstr ""
 msgid "Print the front"
 msgstr ""
 
-msgid "This printer does not announce automatic two-sided printing, so the choice was changed to manual (you flip the stack)."
+msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
 msgstr ""
 
-msgid "Two-sided printing does not apply to saving as PDF: leave “One side only” or choose a printer."
+msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
 msgstr ""
 
-msgid "This printer does not announce automatic two-sided printing. Manual works on any printer: you flip the stack."
+msgid "This printer does not announce automatic two-sided. Manual works on any printer."
 msgstr ""
 
-msgid "It was not possible to confirm whether this printer flips the sheet by itself. If you choose automatic and it comes out one side only, use manual."
+msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
 msgstr ""
 
-msgid "The remembered options asked for automatic two-sided printing, but this printer does not announce it: changed to manual (you flip the stack)."
+msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr ""
 
 msgid "Sheet preview"
@@ -1245,7 +1245,10 @@ msgstr ""
 msgid "Next sheet"
 msgstr ""
 
-msgid "Printing to a printer unavailable: the lp (CUPS) command was not found. Install the cups-client package to print; you can still save as PDF."
+msgid "Sending details"
+msgstr ""
+
+msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
 msgstr ""
 
 msgid "Destination"
@@ -1296,7 +1299,7 @@ msgstr ""
 msgid "Group"
 msgstr ""
 
-msgid "Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…"
+msgid "Grouped: whole document, then the next copy (1, 2, 3, 1, 2, 3). Not grouped: all copies of page 1, then those of page 2…"
 msgstr ""
 
 msgid "Paper"
@@ -1326,6 +1329,9 @@ msgstr ""
 msgid "Margin (mm)"
 msgstr ""
 
+msgid "Rotation"
+msgstr ""
+
 msgid "Pages per sheet"
 msgstr ""
 
@@ -1344,7 +1350,7 @@ msgstr ""
 msgid "Booklet mode (fold the sheet in half)"
 msgstr ""
 
-msgid "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4."
+msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
 msgstr ""
 
 msgid "Color"
@@ -1359,10 +1365,7 @@ msgstr ""
 msgid "Two-sided"
 msgstr ""
 
-msgid "Manual works on any printer: it prints the front, you flip the whole stack and the program prints the back."
-msgstr ""
-
-msgid "Rotation"
+msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr ""
 
 msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
@@ -1374,13 +1377,13 @@ msgstr ""
 msgid "Preview unavailable: {blocked}"
 msgstr ""
 
-msgid "Scale changed to “Fit to page”: at actual size, multiple pages per sheet would come out cut off."
+msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
 msgstr ""
 
-msgid "Scale changed to “Fit to page”: in booklet mode, actual size would not fit two pages on the folded sheet."
+msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
 msgstr ""
 
-msgid "Remembered options for printer {printer} applied."
+msgid "Remembered options for {printer} applied."
 msgstr ""
 
 msgid "{printer} (default)"
@@ -1401,13 +1404,13 @@ msgstr ""
 msgid "Printing failed: {error}"
 msgstr ""
 
-msgid "Wait a moment: we are still searching for printers. You can already choose “Save as PDF…” if you prefer."
+msgid "Still searching for printers. You can already choose “Save as PDF…”."
 msgstr ""
 
-msgid "No printer was found. Tap “Search again” or choose “Save as PDF…”."
+msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
 msgstr ""
 
-msgid "Printing unavailable: the lp command was not found. Choose to save as PDF."
+msgid "Printing unavailable: lp command not found. Save as PDF instead."
 msgstr ""
 
 msgid "Print several copies in manual two-sided printing?"
@@ -1624,24 +1627,18 @@ msgid_plural "{count} sheets"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "{pages} in {sheets}"
+msgid "{copies} copies · {total} sheets in all"
 msgstr ""
 
-msgid ", {copies} copies = {total} sheets of paper"
+msgid "booklet, fold in half"
 msgstr ""
 
-msgid ", booklet to fold in half"
-msgstr ""
-
-msgid " ({blanks} at the end)"
-msgstr ""
-
-msgid "{count} blank page"
-msgid_plural "{count} blank pages"
+msgid "{count} blank page at the end"
+msgid_plural "{count} blank pages at the end"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid ", in {passes} passes (front: {front}, back: {back})"
+msgid "front {front} · back {back}"
 msgstr ""
 
 msgid "Print this pass: it is a single sheet, with no back to flip."
@@ -1653,10 +1650,10 @@ msgstr ""
 msgid "With the stack flipped in the tray, print the back. Check the first sheet: the back must line up with its front."
 msgstr ""
 
-msgid "booklet imposition"
+msgid "booklet"
 msgstr ""
 
-msgid "multiple pages per sheet"
+msgid "pages per sheet"
 msgstr ""
 
 msgid "grayscale"
@@ -1668,40 +1665,40 @@ msgstr ""
 msgid "custom scale"
 msgstr ""
 
-msgid "password-protected document"
+msgid "document with password"
 msgstr ""
 
-msgid "preserving each page's size"
+msgid "size of each page"
 msgstr ""
 
-msgid "In direct sending, rotation turns the sheet along with it (that is what CUPS understands by orientation); the preview shows the content rotated inside the sheet. Only a real printer confirms the exact direction of the turn."
+msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr ""
 
-msgid "The copy keeps the original password/protection: the saved file stays protected."
+msgid "The copy keeps the original password."
 msgstr ""
 
-msgid "saving as PDF by copying the original: no option changes the content"
+msgid "Copies the original, without changing the content."
 msgstr ""
 
-msgid "Warning: the generated file will NOT have the original password/protection. Whoever receives the new file opens it without a password."
+msgid "The generated file will NOT have the original password: whoever receives it opens it without a password."
 msgstr ""
 
-msgid "paper, orientation, scale, rotation or selection different from the document"
+msgid "options different from the document"
 msgstr ""
 
-msgid "saving as PDF by generating a new file because of: {reasons}"
+msgid "Generates a new PDF: {reasons}."
 msgstr ""
 
-msgid "The document is password-protected: the pages are composed here, already opened, and only the result goes to the printer — the original encrypted file is never sent. In a large document, preparing may take a little longer."
+msgid "Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."
 msgstr ""
 
-msgid "The custom scale is applied here, in the composition, so it comes out exactly at the chosen percentage; in a large document, preparing may take a little longer."
+msgid "The scale is applied here to come out at the exact percentage. A large document may take a little longer."
 msgstr ""
 
-msgid "direct sending of the original PDF to the printer, without rendering"
+msgid "Original straight to the printer, without rendering."
 msgstr ""
 
-msgid "local rendering before sending because of: {reasons}"
+msgid "Renders here before sending: {reasons}."
 msgstr ""
 
 msgid "Preparing the selected text to print…"

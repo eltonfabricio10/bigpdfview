@@ -128,7 +128,7 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
     navigation.append(&shortcut_row(&tr("Scroll down"), "↓"));
     navigation.append(&shortcut_row(&tr("Scroll up"), "↑"));
     navigation.append(&shortcut_row(
-        &tr("Mark this page"),
+        &tr("Mark or unmark this page"),
         &configured("set_bookmark"),
     ));
     navigation.append(&shortcut_row(

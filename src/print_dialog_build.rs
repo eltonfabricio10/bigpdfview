@@ -68,28 +68,27 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     preview_title.add_css_class("heading");
     preview_title.set_xalign(0.0);
     preview_panel.append(&preview_title);
+    // Quadro da prévia de tamanho FIXO: a folha fica sempre
+    // centrada nele, no tamanho proporcional dela, sem pular de
+    // posição/tamanho ao trocar escala, opção ou folha. Antes o
+    // quadro acompanhava a proporção da textura (retrato alto,
+    // deitada baixo) e a folha "se mexia" dentro dele, empurrando
+    // navegação e resumo junto. Escala muda o conteúdo desenhado
+    // na folha, nunca o lugar da folha.
     let preview_picture = gtk::Picture::new();
     preview_picture.set_can_shrink(true);
     preview_picture.set_content_fit(gtk::ContentFit::Contain);
-    preview_picture.set_size_request(180, 235);
+    preview_picture.set_size_request(262, 300);
     preview_picture.set_hexpand(false);
     preview_picture.set_vexpand(false);
     preview_picture.set_halign(gtk::Align::Center);
+    preview_picture.set_valign(gtk::Align::Center);
     let preview_frame = gtk::Frame::new(None);
+    preview_frame.set_size_request(262, 300);
     preview_frame.set_halign(gtk::Align::Center);
     preview_frame.set_valign(gtk::Align::Start);
     preview_frame.set_child(Some(&preview_picture));
-    // A prévia tem tamanho próprio (textura de até 480 px): sem o
-    // clamp, a altura natural do GtkPicture cresce com a largura
-    // oferecida (proporção da folha), e a caixa do diálogo mede
-    // altura natural absurda em janela larga — no GTK novo isso
-    // vira min > natural e warning repetido. O clamp fixa a
-    // largura de medida da prévia no tamanho dela.
-    let preview_clamp = adw::Clamp::new();
-    preview_clamp.set_maximum_size(262);
-    preview_clamp.set_tightening_threshold(262);
-    preview_clamp.set_child(Some(&preview_frame));
-    preview_panel.append(&preview_clamp);
+    preview_panel.append(&preview_frame);
     let preview_nav = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     // Navegação da prévia por ícone (pedido do Elton); o texto
     // fica no tooltip, para quem não conhece a seta.
@@ -112,9 +111,18 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     summary_label.set_max_width_chars(40);
     summary_label.add_css_class("heading");
     preview_panel.append(&summary_label);
-    let path_label = wrap_label(None);
-    path_label.set_max_width_chars(40);
-    preview_panel.append(&path_label);
+    // Detalhes do envio recolhidos: motivo e notas só para quem
+    // abrir. O resumo curto e os avisos que exigem decisão ficam
+    // sempre visíveis, acima/abaixo daqui.
+    let details_label = wrap_label(None);
+    details_label.set_max_width_chars(40);
+    details_label.add_css_class("dim-label");
+    details_label.add_css_class("caption");
+    details_label.set_margin_top(4);
+    let details_expander = gtk::Expander::new(Some(&tr("Sending details")));
+    details_expander.set_child(Some(&details_label));
+    details_expander.set_expanded(false);
+    preview_panel.append(&details_expander);
     let warning_label = wrap_label(None);
     warning_label.set_max_width_chars(40);
     warning_label.add_css_class("warning");
@@ -158,7 +166,8 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
             next_sheet_button,
             error_label: preview_error_label,
             summary_label,
-            path_label,
+            details_expander,
+            details_label,
             warning_label,
         },
         dialog_status,
@@ -216,8 +225,9 @@ pub(crate) fn build_controls(
         document_path,
         default_file_dir,
     );
-    let pages = build_page_controls(grid, &mut row, page_count);
-    let sheet = build_sheet_controls(grid, &mut row, document_rotation);
+    let (pages, margin_spin, rotation_combo) =
+        build_page_controls(grid, &mut row, page_count, document_rotation);
+    let sheet = build_sheet_controls(grid, &mut row, margin_spin, rotation_combo);
     BuiltControls {
         controls: DialogControls {
             destination,
@@ -241,7 +251,7 @@ fn build_destination_controls(
     // Aviso quando não há CUPS: bloco próprio em largura total,
     // separado dos controles — erro misturado entre componentes
     // fica espremido e ilegível. Só dá para salvar como PDF.
-    let cups_warning_label = wrap_label(Some(&tr("Printing to a printer unavailable: the lp (CUPS) command was not found. Install the cups-client package to print; you can still save as PDF.")));
+    let cups_warning_label = wrap_label(Some(&tr("No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works.")));
     // Rótulo com quebra dentro do grid: largura natural limitada,
     // senão a altura mínima dele (medida na largura mínima das
     // colunas) passa da altura natural e o grid mede inconsistente.
@@ -350,7 +360,12 @@ fn build_destination_controls(
 }
 
 /// Intervalo, cópias, papel, orientação, escala e margem.
-fn build_page_controls(grid: &gtk::Grid, next_row: &mut i32, page_count: u32) -> PageControls {
+fn build_page_controls(
+    grid: &gtk::Grid,
+    next_row: &mut i32,
+    page_count: u32,
+    document_rotation: i32,
+) -> (PageControls, gtk::SpinButton, gtk::ComboBoxText) {
     let mut row = *next_row;
     let range_combo = gtk::ComboBoxText::new();
     range_combo.append(Some("all"), &tr("All pages"));
@@ -392,6 +407,10 @@ fn build_page_controls(grid: &gtk::Grid, next_row: &mut i32, page_count: u32) ->
     attach_label(grid, &tr("Copies"), row);
     let copies_spin = gtk::SpinButton::with_range(1.0, 99.0, 1.0);
     copies_spin.set_value(1.0);
+    // Número curto, campo estreito (como o percentual da escala):
+    // esticado na coluna inteira, parecia campo de texto.
+    copies_spin.set_size_request(96, -1);
+    copies_spin.set_halign(gtk::Align::Start);
     grid.attach(&copies_spin, 1, row, 1, 1);
     row += 1;
 
@@ -399,7 +418,7 @@ fn build_page_controls(grid: &gtk::Grid, next_row: &mut i32, page_count: u32) ->
     let collate_check = gtk::CheckButton::with_label(&tr("Group"));
     collate_check.set_active(true);
     collate_check.set_sensitive(false);
-    collate_check.set_tooltip_text(Some(&tr("Grouped: the whole document comes out, then the next copy (1, 2, 3, then 1, 2, 3). Not grouped: all copies of page 1 come out, then those of page 2…")));
+    collate_check.set_tooltip_text(Some(&tr("Grouped: whole document, then the next copy (1, 2, 3, 1, 2, 3). Not grouped: all copies of page 1, then those of page 2…")));
     grid.attach(&collate_check, 1, row, 1, 1);
     row += 1;
 
@@ -452,34 +471,63 @@ fn build_page_controls(grid: &gtk::Grid, next_row: &mut i32, page_count: u32) ->
     grid.attach(&scale_row, 1, row, 1, 1);
     row += 1;
 
+    // Margem fica onde sempre esteve (depois da escala) e a
+    // rotação sobe para dividir a linha com ela (pedido do
+    // Elton): margem estreita no tamanho do número, rotação pega
+    // o espaço que sobra, cada rótulo junto do seu controle.
     attach_label(grid, &tr("Margin (mm)"), row);
     let margin_spin = gtk::SpinButton::with_range(0.0, 25.0, 1.0);
     margin_spin.set_value(0.0);
-    grid.attach(&margin_spin, 1, row, 1, 1);
-    row += 1;
-    *next_row = row;
-    PageControls {
-        range_combo,
-        from_label,
-        from_spin,
-        to_label,
-        to_spin,
-        copies_spin,
-        collate_check,
-        paper_combo,
-        orientation_combo,
-        scale_combo,
-        scale_percent_label,
-        scale_spin,
-        margin_spin,
+    margin_spin.set_size_request(96, -1);
+    let rotation_label = gtk::Label::new(Some(&tr("Rotation")));
+    rotation_label.set_valign(gtk::Align::Center);
+    let rotation_combo = gtk::ComboBoxText::new();
+    for degrees in ["0", "90", "180", "270"] {
+        rotation_combo.append(Some(degrees), &format!("{degrees}°"));
     }
+    rotation_combo.set_active_id(Some(match document_rotation.rem_euclid(360) {
+        90 => "90",
+        180 => "180",
+        270 => "270",
+        _ => "0",
+    }));
+    rotation_combo.set_hexpand(true);
+    let margin_rotation_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    margin_rotation_row.append(&margin_spin);
+    margin_rotation_row.append(&rotation_label);
+    margin_rotation_row.append(&rotation_combo);
+    grid.attach(&margin_rotation_row, 1, row, 1, 1);
+    row += 1;
+
+    *next_row = row;
+    (
+        PageControls {
+            range_combo,
+            from_label,
+            from_spin,
+            to_label,
+            to_spin,
+            copies_spin,
+            collate_check,
+            paper_combo,
+            orientation_combo,
+            scale_combo,
+            scale_percent_label,
+            scale_spin,
+        },
+        margin_spin,
+        rotation_combo,
+    )
 }
 
-/// Páginas por folha, ordem, cor, frente e verso e rotação.
+/// Páginas por folha, ordem, cor e frente e verso. Margem e
+/// rotação já foram montadas na linha delas, acima; chegam aqui
+/// só para entrar no `SheetControls`.
 fn build_sheet_controls(
     grid: &gtk::Grid,
     next_row: &mut i32,
-    document_rotation: i32,
+    margin_spin: gtk::SpinButton,
+    rotation_combo: gtk::ComboBoxText,
 ) -> SheetControls {
     let mut row = *next_row;
     // Páginas por folha e ordem são a mesma configuração (N-up):
@@ -514,7 +562,7 @@ fn build_sheet_controls(
     attach_label(grid, &tr("Booklet"), row);
     let booklet_check = gtk::CheckButton::with_label(&tr("Booklet mode (fold the sheet in half)"));
     booklet_check.set_tooltip_text(Some(&tr(
-        "Two pages on each side of a landscape sheet, imposed in fold order (last+first, second+second-to-last…). Print two-sided (automatic or manual), fold the stack in half and read in order. Blank pages fill the end when the total is not a multiple of 4.",
+        "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4.",
     )));
     grid.attach(&booklet_check, 1, row, 1, 1);
     row += 1;
@@ -540,34 +588,27 @@ fn build_sheet_controls(
         duplex_combo.append(Some(choice.id()), &choice.label());
     }
     duplex_combo.set_active_id(Some("one-sided"));
-    duplex_combo.set_tooltip_text(Some(&tr("Manual works on any printer: it prints the front, you flip the whole stack and the program prints the back.")));
+    duplex_combo.set_tooltip_text(Some(&tr(
+        "Manual: prints the front, you flip the stack, the program prints the back.",
+    )));
     grid.attach(&duplex_combo, 1, row, 1, 1);
     row += 1;
 
     let duplex_note = wrap_label(None);
     duplex_note.set_max_width_chars(52);
+    duplex_note.add_css_class("dim-label");
+    duplex_note.add_css_class("caption");
     duplex_note.set_visible(false);
     grid.attach(&duplex_note, 0, row, 2, 1);
     row += 1;
 
-    attach_label(grid, &tr("Rotation"), row);
-    let rotation_combo = gtk::ComboBoxText::new();
-    for degrees in ["0", "90", "180", "270"] {
-        rotation_combo.append(Some(degrees), &format!("{degrees}°"));
-    }
-    rotation_combo.set_active_id(Some(match document_rotation.rem_euclid(360) {
-        90 => "90",
-        180 => "180",
-        270 => "270",
-        _ => "0",
-    }));
-    grid.attach(&rotation_combo, 1, row, 1, 1);
     *next_row = row;
     SheetControls {
         per_sheet_combo,
         order_combo,
         booklet_check,
         color_combo,
+        margin_spin,
         duplex_combo,
         duplex_note,
         rotation_combo,
