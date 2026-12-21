@@ -26,7 +26,7 @@ optdepends=('tesseract: OCR de documentos escaneados (só-imagem)'
 # Binário já stripado no lançamento; makepkg não mexe nele.
 options=('!strip' '!debug')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/eltonfabricio10/bigpdfview/releases/download/v$pkgver/bigpdfview-$pkgver-linux-x86_64.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('c7d89a99f8fb43654c703069516fdac1fe98b1cb714676eb3a9d649f58413de8')
 
 package() {
   cd "bigpdfview-$pkgver-linux-x86_64"
