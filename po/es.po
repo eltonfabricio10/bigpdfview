@@ -39,6 +39,9 @@ msgstr "Enviar el PDF actual a la impresora"
 msgid "Open a PDF to get started"
 msgstr "Abre un PDF para empezar"
 
+msgid "of {total}"
+msgstr "de {total}"
+
 msgid "Single page"
 msgstr "Una página"
 
@@ -710,7 +713,7 @@ msgid "Booklet printing"
 msgstr "Imprimir folleto"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "Para hacer un folleto que se dobla por la mitad, activa el Modo folleto en el diálogo de impresión. Pone dos páginas en cada lado de la hoja apaisada, ya en orden de doblado, y añade páginas en blanco al final cuando hace falta.\\n1. Elige doble cara: automático si la impresora gira la hoja, o manual y gira toda la pila cuando el programa lo pida.\\n2. Al terminar, toma la pila sin desordenarla y dóblala por la mitad.\\n3. Las páginas se leen en orden, como un librito. Haz antes una prueba pequeña (4 u 8 páginas) para aprender el sentido de giro de tu impresora."
+msgstr "Para hacer un folleto que se dobla por la mitad, activa el Modo folleto en el diálogo de impresión. Pone dos páginas en cada lado de la hoja apaisada, ya en orden de doblado, y añade páginas en blanco al final cuando hace falta.\\\n1. Elige doble cara: automático si la impresora gira la hoja, o manual y gira toda la pila cuando el programa lo pida.\\\n2. Al terminar, toma la pila sin desordenarla y dóblala por la mitad.\\\n3. Las páginas se leen en orden, como un librito. Haz antes una prueba pequeña (4 u 8 páginas) para aprender el sentido de giro de tu impresora."
 
 msgid "Manual double-sided printing"
 msgstr "Impresión manual a doble cara"

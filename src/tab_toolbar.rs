@@ -11,7 +11,7 @@ pub(crate) struct ToolbarPart {
     pub(crate) toolbar: gtk::Box,
     pub(crate) first_page_button: gtk::Button,
     pub(crate) previous_button: gtk::Button,
-    pub(crate) page_spin: gtk::SpinButton,
+    pub(crate) page_entry: gtk::Entry,
     pub(crate) page_indicator: gtk::Stack,
     pub(crate) page_total: gtk::Label,
     pub(crate) next_button: gtk::Button,
@@ -100,18 +100,25 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     first_page_button.set_sensitive(false);
     let previous_button = action_button("bigpdfview-chevron-left-symbolic", &tr("Previous page"));
     previous_button.set_sensitive(false);
-    let page_spin = gtk::SpinButton::with_range(1.0, 1.0, 1.0);
-    page_spin.set_sensitive(false);
-    page_spin.set_width_chars(5);
+    // Campo de página só para digitar o número (Enter pula, Esc
+    // cancela): sem botões −/+, que ocupavam a barra e duplicavam
+    // as setas anterior/próxima vizinhas. Número centralizado e
+    // largura pelos dígitos do total (sync em set_page_entry_value).
+    let page_entry = gtk::Entry::new();
+    page_entry.set_sensitive(false);
+    gtk::prelude::EditableExt::set_alignment(&page_entry, 0.5);
+    page_entry.set_input_purpose(gtk::InputPurpose::Number);
+    page_entry.set_width_chars(3);
+    page_entry.set_max_width_chars(3);
     let page_indicator = gtk::Stack::new();
     page_indicator.set_transition_duration(0);
     let empty_page_indicator = gtk::Label::new(Some("—"));
-    empty_page_indicator.set_width_chars(5);
+    empty_page_indicator.set_width_chars(3);
     page_indicator.add_named(&empty_page_indicator, Some("empty"));
-    page_indicator.add_named(&page_spin, Some("page"));
+    page_indicator.add_named(&page_entry, Some("page"));
     page_indicator.set_visible_child_name("empty");
-    // Sem páginas (abrindo/erro), "— / –": "/ 0" parecia defeito.
-    let page_total = gtk::Label::new(Some("/ –"));
+    // Sem páginas (abrindo/erro), "— de –": "de 0" parecia defeito.
+    let page_total = gtk::Label::new(Some(&trf("of {total}", &[("total", "–".to_string())])));
     let next_button = action_button("bigpdfview-chevron-right-symbolic", &tr("Next page"));
     next_button.set_sensitive(false);
     let last_page_button = action_button("bigpdfview-arrow-bar-to-right-symbolic", &last_tooltip);
@@ -242,7 +249,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         toolbar,
         first_page_button,
         previous_button,
-        page_spin,
+        page_entry,
         page_indicator,
         page_total,
         next_button,

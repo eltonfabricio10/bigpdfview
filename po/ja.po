@@ -39,6 +39,9 @@ msgstr "現在の PDF をプリンターに送信"
 msgid "Open a PDF to get started"
 msgstr "PDF を開いて始めましょう"
 
+msgid "of {total}"
+msgstr "全 {total} ページ"
+
 msgid "Single page"
 msgstr "1 ページ"
 
@@ -708,7 +711,7 @@ msgid "Booklet printing"
 msgstr "小冊子の印刷"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "半分に折る小冊子を作るには、印刷ダイアログで小冊子モードをオンにします。横向きの用紙の両面に2ページずつ、折り順に配置し、必要な場合は末尾に白紙を追加します。\\n1. 両面印刷を選びます。プリンターが自動で裏返せる場合は自動、そうでなければ手動を選び、プログラムの指示で束全体を裏返します。\\n2. 終わったら、順序を崩さずに束を取り、半分に折ります。\\n3. 小さな本のように順番に読めます。まず小さなテスト（4ページまたは8ページ）で、プリンターの裏返し方向を確認してください。"
+msgstr "半分に折る小冊子を作るには、印刷ダイアログで小冊子モードをオンにします。横向きの用紙の両面に2ページずつ、折り順に配置し、必要な場合は末尾に白紙を追加します。\\\n1. 両面印刷を選びます。プリンターが自動で裏返せる場合は自動、そうでなければ手動を選び、プログラムの指示で束全体を裏返します。\\\n2. 終わったら、順序を崩さずに束を取り、半分に折ります。\\\n3. 小さな本のように順番に読めます。まず小さなテスト（4ページまたは8ページ）で、プリンターの裏返し方向を確認してください。"
 
 msgid "Manual double-sided printing"
 msgstr "手動両面印刷"

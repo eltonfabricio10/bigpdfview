@@ -369,22 +369,7 @@ pub(crate) fn wire_navigation_buttons(
         let page = next_controller.runtime.state.borrow().page_index + 1;
         next_controller.navigate_to(page);
     });
-    let page_spin = controller.widgets.page_spin.clone();
-    let spin_controller = Rc::downgrade(controller);
-    page_spin.connect_value_changed(move |spin| {
-        let Some(spin_controller) = spin_controller.upgrade() else {
-            return;
-        };
-        if spin_controller.runtime.suppress_spin_events.get() || !spin.is_sensitive() {
-            return;
-        }
-        // B46: debounced — typing a page number navigates once, to
-        // the final value, instead of once per keystroke.
-        spin_controller.navigate_to_page_debounced(spin.value_as_int() - 1);
-    });
-    // Enter pula na hora para a página digitada e Esc cancela a
-    // edição, os dois devolvendo o foco à página. Capturado antes
-    // do campo para o Enter não se perder no spin.
+    let page_entry = controller.widgets.page_entry.clone();
     let page_keys_controller = Rc::downgrade(controller);
     let page_keys = gtk::EventControllerKey::new();
     page_keys.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -404,7 +389,7 @@ pub(crate) fn wire_navigation_buttons(
             _ => gtk::glib::Propagation::Proceed,
         }
     });
-    page_spin.add_controller(page_keys);
+    page_entry.add_controller(page_keys);
     let zoom_out_controller = Rc::downgrade(controller);
     zoom_out.connect_clicked(move |_| {
         let Some(zoom_out_controller) = zoom_out_controller.upgrade() else {

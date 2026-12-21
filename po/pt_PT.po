@@ -39,6 +39,9 @@ msgstr "Enviar o PDF atual para a impressora"
 msgid "Open a PDF to get started"
 msgstr "Abra um PDF para começar"
 
+msgid "of {total}"
+msgstr "de {total}"
+
 msgid "Single page"
 msgstr "Página única"
 
@@ -710,7 +713,7 @@ msgid "Booklet printing"
 msgstr "Imprimir livreto"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "Para fazer um livreto que se dobra ao meio, ligue o Modo livreto no diálogo de impressão. Põe duas páginas em cada lado da folha deitada, já na ordem de dobra, e completa com páginas em branco no fim quando é preciso.\\n1. Escolha frente e verso: automático se a impressora vira a folha, ou manual e vire a pilha inteira quando o programa pedir.\\n2. Quando terminar, pegue na pilha sem a baralhar e dobre-a ao meio.\\n3. As páginas lêem-se na ordem, como um livrinho. Faça um teste pequeno antes (4 ou 8 páginas) para aprender o sentido de viragem da sua impressora."
+msgstr "Para fazer um livreto que se dobra ao meio, ligue o Modo livreto no diálogo de impressão. Põe duas páginas em cada lado da folha deitada, já na ordem de dobra, e completa com páginas em branco no fim quando é preciso.\\\n1. Escolha frente e verso: automático se a impressora vira a folha, ou manual e vire a pilha inteira quando o programa pedir.\\\n2. Quando terminar, pegue na pilha sem a baralhar e dobre-a ao meio.\\\n3. As páginas lêem-se na ordem, como um livrinho. Faça um teste pequeno antes (4 ou 8 páginas) para aprender o sentido de viragem da sua impressora."
 
 msgid "Manual double-sided printing"
 msgstr "Impressão frente e verso manual"

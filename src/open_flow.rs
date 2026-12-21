@@ -87,10 +87,10 @@ fn begin_open_with(
         controller.chrome.toolbar_host.set_sensitive(true);
         controller.chrome.print_button.set_sensitive(false);
     }
-    controller.widgets.page_spin.set_sensitive(false);
+    controller.widgets.page_entry.set_sensitive(false);
     controller.sync_page_nav_buttons(0, 0);
     controller.widgets.zoom_button.set_sensitive(false);
-    controller.widgets.page_total.set_text("/ …");
+    controller.set_page_total("…");
     controller.runtime.first_page_pending.set(true);
     controller.set_render_spinner(true);
     controller.widgets.opening_cancel_button.set_visible(true);

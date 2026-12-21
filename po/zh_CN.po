@@ -39,6 +39,9 @@ msgstr "将当前 PDF 发送到打印机"
 msgid "Open a PDF to get started"
 msgstr "打开一个 PDF 开始使用"
 
+msgid "of {total}"
+msgstr "共 {total} 页"
+
 msgid "Single page"
 msgstr "单页"
 
@@ -708,7 +711,7 @@ msgid "Booklet printing"
 msgstr "打印小册子"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "要制作对折的小册子，请在打印对话框中打开小册子模式。它将两页放在横向纸张的每一面，已经按折叠顺序排好，必要时在末尾补空白页。\\n1. 选择双面打印：如果打印机能自动翻面就选自动，否则选手动，并在程序提示时翻转整叠纸。\\n2. 打印完成后，不要打乱顺序，拿起整叠纸对折。\\n3. 页面会像一本小书一样按顺序阅读。先做一次小测试（4 页或 8 页），了解您的打印机翻面方向。"
+msgstr "要制作对折的小册子，请在打印对话框中打开小册子模式。它将两页放在横向纸张的每一面，已经按折叠顺序排好，必要时在末尾补空白页。\\\n1. 选择双面打印：如果打印机能自动翻面就选自动，否则选手动，并在程序提示时翻转整叠纸。\\\n2. 打印完成后，不要打乱顺序，拿起整叠纸对折。\\\n3. 页面会像一本小书一样按顺序阅读。先做一次小测试（4 页或 8 页），了解您的打印机翻面方向。"
 
 msgid "Manual double-sided printing"
 msgstr "手动双面打印"

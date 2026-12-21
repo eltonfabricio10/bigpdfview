@@ -39,6 +39,9 @@ msgstr "Envoyer le PDF actuel à l’imprimante"
 msgid "Open a PDF to get started"
 msgstr "Ouvrez un PDF pour commencer"
 
+msgid "of {total}"
+msgstr "sur {total}"
+
 msgid "Single page"
 msgstr "Page unique"
 
@@ -710,7 +713,7 @@ msgid "Booklet printing"
 msgstr "Imprimer un livret"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "Pour faire un livret plié en deux, activez le Mode livret dans la boîte d'impression. Il met deux pages de chaque côté de la feuille en paysage, déjà dans l'ordre de pliage, et ajoute des pages blanches à la fin si besoin.\\n1. Choisissez recto verso : automatique si l'imprimante retourne la feuille, ou manuel et retournez toute la pile quand le programme le demande.\\n2. À la fin, prenez la pile sans la mélanger et pliez-la en deux.\\n3. Les pages se lisent dans l'ordre, comme un petit livre. Faites d'abord un petit test (4 ou 8 pages) pour apprendre le sens de retournement de votre imprimante."
+msgstr "Pour faire un livret plié en deux, activez le Mode livret dans la boîte d'impression. Il met deux pages de chaque côté de la feuille en paysage, déjà dans l'ordre de pliage, et ajoute des pages blanches à la fin si besoin.\\\n1. Choisissez recto verso : automatique si l'imprimante retourne la feuille, ou manuel et retournez toute la pile quand le programme le demande.\\\n2. À la fin, prenez la pile sans la mélanger et pliez-la en deux.\\\n3. Les pages se lisent dans l'ordre, comme un petit livre. Faites d'abord un petit test (4 ou 8 pages) pour apprendre le sens de retournement de votre imprimante."
 
 msgid "Manual double-sided printing"
 msgstr "Impression recto verso manuelle"

@@ -36,6 +36,9 @@ msgstr ""
 msgid "Open a PDF to get started"
 msgstr ""
 
+msgid "of {total}"
+msgstr ""
+
 msgid "Single page"
 msgstr ""
 

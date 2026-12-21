@@ -137,7 +137,7 @@ pub(crate) struct TabWidgets {
     pub(crate) scrolled: gtk::ScrolledWindow,
     pub(crate) first_page_button: gtk::Button,
     pub(crate) previous_button: gtk::Button,
-    pub(crate) page_spin: gtk::SpinButton,
+    pub(crate) page_entry: gtk::Entry,
     pub(crate) page_indicator: gtk::Stack,
     pub(crate) page_total: gtk::Label,
     pub(crate) next_button: gtk::Button,
@@ -192,7 +192,6 @@ pub(crate) struct TabRuntime {
     /// vive fora do cache (inserção recusada pelo teto): sem isto
     /// ela era memória não contada por aba.
     pub(crate) page_image_charge: Rc<RefCell<Option<crate::cache::BudgetCharge>>>,
-    pub(crate) suppress_spin_events: Rc<Cell<bool>>,
     /// Donos do spinner: render e impressão esperam separados —
     /// terminar um não apaga o sinal do outro.
     pub(crate) spinner_render_wait: Rc<Cell<bool>>,
@@ -234,10 +233,6 @@ pub(crate) struct TabRuntime {
     /// Generation counter for the search debounce (B23): each toggle
     /// schedules a search 250 ms out, and only the latest one runs.
     pub(crate) search_debounce_generation: Arc<AtomicU64>,
-    /// Generation counter for the page-spin debounce (B46): typing a
-    /// page number schedules the navigation 300 ms out, and only the
-    /// latest value navigates.
-    pub(crate) spin_debounce_generation: Arc<AtomicU64>,
     /// True from opening a document until its first page is presented
     /// (or fails): heavy sidebar work (outline, properties,
     /// thumbnails, page sizes) waits for the page the user wants to
@@ -706,12 +701,12 @@ impl ViewerController {
         self.runtime.sticky_status_page.set(None);
         self.widgets.search_previous_button.set_sensitive(false);
         self.widgets.search_next_button.set_sensitive(false);
-        self.widgets.page_spin.set_sensitive(false);
+        self.widgets.page_entry.set_sensitive(false);
         self.widgets.page_indicator.set_visible_child_name("empty");
         self.sync_page_nav_buttons(0, 0);
         self.widgets.zoom_button.set_sensitive(false);
         self.chrome.print_button.set_sensitive(false);
-        self.widgets.page_total.set_text("/ –");
+        self.set_page_total("–");
         self.chrome.title.set_text("BigPDFView");
         self.sync_layout_toggle_label();
         self.sync_mirror_button();
@@ -726,10 +721,27 @@ impl ViewerController {
         self.show_status(&crate::i18n::tr("Open a PDF to get started"));
     }
 
-    pub(crate) fn set_page_spin_value(&self, value: f64) {
-        self.runtime.suppress_spin_events.set(true);
-        self.widgets.page_spin.set_value(value);
-        self.runtime.suppress_spin_events.set(false);
+    /// Campo de página mostra a página atual ao navegar, com a
+    /// largura dos dígitos do total. Enquanto o usuário digita
+    /// (campo com foco), não sobrescreve o texto dele: Enter/Esc
+    /// devolvem o foco à página antes de sincronizar.
+    pub(crate) fn set_page_entry_value(&self, page: i32) {
+        let entry = &self.widgets.page_entry;
+        let width = page_entry_width_chars(self.runtime.state.borrow().page_count);
+        entry.set_width_chars(width);
+        entry.set_max_width_chars(width);
+        if !entry.has_focus() {
+            entry.set_text(&page.to_string());
+        }
+    }
+
+    /// Total ao lado do campo de página: "13 de 102", sem a
+    /// barra. Sem páginas, "de –"; abrindo, "de …".
+    pub(crate) fn set_page_total(&self, total: &str) {
+        self.widgets.page_total.set_text(&crate::i18n::trf(
+            "of {total}",
+            &[("total", total.to_string())],
+        ));
     }
 
     /// Botões de zoom mostram o estado desta aba: Largura/Página
@@ -1043,11 +1055,11 @@ impl ViewerController {
             .search_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         remember_recent_document(&path);
-        self.widgets.page_spin.set_sensitive(false);
+        self.widgets.page_entry.set_sensitive(false);
         self.sync_page_nav_buttons(0, 0);
         self.widgets.zoom_button.set_sensitive(false);
         self.widgets.page_indicator.set_visible_child_name("page");
-        self.widgets.page_total.set_text("/ …");
+        self.set_page_total("…");
         self.widgets.zoom_button.set_label("—");
         if self.is_active_tab() {
             self.chrome.print_button.set_sensitive(true);
@@ -1146,7 +1158,7 @@ impl ViewerController {
             let state = self.runtime.state.borrow();
             (state.page_index, state.scale, state.rotation)
         };
-        self.set_page_spin_value(f64::from(page_index.saturating_add(1)));
+        self.set_page_entry_value(page_index.saturating_add(1));
         self.request_render(path, page_index, scale, rotation);
         self.notify_state_changed();
         // Keyboard shortcuts live on the drawing area: give it focus so
@@ -1416,8 +1428,8 @@ impl ViewerController {
             self.release_first_page();
             if self.runtime.state.borrow().page_count <= 0 {
                 self.widgets.page_indicator.set_visible_child_name("empty");
-                self.widgets.page_spin.set_sensitive(false);
-                self.widgets.page_total.set_text("/ –");
+                self.widgets.page_entry.set_sensitive(false);
+                self.set_page_total("–");
             }
             self.set_render_spinner(false);
             let message = crate::i18n::trf(
@@ -1463,66 +1475,36 @@ impl ViewerController {
     }
 
     /// Enter no campo de página: pula na hora para o número
-    /// digitado (preso no intervalo do documento), sem esperar o
-    /// debounce do spin — que em alguns fluxos nunca disparava e
-    /// o Enter parecia não fazer nada. Texto inválido/vazio volta
-    /// ao número atual sem pular. Nos dois casos o foco sai do
-    /// campo para as setas voltarem a rolar a página.
+    /// digitado (preso no intervalo do documento). Texto
+    /// inválido/vazio volta ao número atual sem pular. Nos dois
+    /// casos o foco sai do campo para as setas voltarem a rolar
+    /// a página — e sai antes de sincronizar o campo, que não
+    /// sobrescreve texto em edição.
     pub(crate) fn jump_to_typed_page(&self) {
-        // Cancela navegação debounced pendente do spin: o Enter
-        // manda agora, uma vez só.
-        self.runtime
-            .spin_debounce_generation
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let (current, page_count) = {
             let state = self.runtime.state.borrow();
             (state.page_index, state.page_count)
         };
-        let target = typed_page_target(&self.widgets.page_spin.text(), page_count);
+        let target = typed_page_target(&self.widgets.page_entry.text(), page_count);
+        self.widgets.area.grab_focus();
         match target {
             Some(page_index) => {
-                self.set_page_spin_value(f64::from(page_index + 1));
+                self.set_page_entry_value(page_index + 1);
                 if page_index != current {
                     self.navigate_to(page_index);
                 }
             }
-            None => self.set_page_spin_value(f64::from(current + 1)),
+            None => self.set_page_entry_value(current + 1),
         }
-        self.widgets.area.grab_focus();
         self.notify_state_changed();
     }
 
     /// Esc no campo de página: cancela a edição, volta ao número
     /// atual e devolve o foco à página.
     pub(crate) fn cancel_typed_page(&self) {
-        self.runtime
-            .spin_debounce_generation
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let current = self.runtime.state.borrow().page_index;
-        self.set_page_spin_value(f64::from(current + 1));
         self.widgets.area.grab_focus();
-    }
-
-    pub(crate) fn navigate_to_page_debounced(&self, target_page: i32) {
-        let generation = self
-            .runtime
-            .spin_debounce_generation
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            + 1;
-        let weak = self.runtime.weak_self.borrow().clone();
-        let debounce_generation = self.runtime.spin_debounce_generation.clone();
-        gtk::glib::timeout_add_local(Duration::from_millis(300), move || {
-            if debounce_generation.load(std::sync::atomic::Ordering::Relaxed) != generation {
-                return gtk::glib::ControlFlow::Break;
-            }
-            if let Some(controller) = weak.upgrade() {
-                if target_page != controller.runtime.state.borrow().page_index {
-                    controller.navigate_to(target_page);
-                }
-                controller.notify_state_changed();
-            }
-            gtk::glib::ControlFlow::Break
-        });
+        self.set_page_entry_value(current + 1);
     }
 
     pub(crate) fn focus_global_search_result(&self, index: usize) {
@@ -1718,6 +1700,15 @@ impl ViewerController {
 /// Página (índice 0) do número digitado no campo, presa ao
 /// intervalo do documento. Vazio, texto ou documento sem páginas
 /// devolve None: quem chama volta ao número atual sem pular.
+/// Largura do campo de página em caracteres: os dígitos do
+/// total (102 páginas = 3), sem sobrar o espaço dos antigos
+/// botões −/+. Piso de 2 para documento curto não espremer o
+/// número, teto de 6.
+fn page_entry_width_chars(page_count: i32) -> i32 {
+    let digits = page_count.max(1).to_string().len() as i32;
+    digits.clamp(2, 6)
+}
+
 fn typed_page_target(text: &str, page_count: i32) -> Option<i32> {
     if page_count <= 0 {
         return None;
@@ -1746,6 +1737,16 @@ fn search_scroll_target(
 #[allow(clippy::items_after_test_module)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn page_entry_width_follows_total_digits() {
+        assert_eq!(page_entry_width_chars(0), 2);
+        assert_eq!(page_entry_width_chars(9), 2);
+        assert_eq!(page_entry_width_chars(65), 2);
+        assert_eq!(page_entry_width_chars(102), 3);
+        assert_eq!(page_entry_width_chars(477), 3);
+        assert_eq!(page_entry_width_chars(12_345), 5);
+    }
 
     #[test]
     fn typed_page_number_jumps_and_clamps() {

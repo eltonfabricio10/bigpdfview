@@ -39,6 +39,9 @@ msgstr "Invia il PDF corrente alla stampante"
 msgid "Open a PDF to get started"
 msgstr "Apri un PDF per iniziare"
 
+msgid "of {total}"
+msgstr "di {total}"
+
 msgid "Single page"
 msgstr "Pagina singola"
 
@@ -710,7 +713,7 @@ msgid "Booklet printing"
 msgstr "Stampare un libretto"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "Per fare un libretto da piegare a metà, attiva la Modalità libretto nella finestra di stampa. Mette due pagine su ogni lato del foglio orizzontale, già in ordine di piega, e aggiunge pagine bianche alla fine quando serve.\\n1. Scegli fronte-retro: automatico se la stampante gira il foglio, oppure manuale e gira tutta la pila quando il programma lo chiede.\\n2. Alla fine prendi la pila senza mescolarla e piegala a metà.\\n3. Le pagine si leggono in ordine, come un libricino. Fai prima una piccola prova (4 o 8 pagine) per imparare il verso di girata della tua stampante."
+msgstr "Per fare un libretto da piegare a metà, attiva la Modalità libretto nella finestra di stampa. Mette due pagine su ogni lato del foglio orizzontale, già in ordine di piega, e aggiunge pagine bianche alla fine quando serve.\\\n1. Scegli fronte-retro: automatico se la stampante gira il foglio, oppure manuale e gira tutta la pila quando il programma lo chiede.\\\n2. Alla fine prendi la pila senza mescolarla e piegala a metà.\\\n3. Le pagine si leggono in ordine, come un libricino. Fai prima una piccola prova (4 o 8 pagine) per imparare il verso di girata della tua stampante."
 
 msgid "Manual double-sided printing"
 msgstr "Stampa fronte-retro manuale"

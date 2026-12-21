@@ -39,6 +39,9 @@ msgstr "Отправить текущий PDF на принтер"
 msgid "Open a PDF to get started"
 msgstr "Откройте PDF, чтобы начать"
 
+msgid "of {total}"
+msgstr "из {total}"
+
 msgid "Single page"
 msgstr "Одна страница"
 
@@ -712,7 +715,7 @@ msgid "Booklet printing"
 msgstr "Печать брошюры"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "Чтобы сделать брошюру, сгибаемую пополам, включите режим брошюры в диалоге печати. Он ставит по две страницы на каждую сторону альбомного листа уже в порядке сгиба и при необходимости добавляет пустые страницы в конце.\\n1. Выберите двустороннюю печать: автоматическую, если принтер переворачивает лист, или ручную — и переверните всю стопку, когда программа попросит.\\n2. В конце возьмите стопку, не перемешивая, и согните её пополам.\\n3. Страницы читаются по порядку, как маленькая книга. Сначала сделайте небольшой тест (4 или 8 страниц), чтобы узнать направление переворота вашего принтера."
+msgstr "Чтобы сделать брошюру, сгибаемую пополам, включите режим брошюры в диалоге печати. Он ставит по две страницы на каждую сторону альбомного листа уже в порядке сгиба и при необходимости добавляет пустые страницы в конце.\\\n1. Выберите двустороннюю печать: автоматическую, если принтер переворачивает лист, или ручную — и переверните всю стопку, когда программа попросит.\\\n2. В конце возьмите стопку, не перемешивая, и согните её пополам.\\\n3. Страницы читаются по порядку, как маленькая книга. Сначала сделайте небольшой тест (4 или 8 страниц), чтобы узнать направление переворота вашего принтера."
 
 msgid "Manual double-sided printing"
 msgstr "Ручная двусторонняя печать"

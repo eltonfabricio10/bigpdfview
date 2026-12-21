@@ -39,6 +39,9 @@ msgstr "Das aktuelle PDF an den Drucker senden"
 msgid "Open a PDF to get started"
 msgstr "Öffnen Sie ein PDF, um zu beginnen"
 
+msgid "of {total}"
+msgstr "von {total}"
+
 msgid "Single page"
 msgstr "Einzelne Seite"
 
@@ -710,7 +713,7 @@ msgid "Booklet printing"
 msgstr "Broschüre drucken"
 
 msgid "To make a booklet you fold in half, turn on Booklet mode in the print dialog. It puts two pages on each side of a landscape sheet, already in fold order, and adds blank pages at the end when needed.\n1. Choose two-sided printing: automatic if your printer flips the sheet, or manual and flip the whole stack when the program asks.\n2. When it finishes, take the stack without shuffling it and fold it in half.\n3. The pages read in order, like a small book. Do a small test first (4 or 8 pages) to learn the flip direction of your printer."
-msgstr "Für eine Broschüre, die in der Mitte gefaltet wird, schalten Sie im Druckdialog den Broschürenmodus ein. Er setzt zwei Seiten auf jede Seite des quer liegenden Blatts, schon in Falzreihenfolge, und füllt am Ende bei Bedarf mit Leerseiten auf.\\n1. Wählen Sie beidseitig: automatisch, wenn der Drucker das Blatt wendet, oder manuell und wenden Sie den ganzen Stapel, wenn das Programm es sagt.\\n2. Nehmen Sie am Ende den Stapel, ohne ihn zu mischen, und falten Sie ihn in der Mitte.\\n3. Die Seiten lesen sich der Reihe nach, wie ein kleines Buch. Machen Sie vorher einen kleinen Test (4 oder 8 Seiten), um die Wenderichtung Ihres Druckers zu lernen."
+msgstr "Für eine Broschüre, die in der Mitte gefaltet wird, schalten Sie im Druckdialog den Broschürenmodus ein. Er setzt zwei Seiten auf jede Seite des quer liegenden Blatts, schon in Falzreihenfolge, und füllt am Ende bei Bedarf mit Leerseiten auf.\\\n1. Wählen Sie beidseitig: automatisch, wenn der Drucker das Blatt wendet, oder manuell und wenden Sie den ganzen Stapel, wenn das Programm es sagt.\\\n2. Nehmen Sie am Ende den Stapel, ohne ihn zu mischen, und falten Sie ihn in der Mitte.\\\n3. Die Seiten lesen sich der Reihe nach, wie ein kleines Buch. Machen Sie vorher einen kleinen Test (4 oder 8 Seiten), um die Wenderichtung Ihres Druckers zu lernen."
 
 msgid "Manual double-sided printing"
 msgstr "Manueller beidseitiger Druck"

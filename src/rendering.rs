@@ -210,7 +210,7 @@ pub(crate) fn sync_current_page_from_scroll(controller: &ViewerController, targe
             let mut state = controller.runtime.state.borrow_mut();
             state.page_index = target_page;
         }
-        controller.set_page_spin_value(f64::from(target_page + 1));
+        controller.set_page_entry_value(target_page + 1);
         controller.sync_page_nav_buttons(target_page, page_count);
         // Render/present the new current page (cache hit presents
         // immediately); the scroll position is left exactly where the
@@ -251,7 +251,7 @@ pub(crate) fn request_render(
     controller.sync_page_nav_buttons(page_index, page_count);
     // Feedback imediato: o número da página muda no clique, não só
     // quando a renderização termina.
-    controller.set_page_spin_value(f64::from(page_index + 1));
+    controller.set_page_entry_value(page_index + 1);
 
     // B16: the file on disk may have changed since the last render. When
     // its (mtime, size) fingerprint differs, every cached surface is
@@ -329,12 +329,9 @@ pub(crate) fn request_render(
     }
     let count = controller.runtime.state.borrow().page_count;
     if count > 0 {
-        controller
-            .widgets
-            .page_total
-            .set_text(&format!("/ {count}"));
+        controller.set_page_total(&count.to_string());
     } else {
-        controller.widgets.page_total.set_text("/ …");
+        controller.set_page_total("…");
     }
 }
 
@@ -371,14 +368,7 @@ fn present_cached_page(
         state.page_height_points = meta.page_height_points;
         state.scale = key.scale();
         drop(state);
-        controller
-            .widgets
-            .page_spin
-            .set_range(1.0, f64::from(meta.page_count.max(1)));
-        controller
-            .widgets
-            .page_total
-            .set_text(&format!("/ {}", meta.page_count));
+        controller.set_page_total(&meta.page_count.to_string());
         controller
             .widgets
             .zoom_button
@@ -386,7 +376,7 @@ fn present_cached_page(
         controller.sync_layout_toggle_label();
     }
     update_canvas_size(controller);
-    controller.set_page_spin_value(f64::from(page_index + 1));
+    controller.set_page_entry_value(page_index + 1);
     controller.widgets.area.queue_draw();
     controller.set_render_spinner(false);
     // Status enxuto, sem jargão de desenvolvedor.
@@ -628,26 +618,19 @@ fn finish_present_page(
     controller.widgets.area.queue_draw();
     controller
         .widgets
-        .page_spin
-        .set_range(1.0, f64::from(page.page_count.max(1)));
-    controller
-        .widgets
         .page_indicator
         .set_visible_child_name("page");
-    controller.set_page_spin_value(f64::from(page.page_index + 1));
+    controller.set_page_entry_value(page.page_index + 1);
     controller
         .widgets
-        .page_spin
+        .page_entry
         .set_sensitive(page.page_count > 0);
     controller
         .widgets
         .zoom_button
         .set_sensitive(page.page_count > 0);
     controller.sync_page_nav_buttons(page.page_index, page.page_count);
-    controller
-        .widgets
-        .page_total
-        .set_text(&format!("/ {}", page.page_count));
+    controller.set_page_total(&page.page_count.to_string());
     controller.sync_layout_toggle_label();
     controller.widgets.zoom_button.set_label(&format!(
         "{:.0}%",
