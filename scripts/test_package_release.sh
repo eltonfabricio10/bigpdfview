@@ -22,12 +22,10 @@ printf 'fixture readme\n' > "$PROJECT/README.md"
 printf 'fixture license\n' > "$PROJECT/LICENSE"
 printf '[Desktop Entry]\nName=BigPDFView\n' \
   > "$PROJECT/data/io.bigpdfview.BigPDFView.desktop"
-for size in 16 24 32 48 64 128 256 512; do
-  mkdir -p "$PROJECT/data/icons/hicolor/${size}x${size}/apps"
-  printf 'png %s\n' "$size" \
-    > "$PROJECT/data/icons/hicolor/${size}x${size}/apps/io.bigpdfview.BigPDFView.png"
-done
-printf '<svg/>\n' \
+# Sem PNG versionado: o package_release gera os PNG do SVG, então a
+# fixture só tem o SVG (válido, quadrado) e um rsvg-convert dublê
+# logo abaixo — o teste não depende de rasterizador na máquina.
+printf '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#ff0000"/></svg>\n' \
   > "$PROJECT/data/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg"
 printf 'pt_BR es\n' > "$PROJECT/po/LINGUAS"
 for lang in pt_BR es; do
@@ -51,6 +49,26 @@ printf 'mock executable\n' > "$7/release/bigpdfview"
 chmod +x "$7/release/bigpdfview"
 MOCK
 chmod +x "$WORK_DIR/bin/cargo"
+
+cat > "$WORK_DIR/bin/rsvg-convert" <<'MOCK'
+#!/usr/bin/env bash
+# Dublê do rsvg-convert: confere os argumentos que o
+# package_release passa e grava um PNG de mentira com o tamanho
+# pedido, para o teste conferir que cada tamanho foi gerado.
+set -euo pipefail
+width="" height="" output="" input=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --width) width="$2"; shift 2 ;;
+    --height) height="$2"; shift 2 ;;
+    --output) output="$2"; shift 2 ;;
+    *) input="$1"; shift ;;
+  esac
+done
+[[ -n "$width" && "$width" == "$height" && -n "$output" && -f "$input" ]] || exit 31
+printf 'png %sx%s\n' "$width" "$height" > "$output"
+MOCK
+chmod +x "$WORK_DIR/bin/rsvg-convert"
 export PATH="$WORK_DIR/bin:$PATH"
 export EXPECTED_ROOT="$PROJECT"
 export CARGO_CALL_LOG="$WORK_DIR/cargo-call.log"
@@ -73,6 +91,12 @@ check_bundle() {
       "$BUNDLE/install.sh" \
       "$BUNDLE/share/applications/io.bigpdfview.BigPDFView.desktop" \
       "$BUNDLE/share/icons/hicolor/16x16/apps/io.bigpdfview.BigPDFView.png" \
+      "$BUNDLE/share/icons/hicolor/24x24/apps/io.bigpdfview.BigPDFView.png" \
+      "$BUNDLE/share/icons/hicolor/32x32/apps/io.bigpdfview.BigPDFView.png" \
+      "$BUNDLE/share/icons/hicolor/48x48/apps/io.bigpdfview.BigPDFView.png" \
+      "$BUNDLE/share/icons/hicolor/64x64/apps/io.bigpdfview.BigPDFView.png" \
+      "$BUNDLE/share/icons/hicolor/128x128/apps/io.bigpdfview.BigPDFView.png" \
+      "$BUNDLE/share/icons/hicolor/256x256/apps/io.bigpdfview.BigPDFView.png" \
       "$BUNDLE/share/icons/hicolor/512x512/apps/io.bigpdfview.BigPDFView.png" \
       "$BUNDLE/share/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg" \
       "$BUNDLE/share/locale/pt_BR/LC_MESSAGES/bigpdfview.mo" \
@@ -98,6 +122,13 @@ check_bundle() {
       || fail "DESTDIR: .desktop missing"
     [[ -f "$WORK_DIR/destdir/usr/share/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg" ]] \
       || fail "DESTDIR: icon missing"
+    # PNG gerado do SVG pelo dublê, no tamanho pedido.
+    grep -qx 'png 512x512' \
+      "$WORK_DIR/extracted/$BUNDLE/share/icons/hicolor/512x512/apps/io.bigpdfview.BigPDFView.png" \
+      || fail "generated 512 PNG has wrong content"
+    grep -qx 'png 16x16' \
+      "$WORK_DIR/extracted/$BUNDLE/share/icons/hicolor/16x16/apps/io.bigpdfview.BigPDFView.png" \
+      || fail "generated 16 PNG has wrong content"
     [[ -f "$WORK_DIR/destdir/usr/share/locale/pt_BR/LC_MESSAGES/bigpdfview.mo" ]] \
       || fail "DESTDIR: .mo missing"
     [[ -f "$WORK_DIR/destdir/usr/share/licenses/bigpdfview/LICENSE" ]] \

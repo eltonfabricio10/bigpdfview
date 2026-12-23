@@ -6,7 +6,7 @@
 #   └── bigpdfview-<versão>-linux-<arch>/
 #       ├── bin/bigpdfview            (stripado)
 #       ├── share/applications/io.bigpdfview.BigPDFView.desktop
-#       ├── share/icons/hicolor/…     (PNG 16–512 + SVG)
+#       ├── share/icons/hicolor/…     (PNG 16–512 gerados do SVG + SVG)
 #       ├── share/locale/<idioma>/LC_MESSAGES/bigpdfview.mo
 #       ├── share/licenses/bigpdfview/LICENSE
 #       ├── share/doc/bigpdfview/README.md
@@ -35,6 +35,26 @@ ARCHIVE_PATH="$DIST_DIR/$BUNDLE.tar.gz"
 
 cd "$ROOT_DIR"
 
+# Ícones PNG são gerados do SVG na hora de empacotar (não ficam
+# versionados no repo). Prefere o rsvg-convert; sem ele, usa o
+# gdk-pixbuf-thumbnailer (precisa do loader SVG do librsvg). Sem
+# nenhum dos dois, para antes de compilar, com erro claro.
+ICON_SVG="$ROOT_DIR/data/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg"
+if command -v rsvg-convert >/dev/null 2>&1; then
+  gerar_icone_png() {
+    rsvg-convert --width "$1" --height "$1" --output "$2" "$ICON_SVG"
+  }
+elif command -v gdk-pixbuf-thumbnailer >/dev/null 2>&1; then
+  gerar_icone_png() {
+    gdk-pixbuf-thumbnailer --size "$1" "$ICON_SVG" "$2"
+  }
+else
+  echo "Erro: não achei rasterizador de SVG para gerar os ícones PNG." >&2
+  echo "Instale o rsvg-convert (pacote librsvg2-bin no Debian/Ubuntu, librsvg no Arch)" >&2
+  echo "ou o gdk-pixbuf-thumbnailer com o loader SVG do librsvg, e rode de novo." >&2
+  exit 1
+fi
+
 cargo build --locked --release --bin bigpdfview --target-dir "$TARGET_DIR"
 
 # Árvore de instalação limpa a cada rodada (nada de arquivo velho).
@@ -55,8 +75,10 @@ fi
 install -m644 data/io.bigpdfview.BigPDFView.desktop \
   "$STAGE_DIR/share/applications/io.bigpdfview.BigPDFView.desktop"
 for size in 16 24 32 48 64 128 256 512; do
-  install -Dm644 "data/icons/hicolor/${size}x${size}/apps/io.bigpdfview.BigPDFView.png" \
-    "$STAGE_DIR/share/icons/hicolor/${size}x${size}/apps/io.bigpdfview.BigPDFView.png"
+  icone_png="$STAGE_DIR/share/icons/hicolor/${size}x${size}/apps/io.bigpdfview.BigPDFView.png"
+  mkdir -p "$(dirname "$icone_png")"
+  gerar_icone_png "$size" "$icone_png"
+  chmod 644 "$icone_png"
 done
 install -Dm644 data/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg \
   "$STAGE_DIR/share/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg"
