@@ -1,6 +1,6 @@
 # BigPDFView
 
-<p align="center"><img src="assets/bigpdfview-logo.png" alt="BigPDFView" width="256"></p>
+<p align="center"><img src="data/icons/hicolor/scalable/apps/io.bigpdfview.BigPDFView.svg" alt="BigPDFView" width="256"></p>
 
 **Um leitor de PDF que não demora para enviar o documento para
 imprimir com as configurações desejadas.**
