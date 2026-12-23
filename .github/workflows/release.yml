@@ -53,7 +53,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libgtk-4-dev libadwaita-1-dev libpoppler-glib-dev \
+            libgtk-4-dev libadwaita-1-dev libpoppler-glib-dev librsvg2-bin \
             libcairo2-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
