@@ -276,9 +276,13 @@ pub(crate) fn build_layout(
     document_paned.set_resize_start_child(true);
     document_paned.set_resize_end_child(false);
     document_paned.set_shrink_start_child(false);
-    // O painel auxiliar não encolhe abaixo da largura mínima
-    // legível dele ao arrastar o divisor.
-    document_paned.set_shrink_end_child(false);
+    // O painel pode encolher abaixo do mínimo do conteúdo:
+    // título longo elipsa em vez de empurrar o divisor e
+    // alargar a barra sozinho (relato do Elton, sumário
+    // grande medido em ~328px). Quem manda na largura é a
+    // desejada, ancorada no tick e presa nos limites ao
+    // arrastar — nunca o mínimo de um rótulo.
+    document_paned.set_shrink_end_child(true);
     // A largura é do painel (padrão estreito), não sobra da
     // janela: a posição inicial fixa fazia o sumário esticar
     // junto com a janela. O tick ancora o divisor na largura
@@ -299,7 +303,17 @@ pub(crate) fn build_layout(
     drag_gesture.set_button(1);
     drag_gesture.set_propagation_phase(gtk::PropagationPhase::Capture);
     let dragging_for_press = auxiliary_dragging.clone();
-    drag_gesture.connect_pressed(move |_, _, _, _| dragging_for_press.set(true));
+    let paned_for_press = document_paned.downgrade();
+    // Só aperto perto da alça do divisor é arrasto: clique no
+    // documento ou no painel não pode "aprender" uma largura
+    // nova se a posição mudar por layout durante o aperto —
+    // era a catraca que alargava a barra um pouco a cada vez.
+    drag_gesture.connect_pressed(move |_, _, x, _| {
+        let near_handle = paned_for_press
+            .upgrade()
+            .is_some_and(|paned| (x - f64::from(paned.position())).abs() <= 10.0);
+        dragging_for_press.set(near_handle);
+    });
     let dragging_for_release = auxiliary_dragging.clone();
     drag_gesture.connect_released(move |_, _, _, _| dragging_for_release.set(false));
     let dragging_for_cancel = auxiliary_dragging.clone();
@@ -336,19 +350,22 @@ pub(crate) fn build_layout(
     let adjusting_for_tick = auxiliary_adjusting.clone();
     let initialized_for_tick = auxiliary_initialized.clone();
     let dragging_for_tick = auxiliary_dragging.clone();
-    // Última tentativa de ancoragem (total, alvo): se o GTK
-    // prender a posição (janela estreita, mínimo do conteúdo),
-    // não brigar a cada quadro repetindo a mesma tentativa.
-    let auxiliary_attempt = Rc::new(Cell::new(None::<(i32, i32)>));
+    // Última tentativa de ancoragem (total, alvo, largura
+    // alocada): se o GTK prender a posição (janela estreita),
+    // não brigar a cada quadro repetindo a mesma tentativa —
+    // mas se a alocação mudar (conteúdo carregou, painel
+    // reabriu), tenta ancorar de novo em vez de ficar largo.
+    let auxiliary_attempt = Rc::new(Cell::new(None::<(i32, i32, i32)>));
     document_paned.add_tick_callback(move |paned, _clock| {
         if auxiliary_for_tick.is_visible() && !dragging_for_tick.get() {
             let total = paned.width();
             if total > 0 {
                 let target = crate::sidebar::auxiliary_paned_position(total, width_for_tick.get());
+                let attempt = (total, target, auxiliary_for_tick.width());
                 if paned.position() == target {
                     auxiliary_attempt.set(None);
-                } else if auxiliary_attempt.get() != Some((total, target)) {
-                    auxiliary_attempt.set(Some((total, target)));
+                } else if auxiliary_attempt.get() != Some(attempt) {
+                    auxiliary_attempt.set(Some(attempt));
                     adjusting_for_tick.set(true);
                     paned.set_position(target);
                     adjusting_for_tick.set(false);

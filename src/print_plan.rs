@@ -763,7 +763,9 @@ pub struct PrintPathDecision {
 /// Frente e verso (automático ou manual), ímpares/pares, intervalo,
 /// cópias, intercalar, papel, orientação, ajustar/tamanho real/
 /// percentual 100, rotação e cor colorida vão direto ao CUPS com o
-/// PDF original. Cinza e N-up nativos do CUPS por capacidade da
+/// PDF original. "Imprimir marcas" ligado também compõe aqui: as
+/// marcas vivem no programa, não no PDF. Cinza e N-up nativos do
+/// CUPS por capacidade da
 /// fila são uma fase futura; hoje a composição local é o que garante
 /// que a prévia é o que sai, em qualquer fila.
 pub fn raster_reasons(options: &PrintOptions) -> Vec<String> {
@@ -788,6 +790,9 @@ pub fn raster_reasons(options: &PrintOptions) -> Vec<String> {
     }
     if options.preserve_page_sizes {
         reasons.push(tr("size of each page"));
+    }
+    if options.print_marks {
+        reasons.push(tr("text marks"));
     }
     reasons
 }

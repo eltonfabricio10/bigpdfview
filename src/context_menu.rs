@@ -4,7 +4,8 @@
 //! seleção: ações da seleção (copiar, marcar, ler em voz
 //! alta, imprimir seleção). Sem seleção sobre a página: ações
 //! da página enxutas (favoritar, copiar página como imagem,
-//! imprimir). Sem documento o menu nem abre; no modo pincel o
+//! imprimir a página onde o clique foi). Sem documento o menu
+//! nem abre; no modo pincel o
 //! botão direito é a borracha.
 
 use std::rc::Rc;
@@ -182,15 +183,28 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
                 }
             },
         );
+        // Imprimir é da página onde o clique foi (pedido do
+        // Elton): o diálogo abre com ela pré-selecionada, mesmo
+        // que outra seja a página atual no contínuo/duas
+        // páginas. Clique fora de página (vão/margem) abre o
+        // diálogo normal. Os outros itens não mudam.
+        let clicked_page = crate::page_interaction::page_index_at_canvas(controller, (x, y));
+        let print_label = match clicked_page {
+            Some(page) => trf("Print page {page}", &[("page", (page + 1).to_string())]),
+            None => tr("Print"),
+        };
         let weak = Rc::downgrade(controller);
         append_menu_item_full(
             &menu_box,
             Some("bigpdfview-printer-symbolic"),
-            &tr("Print"),
+            &print_label,
             key("print"),
             move || {
                 if let Some(controller) = weak.upgrade() {
-                    controller.submit_print();
+                    match clicked_page {
+                        Some(page) => controller.submit_print_page(page),
+                        None => controller.submit_print(),
+                    }
                 }
             },
         );

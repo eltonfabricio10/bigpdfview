@@ -209,7 +209,8 @@ impl PrintDialog {
                     options.color,
                     options.rotation,
                     sheet,
-                ) + if options.booklet { "|livreto" } else { "" };
+                ) + if options.booklet { "|livreto" } else { "" }
+                    + if options.print_marks { "|marcas" } else { "" };
                 let already = self.state.preview.last_key.borrow().as_deref() == Some(&key)
                     && (self.shell.preview.surface.borrow().is_some()
                         || self.state.preview.rx.borrow().is_some());

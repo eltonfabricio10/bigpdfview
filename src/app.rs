@@ -1373,6 +1373,17 @@ impl ViewerController {
     }
 
     pub(crate) fn submit_print(&self) {
+        self.submit_print_inner(None);
+    }
+
+    /// Imprimir a partir do clique direito: o diálogo abre com
+    /// a página onde o clique foi pré-selecionada, sem navegar
+    /// até ela nem mudar a página atual da tela.
+    pub(crate) fn submit_print_page(&self, page_index: i32) {
+        self.submit_print_inner(Some(page_index));
+    }
+
+    fn submit_print_inner(&self, clicked_page_index: Option<i32>) {
         // Sem documento aberto não há o que imprimir.
         if self.runtime.state.borrow().path.is_none() {
             // Sem documento: feedback claro e visível (Ctrl+P no
@@ -1382,7 +1393,12 @@ impl ViewerController {
             return;
         }
         if let Some(controller) = self.runtime.weak_self.borrow().upgrade() {
-            crate::print_dialog::show_print_options_dialog(&controller);
+            match clicked_page_index {
+                Some(page_index) => {
+                    crate::print_dialog::show_print_options_dialog_on_page(&controller, page_index)
+                }
+                None => crate::print_dialog::show_print_options_dialog(&controller),
+            }
         }
     }
 

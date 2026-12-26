@@ -310,7 +310,9 @@ impl DocumentTabManager {
         title_label.set_margin_start(2);
         title_label.set_margin_end(2);
         title_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        title_label.set_width_chars(20);
+        // Aba estreita (pedido do Elton): 15 caracteres de
+        // título, o resto elipsa; o respiro do × fica.
+        title_label.set_width_chars(15);
         if let Some(path) = &tooltip_path {
             title_label.set_tooltip_text(Some(&path.to_string_lossy()));
         }

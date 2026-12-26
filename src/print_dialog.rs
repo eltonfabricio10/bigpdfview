@@ -20,8 +20,8 @@
 use crate::app::ViewerController;
 use crate::i18n::{tr, trf};
 use crate::print_choice::{
-    choice_warnings, page_selection, preview_sheet_side, validate_choice, DialogChoice,
-    DuplexChoice,
+    choice_warnings, clicked_page_selection, page_selection, preview_sheet_side, validate_choice,
+    DialogChoice, DuplexChoice,
 };
 use crate::printing::{
     inspect_pdf_background, inspect_pdf_page_sizes_background, paper_size_by_name, print_path,
@@ -140,6 +140,9 @@ pub(crate) struct SheetControls {
     pub(crate) order_combo: gtk::ComboBoxText,
     pub(crate) booklet_check: gtk::CheckButton,
     pub(crate) color_combo: gtk::ComboBoxText,
+    /// "Imprimir marcas": desligado por padrão, só neste
+    /// trabalho, nunca lembrado por impressora.
+    pub(crate) marks_check: gtk::CheckButton,
     pub(crate) margin_spin: gtk::SpinButton,
     pub(crate) duplex_combo: gtk::ComboBoxText,
     pub(crate) rotation_combo: gtk::ComboBoxText,
@@ -224,6 +227,10 @@ pub(crate) struct PrintDialog {
     pub(crate) document_path: PathBuf,
     pub(crate) page_count: u32,
     pub(crate) current_page: u32,
+    /// Marcas de texto do documento ao abrir o diálogo (foto:
+    /// o diálogo é modal, marca não muda por baixo dele).
+    /// Vazio = interruptor desabilitado.
+    pub(crate) marks: Vec<crate::printing::PrintMark>,
     /// Vista espelhada na tela: a impressão sai original e o
     /// diálogo avisa (nunca espelha em silêncio nem finge).
     pub(crate) mirrored_view: bool,
@@ -239,6 +246,25 @@ pub(crate) struct PrintDialog {
 
 /// Abre o diálogo de impressão do documento atual.
 pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
+    show_print_options_dialog_inner(controller, None);
+}
+
+/// O mesmo diálogo aberto pelo clique direito numa página: ela
+/// vira a página atual do diálogo e já vem pré-selecionada
+/// ("Página atual (N)"), sem navegar na tela nem mudar a
+/// página atual do documento. Trocar para todas/intervalo/
+/// ímpares/pares continua normal no diálogo.
+pub(crate) fn show_print_options_dialog_on_page(
+    controller: &Rc<ViewerController>,
+    clicked_page_index: i32,
+) {
+    show_print_options_dialog_inner(controller, Some(clicked_page_index));
+}
+
+fn show_print_options_dialog_inner(
+    controller: &Rc<ViewerController>,
+    clicked_page_index: Option<i32>,
+) {
     let (document_path, page_count, current_page, document_rotation, mirrored_view) = {
         let state = controller.runtime.state.borrow();
         match state.path.clone() {
@@ -261,11 +287,15 @@ pub(crate) fn show_print_options_dialog(controller: &Rc<ViewerController>) {
             }
         }
     };
+    // Página do clique manda no diálogo; sem clique em página,
+    // vale a página atual da tela, sem pré-seleção.
+    let preselected = clicked_page_selection(clicked_page_index, page_count);
     show_dialog(
         controller,
         document_path,
         page_count,
-        current_page,
+        preselected.unwrap_or(current_page),
+        preselected.is_some(),
         document_rotation,
         mirrored_view,
         None,
@@ -287,18 +317,22 @@ pub(crate) fn show_print_options_dialog_for(
         document_path,
         page_count.max(1),
         1,
+        false,
         0,
         false,
         default_file_dir,
     );
 }
 
-#[allow(deprecated)]
+#[allow(deprecated, clippy::too_many_arguments)]
 fn show_dialog(
     controller: &Rc<ViewerController>,
     document_path: std::path::PathBuf,
     page_count: u32,
     current_page: u32,
+    // Abrir já em "Página atual (N)": só pelo clique direito
+    // na página; nos outros caminhos o diálogo abre normal.
+    preselect_current_page: bool,
     document_rotation: i32,
     mirrored_view: bool,
     default_file_dir: Option<std::path::PathBuf>,
@@ -310,15 +344,42 @@ fn show_dialog(
     // A lista de impressoras NÃO é buscada aqui: abrir o diálogo
     // nunca espera o lpstat; a descoberta roda em segundo plano.
     let settings = crate::session::current_app_settings();
+    // Foto das marcas deste documento: sem marcas, o
+    // interruptor nasce desabilitado; com marcas, desligado.
+    let marks = crate::text_highlight::print_marks_for(controller, &document_path);
     let shell = crate::print_dialog_build::build_shell(&controller.chrome.window);
     let built = crate::print_dialog_build::build_controls(
         &shell.grid,
         cups_available,
         &document_path,
         page_count,
+        current_page,
+        !marks.is_empty(),
         document_rotation,
         default_file_dir.as_deref(),
     );
+    if preselect_current_page {
+        // Antes de ligar os sinais: nasce em "Página atual (N)"
+        // sem disparar mudança de usuário, e o intervalo
+        // personalizado já parte da página clicada se a pessoa
+        // trocar para ele. Memória por impressora não guarda
+        // intervalo, então nada sobrescreve isto depois.
+        built
+            .controls
+            .pages
+            .range_combo
+            .set_active_id(Some("current"));
+        built
+            .controls
+            .pages
+            .from_spin
+            .set_value(f64::from(current_page));
+        built
+            .controls
+            .pages
+            .to_spin
+            .set_value(f64::from(current_page));
+    }
     let state = DialogState::new(built.file_path);
     state.probe_document(&document_path);
     let dialog = Rc::new(PrintDialog {
@@ -326,6 +387,7 @@ fn show_dialog(
         document_path,
         page_count,
         current_page,
+        marks,
         mirrored_view,
         backend,
         cups_available,
@@ -519,6 +581,15 @@ impl PrintDialog {
                 // permitido; quem respeita cópia proibida é
                 // extrair páginas.
                 respect_copy_permission: false,
+                // Só neste trabalho: desligado, as marcas nem
+                // viajam nas opções; ligado, compõe sobre as
+                // páginas e a prévia mostra o mesmo.
+                print_marks: self.controls.sheet.marks_check.is_active() && !self.marks.is_empty(),
+                marks: if self.controls.sheet.marks_check.is_active() {
+                    self.marks.clone()
+                } else {
+                    Vec::new()
+                },
             },
             duplex,
         }

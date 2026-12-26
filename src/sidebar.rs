@@ -1635,6 +1635,7 @@ fn populate_outline_result(
                 let label = gtk4::Label::new(Some(&tr("Part of the outline is not shown.")));
                 label.set_xalign(0.0);
                 label.set_wrap(true);
+                label.set_width_chars(1);
                 label.set_margin_start(8);
                 label.set_margin_end(8);
                 label.set_margin_top(4);
@@ -1727,12 +1728,22 @@ fn append_outline_chunk(
     }
     if end < entries.len() {
         let row = gtk4::ListBoxRow::new();
-        let button = gtk4::Button::with_label(&ntr(
+        // Rótulo próprio elipsando: o texto inteiro como mínimo
+        // do botão alargava o painel sozinho (~328px medidos
+        // com sumário grande) — título longo elipsa, largura
+        // só muda arrastando o divisor.
+        let more_text = ntr(
             "Show more of the outline ({count} item remaining)",
             "Show more of the outline ({count} items remaining)",
             (entries.len() - end) as u64,
             &[("count", (entries.len() - end).to_string())],
-        ));
+        );
+        let button = gtk4::Button::new();
+        let more_label = gtk4::Label::new(Some(&more_text));
+        more_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        more_label.set_width_chars(1);
+        button.set_child(Some(&more_label));
+        button.set_tooltip_text(Some(&more_text));
         button.set_halign(gtk4::Align::Fill);
         button.set_hexpand(true);
         row.set_child(Some(&button));
@@ -2050,6 +2061,7 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     auxiliary_title.set_xalign(0.0);
     auxiliary_title.set_hexpand(true);
     auxiliary_title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    auxiliary_title.set_width_chars(1);
     auxiliary_header.append(&auxiliary_title);
     let auxiliary_close = crate::ui_helpers::small_close_button(&tr("Hide side panel"));
     auxiliary_header.append(&auxiliary_close);
@@ -2160,6 +2172,7 @@ fn build_auxiliary_sections(
     // Painel estreito: o título elipsa em vez de empurrar o
     // botão Atualizar para fora.
     outline_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    outline_label.set_width_chars(1);
     outline_header.append(&outline_label);
     let refresh_outline = gtk4::Button::with_label(&tr("Refresh"));
     outline_header.append(&refresh_outline);
@@ -2215,6 +2228,7 @@ fn build_auxiliary_sections(
     properties_title.set_use_markup(true);
     properties_title.set_xalign(0.0);
     properties_title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    properties_title.set_width_chars(1);
     properties_section.append(&properties_title);
     properties_section.append(&properties_list);
     auxiliary_stack.add_titled(&properties_section, Some("properties"), &tr("Details"));

@@ -136,6 +136,15 @@ impl PrintDialog {
                 .connect_toggled(move |_| this.user_changed());
         }
         {
+            // Ligar/desligar marcas muda a folha: prévia e
+            // resumo do caminho acompanham na hora.
+            let this = self.clone();
+            self.controls
+                .sheet
+                .marks_check
+                .connect_toggled(move |_| this.user_changed());
+        }
+        {
             let this = self.clone();
             self.controls
                 .sheet

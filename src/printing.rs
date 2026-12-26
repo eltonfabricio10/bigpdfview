@@ -175,6 +175,18 @@ pub fn paper_size_by_name(name: &str) -> PaperSize {
         .unwrap_or(PAPER_A4)
 }
 
+/// Uma marca de texto para compor sobre a página impressa:
+/// retângulo em pontos da página sem rotação (a geometria da
+/// seleção/marca na tela) e a cor translúcida dela. Só existe
+/// dentro de um trabalho de impressão com "Imprimir marcas"
+/// ligado — nunca é gravada no PDF.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PrintMark {
+    pub page_index: i32,
+    pub rect: (f64, f64, f64, f64),
+    pub rgba: (f32, f32, f32, f32),
+}
+
 #[derive(Clone, Debug)]
 pub struct PrintOptions {
     /// Intervalo personalizado, 1-based e inclusivo. `None` = todas.
@@ -243,6 +255,15 @@ pub struct PrintOptions {
     /// respeitar sempre). Imprimir e salvar como PDF pelo diálogo
     /// de impressão não marcam — imprimir é o uso permitido.
     pub respect_copy_permission: bool,
+    /// Imprimir as marcas de texto do programa sobre as
+    /// páginas, só neste trabalho (desligado por padrão, nunca
+    /// lembrado). Ligado força a composição local — o PDF
+    /// original direto ao CUPS não tem as marcas — e a prévia
+    /// mostra o mesmo que sai. O PDF não é tocado.
+    pub print_marks: bool,
+    /// Marcas do documento no momento de abrir o diálogo;
+    /// vazias (ou `print_marks` desligado) saem na normalização.
+    pub marks: Vec<PrintMark>,
 }
 
 impl PrintOptions {
@@ -276,6 +297,23 @@ impl PrintOptions {
             normalized.scale = PrintScale::Percent(percent.clamp(10, 400));
         }
         normalized.rotation = normalized.rotation.rem_euclid(360);
+        // Marcas só viajam com o interruptor ligado neste
+        // trabalho; desligado ou sem marca válida, nada compõe
+        // nem força renderização à toa.
+        if normalized.print_marks {
+            normalized.marks.retain(|mark| {
+                mark.page_index >= 0
+                    && mark.rect.2 > 0.0
+                    && mark.rect.3 > 0.0
+                    && mark.rect.0.is_finite()
+                    && mark.rect.1.is_finite()
+                    && mark.rect.2.is_finite()
+                    && mark.rect.3.is_finite()
+            });
+            normalized.print_marks = !normalized.marks.is_empty();
+        } else {
+            normalized.marks.clear();
+        }
         if normalized.booklet {
             normalized.pages_per_sheet = 2;
             normalized.sheet_order = SheetOrder::RowsFirst;
@@ -315,6 +353,8 @@ impl Default for PrintOptions {
             preserve_page_sizes: false,
             document_encrypted: false,
             respect_copy_permission: false,
+            print_marks: false,
+            marks: Vec::new(),
         }
     }
 }
@@ -868,6 +908,7 @@ pub fn print_to_file_is_plain_copy(
         || !scale_keeps_size
         || options.preserve_page_sizes
         || options.manual_duplex_pass.is_some()
+        || options.print_marks
     {
         return false;
     }
@@ -1409,7 +1450,8 @@ fn route_print_outcome(routes: &SharedPrintRoutes, owner: u64, outcome: PrintRes
 }
 
 enum PrintCommand {
-    Print(PrintJob),
+    // Box: as opções (com as marcas) são grandes para a fila.
+    Print(Box<PrintJob>),
     Stop,
 }
 
@@ -1772,7 +1814,7 @@ impl PrintService {
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             *counts.entry(owner).or_insert(0) += 1;
         }
-        match self.requests.send(PrintCommand::Print(job)) {
+        match self.requests.send(PrintCommand::Print(Box::new(job))) {
             Ok(()) => Ok(()),
             Err(_) => {
                 self.queued.fetch_sub(1, Ordering::Relaxed);
@@ -2044,6 +2086,9 @@ fn print_pdf_inner(
         fallback_options.manual_duplex_pass = None;
         fallback_options.preserve_page_sizes = false;
         fallback_options.document_encrypted = false;
+        // As marcas já estão compostas no arquivo gerado.
+        fallback_options.print_marks = false;
+        fallback_options.marks.clear();
         fallback_options.orientation = match rendered_info.uniform_landscape {
             Some(true) => PrintOrientation::Landscape,
             Some(false) => PrintOrientation::Portrait,
@@ -2172,6 +2217,9 @@ fn print_manual_pass(
         fallback_options.manual_duplex_pass = None;
         fallback_options.preserve_page_sizes = false;
         fallback_options.document_encrypted = false;
+        // As marcas já estão compostas no arquivo gerado.
+        fallback_options.print_marks = false;
+        fallback_options.marks.clear();
         fallback_options.orientation = match rendered_info.uniform_landscape {
             Some(true) => PrintOrientation::Landscape,
             Some(false) => PrintOrientation::Portrait,
@@ -2590,6 +2638,7 @@ fn draw_page_cell(
     draw_page_into_rect(
         context,
         &page,
+        page_index,
         page_width,
         page_height,
         rect,
@@ -2603,9 +2652,11 @@ fn draw_page_cell(
 /// A rotação gira o conteúdo ao redor do centro do retângulo. Com
 /// várias páginas por folha, a escala é limitada ao ajuste na célula
 /// (`print_plan::cell_scale`): a página nunca sai cortada no N-up.
+#[allow(clippy::too_many_arguments)]
 fn draw_page_into_rect(
     context: &Context,
     page: &poppler::Page,
+    page_index: i32,
     page_width: f64,
     page_height: f64,
     rect: (f64, f64, f64, f64),
@@ -2644,6 +2695,31 @@ fn draw_page_into_rect(
             // na impressão, None = raster de 300 dpi de sempre.
             preview_scale.map(|preview| scale * preview),
         )?,
+    }
+    // Marcas de texto sobre a página já desenhada, nas mesmas
+    // coordenadas sem rotação dela: a transformação acima
+    // (célula do N-up/livreto, escala, margem, rotação do
+    // diálogo) leva página e marcas juntas, então a marca fica
+    // sobre o trecho em qualquer composição. Vista espelhada
+    // imprime o original (o diálogo avisa) e a marca acompanha
+    // o texto original. Em cinza, a marca vira o cinza da cor.
+    if options.print_marks {
+        for mark in options
+            .marks
+            .iter()
+            .filter(|mark| mark.page_index == page_index)
+        {
+            let (r, g, b, a) = mark.rgba;
+            let (r, g, b) = if options.color == PrintColor::Grayscale {
+                let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                (luma, luma, luma)
+            } else {
+                (r, g, b)
+            };
+            context.set_source_rgba(f64::from(r), f64::from(g), f64::from(b), f64::from(a));
+            context.rectangle(mark.rect.0, mark.rect.1, mark.rect.2, mark.rect.3);
+            let _ = context.fill();
+        }
     }
     let _ = context.restore();
     Ok(())
@@ -2903,9 +2979,10 @@ mod tests {
         needs_raster, orientation_requested_value, parse_lpstat_names, parse_lpstat_printers,
         print_to_file, print_to_file_is_plain_copy, render_for_printing, render_print_preview,
         run_command_with_timeout, sheet_grid, DiscoveryError, Duplex, ManualPassKind, PageSet,
-        PaperSize, PrintBackend, PrintColor, PrintOptions, PrintOrientation, PrintPathKind,
-        PrintScale, PrintService, PrinterDiscoveryCache, PrinterInfo, TemporaryPdf,
-        DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS, PRINTER_CACHE_TTL,
+        PaperSize, PreviewImage, PrintBackend, PrintColor, PrintMark, PrintOptions,
+        PrintOrientation, PrintPathKind, PrintScale, PrintService, PrinterDiscoveryCache,
+        PrinterInfo, TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS,
+        PRINTER_CACHE_TTL,
     };
     use cairo::{Context, PdfSurface};
     use std::path::{Path, PathBuf};
@@ -3716,6 +3793,76 @@ mod tests {
             .0
             .iter()
             .any(|pixel| *pixel != [255, 255, 255, 255]));
+    }
+
+    #[test]
+    fn print_marks_compose_over_the_page_only_when_turned_on() {
+        // Marca amarela grande sobre área branca da página 1:
+        // desligada, nenhum pixel amarelado; ligada, a folha
+        // composta (a mesma da prévia e do envio) traz a marca
+        // translúcida — também girada e em 2 por folha, porque
+        // a pintura usa a transformação da página.
+        let source = PdfFixture::create();
+        let mark = PrintMark {
+            page_index: 0,
+            rect: (100.0, 200.0, 300.0, 120.0),
+            rgba: (1.0, 0.85, 0.10, 0.45),
+        };
+        let yellowish = |image: &PreviewImage| {
+            image
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|pixel| pixel[2] > 230 && pixel[1] > 200 && pixel[0] < 190)
+                .count()
+        };
+        let off = render_print_preview(
+            &source.0 .0,
+            &PrintOptions {
+                marks: vec![mark],
+                ..PrintOptions::default()
+            },
+            400,
+        )
+        .expect("preview without marks");
+        assert_eq!(yellowish(&off), 0, "desligado não compõe marca");
+
+        for options in [
+            PrintOptions {
+                print_marks: true,
+                marks: vec![mark],
+                ..PrintOptions::default()
+            },
+            PrintOptions {
+                print_marks: true,
+                marks: vec![mark],
+                rotation: 90,
+                pages_per_sheet: 2,
+                ..PrintOptions::default()
+            },
+        ] {
+            // Ligado força composição local (nunca o original
+            // direto) e salvar como PDF nunca é cópia pura.
+            assert!(crate::print_plan::needs_raster(&options));
+            assert!(!print_to_file_is_plain_copy(&options, None));
+            let on = render_print_preview(&source.0 .0, &options, 400).expect("preview with marks");
+            assert!(
+                yellowish(&on) > 500,
+                "marca presente na folha composta: {} pixels",
+                yellowish(&on)
+            );
+        }
+
+        // Desligado limpa as marcas na normalização: elas não
+        // viajam para o próximo trabalho nem forçam raster.
+        let normalized = PrintOptions {
+            marks: vec![mark],
+            ..PrintOptions::default()
+        }
+        .normalized();
+        assert!(!normalized.print_marks && normalized.marks.is_empty());
+        assert!(!crate::print_plan::needs_raster(&normalized));
     }
 
     #[test]

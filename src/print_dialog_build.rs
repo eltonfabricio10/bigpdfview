@@ -340,11 +340,14 @@ pub(crate) struct BuiltControls {
     pub(crate) default_file_name: String,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_controls(
     grid: &gtk::Grid,
     cups_available: bool,
     document_path: &Path,
     page_count: u32,
+    current_page: u32,
+    has_marks: bool,
     document_rotation: i32,
     default_file_dir: Option<&Path>,
 ) -> BuiltControls {
@@ -357,8 +360,8 @@ pub(crate) fn build_controls(
         default_file_dir,
     );
     let (pages, margin_spin, rotation_combo) =
-        build_page_controls(grid, &mut row, page_count, document_rotation);
-    let sheet = build_sheet_controls(grid, &mut row, margin_spin, rotation_combo);
+        build_page_controls(grid, &mut row, page_count, current_page, document_rotation);
+    let sheet = build_sheet_controls(grid, &mut row, margin_spin, rotation_combo, has_marks);
     BuiltControls {
         controls: DialogControls {
             destination,
@@ -496,13 +499,19 @@ fn build_page_controls(
     grid: &gtk::Grid,
     next_row: &mut i32,
     page_count: u32,
+    current_page: u32,
     document_rotation: i32,
 ) -> (PageControls, gtk::SpinButton, gtk::ComboBoxText) {
     let mut row = *next_row;
     let range_combo = gtk::ComboBoxText::new();
     ellipsize_combo(&range_combo);
     range_combo.append(Some("all"), &tr("All pages"));
-    range_combo.append(Some("current"), &tr("Current page"));
+    // Com o número: pelo clique direito a página atual do
+    // diálogo é a clicada, que pode não ser a da tela.
+    range_combo.append(
+        Some("current"),
+        &format!("{} ({current_page})", tr("Current page")),
+    );
     range_combo.append(Some("range"), &tr("Custom range"));
     range_combo.append(Some("odd"), &tr("Odd pages"));
     range_combo.append(Some("even"), &tr("Even pages"));
@@ -665,6 +674,7 @@ fn build_sheet_controls(
     next_row: &mut i32,
     margin_spin: gtk::SpinButton,
     rotation_combo: gtk::ComboBoxText,
+    has_marks: bool,
 ) -> SheetControls {
     let mut row = *next_row;
     // Páginas por folha e ordem são a mesma configuração (N-up):
@@ -715,6 +725,25 @@ fn build_sheet_controls(
     grid.attach(&color_combo, 1, row, 1, 1);
     row += 1;
 
+    // Imprimir marcas: desligado por padrão, só neste
+    // trabalho. Sem marcas no documento, desabilitado com o
+    // porquê no rótulo (tooltip de widget desabilitado não
+    // aparece; o rótulo da linha continua sensível).
+    let marks_label = attach_label(grid, &tr("Text marks"), row);
+    let marks_check = gtk::CheckButton::with_label(&tr("Print marks"));
+    marks_check.set_active(false);
+    marks_check.set_sensitive(has_marks);
+    if has_marks {
+        marks_check.set_tooltip_text(Some(&tr(
+            "Paints the text marks over the printed pages, only in this print job. The PDF is not changed.",
+        )));
+    } else {
+        marks_label.set_tooltip_text(Some(&tr("No marks in this document.")));
+        marks_check.set_tooltip_text(Some(&tr("No marks in this document.")));
+    }
+    grid.attach(&marks_check, 1, row, 1, 1);
+    row += 1;
+
     attach_label(grid, &tr("Two-sided"), row);
     let duplex_combo = gtk::ComboBoxText::new();
     ellipsize_combo(&duplex_combo);
@@ -744,6 +773,7 @@ fn build_sheet_controls(
         order_combo,
         booklet_check,
         color_combo,
+        marks_check,
         margin_spin,
         duplex_combo,
         rotation_combo,

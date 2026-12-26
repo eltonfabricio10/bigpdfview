@@ -171,6 +171,9 @@ msgstr "Auswahl drucken"
 msgid "Copy page as image"
 msgstr "Seite als Bild kopieren"
 
+msgid "Print page {page}"
+msgstr "Seite {page} drucken"
+
 msgid "Print"
 msgstr "Drucken"
 
@@ -739,8 +742,8 @@ msgstr "Wählen Sie den Text aus und wählen Sie Auswahl vorlesen im Menü Auswa
 msgid "Marking text"
 msgstr "Text markieren"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
-msgstr "Klicken Sie auf den Pinsel in der Leiste und wählen Sie eine Farbe aus den Kreisen, die sich öffnen (oder den Regenbogenkreis für eine eigene Farbe), und ziehen Sie dann über den Text, um ihn wie mit einem Textmarker zu bemalen. Ziehen mit der rechten Taste löscht; Esc verlässt den Pinselmodus. Einen Abschnitt auswählen und Strg+H drücken (oder Text markieren im Rechtsklickmenü) markiert ihn ebenfalls, und einen markierten Abschnitt erneut zu markieren entfernt die Markierung. Markierungen leben nur im Programm, nie in der PDF-Datei: Beim erneuten Öffnen erscheinen sie wieder, Drucken und Kopieren kommen ohne sie aus. Die Radierer-Schaltfläche neben dem Pinsel entfernt nach Rückfrage alle Markierungen aus dem Dokument. Strg+Z macht die letzte Markierungsaktion rückgängig."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "Klicken Sie auf den Pinsel in der Leiste und wählen Sie eine Farbe aus den Kreisen, die sich öffnen (oder den Regenbogenkreis für eine eigene Farbe), und ziehen Sie dann über den Text, um ihn wie mit einem Textmarker zu bemalen. Ziehen mit der rechten Taste löscht; Esc verlässt den Pinselmodus. Einen Abschnitt auswählen und Strg+H drücken (oder Text markieren im Rechtsklickmenü) markiert ihn ebenfalls, und einen markierten Abschnitt erneut zu markieren entfernt die Markierung. Markierungen leben nur im Programm, nie in der PDF-Datei: Beim erneuten Öffnen erscheinen sie wieder, Drucken kommt ohne sie aus, außer Markierungen drucken ist im Druckdialog eingeschaltet (standardmäßig aus, nur für diesen Auftrag); Kopieren kommt ohne sie aus. Die Radierer-Schaltfläche neben dem Pinsel entfernt nach Rückfrage alle Markierungen aus dem Dokument. Strg+Z macht die letzte Markierungsaktion rückgängig."
 
 msgid "Favorite pages"
 msgstr "Favoritenseiten"
@@ -1374,6 +1377,18 @@ msgstr "In Farbe"
 msgid "Grayscale"
 msgstr "Graustufen"
 
+msgid "Text marks"
+msgstr "Textmarkierungen"
+
+msgid "Print marks"
+msgstr "Markierungen drucken"
+
+msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
+msgstr "Malt die Textmarkierungen über die gedruckten Seiten, nur für diesen Druckauftrag. Die PDF-Datei wird nicht geändert."
+
+msgid "No marks in this document."
+msgstr "Keine Markierungen in diesem Dokument."
+
 msgid "Two-sided"
 msgstr "Beidseitig"
 
@@ -1676,6 +1691,9 @@ msgstr "Dokument mit Passwort"
 
 msgid "size of each page"
 msgstr "Größe jeder Seite"
+
+msgid "text marks"
+msgstr "Textmarkierungen"
 
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "Mit Drehung dreht sich das Blatt mit dem Inhalt; Richtung am ersten Blatt prüfen."
@@ -2281,9 +2299,6 @@ msgstr "Eigene Farbe"
 
 msgid "Turn brush off"
 msgstr "Pinsel aus"
-
-msgid "No marks in this document."
-msgstr "Keine Markierungen in diesem Dokument."
 
 msgid "Clear all marks?"
 msgstr "Alle Markierungen löschen?"

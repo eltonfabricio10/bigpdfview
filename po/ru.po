@@ -171,6 +171,9 @@ msgstr "Печать выделения"
 msgid "Copy page as image"
 msgstr "Копировать страницу как изображение"
 
+msgid "Print page {page}"
+msgstr "Печать страницы {page}"
+
 msgid "Print"
 msgstr "Печать"
 
@@ -741,8 +744,8 @@ msgstr "Выделите текст и выберите «Читать выде�
 msgid "Marking text"
 msgstr "Отметка текста"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
-msgstr "Нажмите кисть на панели и выберите цвет из открывшихся кружков (или радужный кружок для своего цвета), затем проведите по тексту, чтобы закрасить его как маркером. Перетаскивание правой кнопкой стирает; Esc выходит из режима кисти. Выделение фрагмента и нажатие Ctrl+H (или «Отметить текст» в меню правой кнопки) тоже отмечает его, а повторная отметка отмеченного фрагмента снимает отметку. Отметки живут только в программе, никогда в PDF: при повторном открытии документа они видны снова, печать и копирование выходят без них. Кнопка ластика рядом с кистью удаляет все отметки из документа после подтверждения. Ctrl+Z отменяет последнее действие выделения."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "Нажмите кисть на панели и выберите цвет из открывшихся кружков (или радужный кружок для своего цвета), затем проведите по тексту, чтобы закрасить его как маркером. Перетаскивание правой кнопкой стирает; Esc выходит из режима кисти. Выделение фрагмента и нажатие Ctrl+H (или «Отметить текст» в меню правой кнопки) тоже отмечает его, а повторная отметка отмеченного фрагмента снимает отметку. Отметки живут только в программе, никогда в PDF: при повторном открытии документа они видны снова, печать выходит без них, если не включить «Печать отметок» в диалоге печати (по умолчанию выключено, только для этого задания); копирование выходит без них. Кнопка ластика рядом с кистью удаляет все отметки из документа после подтверждения. Ctrl+Z отменяет последнее действие выделения."
 
 msgid "Favorite pages"
 msgstr "Избранные страницы"
@@ -1377,6 +1380,18 @@ msgstr "В цвете"
 msgid "Grayscale"
 msgstr "Оттенки серого"
 
+msgid "Text marks"
+msgstr "Отметки текста"
+
+msgid "Print marks"
+msgstr "Печать отметок"
+
+msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
+msgstr "Рисует отметки текста поверх напечатанных страниц, только в этом задании. PDF не изменяется."
+
+msgid "No marks in this document."
+msgstr "В этом документе нет отметок."
+
 msgid "Two-sided"
 msgstr "Двусторонняя печать"
 
@@ -1682,6 +1697,9 @@ msgstr "документ с паролем"
 
 msgid "size of each page"
 msgstr "размер каждой страницы"
+
+msgid "text marks"
+msgstr "отметки текста"
 
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "При повороте лист поворачивается вместе с содержимым; проверьте направление на первом листе."
@@ -2288,9 +2306,6 @@ msgstr "Свой цвет"
 
 msgid "Turn brush off"
 msgstr "Выключить кисть"
-
-msgid "No marks in this document."
-msgstr "В этом документе нет отметок."
 
 msgid "Clear all marks?"
 msgstr "Убрать все отметки?"

@@ -168,6 +168,9 @@ msgstr ""
 msgid "Copy page as image"
 msgstr ""
 
+msgid "Print page {page}"
+msgstr ""
+
 msgid "Print"
 msgstr ""
 
@@ -736,7 +739,7 @@ msgstr ""
 msgid "Marking text"
 msgstr ""
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
 msgstr ""
 
 msgid "Favorite pages"
@@ -1371,6 +1374,18 @@ msgstr ""
 msgid "Grayscale"
 msgstr ""
 
+msgid "Text marks"
+msgstr ""
+
+msgid "Print marks"
+msgstr ""
+
+msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
+msgstr ""
+
+msgid "No marks in this document."
+msgstr ""
+
 msgid "Two-sided"
 msgstr ""
 
@@ -1672,6 +1687,9 @@ msgid "document with password"
 msgstr ""
 
 msgid "size of each page"
+msgstr ""
+
+msgid "text marks"
 msgstr ""
 
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
@@ -2277,9 +2295,6 @@ msgid "Custom color"
 msgstr ""
 
 msgid "Turn brush off"
-msgstr ""
-
-msgid "No marks in this document."
 msgstr ""
 
 msgid "Clear all marks?"

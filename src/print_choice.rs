@@ -109,6 +109,17 @@ pub(crate) fn default_dialog_options() -> PrintOptions {
     }
 }
 
+/// Página pré-selecionada ao abrir o diálogo pelo clique
+/// direito: a página onde o clique foi (índice 0-based vira
+/// número 1-based, preso ao documento). Sem página sob o
+/// clique, nada é pré-selecionado e o diálogo abre normal.
+pub(crate) fn clicked_page_selection(
+    clicked_page_index: Option<i32>,
+    page_count: u32,
+) -> Option<u32> {
+    clicked_page_index.map(|index| (index.clamp(0, page_count.max(1) as i32 - 1) + 1) as u32)
+}
+
 /// Seleção de páginas a partir do modo do diálogo, sem ajustar nada
 /// em silêncio: intervalo invertido continua invertido aqui e é
 /// recusado na validação, para a pessoa corrigir no diálogo.
@@ -429,6 +440,19 @@ mod tests {
         assert_eq!(preview_sheet_side(true, 1).as_deref(), Some("back"));
         assert_eq!(preview_sheet_side(true, 2).as_deref(), Some("front"));
         assert_eq!(preview_sheet_side(false, 1), None);
+    }
+
+    #[test]
+    fn clicked_page_is_the_preselected_page() {
+        // Clique na página 5 (índice 4) pré-seleciona a 5,
+        // mesmo com outra página sendo a atual na tela.
+        assert_eq!(clicked_page_selection(Some(4), 10), Some(5));
+        assert_eq!(clicked_page_selection(Some(0), 10), Some(1));
+        // Preso ao documento, nunca fora dele.
+        assert_eq!(clicked_page_selection(Some(99), 10), Some(10));
+        assert_eq!(clicked_page_selection(Some(-3), 10), Some(1));
+        // Clique fora de página: diálogo abre normal.
+        assert_eq!(clicked_page_selection(None, 10), None);
     }
 
     #[test]

@@ -171,6 +171,9 @@ msgstr "Stampa selezione"
 msgid "Copy page as image"
 msgstr "Copia pagina come immagine"
 
+msgid "Print page {page}"
+msgstr "Stampa pagina {page}"
+
 msgid "Print"
 msgstr "Stampa"
 
@@ -739,8 +742,8 @@ msgstr "Seleziona il testo e scegli Leggi selezione ad alta voce nel menu Selezi
 msgid "Marking text"
 msgstr "Evidenziare il testo"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
-msgstr "Fai clic sul pennello nella barra e scegli un colore dai cerchi che si aprono (o il cerchio arcobaleno per un colore personalizzato), poi trascina sul testo per dipingerlo come un evidenziatore. Trascinare con il pulsante destro cancella; Esc esce dalla modalità pennello. Selezionare un brano e premere Ctrl+H (o Segna testo nel menu del pulsante destro) lo segna anche, e segnare un brano già segnato lo deseleziona. I segni vivono solo nel programma, mai nel PDF: riaprendo il documento si vedono di nuovo, stampa e copia escono senza. Il pulsante gomma accanto al pennello rimuove tutti i segni dal documento, dopo aver chiesto conferma. Ctrl+Z annulla l’ultima azione di evidenziazione."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "Fai clic sul pennello nella barra e scegli un colore dai cerchi che si aprono (o il cerchio arcobaleno per un colore personalizzato), poi trascina sul testo per dipingerlo come un evidenziatore. Trascinare con il pulsante destro cancella; Esc esce dalla modalità pennello. Selezionare un brano e premere Ctrl+H (o Segna testo nel menu del pulsante destro) lo segna anche, e segnare un brano già segnato lo deseleziona. I segni vivono solo nel programma, mai nel PDF: riaprendo il documento si vedono di nuovo, la stampa esce senza, a meno di attivare Stampa segni nella finestra di stampa (disattivato per impostazione predefinita, solo per quel lavoro); la copia esce senza. Il pulsante gomma accanto al pennello rimuove tutti i segni dal documento, dopo aver chiesto conferma. Ctrl+Z annulla l’ultima azione di evidenziazione."
 
 msgid "Favorite pages"
 msgstr "Pagine preferite"
@@ -1374,6 +1377,18 @@ msgstr "A colori"
 msgid "Grayscale"
 msgstr "Scala di grigi"
 
+msgid "Text marks"
+msgstr "Segni di testo"
+
+msgid "Print marks"
+msgstr "Stampa segni"
+
+msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
+msgstr "Dipinge i segni di testo sulle pagine stampate, solo in questo lavoro. Il PDF non viene modificato."
+
+msgid "No marks in this document."
+msgstr "Nessun segno in questo documento."
+
 msgid "Two-sided"
 msgstr "Fronte-retro"
 
@@ -1676,6 +1691,9 @@ msgstr "documento con password"
 
 msgid "size of each page"
 msgstr "dimensione di ogni pagina"
+
+msgid "text marks"
+msgstr "segni di testo"
 
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "Con la rotazione, il foglio gira insieme al contenuto; controlla la direzione sul primo foglio."
@@ -2281,9 +2299,6 @@ msgstr "Colore personalizzato"
 
 msgid "Turn brush off"
 msgstr "Spegni pennello"
-
-msgid "No marks in this document."
-msgstr "Nessun segno in questo documento."
 
 msgid "Clear all marks?"
 msgstr "Cancella tutti i segni?"

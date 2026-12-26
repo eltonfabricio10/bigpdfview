@@ -432,6 +432,17 @@ fn brush_fetch_if_moved(controller: &Rc<ViewerController>) {
     );
 }
 
+/// Página sob um ponto do canvas (menu de contexto: imprimir
+/// é da página onde o clique foi, mesmo no contínuo com outra
+/// página sendo a atual). Fora de qualquer página (vão entre
+/// páginas, margem da área), `None`.
+pub(crate) fn page_index_at_canvas(
+    controller: &ViewerController,
+    canvas: (f64, f64),
+) -> Option<i32> {
+    page_at_canvas(controller, canvas).map(|(page_index, _)| page_index)
+}
+
 /// Link sob um ponto do canvas (menu de contexto por demanda).
 pub(crate) fn link_at_canvas(
     controller: &ViewerController,

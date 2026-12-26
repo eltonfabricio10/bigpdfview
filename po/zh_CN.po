@@ -171,6 +171,9 @@ msgstr "打印所选内容"
 msgid "Copy page as image"
 msgstr "将页面复制为图像"
 
+msgid "Print page {page}"
+msgstr "打印第 {page} 页"
+
 msgid "Print"
 msgstr "打印"
 
@@ -737,8 +740,8 @@ msgstr "选中文本，在“选择”菜单中选择“朗读所选内容”。
 msgid "Marking text"
 msgstr "标记文本"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
-msgstr "单击工具栏中的画笔，从打开的圆圈中选择颜色（或选择彩虹圆圈自定义颜色），然后在文本上拖动，像荧光笔一样涂抹。按住右键拖动可擦除；Esc 退出画笔模式。选中一段文字并按 Ctrl+H（或右键菜单中的“标记文本”）也可以标记，再次标记已标记的段落会取消标记。标记只存在于程序中，绝不写入 PDF：重新打开文档会再次显示，打印和复制则不带标记。画笔旁边的橡皮擦按钮会在询问后删除文档中的所有标记。 Ctrl+Z 撤销上一次标记操作。"
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "单击工具栏中的画笔，从打开的圆圈中选择颜色（或选择彩虹圆圈自定义颜色），然后在文本上拖动，像荧光笔一样涂抹。按住右键拖动可擦除；Esc 退出画笔模式。选中一段文字并按 Ctrl+H（或右键菜单中的“标记文本”）也可以标记，再次标记已标记的段落会取消标记。标记只存在于程序中，绝不写入 PDF：重新打开文档会再次显示，打印不带标记，除非在打印对话框中打开“打印标记”（默认关闭，仅限该次打印）；复制不带标记。画笔旁边的橡皮擦按钮会在询问后删除文档中的所有标记。 Ctrl+Z 撤销上一次标记操作。"
 
 msgid "Favorite pages"
 msgstr "收藏页"
@@ -1371,6 +1374,18 @@ msgstr "彩色"
 msgid "Grayscale"
 msgstr "灰度"
 
+msgid "Text marks"
+msgstr "文本标记"
+
+msgid "Print marks"
+msgstr "打印标记"
+
+msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
+msgstr "将文本标记绘制在打印的页面上，仅限本次打印。PDF 不会被修改。"
+
+msgid "No marks in this document."
+msgstr "本文档中没有标记。"
+
 msgid "Two-sided"
 msgstr "双面"
 
@@ -1670,6 +1685,9 @@ msgstr "带密码的文档"
 
 msgid "size of each page"
 msgstr "每页大小"
+
+msgid "text marks"
+msgstr "文本标记"
 
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "旋转时纸张随内容一起转动；请在第一张上确认方向。"
@@ -2274,9 +2292,6 @@ msgstr "自定义颜色"
 
 msgid "Turn brush off"
 msgstr "关闭画笔"
-
-msgid "No marks in this document."
-msgstr "本文档中没有标记。"
 
 msgid "Clear all marks?"
 msgstr "清除所有标记？"

@@ -5,7 +5,9 @@
 //! arquivo por documento), presas à identidade do arquivo
 //! (caminho + tamanho + data de modificação, como o cache de
 //! OCR): arquivo que mudou não mostra marca velha em lugar
-//! errado. Impressão e cópia saem originais, sem marca.
+//! errado. Cópia sai original, sem marca; impressão também,
+//! salvo "Imprimir marcas" ligado no diálogo (desligado por
+//! padrão, só naquele trabalho, PDF intocado).
 //!
 //! Segurança igual à do cache de OCR: documento com senha ou
 //! cópia proibida não grava marca em disco (cópia proibida nem
@@ -959,6 +961,33 @@ pub(crate) fn toggle_selection(controller: &Rc<ViewerController>, color: Highlig
             }
         },
     );
+}
+
+/// Foto das marcas para o diálogo de impressão ("Imprimir
+/// marcas", desligado por padrão): só as deste documento —
+/// diálogo sobre outro arquivo (trecho selecionado) volta
+/// vazio e o interruptor nasce desabilitado.
+pub(crate) fn print_marks_for(
+    controller: &ViewerController,
+    document_path: &Path,
+) -> Vec<crate::printing::PrintMark> {
+    if controller.runtime.state.borrow().path.as_deref() != Some(document_path) {
+        return Vec::new();
+    }
+    ensure_loaded(controller);
+    let daily = controller.runtime.daily.borrow();
+    if daily.highlights_path.as_deref() != Some(document_path) {
+        return Vec::new();
+    }
+    daily
+        .highlights
+        .iter()
+        .map(|mark| crate::printing::PrintMark {
+            page_index: mark.page_index,
+            rect: mark.rect,
+            rgba: mark.color.rgba(),
+        })
+        .collect()
 }
 
 /// Botão de limpar marcas ao lado do pincel: confirma antes

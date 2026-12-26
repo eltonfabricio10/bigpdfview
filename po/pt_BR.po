@@ -171,6 +171,9 @@ msgstr "Imprimir seleção"
 msgid "Copy page as image"
 msgstr "Copiar página como imagem"
 
+msgid "Print page {page}"
+msgstr "Imprimir página {page}"
+
 msgid "Print"
 msgstr "Imprimir"
 
@@ -739,8 +742,8 @@ msgstr "Selecione o texto e escolha Ler seleção em voz alta no menu Seleção.
 msgid "Marking text"
 msgstr "Marcando texto"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
-msgstr "Clique no pincel na barra e escolha uma cor nos círculos que abrem (ou o círculo arco-íris para uma cor personalizada), depois arraste sobre o texto para pintar como marca-texto. Arrastar com o botão direito apaga; Esc sai do modo pincel. Selecionar um trecho e apertar Ctrl+H (ou Marcar texto no menu do botão direito) também marca, e marcar um trecho marcado desmarca. As marcas vivem só no programa, nunca no PDF: reabrir o documento mostra de novo, imprimir e copiar saem sem elas. O botão de borracha ao lado do pincel remove todas as marcas do documento, depois de perguntar. Ctrl+Z desfaz a última ação de marcação."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "Clique no pincel na barra e escolha uma cor nos círculos que abrem (ou o círculo arco-íris para uma cor personalizada), depois arraste sobre o texto para pintar como marca-texto. Arrastar com o botão direito apaga; Esc sai do modo pincel. Selecionar um trecho e apertar Ctrl+H (ou Marcar texto no menu do botão direito) também marca, e marcar um trecho marcado desmarca. As marcas vivem só no programa, nunca no PDF: reabrir o documento mostra de novo, imprimir sai sem elas, salvo ligar Imprimir marcas no diálogo de impressão (desligado por padrão, só naquele trabalho); copiar sai sem elas. O botão de borracha ao lado do pincel remove todas as marcas do documento, depois de perguntar. Ctrl+Z desfaz a última ação de marcação."
 
 msgid "Favorite pages"
 msgstr "Páginas favoritas"
@@ -1374,6 +1377,18 @@ msgstr "Colorido"
 msgid "Grayscale"
 msgstr "Escala de cinza"
 
+msgid "Text marks"
+msgstr "Marcas de texto"
+
+msgid "Print marks"
+msgstr "Imprimir marcas"
+
+msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
+msgstr "Pinta as marcas de texto sobre as páginas impressas, só neste trabalho. O PDF não é alterado."
+
+msgid "No marks in this document."
+msgstr "Nenhuma marca neste documento."
+
 msgid "Two-sided"
 msgstr "Frente e verso"
 
@@ -1676,6 +1691,9 @@ msgstr "documento com senha"
 
 msgid "size of each page"
 msgstr "tamanho de cada página"
+
+msgid "text marks"
+msgstr "marcas de texto"
 
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "Com rotação, a folha gira junto com o conteúdo; confira a direção na primeira folha."
@@ -2281,9 +2299,6 @@ msgstr "Cor personalizada"
 
 msgid "Turn brush off"
 msgstr "Desligar pincel"
-
-msgid "No marks in this document."
-msgstr "Nenhuma marca neste documento."
 
 msgid "Clear all marks?"
 msgstr "Limpar todas as marcas?"

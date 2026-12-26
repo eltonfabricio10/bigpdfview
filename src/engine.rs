@@ -297,9 +297,41 @@ pub(crate) fn document_outline(document: &Document) -> DocumentOutline {
         poppler::ffi::poppler_index_iter_free(root);
     }
     DocumentOutline {
-        entries: state.entries,
+        entries: group_repeated_outline_entries(state.entries),
         truncated: state.truncated,
     }
+}
+
+/// Agrupa sequência plana repetida do sumário: entradas
+/// seguidas, na mesma profundidade e apontando para a mesma
+/// página, mostram só a primeira (caso real do Elton: sumário
+/// verso a verso, tudo na página 8, centenas de linhas para o
+/// mesmo destino). Estrutura é preservada: entrada com filhos
+/// nunca é escondida nem absorve a seguinte — capítulo com
+/// hierarquia na mesma página que o anterior continua visível
+/// com os filhos — e título sem página também não agrupa.
+fn group_repeated_outline_entries(entries: Vec<OutlineEntry>) -> Vec<OutlineEntry> {
+    // Tem filhos = a próxima entrada é mais profunda.
+    let has_children = |index: usize| {
+        entries
+            .get(index + 1)
+            .is_some_and(|next| next.depth > entries[index].depth)
+    };
+    let mut grouped: Vec<OutlineEntry> = Vec::with_capacity(entries.len());
+    for (index, entry) in entries.iter().enumerate() {
+        let repeats_previous = grouped.last().is_some_and(|previous: &OutlineEntry| {
+            previous.depth == entry.depth
+                && previous.page_index.is_some()
+                && previous.page_index == entry.page_index
+        });
+        // Só esconde folha plana repetida: quem tem filhos é
+        // capítulo legítimo e fica, com a subárvore inteira.
+        if repeats_previous && !has_children(index) {
+            continue;
+        }
+        grouped.push(entry.clone());
+    }
+    grouped
 }
 
 /// Miniatura de uma página do documento aberto, em pixels.
@@ -812,7 +844,98 @@ fn choose_render_scale(
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_rotation, thumbnail_scale};
+    use super::{
+        group_repeated_outline_entries, normalize_rotation, thumbnail_scale, OutlineEntry,
+    };
+
+    fn entry(title: &str, page_index: Option<i32>, depth: u32) -> OutlineEntry {
+        OutlineEntry {
+            title: title.to_string(),
+            page_index,
+            depth,
+        }
+    }
+
+    fn titles(entries: &[OutlineEntry]) -> Vec<&str> {
+        entries.iter().map(|entry| entry.title.as_str()).collect()
+    }
+
+    #[test]
+    fn verse_by_verse_outline_shows_only_the_first_of_the_page() {
+        // Caso real: capítulo na página 8 e versículo a
+        // versículo, todos na página 8 — fica capítulo + o
+        // primeiro versículo; o capítulo seguinte, em outra
+        // página, continua normal.
+        let mut entries = vec![entry("Capítulo 8", Some(7), 0)];
+        for verse in 1..=20 {
+            entries.push(entry(&format!("Versículo {verse}"), Some(7), 1));
+        }
+        entries.push(entry("Capítulo 9", Some(8), 0));
+        entries.push(entry("9.1", Some(8), 1));
+        entries.push(entry("9.2", Some(9), 1));
+        assert_eq!(
+            titles(&group_repeated_outline_entries(entries)),
+            ["Capítulo 8", "Versículo 1", "Capítulo 9", "9.1", "9.2"]
+        );
+        // Sequência plana na mesma página também agrupa.
+        let flat = vec![
+            entry("Linha A", Some(10), 0),
+            entry("Linha B", Some(10), 0),
+            entry("Linha C", Some(10), 0),
+            entry("Capítulo 12", Some(11), 0),
+        ];
+        assert_eq!(
+            titles(&group_repeated_outline_entries(flat)),
+            ["Linha A", "Capítulo 12"]
+        );
+    }
+
+    #[test]
+    fn normal_chapters_and_hierarchy_are_preserved() {
+        // Capítulos normais em páginas diferentes: nada some.
+        let normal = vec![
+            entry("Capítulo 1", Some(0), 0),
+            entry("1.1", Some(1), 1),
+            entry("Capítulo 2", Some(5), 0),
+            entry("2.1", Some(5), 1),
+            entry("2.2", Some(6), 1),
+        ];
+        assert_eq!(
+            titles(&group_repeated_outline_entries(normal.clone())),
+            titles(&normal)
+        );
+        // Capítulo com filhos na mesma página que o anterior
+        // não é escondido, e a subárvore dele fica inteira.
+        let hierarchy = vec![
+            entry("Capítulo 8", Some(7), 0),
+            entry("Versículo 1", Some(7), 1),
+            entry("Capítulo 9", Some(7), 0),
+            entry("9.1", Some(7), 1),
+            entry("9.2", Some(8), 1),
+            entry("Capítulo 10", Some(7), 0),
+        ];
+        assert_eq!(
+            titles(&group_repeated_outline_entries(hierarchy)),
+            [
+                "Capítulo 8",
+                "Versículo 1",
+                "Capítulo 9",
+                "9.1",
+                "9.2",
+                "Capítulo 10"
+            ]
+        );
+        // Título sem página não agrupa nem é agrupado.
+        let headings = vec![
+            entry("Parte I", None, 0),
+            entry("Parte II", None, 0),
+            entry("Capítulo 1", Some(0), 0),
+        ];
+        assert_eq!(
+            titles(&group_repeated_outline_entries(headings.clone())),
+            titles(&headings)
+        );
+    }
 
     #[test]
     fn thumbnail_dimensions_remain_bounded_for_giant_pages() {

@@ -171,6 +171,9 @@ msgstr "選択範囲を印刷"
 msgid "Copy page as image"
 msgstr "ページを画像としてコピー"
 
+msgid "Print page {page}"
+msgstr "{page} ページを印刷"
+
 msgid "Print"
 msgstr "印刷"
 
@@ -737,8 +740,8 @@ msgstr "テキストを選択し、「選択」メニューで「選択範囲を
 msgid "Marking text"
 msgstr "テキストにマーク"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
-msgstr "ツールバーのブラシをクリックし、開いた円から色を選んで（カスタム色は虹色の円）、テキストの上をドラッグして蛍光ペンのように塗ります。右ドラッグで消し、Escでブラシモードを終了します。文章を選択してCtrl+Hを押す（または右クリックメニューの「テキストをマーク」）ことでもマークでき、マーク済みの文章を再度マークすると解除されます。マークはプログラム内にだけあり、PDFには決して入りません。文書を開き直すと再び表示され、印刷とコピーには含まれません。ブラシの横の消しゴムボタンは、確認のうえ文書のすべてのマークを削除します。 Ctrl+Z で最後のマーク操作を元に戻します。"
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "ツールバーのブラシをクリックし、開いた円から色を選んで（カスタム色は虹色の円）、テキストの上をドラッグして蛍光ペンのように塗ります。右ドラッグで消し、Escでブラシモードを終了します。文章を選択してCtrl+Hを押す（または右クリックメニューの「テキストをマーク」）ことでもマークでき、マーク済みの文章を再度マークすると解除されます。マークはプログラム内にだけあり、PDFには決して入りません。文書を開き直すと再び表示され、印刷には含まれません。ただし印刷ダイアログで「マークを印刷」をオンにした場合（既定ではオフ、そのジョブだけ）は含まれます。コピーには含まれません。ブラシの横の消しゴムボタンは、確認のうえ文書のすべてのマークを削除します。 Ctrl+Z で最後のマーク操作を元に戻します。"
 
 msgid "Favorite pages"
 msgstr "お気に入りページ"
@@ -1371,6 +1374,18 @@ msgstr "カラー"
 msgid "Grayscale"
 msgstr "グレースケール"
 
+msgid "Text marks"
+msgstr "テキストマーク"
+
+msgid "Print marks"
+msgstr "マークを印刷"
+
+msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
+msgstr "テキストマークを印刷ページの上に描きます。この印刷ジョブだけです。PDFは変更されません。"
+
+msgid "No marks in this document."
+msgstr "この文書にマークはありません。"
+
 msgid "Two-sided"
 msgstr "両面"
 
@@ -1670,6 +1685,9 @@ msgstr "パスワード付き文書"
 
 msgid "size of each page"
 msgstr "各ページのサイズ"
+
+msgid "text marks"
+msgstr "テキストマーク"
 
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "回転では用紙も内容と一緒に回ります。最初の1枚で向きを確認してください。"
@@ -2274,9 +2292,6 @@ msgstr "カスタム色"
 
 msgid "Turn brush off"
 msgstr "ブラシをオフ"
-
-msgid "No marks in this document."
-msgstr "この文書にマークはありません。"
 
 msgid "Clear all marks?"
 msgstr "すべてのマークを消去しますか？"
