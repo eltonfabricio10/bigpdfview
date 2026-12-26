@@ -13,7 +13,7 @@
 //! arquivo 0600, gravação atômica.
 
 use crate::app::ViewerController;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::page_ops::PageRect;
 use gtk4::prelude::*;
 use std::io::Write;
@@ -284,6 +284,72 @@ pub(crate) fn toggle_marks(
     }
 }
 
+/// Pincelada em andamento no modo pincel: pintar (botão
+/// esquerdo) ou apagar (botão direito / Alt), se já mexeu em
+/// alguma marca e onde foi a última busca de texto, para não
+/// pedir o serviço a cada pixel do arrasto.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct BrushStroke {
+    pub(crate) erase: bool,
+    pub(crate) changed: bool,
+    pub(crate) last_fetch: Option<(i32, (f64, f64))>,
+}
+
+/// Pinta os retângulos na cor pedida, sem duplicar: trecho já
+/// marcado na mesma cor fica como está; marca de outra cor no
+/// mesmo trecho é substituída. Devolve se algo mudou.
+pub(crate) fn add_marks(
+    marks: &mut Vec<TextHighlight>,
+    rects: &[(i32, PageRect)],
+    color: HighlightColor,
+) -> bool {
+    let mut changed = false;
+    for (page_index, rect) in rects {
+        if rect.2 <= 0.0 || rect.3 <= 0.0 {
+            continue;
+        }
+        // Já marcado na mesma cor cobrindo este retângulo:
+        // passar de novo não duplica. Retângulo maior que o
+        // existente (pincelada que continua crescendo) substitui
+        // o menor, senão a marca parava onde a primeira busca
+        // chegou.
+        let covered = marks.iter().any(|mark| {
+            mark.page_index == *page_index
+                && mark.color == color
+                && mark.rect.0 <= rect.0 + 1.0
+                && mark.rect.1 <= rect.1 + 1.0
+                && mark.rect.0 + mark.rect.2 >= rect.0 + rect.2 - 1.0
+                && mark.rect.1 + mark.rect.3 >= rect.1 + rect.3 - 1.0
+        });
+        if covered {
+            continue;
+        }
+        let before = marks.len();
+        marks.retain(|mark| !(mark.page_index == *page_index && overlaps(*rect, mark.rect)));
+        if marks.len() < MAX_MARKS {
+            marks.push(TextHighlight {
+                page_index: *page_index,
+                rect: *rect,
+                color,
+            });
+        }
+        changed |= marks.len() != before || marks.last().is_some_and(|mark| mark.rect == *rect);
+    }
+    changed
+}
+
+/// Apaga as marcas sobrepostas aos retângulos (borracha do
+/// pincel). Devolve se algo saiu.
+pub(crate) fn erase_marks(marks: &mut Vec<TextHighlight>, rects: &[(i32, PageRect)]) -> bool {
+    let before = marks.len();
+    marks.retain(|mark| {
+        !rects
+            .iter()
+            .any(|(page, rect)| *page == mark.page_index && overlaps(*rect, mark.rect))
+    });
+    marks.len() != before
+}
+
 /// Carrega as marcas do documento aberto para a aba, quando a
 /// permissão já foi conferida (cópia permitida, sem senha —
 /// mesma porta do cache de OCR). Chamado ao apresentar página;
@@ -352,11 +418,209 @@ pub(crate) fn apply_toggle(
     });
 }
 
+/// Aplica um pedaço da pincelada (retângulos que o serviço
+/// devolveu para o trecho arrastado até aqui): pinta ou apaga
+/// na hora, sem duplicar. Só grava e avisa no fim da
+/// pincelada (`final_stroke`), para o disco não acompanhar
+/// cada movimento do mouse.
+pub(crate) fn apply_brush(
+    controller: &ViewerController,
+    path: &Path,
+    rects: &[(i32, PageRect)],
+    color: HighlightColor,
+    erase: bool,
+    final_stroke: bool,
+) {
+    ensure_loaded(controller);
+    let changed_now = {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        if daily.highlights_path.as_deref() != Some(path) {
+            daily.highlights.clear();
+            daily.highlights_path = Some(path.to_path_buf());
+        }
+        let changed = if erase {
+            erase_marks(&mut daily.highlights, rects)
+        } else {
+            add_marks(&mut daily.highlights, rects, color)
+        };
+        if let Some(stroke) = &mut daily.brush_stroke {
+            stroke.changed |= changed;
+        }
+        changed
+    };
+    if changed_now {
+        controller.widgets.area.queue_draw();
+    }
+    if final_stroke {
+        finish_brush_stroke(controller, path, erase);
+    } else if changed_now && controller.runtime.daily.borrow().brush_stroke.is_none() {
+        // Resposta atrasada, depois do fim da pincelada: grava
+        // para a marca não ficar só na tela.
+        persist(controller, path);
+    }
+}
+
+/// Fim da pincelada: grava, limpa a seleção interna do arrasto
+/// e diz o que aconteceu. Sem texto sob o pincel, avisa claro
+/// em vez de fingir que marcou.
+pub(crate) fn finish_brush_stroke(controller: &ViewerController, path: &Path, erase: bool) {
+    let changed = {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        let changed = daily
+            .brush_stroke
+            .take()
+            .is_some_and(|stroke| stroke.changed);
+        daily.selection = None;
+        daily.selection_path = None;
+        changed
+    };
+    if changed {
+        persist(controller, path);
+        controller.show_status(&if erase {
+            tr("Mark removed.")
+        } else {
+            tr("Text marked. The mark stays in the program, never in the PDF.")
+        });
+    } else if erase {
+        controller.show_status(&tr("No mark under the eraser."));
+    } else {
+        controller.show_status(&tr(
+            "No text under the brush. Drag over the words you want to mark.",
+        ));
+    }
+    controller.widgets.area.queue_draw();
+}
+
+/// Cursor de pincel (caneta marca-texto diagonal, ponta na cor
+/// atual) desenhado limpo em 32×32, com contorno escuro e halo
+/// claro para enxergar sobre qualquer página. A ponta é o
+/// ponto quente: é onde a marca nasce.
+fn brush_cursor(color: HighlightColor) -> Option<gtk4::gdk::Cursor> {
+    use gtk4::cairo::{Context, Format, ImageSurface, LineCap, LineJoin};
+    let surface = ImageSurface::create(Format::ARgb32, 32, 32).ok()?;
+    let context = Context::new(&surface).ok()?;
+    context.set_line_cap(LineCap::Round);
+    context.set_line_join(LineJoin::Round);
+    // Corpo da caneta: da ponta (5,27) até o topo (24,8).
+    let body = |context: &Context, width: f64| {
+        context.set_line_width(width);
+        context.move_to(9.0, 23.0);
+        context.line_to(23.0, 9.0);
+        let _ = context.stroke();
+    };
+    // Halo claro, contorno escuro, miolo claro.
+    context.set_source_rgba(1.0, 1.0, 1.0, 0.9);
+    body(&context, 11.0);
+    context.set_source_rgba(0.12, 0.12, 0.14, 1.0);
+    body(&context, 9.0);
+    context.set_source_rgba(0.96, 0.96, 0.97, 1.0);
+    body(&context, 6.5);
+    // Faixa da cor atual perto da ponta e a ponta pintada.
+    let (r, g, b, _) = color.rgba();
+    context.set_source_rgba(r as f64, g as f64, b as f64, 1.0);
+    context.set_line_width(6.5);
+    context.move_to(9.0, 23.0);
+    context.line_to(13.5, 18.5);
+    let _ = context.stroke();
+    context.set_source_rgba(0.12, 0.12, 0.14, 1.0);
+    context.move_to(5.0, 27.0);
+    context.line_to(7.2, 20.8);
+    context.line_to(11.2, 24.8);
+    context.close_path();
+    let _ = context.fill();
+    context.set_source_rgba(r as f64, g as f64, b as f64, 1.0);
+    context.move_to(5.6, 26.4);
+    context.line_to(7.4, 22.2);
+    context.line_to(10.2, 25.0);
+    context.close_path();
+    let _ = context.fill();
+    drop(context);
+    let stride = surface.stride();
+    let pixels = surface.take_data().ok()?.to_vec();
+    let bytes = gtk4::glib::Bytes::from_owned(pixels);
+    let texture = gtk4::gdk::MemoryTexture::new(
+        32,
+        32,
+        gtk4::gdk::MemoryFormat::B8g8r8a8Premultiplied,
+        &bytes,
+        stride as usize,
+    );
+    Some(gtk4::gdk::Cursor::from_texture(&texture, 5, 27, None))
+}
+
+/// Põe o cursor de pincel na área da página (cor atual).
+pub(crate) fn set_brush_cursor(controller: &ViewerController) {
+    if let Some(cursor) = brush_cursor(current_color()) {
+        controller.widgets.area.set_cursor(Some(&cursor));
+    } else {
+        controller
+            .widgets
+            .area
+            .set_cursor_from_name(Some("crosshair"));
+    }
+}
+
+/// Sai do modo pincel (clicar de novo, Esc, trocar de
+/// ferramenta). Devolve `true` se estava ligado.
+pub(crate) fn deactivate_brush(controller: &ViewerController) -> bool {
+    let was_active = {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        let was_active = daily.brush_active;
+        daily.brush_active = false;
+        daily.brush_stroke = None;
+        was_active
+    };
+    if was_active {
+        controller.widgets.area.set_cursor_from_name(None);
+        controller.sync_highlight_button();
+        controller.show_status(&tr("Brush off."));
+    }
+    was_active
+}
+
+/// Botão pincel da barra: liga/desliga o modo. Ligar confere a
+/// permissão de cópia antes (respeitar sempre): documento que
+/// proíbe cópia não entra no modo. Sem documento, aviso claro.
+pub(crate) fn toggle_brush(controller: &Rc<ViewerController>) {
+    if controller.runtime.daily.borrow().brush_active {
+        deactivate_brush(controller);
+        return;
+    }
+    let (path, page_index) = {
+        let state = controller.runtime.state.borrow();
+        (state.path.clone(), state.page_index)
+    };
+    let Some(path) = path else {
+        controller.show_toast(&tr("Open a PDF before marking text."));
+        return;
+    };
+    crate::page_interaction::with_copy_permission(controller, path, page_index, |controller| {
+        {
+            let mut daily = controller.runtime.daily.borrow_mut();
+            daily.brush_active = true;
+            daily.brush_stroke = None;
+            daily.selection = None;
+            daily.selection_path = None;
+            daily.hover_link = None;
+        }
+        ensure_loaded(controller);
+        set_brush_cursor(controller);
+        controller.sync_highlight_button();
+        controller.widgets.area.queue_draw();
+        controller.show_status(&trf(
+            "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush.",
+            &[("color", color_name(current_color()))],
+        ));
+    });
+}
+
 /// Ação "Marcar texto" (menu/atalho): com a seleção já lida,
 /// alterna na hora; senão busca o trecho pelo serviço (o
 /// mesmo caminho de copiar, com permissão conferida) e marca
 /// quando os retângulos chegarem.
 pub(crate) fn toggle_selection(controller: &Rc<ViewerController>, color: HighlightColor) {
+    // Marcar pela seleção é outra ferramenta: sai do pincel.
+    deactivate_brush(controller);
     let (path, selection) = {
         let daily = controller.runtime.daily.borrow();
         (daily.selection_path.clone(), daily.selection.clone())
@@ -425,7 +689,7 @@ pub(crate) fn clear_all(controller: &ViewerController) {
 
 #[cfg(test)]
 mod tests {
-    use super::{load, save, toggle_marks, HighlightColor, TextHighlight};
+    use super::{add_marks, erase_marks, load, save, toggle_marks, HighlightColor, TextHighlight};
     use std::path::PathBuf;
 
     fn temp_dir(name: &str) -> PathBuf {
@@ -489,5 +753,39 @@ mod tests {
             HighlightColor::Yellow
         ));
         assert_eq!(marks.len(), 3);
+    }
+
+    #[test]
+    fn brush_paints_without_duplicating_and_eraser_removes() {
+        let mut marks = Vec::new();
+        let line = vec![(0, (72.0, 100.0, 200.0, 12.0))];
+        assert!(add_marks(&mut marks, &line, HighlightColor::Yellow));
+        // Passar o pincel de novo na mesma cor não duplica nem
+        // escurece a marca.
+        assert!(!add_marks(&mut marks, &line, HighlightColor::Yellow));
+        assert_eq!(marks.len(), 1);
+        // Pincelada crescendo: retângulo maior na mesma cor
+        // expande a marca em vez de parar no primeiro pedaço.
+        let grown = vec![(0, (72.0, 100.0, 320.0, 12.0))];
+        assert!(add_marks(&mut marks, &grown, HighlightColor::Yellow));
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0].rect.2, 320.0);
+        assert!(!add_marks(&mut marks, &line, HighlightColor::Yellow));
+        assert_eq!(marks[0].rect.2, 320.0);
+        // Outra cor no mesmo trecho substitui, não empilha.
+        assert!(add_marks(&mut marks, &line, HighlightColor::Green));
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0].color, HighlightColor::Green);
+        // Linha vizinha pinta junto; borracha tira só a dela.
+        let other = vec![(0, (72.0, 130.0, 200.0, 12.0))];
+        assert!(add_marks(&mut marks, &other, HighlightColor::Yellow));
+        assert_eq!(marks.len(), 2);
+        assert!(erase_marks(&mut marks, &line));
+        assert_eq!(marks.len(), 1);
+        assert!(!erase_marks(&mut marks, &line));
+        // Outra página com o mesmo retângulo não é apagada.
+        let other_page = vec![(1, (72.0, 130.0, 200.0, 12.0))];
+        assert!(!erase_marks(&mut marks, &other_page));
+        assert_eq!(marks.len(), 1);
     }
 }

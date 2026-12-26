@@ -736,8 +736,8 @@ msgstr "Wählen Sie den Text aus und wählen Sie Auswahl vorlesen im Menü Bearb
 msgid "Marking text"
 msgstr "Text markieren"
 
-msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Wählen Sie eine Textstelle und drücken Sie Strg+H (oder den Pinsel in der Leiste, Text markieren im Menü Bearbeiten oder das Rechtsklick-Menü), um sie wie mit einem Textmarker zu bemalen. Die Farbauswahl neben dem Pinsel wählt Gelb, Grün, Rosa oder Blau. Die Markierung lebt nur im Programm, nie im PDF: Beim erneuten Öffnen erscheint sie wieder, Drucken und Kopieren kommen ohne sie aus, und erneutes Markieren der markierten Stelle entfernt sie. Alle Markierungen löschen im Menü Bearbeiten entfernt jede Markierung aus dem Dokument."
+msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Klicken Sie auf den Pinsel in der Leiste und ziehen Sie über den Text, um ihn wie mit einem Textmarker zu bemalen, in der Farbe neben dem Pinsel (Gelb, Grün, Rosa oder Blau). Ziehen mit der rechten Taste löscht; Esc oder erneutes Klicken auf den Pinsel verlässt den Pinselmodus. Einen Abschnitt auswählen und Strg+H drücken (oder Text markieren im Menü Bearbeiten oder im Rechtsklickmenü) markiert ihn ebenfalls, und erneutes Markieren entfernt die Markierung. Markierungen leben nur im Programm, nie in der PDF: Beim erneuten Öffnen erscheinen sie wieder, Drucken und Kopieren kommen ohne sie aus. Alle Markierungen löschen im Menü Bearbeiten entfernt alle Markierungen des Dokuments."
 
 msgid "Printing"
 msgstr "Drucken"
@@ -2114,14 +2114,14 @@ msgstr "Details"
 msgid "Hide side panel"
 msgstr "Seitenleiste ausblenden"
 
+msgid "Outline"
+msgstr "Inhaltsverzeichnis"
+
 msgid "PDF outline"
 msgstr "PDF-Inhaltsverzeichnis"
 
 msgid "Refresh"
 msgstr "Aktualisieren"
-
-msgid "Outline"
-msgstr "Inhaltsverzeichnis"
 
 msgid "Document details"
 msgstr "Dokumentdetails"
@@ -2189,8 +2189,8 @@ msgstr "Letzte Seite ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Seite horizontal spiegeln ({shortcut})"
 
-msgid "Mark selected text ({color}, {shortcut})"
-msgstr "Ausgewählten Text markieren ({color}, {shortcut})"
+msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Textmarker-Pinsel ({color}): klicken und über den Text ziehen, um ihn zu markieren. Ziehen mit der rechten Taste löscht; Esc verlässt den Pinsel."
 
 msgid "Show document search"
 msgstr "Dokumentsuche anzeigen"
@@ -2269,6 +2269,21 @@ msgstr "Text markiert. Die Markierung bleibt im Programm, nie in der PDF-Datei."
 
 msgid "Mark removed."
 msgstr "Markierung entfernt."
+
+msgid "No mark under the eraser."
+msgstr "Keine Markierung unter dem Radierer."
+
+msgid "No text under the brush. Drag over the words you want to mark."
+msgstr "Kein Text unter dem Pinsel. Ziehen Sie über die Wörter, die Sie markieren möchten."
+
+msgid "Brush off."
+msgstr "Pinsel aus."
+
+msgid "Open a PDF before marking text."
+msgstr "Öffnen Sie eine PDF, bevor Sie Text markieren."
+
+msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Pinsel an ({color}): über den Text ziehen, um ihn zu markieren. Ziehen mit der rechten Taste löscht; Esc verlässt den Pinsel."
 
 msgid "All marks removed from this document."
 msgstr "Alle Markierungen aus diesem Dokument entfernt."

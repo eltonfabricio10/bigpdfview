@@ -738,8 +738,8 @@ msgstr "Выделите текст и выберите «Читать выде�
 msgid "Marking text"
 msgstr "Отметка текста"
 
-msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Выделите фрагмент и нажмите Ctrl+H (или кисть на панели, «Выделить текст» в меню «Правка» или меню правого клика), чтобы закрасить его как маркером. Выбор цвета рядом с кистью задаёт жёлтый, зелёный, розовый или синий. Метка живёт только в программе, никогда в PDF: при повторном открытии она снова видна, печать и копирование выходят без неё, а повторное выделение отмеченного фрагмента убирает её. «Убрать все метки» в меню «Правка» удаляет все метки документа."
+msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Нажмите кисть на панели и проведите по тексту, чтобы закрасить его как маркером, цветом, выбранным рядом с кистью (жёлтый, зелёный, розовый или синий). Перетаскивание правой кнопкой стирает; Esc или повторный щелчок по кисти выходит из режима кисти. Выделение отрывка и нажатие Ctrl+H (или «Отметить текст» в меню «Правка» или в контекстном меню) тоже отмечает его, а повторная отметка снимает её. Отметки живут только в программе, никогда в PDF: при повторном открытии документа они видны снова, печать и копирование выходят без них. «Убрать все отметки» в меню «Правка» удаляет все отметки документа."
 
 msgid "Printing"
 msgstr "Печать"
@@ -2121,14 +2121,14 @@ msgstr "Сведения"
 msgid "Hide side panel"
 msgstr "Скрыть боковую панель"
 
+msgid "Outline"
+msgstr "Оглавление"
+
 msgid "PDF outline"
 msgstr "Оглавление PDF"
 
 msgid "Refresh"
 msgstr "Обновить"
-
-msgid "Outline"
-msgstr "Оглавление"
 
 msgid "Document details"
 msgstr "Сведения о документе"
@@ -2196,8 +2196,8 @@ msgstr "Последняя страница ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Отразить страницу по горизонтали ({shortcut})"
 
-msgid "Mark selected text ({color}, {shortcut})"
-msgstr "Выделить выбранный текст ({color}, {shortcut})"
+msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Кисть-маркер ({color}): нажмите и проведите по тексту, чтобы отметить его. Перетаскивание правой кнопкой стирает; Esc выходит из кисти."
 
 msgid "Show document search"
 msgstr "Показать поиск в документе"
@@ -2276,6 +2276,21 @@ msgstr "Текст отмечен. Отметка остаётся в прогр
 
 msgid "Mark removed."
 msgstr "Отметка убрана."
+
+msgid "No mark under the eraser."
+msgstr "Под ластиком нет отметки."
+
+msgid "No text under the brush. Drag over the words you want to mark."
+msgstr "Под кистью нет текста. Проведите по словам, которые хотите отметить."
+
+msgid "Brush off."
+msgstr "Кисть выключена."
+
+msgid "Open a PDF before marking text."
+msgstr "Откройте PDF, прежде чем отмечать текст."
+
+msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Кисть включена ({color}): проведите по тексту, чтобы отметить его. Перетаскивание правой кнопкой стирает; Esc выходит из кисти."
 
 msgid "All marks removed from this document."
 msgstr "Все отметки убраны из этого документа."

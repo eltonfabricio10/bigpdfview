@@ -734,8 +734,8 @@ msgstr "选中文本，在“编辑”菜单中选择“朗读所选内容”。
 msgid "Marking text"
 msgstr "标记文本"
 
-msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "选中一段文字并按 Ctrl+H（或工具栏的画笔、编辑菜单中的“标记文本”，或右键菜单），即可像荧光笔一样涂抹。画笔旁的颜色选择器可选择黄色、绿色、粉色或蓝色。标记只保存在程序中，绝不写入 PDF：重新打开文档会再次显示，打印和复制不带标记，再次选中已标记段落并标记即可移除。编辑菜单中的“清除全部标记”会删除文档的所有标记。"
+msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "点击工具栏中的画笔并在文本上拖动，像荧光笔一样涂抹，颜色为画笔旁所选的颜色（黄色、绿色、粉色或蓝色）。右键拖动可擦除；Esc 或再次点击画笔可退出画笔模式。选中一段文字并按 Ctrl+H（或编辑菜单、右键菜单中的“标记文本”）也可以标记，再次标记已标记的段落会移除标记。标记只存在于程序中，绝不写入 PDF：重新打开文档会再次显示，打印和复制不带标记。编辑菜单中的“清除所有标记”会移除文档的全部标记。"
 
 msgid "Printing"
 msgstr "打印"
@@ -2107,14 +2107,14 @@ msgstr "详情"
 msgid "Hide side panel"
 msgstr "隐藏侧边栏"
 
+msgid "Outline"
+msgstr "目录"
+
 msgid "PDF outline"
 msgstr "PDF 目录"
 
 msgid "Refresh"
 msgstr "刷新"
-
-msgid "Outline"
-msgstr "目录"
 
 msgid "Document details"
 msgstr "文档详情"
@@ -2182,8 +2182,8 @@ msgstr "最后一页 ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "水平镜像页面（{shortcut}）"
 
-msgid "Mark selected text ({color}, {shortcut})"
-msgstr "标记所选文本（{color}，{shortcut}）"
+msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "荧光笔画笔（{color}）：点击后在文本上拖动即可标记。右键拖动可擦除；Esc 退出画笔。"
 
 msgid "Show document search"
 msgstr "显示文档搜索"
@@ -2262,6 +2262,21 @@ msgstr "文本已标记。标记留在程序中，绝不写入 PDF。"
 
 msgid "Mark removed."
 msgstr "标记已移除。"
+
+msgid "No mark under the eraser."
+msgstr "橡皮擦下没有标记。"
+
+msgid "No text under the brush. Drag over the words you want to mark."
+msgstr "画笔下没有文本。在要标记的词语上拖动。"
+
+msgid "Brush off."
+msgstr "画笔已关闭。"
+
+msgid "Open a PDF before marking text."
+msgstr "标记文本前请先打开 PDF。"
+
+msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "画笔已开启（{color}）：在文本上拖动即可标记。右键拖动可擦除；Esc 退出画笔。"
 
 msgid "All marks removed from this document."
 msgstr "本文档中的所有标记已移除。"

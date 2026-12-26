@@ -56,6 +56,50 @@ fn ellipsize_combo(combo: &gtk::ComboBoxText) {
     }
 }
 
+/// Fundo opaco do tema nos textos que mudam de comprimento no
+/// painel da prévia (resumo, detalhes, aviso, folha) e na área
+/// da folha: cada repintura cobre a alocação inteira, então
+/// resíduo do texto anterior ("pontinhos" à direita de
+/// "1 folha" na máquina do Elton) não sobrevive fora do dano
+/// parcial. Instalado uma vez.
+fn install_print_text_css() {
+    thread_local! {
+        static INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    INSTALLED.with(|installed| {
+        if installed.replace(true) {
+            return;
+        }
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(".bigpdfview-print-text { background-color: @window_bg_color; }");
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
+}
+
+/// Texto do painel ocupando a largura cheia do painel sempre:
+/// alocação não encolhe com texto curto, então a área pintada
+/// (com fundo opaco) cobre onde o texto longo estava.
+fn full_width_text(label: &gtk::Label) {
+    install_print_text_css();
+    label.add_css_class("bigpdfview-print-text");
+    label.set_hexpand(true);
+    label.set_size_request(PREVIEW_WIDTH, -1);
+}
+
+/// Igual, sem largura pedida: o rótulo da folha divide a linha
+/// com os botões de navegação e expande no espaço que sobra.
+fn opaque_text(label: &gtk::Label) {
+    install_print_text_css();
+    label.add_css_class("bigpdfview-print-text");
+    label.set_hexpand(true);
+}
+
 /// Casca: janela do diálogo, grade à esquerda, prévia à direita e
 /// ações embaixo (sempre visíveis; o conteúdo rola por dentro).
 #[allow(deprecated)]
@@ -118,7 +162,9 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     // só a folha dentro do quadro, sem mexer no resto.
     let preview_surface: Rc<RefCell<Option<gtk::cairo::ImageSurface>>> =
         Rc::new(RefCell::new(None));
+    install_print_text_css();
     let preview_picture = gtk::DrawingArea::new();
+    preview_picture.add_css_class("bigpdfview-print-text");
     preview_picture.set_size_request(PREVIEW_WIDTH, PREVIEW_HEIGHT);
     preview_picture.set_hexpand(false);
     preview_picture.set_vexpand(false);
@@ -169,7 +215,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     let previous_sheet_button = gtk::Button::from_icon_name("bigpdfview-chevron-left-symbolic");
     previous_sheet_button.set_tooltip_text(Some(&tr("Previous sheet")));
     let sheet_label = gtk::Label::new(Some(&tr("Sheet –")));
-    sheet_label.set_hexpand(true);
+    opaque_text(&sheet_label);
     sheet_label.set_halign(gtk::Align::Center);
     let next_sheet_button = gtk::Button::from_icon_name("bigpdfview-chevron-right-symbolic");
     next_sheet_button.set_tooltip_text(Some(&tr("Next sheet")));
@@ -178,11 +224,13 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     preview_nav.append(&next_sheet_button);
     preview_panel.append(&preview_nav);
     let preview_error_label = wrap_label(None);
+    full_width_text(&preview_error_label);
     preview_error_label.set_max_width_chars(34);
     preview_error_label.add_css_class("error");
     preview_error_label.set_visible(false);
     preview_panel.append(&preview_error_label);
     let summary_label = wrap_label(None);
+    full_width_text(&summary_label);
     summary_label.set_max_width_chars(34);
     summary_label.add_css_class("heading");
     preview_panel.append(&summary_label);
@@ -190,6 +238,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     // abrir. O resumo curto e os avisos que exigem decisão ficam
     // sempre visíveis, acima/abaixo daqui.
     let details_label = wrap_label(None);
+    full_width_text(&details_label);
     details_label.set_max_width_chars(34);
     details_label.add_css_class("dim-label");
     details_label.add_css_class("caption");
@@ -199,6 +248,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     details_expander.set_expanded(false);
     preview_panel.append(&details_expander);
     let warning_label = wrap_label(None);
+    full_width_text(&warning_label);
     warning_label.set_max_width_chars(34);
     warning_label.add_css_class("warning");
     warning_label.set_visible(false);

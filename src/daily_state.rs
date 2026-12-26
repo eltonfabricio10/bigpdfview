@@ -68,6 +68,11 @@ pub struct DailyState {
     pub highlights: Vec<crate::text_highlight::TextHighlight>,
     /// Documento das marcas carregadas.
     pub highlights_path: Option<PathBuf>,
+    /// Modo pincel ligado nesta aba: arrastar sobre o texto
+    /// marca na cor atual, sem selecionar antes.
+    pub brush_active: bool,
+    /// Pincelada em andamento (botão apertado arrastando).
+    pub brush_stroke: Option<crate::text_highlight::BrushStroke>,
     /// Leitura em voz alta em andamento nesta aba.
     pub speech: Option<crate::speech::SpeechHandle>,
 }
@@ -82,6 +87,8 @@ impl DailyState {
         self.hover_link = None;
         self.highlights.clear();
         self.highlights_path = None;
+        self.brush_active = false;
+        self.brush_stroke = None;
         self.region_drag = None;
         self.zoom_return = None;
         if let Some(speech) = self.speech.take() {

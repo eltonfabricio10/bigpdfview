@@ -734,8 +734,8 @@ msgstr "テキストを選択し、「編集」メニューで「選択範囲を
 msgid "Marking text"
 msgstr "テキストにマーク"
 
-msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "テキストを選択して Ctrl+H を押す（またはツールバーのブラシ、編集メニューの「テキストをマーク」、右クリックメニュー）と、蛍光ペンのように塗れます。ブラシの横の色選択で黄色・緑・ピンク・青を選べます。マークはプログラム内だけにあり、PDF には決して入りません。再度開くと表示され、印刷とコピーには含まれず、マークした箇所を再度選択してマークすると消えます。編集メニューの「すべてのマークを消去」で文書のマークをすべて消せます。"
+msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "ツールバーのブラシをクリックし、テキストの上をドラッグすると、ブラシの横で選んだ色（黄色、緑、ピンク、青）で蛍光ペンのように塗れます。右ドラッグで消去し、Esc またはブラシの再クリックでブラシモードを終了します。範囲を選択して Ctrl+H（または編集メニューや右クリックメニューの「テキストをマーク」）でもマークでき、マーク済みの範囲を再度マークすると消えます。マークはプログラム内だけにあり、PDF には入りません。再度開くと表示され、印刷とコピーには含まれません。編集メニューの「すべてのマークを消去」で文書のマークをすべて消せます。"
 
 msgid "Printing"
 msgstr "印刷"
@@ -2107,14 +2107,14 @@ msgstr "詳細"
 msgid "Hide side panel"
 msgstr "サイドパネルを隠す"
 
+msgid "Outline"
+msgstr "目次"
+
 msgid "PDF outline"
 msgstr "PDF の目次"
 
 msgid "Refresh"
 msgstr "更新"
-
-msgid "Outline"
-msgstr "目次"
 
 msgid "Document details"
 msgstr "文書の詳細"
@@ -2182,8 +2182,8 @@ msgstr "最後のページ ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "ページを左右反転（{shortcut}）"
 
-msgid "Mark selected text ({color}, {shortcut})"
-msgstr "選択したテキストをマーク（{color}、{shortcut}）"
+msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "蛍光ペンブラシ（{color}）：クリックしてテキスト上をドラッグするとマークできます。右ドラッグで消去し、Esc でブラシを終了します。"
 
 msgid "Show document search"
 msgstr "文書検索を表示"
@@ -2262,6 +2262,21 @@ msgstr "テキストにマークしました。マークはプログラムの中
 
 msgid "Mark removed."
 msgstr "マークを消しました。"
+
+msgid "No mark under the eraser."
+msgstr "消しゴムの下にマークがありません。"
+
+msgid "No text under the brush. Drag over the words you want to mark."
+msgstr "ブラシの下にテキストがありません。マークしたい単語の上をドラッグしてください。"
+
+msgid "Brush off."
+msgstr "ブラシをオフにしました。"
+
+msgid "Open a PDF before marking text."
+msgstr "テキストをマークする前に PDF を開いてください。"
+
+msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "ブラシ オン（{color}）：テキスト上をドラッグするとマークできます。右ドラッグで消去し、Esc でブラシを終了します。"
 
 msgid "All marks removed from this document."
 msgstr "この文書のすべてのマークを消しました。"

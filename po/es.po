@@ -736,8 +736,8 @@ msgstr "Selecciona el texto y elige Leer selección en voz alta en el menú Edit
 msgid "Marking text"
 msgstr "Marcar texto"
 
-msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Seleccione un fragmento y pulse Ctrl+H (o el pincel de la barra, Marcar texto en el menú Editar, o el menú del clic derecho) para pintarlo como con un marcador. El selector junto al pincel elige amarillo, verde, rosa o azul. La marca vive solo en el programa, nunca en el PDF: al reabrir el documento se ve de nuevo, imprimir y copiar salen sin ella, y seleccionar el fragmento marcado y marcar de nuevo la quita. Limpiar todas las marcas, en el menú Editar, quita todas las marcas del documento."
+msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Haz clic en el pincel de la barra y arrastra sobre el texto para pintarlo como con un marcador, en el color elegido junto al pincel (amarillo, verde, rosa o azul). Arrastrar con el botón derecho borra; Esc o hacer clic de nuevo en el pincel sale del modo pincel. Seleccionar un pasaje y pulsar Ctrl+H (o Marcar texto en el menú Editar o en el clic derecho) también lo marca, y marcar un pasaje marcado quita la marca. Las marcas viven solo en el programa, nunca en el PDF: al reabrir el documento se ven de nuevo, imprimir y copiar salen sin ellas. Borrar todas las marcas en el menú Editar quita todas las marcas del documento."
 
 msgid "Printing"
 msgstr "Impresión"
@@ -2114,14 +2114,14 @@ msgstr "Detalles"
 msgid "Hide side panel"
 msgstr "Ocultar panel lateral"
 
+msgid "Outline"
+msgstr "Índice"
+
 msgid "PDF outline"
 msgstr "Índice del PDF"
 
 msgid "Refresh"
 msgstr "Actualizar"
-
-msgid "Outline"
-msgstr "Índice"
 
 msgid "Document details"
 msgstr "Detalles del documento"
@@ -2189,8 +2189,8 @@ msgstr "Última página ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Reflejar página horizontalmente ({shortcut})"
 
-msgid "Mark selected text ({color}, {shortcut})"
-msgstr "Marcar el texto seleccionado ({color}, {shortcut})"
+msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Pincel marcador ({color}): haz clic y arrastra sobre el texto para marcarlo. Arrastrar con el botón derecho borra; Esc sale del pincel."
 
 msgid "Show document search"
 msgstr "Mostrar la búsqueda en el documento"
@@ -2269,6 +2269,21 @@ msgstr "Texto marcado. La marca queda en el programa, nunca en el PDF."
 
 msgid "Mark removed."
 msgstr "Marca eliminada."
+
+msgid "No mark under the eraser."
+msgstr "Ninguna marca bajo el borrador."
+
+msgid "No text under the brush. Drag over the words you want to mark."
+msgstr "Ningún texto bajo el pincel. Arrastra sobre las palabras que quieres marcar."
+
+msgid "Brush off."
+msgstr "Pincel desactivado."
+
+msgid "Open a PDF before marking text."
+msgstr "Abre un PDF antes de marcar texto."
+
+msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Pincel activado ({color}): arrastra sobre el texto para marcarlo. Arrastrar con el botón derecho borra; Esc sale del pincel."
 
 msgid "All marks removed from this document."
 msgstr "Todas las marcas eliminadas de este documento."

@@ -622,10 +622,12 @@ pub(crate) fn install_window_keys(
                     controller.hide_search();
                     return gtk::glib::Propagation::Stop;
                 }
-                // Esc volta do zoom na região, sem roubar o Esc
-                // de menu aberto.
+                // Esc sai do modo pincel, volta do zoom na
+                // região ou para a voz, sem roubar o Esc de
+                // menu aberto.
                 if !focus_is_in_open_menu(&keys_context.window)
-                    && (crate::zoom_region::restore(&controller)
+                    && (crate::text_highlight::deactivate_brush(&controller)
+                        || crate::zoom_region::restore(&controller)
                         || crate::speech::stop(&controller))
                 {
                     return gtk::glib::Propagation::Stop;

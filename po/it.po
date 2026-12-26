@@ -736,8 +736,8 @@ msgstr "Seleziona il testo e scegli Leggi selezione ad alta voce nel menu Modifi
 msgid "Marking text"
 msgstr "Evidenziare il testo"
 
-msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Seleziona un brano e premi Ctrl+H (oppure il pennello nella barra, Evidenzia testo nel menu Modifica, o il menu del clic destro) per dipingerlo come con un evidenziatore. Il selettore accanto al pennello sceglie giallo, verde, rosa o azzurro. Il segno vive solo nel programma, mai nel PDF: riaprendo il documento ricompare, stampa e copia escono senza, e selezionare il brano segnato ed evidenziare di nuovo lo rimuove. Cancella tutti i segni, nel menu Modifica, rimuove ogni segno dal documento."
+msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Fai clic sul pennello nella barra e trascina sul testo per dipingerlo come un evidenziatore, nel colore scelto accanto al pennello (giallo, verde, rosa o blu). Trascinare con il tasto destro cancella; Esc o un nuovo clic sul pennello esce dalla modalità pennello. Selezionare un passaggio e premere Ctrl+H (o Segna testo nel menu Modifica o nel clic destro) lo segna anche, e segnare un passaggio segnato rimuove il segno. I segni vivono solo nel programma, mai nel PDF: riaprendo il documento si vedono di nuovo, stampare e copiare escono senza. Cancella tutti i segni nel menu Modifica rimuove tutti i segni dal documento."
 
 msgid "Printing"
 msgstr "Stampa"
@@ -2114,14 +2114,14 @@ msgstr "Dettagli"
 msgid "Hide side panel"
 msgstr "Nascondi pannello laterale"
 
+msgid "Outline"
+msgstr "Indice"
+
 msgid "PDF outline"
 msgstr "Indice del PDF"
 
 msgid "Refresh"
 msgstr "Aggiorna"
-
-msgid "Outline"
-msgstr "Indice"
 
 msgid "Document details"
 msgstr "Dettagli del documento"
@@ -2189,8 +2189,8 @@ msgstr "Ultima pagina ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Specchia pagina orizzontalmente ({shortcut})"
 
-msgid "Mark selected text ({color}, {shortcut})"
-msgstr "Evidenzia il testo selezionato ({color}, {shortcut})"
+msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Pennello evidenziatore ({color}): fai clic e trascina sul testo per segnarlo. Trascinare con il tasto destro cancella; Esc esce dal pennello."
 
 msgid "Show document search"
 msgstr "Mostra ricerca nel documento"
@@ -2269,6 +2269,21 @@ msgstr "Testo evidenziato. Il segno resta nel programma, mai nel PDF."
 
 msgid "Mark removed."
 msgstr "Segno rimosso."
+
+msgid "No mark under the eraser."
+msgstr "Nessun segno sotto la gomma."
+
+msgid "No text under the brush. Drag over the words you want to mark."
+msgstr "Nessun testo sotto il pennello. Trascina sulle parole che vuoi segnare."
+
+msgid "Brush off."
+msgstr "Pennello disattivato."
+
+msgid "Open a PDF before marking text."
+msgstr "Apri un PDF prima di segnare il testo."
+
+msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Pennello attivo ({color}): trascina sul testo per segnarlo. Trascinare con il tasto destro cancella; Esc esce dal pennello."
 
 msgid "All marks removed from this document."
 msgstr "Tutti i segni rimossi da questo documento."

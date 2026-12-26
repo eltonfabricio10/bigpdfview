@@ -733,7 +733,7 @@ msgstr ""
 msgid "Marking text"
 msgstr ""
 
-msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
 msgstr ""
 
 msgid "Printing"
@@ -2111,13 +2111,13 @@ msgstr ""
 msgid "Hide side panel"
 msgstr ""
 
+msgid "Outline"
+msgstr ""
+
 msgid "PDF outline"
 msgstr ""
 
 msgid "Refresh"
-msgstr ""
-
-msgid "Outline"
 msgstr ""
 
 msgid "Document details"
@@ -2186,7 +2186,7 @@ msgstr ""
 msgid "Mirror page horizontally ({shortcut})"
 msgstr ""
 
-msgid "Mark selected text ({color}, {shortcut})"
+msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr ""
 
 msgid "Show document search"
@@ -2265,6 +2265,21 @@ msgid "Text marked. The mark stays in the program, never in the PDF."
 msgstr ""
 
 msgid "Mark removed."
+msgstr ""
+
+msgid "No mark under the eraser."
+msgstr ""
+
+msgid "No text under the brush. Drag over the words you want to mark."
+msgstr ""
+
+msgid "Brush off."
+msgstr ""
+
+msgid "Open a PDF before marking text."
+msgstr ""
+
+msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr ""
 
 msgid "All marks removed from this document."

@@ -85,25 +85,11 @@ pub(crate) fn mirror_page_tooltip(shortcuts: &std::collections::HashMap<String, 
     )
 }
 
-/// Tooltip do pincel: ação, cor atual e tecla configurada.
+/// Tooltip do pincel: modo, cor atual e como sair/apagar.
 pub(crate) fn highlight_tooltip(color: crate::text_highlight::HighlightColor) -> String {
-    let shortcut = crate::session::with_current_app_settings(|settings| {
-        let defaults = crate::session::default_shortcuts();
-        crate::help::pretty_shortcut(
-            settings
-                .shortcuts
-                .get("mark_text")
-                .or_else(|| defaults.get("mark_text"))
-                .map(String::as_str)
-                .unwrap_or_default(),
-        )
-    });
     trf(
-        "Mark selected text ({color}, {shortcut})",
-        &[
-            ("color", crate::text_highlight::color_name(color)),
-            ("shortcut", shortcut),
-        ],
+        "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush.",
+        &[("color", crate::text_highlight::color_name(color))],
     )
 }
 

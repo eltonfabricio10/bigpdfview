@@ -230,7 +230,17 @@ fn selection_and_link(
     }
     if daily.selection_path.as_deref() == Some(path) {
         if let Some(selection) = &daily.selection {
-            let color = gdk::RGBA::new(0.20, 0.45, 0.95, 0.35);
+            // Pincelada em andamento pinta o trecho arrastado
+            // na cor do pincel (borracha em cinza), até os
+            // retângulos do texto chegarem e virarem marca.
+            let color = match &daily.brush_stroke {
+                Some(stroke) if stroke.erase => gdk::RGBA::new(0.45, 0.45, 0.50, 0.35),
+                Some(_) => {
+                    let (r, g, b, a) = crate::text_highlight::current_color().rgba();
+                    gdk::RGBA::new(r, g, b, a)
+                }
+                None => gdk::RGBA::new(0.20, 0.45, 0.95, 0.35),
+            };
             for rect in selection.highlight_rects_for(page_index, (page_width, page_height)) {
                 paint_rect(rect, color);
             }

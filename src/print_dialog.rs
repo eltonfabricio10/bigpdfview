@@ -53,6 +53,14 @@ pub(crate) fn attach_label(grid: &gtk::Grid, text: &str, row: i32) -> gtk::Label
     label
 }
 
+/// Troca o texto só quando muda: `set_text` repetido com o
+/// mesmo conteúdo força layout/dano à toa a cada atualização.
+pub(crate) fn set_label_text(label: &gtk::Label, text: &str) {
+    if label.text() != text {
+        label.set_text(text);
+    }
+}
+
 pub(crate) fn wrap_label(text: Option<&str>) -> gtk::Label {
     let label = gtk::Label::new(text);
     label.set_wrap(true);
@@ -527,15 +535,34 @@ impl PrintDialog {
             .map(|supported| supported.iter().any(|option| *option != Duplex::OneSided))
     }
 
-    /// Repintagem completa do diálogo: invalida a janela inteira
-    /// para nenhum resíduo de texto anterior ficar sobre o novo
-    /// (pontinhos sobre "folhas" ao trocar opções, relato do
-    /// Elton). A invalidação parcial de cada rótulo não bastava
-    /// no caminho de desenho dele; o diálogo é pequeno, então
-    /// repintar tudo a cada atualização é barato e não toca o
-    /// documento.
+    /// Repintagem completa do diálogo, para nenhum resíduo de
+    /// texto anterior ficar sobre o novo (pontinhos à direita
+    /// de "1 folha" ao trocar opções, relato do Elton — a
+    /// invalidação só na janela não resolveu na máquina dele).
+    /// Invalida o conteúdo e cada texto do painel da prévia
+    /// (que têm fundo opaco do tema e largura cheia, ver
+    /// `print_dialog_build`), e repete uma vez no idle, depois
+    /// que o layout novo assenta: dano calculado antes da
+    /// realocação não cobre onde o texto velho estava.
     pub(crate) fn repaint_dialog(&self) {
-        self.shell.dialog.queue_draw();
+        let widgets: Vec<gtk::Widget> = vec![
+            self.shell.content.clone().upcast(),
+            self.shell.preview.picture.clone().upcast(),
+            self.shell.preview.sheet_label.clone().upcast(),
+            self.shell.preview.error_label.clone().upcast(),
+            self.shell.preview.summary_label.clone().upcast(),
+            self.shell.preview.details_label.clone().upcast(),
+            self.shell.preview.warning_label.clone().upcast(),
+            self.shell.dialog_status.clone().upcast(),
+        ];
+        for widget in &widgets {
+            widget.queue_draw();
+        }
+        gtk::glib::idle_add_local_once(move || {
+            for widget in &widgets {
+                widget.queue_draw();
+            }
+        });
     }
 
     /// Atualiza resumo, caminho, avisos, navegação da prévia e o
@@ -557,15 +584,14 @@ impl PrintDialog {
                     self.state.preview.sheet_index.set(total - 1);
                 }
                 match &validated {
-                    Ok(_) => self
-                        .shell
-                        .preview
-                        .summary_label
-                        .set_text(&summary.describe()),
-                    Err(error) => self.shell.preview.summary_label.set_text(&trf(
-                        "You cannot print like this: {error}",
-                        &[("error", error.clone())],
-                    )),
+                    Ok(_) => set_label_text(&self.shell.preview.summary_label, &summary.describe()),
+                    Err(error) => set_label_text(
+                        &self.shell.preview.summary_label,
+                        &trf(
+                            "You cannot print like this: {error}",
+                            &[("error", error.clone())],
+                        ),
+                    ),
                 }
                 let decision = if choice.is_file() {
                     let sizes = self.state.document.page_sizes.borrow();
@@ -577,7 +603,7 @@ impl PrintDialog {
                 for note in &decision.notes {
                     details_text.push_str(&format!("\n{note}"));
                 }
-                self.shell.preview.details_label.set_text(&details_text);
+                set_label_text(&self.shell.preview.details_label, &details_text);
                 self.shell.preview.details_expander.set_visible(true);
                 // Avisos que exigem decisão ficam sempre visíveis,
                 // nunca recolhidos nos detalhes.
@@ -590,10 +616,7 @@ impl PrintDialog {
                         "Mirrored view on screen; printing uses the original page.",
                     ));
                 }
-                self.shell
-                    .preview
-                    .warning_label
-                    .set_text(&warnings.join("\n"));
+                set_label_text(&self.shell.preview.warning_label, &warnings.join("\n"));
                 self.shell
                     .preview
                     .warning_label
@@ -616,7 +639,7 @@ impl PrintDialog {
                         &[("sheet", sheet.to_string()), ("total", total.to_string())],
                     ),
                 };
-                self.shell.preview.sheet_label.set_text(&sheet_text);
+                set_label_text(&self.shell.preview.sheet_label, &sheet_text);
                 self.shell
                     .preview
                     .previous_sheet_button
@@ -629,13 +652,16 @@ impl PrintDialog {
             Err(error) => {
                 *self.state.preview.blocked.borrow_mut() = Some(error.clone());
                 self.state.preview.total_sheets.set(0);
-                self.shell.preview.summary_label.set_text(&trf(
-                    "You cannot print like this: {error}",
-                    &[("error", error.clone())],
-                ));
+                set_label_text(
+                    &self.shell.preview.summary_label,
+                    &trf(
+                        "You cannot print like this: {error}",
+                        &[("error", error.clone())],
+                    ),
+                );
                 self.shell.preview.details_expander.set_visible(false);
                 self.shell.preview.warning_label.set_visible(false);
-                self.shell.preview.sheet_label.set_text(&tr("Sheet –"));
+                set_label_text(&self.shell.preview.sheet_label, &tr("Sheet –"));
                 self.shell
                     .preview
                     .previous_sheet_button

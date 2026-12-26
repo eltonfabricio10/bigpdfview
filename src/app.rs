@@ -834,6 +834,13 @@ impl ViewerController {
         self.widgets
             .highlight_button
             .set_tooltip_text(Some(&crate::tab_toolbar::highlight_tooltip(color)));
+        // Botão marcado enquanto o modo pincel está ligado;
+        // cursor acompanha a cor trocada no seletor.
+        let brush_active = self.runtime.daily.borrow().brush_active;
+        crate::ui_helpers::mark_active_button(&self.widgets.highlight_button, brush_active);
+        if brush_active {
+            crate::text_highlight::set_brush_cursor(self);
+        }
     }
 
     pub(crate) fn sync_mirror_button(&self) {

@@ -28,6 +28,10 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
         if controller.runtime.state.borrow().path.is_none() {
             return;
         }
+        // No modo pincel o botão direito é a borracha.
+        if controller.runtime.daily.borrow().brush_active {
+            return;
+        }
         gesture.set_state(gtk::EventSequenceState::Claimed);
         show(&controller, x, y);
     });

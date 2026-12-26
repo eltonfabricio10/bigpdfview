@@ -565,16 +565,14 @@ pub(crate) fn wire_view_buttons(controller: &Rc<ViewerController>, widgets: &Tab
         }
     });
 
-    // Pincel: marca a seleção na cor atual (sem seleção, o
-    // aviso claro de sempre). Seletor ao lado troca a cor,
-    // guarda nas configurações e atualiza faixa/tooltip.
+    // Pincel: liga/desliga o modo pincel (arrastar sobre o
+    // texto marca na cor atual, sem selecionar antes).
+    // Seletor ao lado troca a cor, guarda nas configurações e
+    // atualiza faixa/tooltip/cursor.
     let highlight_controller = Rc::downgrade(controller);
     widgets.highlight_button.connect_clicked(move |_| {
         if let Some(controller) = highlight_controller.upgrade() {
-            crate::text_highlight::toggle_selection(
-                &controller,
-                crate::text_highlight::current_color(),
-            );
+            crate::text_highlight::toggle_brush(&controller);
         }
     });
     for (item, color) in &widgets.highlight_color_items {

@@ -135,7 +135,10 @@ fn drag_target(controller: &ViewerController, canvas: (f64, f64)) -> Option<(i32
 /// de link no widget da página desta aba.
 pub(crate) fn install(controller: &Rc<ViewerController>) {
     let drag = gtk::GestureDrag::new();
-    drag.set_button(1);
+    // Qualquer botão: esquerdo seleciona (ou pinta, no modo
+    // pincel), direito apaga no modo pincel e fora dele é do
+    // menu de contexto.
+    drag.set_button(0);
     let drag_page: Rc<Cell<Option<i32>>> = Rc::new(Cell::new(None));
     let drag_start: Rc<Cell<(f64, f64)>> = Rc::new(Cell::new((0.0, 0.0)));
     // Ctrl+arrastar é zoom na região, não seleção de texto.
@@ -166,11 +169,16 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
         };
         begin_autoscroll.stop();
         begin_start.set((x, y));
-        begin_region.set(
-            gesture
-                .current_event_state()
-                .contains(gtk::gdk::ModifierType::CONTROL_MASK),
-        );
+        let state = gesture.current_event_state();
+        begin_region.set(state.contains(gtk::gdk::ModifierType::CONTROL_MASK));
+        let button = gesture.current_button();
+        let brush_active = controller.runtime.daily.borrow().brush_active;
+        // Direito fora do pincel é do menu de contexto; outros
+        // botões não arrastam nada aqui.
+        if button != 1 && !(button == 3 && brush_active && !begin_region.get()) {
+            begin_page.set(None);
+            return;
+        }
         match page_at_canvas(&controller, (x, y)) {
             Some((page_index, point)) => {
                 begin_page.set(Some(page_index));
@@ -181,6 +189,17 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
                 } else {
                     daily.selection = Some(TextSelection::new(page_index, point));
                     daily.selection_path = path;
+                    if brush_active {
+                        // Pincel: esquerdo pinta, direito (ou
+                        // Alt+esquerdo) apaga. A seleção interna
+                        // é só o trecho arrastado até aqui.
+                        daily.brush_stroke = Some(crate::text_highlight::BrushStroke {
+                            erase: button == 3 || state.contains(gtk::gdk::ModifierType::ALT_MASK),
+                            changed: false,
+                            last_fetch: None,
+                        });
+                        daily.hover_link = None;
+                    }
                 }
             }
             None => begin_page.set(None),
@@ -214,6 +233,10 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
             return;
         }
         update_extend(&controller, canvas);
+        // Modo pincel: busca o texto do trecho arrastado até
+        // aqui e pinta/apaga em tempo real, com freio para não
+        // pedir o serviço a cada pixel.
+        brush_fetch_if_moved(&controller);
         // Encostou na borda de cima/baixo: rola sozinho e a
         // seleção estende junto, mesmo com o mouse parado.
         update_autoscroll.pointer_moved(&controller, canvas, &update_extend);
@@ -244,6 +267,44 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
                     crate::zoom_region::restore(&controller);
                 }
             }
+            return;
+        }
+        // Fim da pincelada: busca final do trecho inteiro (a
+        // resposta grava e avisa). Clique sem arrastar vira um
+        // trechinho ao redor do ponto, para marcar a palavra
+        // clicada.
+        let brush_erase = controller
+            .runtime
+            .daily
+            .borrow()
+            .brush_stroke
+            .map(|stroke| stroke.erase);
+        if let Some(erase) = brush_erase {
+            if end_page.get().is_some() {
+                {
+                    let mut daily = controller.runtime.daily.borrow_mut();
+                    if let Some(selection) = &mut daily.selection {
+                        if selection.is_click() {
+                            selection.start.0 = (selection.start.0 - 2.0).max(0.0);
+                            selection.end.0 += 2.0;
+                            selection.end.1 += 2.0;
+                        }
+                    }
+                }
+                fetch_selection_text(
+                    &controller,
+                    SelectionPurpose::Brush {
+                        erase,
+                        final_stroke: true,
+                    },
+                );
+            } else {
+                let path = controller.runtime.state.borrow().path.clone();
+                if let Some(path) = path {
+                    crate::text_highlight::finish_brush_stroke(&controller, &path, erase);
+                }
+            }
+            end_page.set(None);
             return;
         }
         let selection = controller.runtime.daily.borrow().selection.clone();
@@ -287,8 +348,18 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
     // Arrasto cancelado pelo sistema (troca de janela, gesto
     // roubado): a rolagem automática também para.
     let cancel_autoscroll = autoscroll.clone();
+    let cancel_controller = Rc::downgrade(controller);
     drag.connect_cancel(move |_, _| {
         cancel_autoscroll.stop();
+        if let Some(controller) = cancel_controller.upgrade() {
+            let mut daily = controller.runtime.daily.borrow_mut();
+            if daily.brush_stroke.take().is_some() {
+                daily.selection = None;
+                daily.selection_path = None;
+                drop(daily);
+                controller.widgets.area.queue_draw();
+            }
+        }
     });
     controller.widgets.area.add_controller(drag);
 
@@ -313,13 +384,52 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
             {
                 controller.widgets.area.queue_draw();
             }
-            controller.widgets.area.set_cursor_from_name(None);
+            if !controller.runtime.daily.borrow().brush_active {
+                controller.widgets.area.set_cursor_from_name(None);
+            }
             controller.widgets.area.set_tooltip_text(None);
         }
     });
     controller.widgets.area.add_controller(motion);
     // Clique direito: menu de contexto com as ações comuns.
     crate::context_menu::install(controller);
+}
+
+/// Durante a pincelada, pede o texto do trecho arrastado
+/// quando o fim andou o bastante (ou trocou de página): a
+/// resposta pinta/apaga na hora, como marca-texto de verdade.
+fn brush_fetch_if_moved(controller: &Rc<ViewerController>) {
+    let erase = {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        let Some(selection) = &daily.selection else {
+            return;
+        };
+        let end = (selection.end_page_index, selection.end);
+        let is_click = selection.is_click();
+        let Some(stroke) = &mut daily.brush_stroke else {
+            return;
+        };
+        let moved = match stroke.last_fetch {
+            None => !is_click,
+            Some((page, point)) => {
+                page != end.0
+                    || (end.1 .0 - point.0).abs() >= 6.0
+                    || (end.1 .1 - point.1).abs() >= 6.0
+            }
+        };
+        if !moved {
+            return;
+        }
+        stroke.last_fetch = Some(end);
+        stroke.erase
+    };
+    fetch_selection_text(
+        controller,
+        SelectionPurpose::Brush {
+            erase,
+            final_stroke: false,
+        },
+    );
 }
 
 fn link_target_at(
@@ -334,6 +444,23 @@ fn link_target_at(
 }
 
 fn update_hover(controller: &ViewerController, canvas: (f64, f64)) {
+    // Modo pincel: ponteiro é o pincel, sem cursor/destaque de
+    // link por baixo.
+    if controller.runtime.daily.borrow().brush_active {
+        if controller
+            .runtime
+            .daily
+            .borrow_mut()
+            .hover_link
+            .take()
+            .is_some()
+        {
+            controller.widgets.area.queue_draw();
+        }
+        crate::text_highlight::set_brush_cursor(controller);
+        controller.widgets.area.set_tooltip_text(None);
+        return;
+    }
     let Some((page_index, point)) = page_at_canvas(controller, canvas) else {
         if controller
             .runtime
@@ -779,6 +906,12 @@ pub(crate) enum SelectionPurpose {
     Speak,
     /// Marcar/desmarcar o trecho na tela (marca-texto local).
     Mark(crate::text_highlight::HighlightColor),
+    /// Pincelada do modo pincel: pintar ou apagar o trecho
+    /// arrastado; `final_stroke` grava e avisa no fim.
+    Brush {
+        erase: bool,
+        final_stroke: bool,
+    },
 }
 
 pub(crate) fn fetch_selection_text(controller: &Rc<ViewerController>, purpose: SelectionPurpose) {
@@ -792,6 +925,9 @@ pub(crate) fn fetch_selection_text(controller: &Rc<ViewerController>, purpose: S
     if copy_denied_known(controller, &path) {
         if purpose != SelectionPurpose::Highlight {
             show_copy_denied(controller);
+        }
+        if matches!(purpose, SelectionPurpose::Brush { .. }) {
+            crate::text_highlight::deactivate_brush(controller);
         }
         return;
     }
@@ -885,6 +1021,9 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
             Some(Ok(Ok(SelectedText::CopyDenied))) => {
                 if let Some(controller) = weak.upgrade() {
                     show_copy_denied(&controller);
+                    if matches!(purpose, SelectionPurpose::Brush { .. }) {
+                        crate::text_highlight::deactivate_brush(&controller);
+                    }
                 }
                 false
             }
@@ -892,6 +1031,16 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
                 if let Some(controller) = weak.upgrade() {
                     if ocr_part.borrow().is_some() {
                         advance(&controller, "", Vec::new());
+                    } else if let SelectionPurpose::Brush {
+                        erase,
+                        final_stroke: true,
+                    } = purpose
+                    {
+                        let path = state.borrow().path.clone();
+                        crate::text_highlight::finish_brush_stroke(&controller, &path, erase);
+                    } else if matches!(purpose, SelectionPurpose::Brush { .. }) {
+                        // Pedaço da pincelada falhou: o fim do
+                        // arrasto busca de novo, sem toast no meio.
                     } else if purpose == SelectionPurpose::Copy {
                         controller.show_toast(&trf(
                             "Could not copy the text: {error}",
@@ -910,6 +1059,14 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
                 if let Some(controller) = weak.upgrade() {
                     if ocr_part.borrow().is_some() {
                         advance(&controller, "", Vec::new());
+                    } else if let SelectionPurpose::Brush {
+                        erase,
+                        final_stroke: true,
+                    } = purpose
+                    {
+                        let path = state.borrow().path.clone();
+                        crate::text_highlight::finish_brush_stroke(&controller, &path, erase);
+                    } else if matches!(purpose, SelectionPurpose::Brush { .. }) {
                     } else if purpose == SelectionPurpose::Copy {
                         controller.show_toast(&tr(
                             "Could not copy the text right now. Try again in a moment.",
@@ -947,6 +1104,23 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
             state.purpose,
         )
     };
+    // Pincelada aplica os retângulos mesmo se o texto vier
+    // vazio (espaço, palavra do OCR): quem decide é a marca.
+    if let SelectionPurpose::Brush {
+        erase,
+        final_stroke,
+    } = purpose
+    {
+        crate::text_highlight::apply_brush(
+            controller,
+            &path,
+            &page_rects,
+            crate::text_highlight::current_color(),
+            erase,
+            final_stroke,
+        );
+        return;
+    }
     if text.trim().is_empty() {
         if purpose == SelectionPurpose::Copy {
             controller.show_toast(&tr(
@@ -984,6 +1158,8 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
             crate::text_highlight::apply_toggle(controller, &path, &page_rects, color);
         }
         SelectionPurpose::Highlight => {}
+        // Pincelada já aplicada acima, antes do texto vazio.
+        SelectionPurpose::Brush { .. } => {}
     }
 }
 
