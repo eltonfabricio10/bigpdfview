@@ -565,6 +565,39 @@ pub(crate) fn wire_view_buttons(controller: &Rc<ViewerController>, widgets: &Tab
         }
     });
 
+    // Pincel: marca a seleção na cor atual (sem seleção, o
+    // aviso claro de sempre). Seletor ao lado troca a cor,
+    // guarda nas configurações e atualiza faixa/tooltip.
+    let highlight_controller = Rc::downgrade(controller);
+    widgets.highlight_button.connect_clicked(move |_| {
+        if let Some(controller) = highlight_controller.upgrade() {
+            crate::text_highlight::toggle_selection(
+                &controller,
+                crate::text_highlight::current_color(),
+            );
+        }
+    });
+    for (item, color) in &widgets.highlight_color_items {
+        let color = *color;
+        let item_controller = Rc::downgrade(controller);
+        item.connect_clicked(move |button| {
+            let mut settings = crate::session::current_app_settings();
+            settings.highlight_color = color.id().to_string();
+            let _ = crate::session::save_current_app_settings(&settings);
+            if let Some(controller) = item_controller.upgrade() {
+                controller.sync_highlight_button();
+            }
+            let mut ancestor = button.clone().upcast::<gtk::Widget>();
+            while let Some(parent) = ancestor.parent() {
+                if let Ok(popover) = parent.clone().downcast::<gtk::Popover>() {
+                    popover.popdown();
+                    break;
+                }
+                ancestor = parent;
+            }
+        });
+    }
+
     // Sem poll: as respostas dos serviços acordam a interface por
     // evento (ui_dispatch) e cada aba drena a caixa dela.
 }

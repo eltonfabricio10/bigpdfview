@@ -1633,6 +1633,58 @@ fn print_preview_coalesces_and_last_generation_wins() {
     service.shutdown();
 }
 
+/// Medição da prévia de impressão com documento grande (477
+/// páginas): render no tamanho exibido (300) contra o antigo
+/// (480) e prévia pedida junto com a sonda do diálogo (tamanhos
+/// em segundo plano não seguram a prévia).
+/// Rodar com: cargo test --release bench_preview -- --ignored --nocapture
+#[test]
+#[ignore = "benchmark manual da prévia de impressão"]
+fn bench_preview() {
+    let service = service_with_owner(40);
+    let path = PathBuf::from("tests/fixtures/large-long.pdf");
+    let options = crate::printing::PrintOptions::default();
+    for dimension in [480, 300] {
+        let start = Instant::now();
+        let image = service
+            .print_preview_blocking(&path, options.clone(), 0, dimension)
+            .expect("preview");
+        println!(
+            "prévia {dimension}px: {:?} ({}x{})",
+            start.elapsed(),
+            image.width,
+            image.height
+        );
+    }
+    // Sonda do diálogo (tamanhos + inspeção em segundo plano) e
+    // prévia ao mesmo tempo, como ao abrir o diálogo.
+    let probe_service = PopplerService::new().expect("probe handle");
+    let probe_path = path.clone();
+    let probe = std::thread::spawn(move || {
+        let start = Instant::now();
+        let sizes = probe_service
+            .page_sizes_blocking_background(&probe_path)
+            .expect("sizes");
+        let _ = probe_service.inspect_blocking_background(&probe_path);
+        println!("sonda: {:?} ({} tamanhos)", start.elapsed(), sizes.len());
+    });
+    let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
+    let start = Instant::now();
+    let receiver = service.print_preview_async(40, 1, &path, options, 0, 300, wake);
+    let image = receiver
+        .recv_timeout(Duration::from_secs(30))
+        .expect("preview reply")
+        .expect("preview");
+    println!(
+        "prévia com sonda junto: {:?} ({}x{})",
+        start.elapsed(),
+        image.width,
+        image.height
+    );
+    probe.join().expect("probe thread");
+    service.shutdown();
+}
+
 #[test]
 fn page_info_dedup_answers_every_requester_and_caps_queue() {
     // PageInfo com dono: pedido repetido da mesma página funde e

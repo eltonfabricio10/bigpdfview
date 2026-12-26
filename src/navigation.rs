@@ -93,7 +93,7 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
             if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
                 crate::text_highlight::toggle_selection(
                     &controller,
-                    crate::text_highlight::HighlightColor::Yellow,
+                    crate::text_highlight::current_color(),
                 );
             }
         }

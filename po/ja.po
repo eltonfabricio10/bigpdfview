@@ -132,6 +132,45 @@ msgstr "この文書にはまだしおりがありません。"
 msgid "Back to marked page {page}."
 msgstr "マークした {page} ページに戻りました。"
 
+msgid "Copy selected text"
+msgstr "選択したテキストをコピー"
+
+msgid "Mark text"
+msgstr "テキストをマーク"
+
+msgid "Read selection aloud"
+msgstr "選択範囲を読み上げ"
+
+msgid "Print selection"
+msgstr "選択範囲を印刷"
+
+msgid "Copy page as image"
+msgstr "ページを画像としてコピー"
+
+msgid "Save page as image..."
+msgstr "ページを画像として保存..."
+
+msgid "Extract pages..."
+msgstr "ページを抽出..."
+
+msgid "Rotate left"
+msgstr "左に回転"
+
+msgid "Rotate right"
+msgstr "右に回転"
+
+msgid "Mirror page horizontally"
+msgstr "ページを左右反転"
+
+msgid "First page"
+msgstr "最初のページ"
+
+msgid "Last page"
+msgstr "最後のページ"
+
+msgid "Print"
+msgstr "印刷"
+
 msgid "Got it"
 msgstr "わかりました"
 
@@ -273,20 +312,11 @@ msgstr "ファイルを開く"
 msgid "Search"
 msgstr "検索"
 
-msgid "Print"
-msgstr "印刷"
-
 msgid "Next page"
 msgstr "次のページ"
 
 msgid "Previous page"
 msgstr "前のページ"
-
-msgid "First page"
-msgstr "最初のページ"
-
-msgid "Last page"
-msgstr "最後のページ"
 
 msgid "Zoom +"
 msgstr "ズームイン"
@@ -300,20 +330,8 @@ msgstr "幅に合わせる"
 msgid "Fit page"
 msgstr "ページに合わせる"
 
-msgid "Rotate left"
-msgstr "左に回転"
-
-msgid "Rotate right"
-msgstr "右に回転"
-
-msgid "Mirror page horizontally"
-msgstr "ページを左右反転"
-
 msgid "List of tabs"
 msgstr "タブの一覧"
-
-msgid "Copy page as image"
-msgstr "ページを画像としてコピー"
 
 msgid "Mark or unmark this page"
 msgstr "このページにしおりを付ける／外す"
@@ -674,9 +692,6 @@ msgstr "次の一致"
 msgid "Previous match"
 msgstr "前の一致"
 
-msgid "Copy selected text"
-msgstr "選択したテキストをコピー"
-
 msgid "Select all text"
 msgstr "すべてのテキストを選択"
 
@@ -719,8 +734,8 @@ msgstr "テキストを選択し、「編集」メニューで「選択範囲を
 msgid "Marking text"
 msgstr "テキストにマーク"
 
-msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "テキストの一部を選択して Ctrl+H を押す（または「編集」メニューの「テキストにマーク」を使う）と、蛍光ペンのように黄色、緑、ピンク、青で塗れます。マークはプログラムの中だけにあり、PDF には決して入りません。文書を開き直すと再び表示され、印刷やコピーには含まれず、マークした箇所を選択してもう一度マークすると消えます。「編集」メニューの「すべてのマークを消去」で文書内のマークをすべて消せます。"
+msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "テキストを選択して Ctrl+H を押す（またはツールバーのブラシ、編集メニューの「テキストをマーク」、右クリックメニュー）と、蛍光ペンのように塗れます。ブラシの横の色選択で黄色・緑・ピンク・青を選べます。マークはプログラム内だけにあり、PDF には決して入りません。再度開くと表示され、印刷とコピーには含まれず、マークした箇所を再度選択してマークすると消えます。編集メニューの「すべてのマークを消去」で文書のマークをすべて消せます。"
 
 msgid "Printing"
 msgstr "印刷"
@@ -758,24 +773,6 @@ msgstr "文書内を検索"
 msgid "Go to page..."
 msgstr "ページへ移動..."
 
-msgid "Print selection"
-msgstr "選択範囲を印刷"
-
-msgid "Read selection aloud"
-msgstr "選択範囲を読み上げ"
-
-msgid "Mark text (yellow)"
-msgstr "テキストにマーク（黄色）"
-
-msgid "Mark text (green)"
-msgstr "テキストにマーク（緑）"
-
-msgid "Mark text (pink)"
-msgstr "テキストにマーク（ピンク）"
-
-msgid "Mark text (blue)"
-msgstr "テキストにマーク（青）"
-
 msgid "Clear all marks in this document"
 msgstr "この文書のすべてのマークを消去"
 
@@ -784,12 +781,6 @@ msgstr "ページ上をすべて選択"
 
 msgid "Recognize page text (OCR)"
 msgstr "ページのテキストを認識 (OCR)"
-
-msgid "Extract pages..."
-msgstr "ページを抽出..."
-
-msgid "Save page as image..."
-msgstr "ページを画像として保存..."
 
 msgid "Settings"
 msgstr "設定"
@@ -2191,6 +2182,9 @@ msgstr "最後のページ ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "ページを左右反転（{shortcut}）"
 
+msgid "Mark selected text ({color}, {shortcut})"
+msgstr "選択したテキストをマーク（{color}、{shortcut}）"
+
 msgid "Show document search"
 msgstr "文書検索を表示"
 
@@ -2236,6 +2230,9 @@ msgstr "ページ全体に合わせる（持続モード）"
 msgid "Switch between single page, continuous and two pages"
 msgstr "1 ページ、連続、2 ページを切り替え"
 
+msgid "Choose mark color"
+msgstr "マークの色を選ぶ"
+
 msgid "Close search (Esc)"
 msgstr "検索を閉じる (Esc)"
 
@@ -2244,6 +2241,18 @@ msgstr "一時ファイルを確保できませんでした"
 
 msgid "could not reserve a temporary folder"
 msgstr "一時フォルダーを確保できませんでした"
+
+msgid "yellow"
+msgstr "黄色"
+
+msgid "green"
+msgstr "緑"
+
+msgid "pink"
+msgstr "ピンク"
+
+msgid "blue"
+msgstr "青"
 
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "マークは画面にありますが、この文書用に保存できませんでした。"

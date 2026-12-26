@@ -46,7 +46,7 @@ impl HighlightColor {
         }
     }
 
-    fn from_id(id: &str) -> Option<Self> {
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
         match id {
             "yellow" => Some(HighlightColor::Yellow),
             "green" => Some(HighlightColor::Green),
@@ -64,6 +64,30 @@ impl HighlightColor {
             HighlightColor::Pink => (1.0, 0.45, 0.75, 0.40),
             HighlightColor::Blue => (0.35, 0.65, 1.0, 0.40),
         }
+    }
+}
+
+/// Cor atual guardada nas configurações, normalizada.
+pub(crate) fn normalize_color_id(id: &str) -> &'static str {
+    HighlightColor::from_id(id.trim())
+        .unwrap_or(HighlightColor::Yellow)
+        .id()
+}
+
+/// Cor atual do pincel, das configurações.
+pub(crate) fn current_color() -> HighlightColor {
+    crate::session::with_current_app_settings(|settings| {
+        HighlightColor::from_id(&settings.highlight_color).unwrap_or(HighlightColor::Yellow)
+    })
+}
+
+/// Nome traduzido da cor, para tooltip e seletor.
+pub(crate) fn color_name(color: HighlightColor) -> String {
+    match color {
+        HighlightColor::Yellow => tr("yellow"),
+        HighlightColor::Green => tr("green"),
+        HighlightColor::Pink => tr("pink"),
+        HighlightColor::Blue => tr("blue"),
     }
 }
 

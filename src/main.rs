@@ -1,6 +1,7 @@
 mod app;
 mod bookmark;
 mod cache;
+mod context_menu;
 mod daily_state;
 mod dialogs;
 mod document_actions;

@@ -129,6 +129,45 @@ msgstr ""
 msgid "Back to marked page {page}."
 msgstr ""
 
+msgid "Copy selected text"
+msgstr ""
+
+msgid "Mark text"
+msgstr ""
+
+msgid "Read selection aloud"
+msgstr ""
+
+msgid "Print selection"
+msgstr ""
+
+msgid "Copy page as image"
+msgstr ""
+
+msgid "Save page as image..."
+msgstr ""
+
+msgid "Extract pages..."
+msgstr ""
+
+msgid "Rotate left"
+msgstr ""
+
+msgid "Rotate right"
+msgstr ""
+
+msgid "Mirror page horizontally"
+msgstr ""
+
+msgid "First page"
+msgstr ""
+
+msgid "Last page"
+msgstr ""
+
+msgid "Print"
+msgstr ""
+
 msgid "Got it"
 msgstr ""
 
@@ -270,19 +309,10 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-msgid "Print"
-msgstr ""
-
 msgid "Next page"
 msgstr ""
 
 msgid "Previous page"
-msgstr ""
-
-msgid "First page"
-msgstr ""
-
-msgid "Last page"
 msgstr ""
 
 msgid "Zoom +"
@@ -297,19 +327,7 @@ msgstr ""
 msgid "Fit page"
 msgstr ""
 
-msgid "Rotate left"
-msgstr ""
-
-msgid "Rotate right"
-msgstr ""
-
-msgid "Mirror page horizontally"
-msgstr ""
-
 msgid "List of tabs"
-msgstr ""
-
-msgid "Copy page as image"
 msgstr ""
 
 msgid "Mark or unmark this page"
@@ -673,9 +691,6 @@ msgstr ""
 msgid "Previous match"
 msgstr ""
 
-msgid "Copy selected text"
-msgstr ""
-
 msgid "Select all text"
 msgstr ""
 
@@ -718,7 +733,7 @@ msgstr ""
 msgid "Marking text"
 msgstr ""
 
-msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
 msgstr ""
 
 msgid "Printing"
@@ -757,24 +772,6 @@ msgstr ""
 msgid "Go to page..."
 msgstr ""
 
-msgid "Print selection"
-msgstr ""
-
-msgid "Read selection aloud"
-msgstr ""
-
-msgid "Mark text (yellow)"
-msgstr ""
-
-msgid "Mark text (green)"
-msgstr ""
-
-msgid "Mark text (pink)"
-msgstr ""
-
-msgid "Mark text (blue)"
-msgstr ""
-
 msgid "Clear all marks in this document"
 msgstr ""
 
@@ -782,12 +779,6 @@ msgid "Select all on page"
 msgstr ""
 
 msgid "Recognize page text (OCR)"
-msgstr ""
-
-msgid "Extract pages..."
-msgstr ""
-
-msgid "Save page as image..."
 msgstr ""
 
 msgid "Settings"
@@ -2195,6 +2186,9 @@ msgstr ""
 msgid "Mirror page horizontally ({shortcut})"
 msgstr ""
 
+msgid "Mark selected text ({color}, {shortcut})"
+msgstr ""
+
 msgid "Show document search"
 msgstr ""
 
@@ -2240,6 +2234,9 @@ msgstr ""
 msgid "Switch between single page, continuous and two pages"
 msgstr ""
 
+msgid "Choose mark color"
+msgstr ""
+
 msgid "Close search (Esc)"
 msgstr ""
 
@@ -2247,6 +2244,18 @@ msgid "could not reserve a temporary file"
 msgstr ""
 
 msgid "could not reserve a temporary folder"
+msgstr ""
+
+msgid "yellow"
+msgstr ""
+
+msgid "green"
+msgstr ""
+
+msgid "pink"
+msgstr ""
+
+msgid "blue"
 msgstr ""
 
 msgid "The mark is on screen, but could not be saved for this document."

@@ -143,6 +143,8 @@ pub(crate) struct TabWidgets {
     pub(crate) next_button: gtk::Button,
     pub(crate) last_page_button: gtk::Button,
     pub(crate) mirror_button: gtk::Button,
+    pub(crate) highlight_button: gtk::Button,
+    pub(crate) highlight_swatch: gtk::Box,
     pub(crate) layout_toggle: gtk::Button,
     pub(crate) fit_width_button: gtk::Button,
     pub(crate) fit_page_button: gtk::Button,
@@ -710,6 +712,7 @@ impl ViewerController {
         self.chrome.title.set_text("BigPDFView");
         self.sync_layout_toggle_label();
         self.sync_mirror_button();
+        self.sync_highlight_button();
         crate::rendering::update_canvas_size(self);
         self.widgets.area.queue_draw();
     }
@@ -823,6 +826,16 @@ impl ViewerController {
     }
 
     /// Botão espelhar marcado enquanto a vista está espelhada.
+    /// Faixa e tooltip do pincel acompanham a cor atual (outra
+    /// aba pode ter trocado a cor).
+    pub(crate) fn sync_highlight_button(&self) {
+        let color = crate::text_highlight::current_color();
+        crate::ui_helpers::set_highlight_swatch(&self.widgets.highlight_swatch, color);
+        self.widgets
+            .highlight_button
+            .set_tooltip_text(Some(&crate::tab_toolbar::highlight_tooltip(color)));
+    }
+
     pub(crate) fn sync_mirror_button(&self) {
         crate::ui_helpers::mark_active_button(
             &self.widgets.mirror_button,
@@ -1131,6 +1144,7 @@ impl ViewerController {
         }
         self.sync_layout_toggle_label();
         self.sync_mirror_button();
+        self.sync_highlight_button();
         self.runtime.sticky_status_page.set(None);
         self.show_routine_status(&crate::i18n::tr("Loading the first page…"));
         self.set_render_spinner(true);

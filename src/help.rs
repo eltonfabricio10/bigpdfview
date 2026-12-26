@@ -228,7 +228,7 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
         ),
         (
             tr("Marking text"),
-            tr("Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."),
+            tr("Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."),
         ),
         (
             tr("Printing"),

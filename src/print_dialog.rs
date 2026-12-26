@@ -24,9 +24,10 @@ use crate::print_choice::{
     DuplexChoice,
 };
 use crate::printing::{
-    inspect_pdf, inspect_pdf_page_sizes, paper_size_by_name, print_path, print_path_for_file,
-    print_summary, printer_duplex_options, Duplex, PreviewImage, PrintBackend, PrintColor,
-    PrintOptions, PrintOrientation, PrintScale, PrinterDiscoveryResult, SheetOrder, PAPER_SIZES,
+    inspect_pdf_background, inspect_pdf_page_sizes_background, paper_size_by_name, print_path,
+    print_path_for_file, print_summary, printer_duplex_options, Duplex, PreviewImage, PrintBackend,
+    PrintColor, PrintOptions, PrintOrientation, PrintScale, PrinterDiscoveryResult, SheetOrder,
+    PAPER_SIZES,
 };
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -160,6 +161,10 @@ pub(crate) struct PreviewState {
     pub(crate) rx: PreviewReceiver,
     pub(crate) sheet_index: Rc<Cell<u32>>,
     pub(crate) total_sheets: Rc<Cell<u32>>,
+    /// Chave da última prévia pedida (opções que mudam a folha):
+    /// trocar destino, cópias ou frente e verso não re-renderiza
+    /// a mesma folha — a última válida fica na tela.
+    pub(crate) last_key: Rc<RefCell<Option<String>>>,
     /// Erro que bloqueia a prévia (escolha inválida).
     pub(crate) blocked: Rc<RefCell<Option<String>>>,
 }
@@ -354,6 +359,7 @@ impl DialogState {
                 rx: Rc::new(RefCell::new(None)),
                 sheet_index: Rc::new(Cell::new(0)),
                 total_sheets: Rc::new(Cell::new(0)),
+                last_key: Rc::new(RefCell::new(None)),
                 blocked: Rc::new(RefCell::new(None)),
             },
             flags: TouchFlags {
@@ -389,8 +395,8 @@ impl DialogState {
         let spawned = thread::Builder::new()
             .name("bigpdfview-print-page-sizes".into())
             .spawn(move || {
-                let sizes = inspect_pdf_page_sizes(&path).unwrap_or_default();
-                let encrypted = inspect_pdf(&path)
+                let sizes = inspect_pdf_page_sizes_background(&path).unwrap_or_default();
+                let encrypted = inspect_pdf_background(&path)
                     .map(|info| info.encrypted)
                     .unwrap_or(false);
                 let _ = tx.send((sizes, encrypted));
@@ -521,6 +527,17 @@ impl PrintDialog {
             .map(|supported| supported.iter().any(|option| *option != Duplex::OneSided))
     }
 
+    /// Repintagem completa do diálogo: invalida a janela inteira
+    /// para nenhum resíduo de texto anterior ficar sobre o novo
+    /// (pontinhos sobre "folhas" ao trocar opções, relato do
+    /// Elton). A invalidação parcial de cada rótulo não bastava
+    /// no caminho de desenho dele; o diálogo é pequeno, então
+    /// repintar tudo a cada atualização é barato e não toca o
+    /// documento.
+    pub(crate) fn repaint_dialog(&self) {
+        self.shell.dialog.queue_draw();
+    }
+
     /// Atualiza resumo, caminho, avisos, navegação da prévia e o
     /// rótulo do botão a partir da escolha atual. Conta pura e
     /// barata: roda a cada mudança de controle, sem renderizar.
@@ -641,6 +658,7 @@ impl PrintDialog {
         } else {
             tr("Print")
         });
+        self.repaint_dialog();
     }
 
     /// Mudança feita pela pessoa: marca, limpa a nota anterior,

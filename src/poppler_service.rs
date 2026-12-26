@@ -1024,9 +1024,29 @@ impl PopplerService {
         &self,
         path: &Path,
     ) -> Result<crate::printing::PdfPrintInfo, OpenError> {
+        self.inspect_blocking_at(path, Priority::Print)
+    }
+
+    /// A mesma inspeção em prioridade de metadados, para a sonda
+    /// do diálogo de impressão: ela só decide detalhes do caminho
+    /// e não pode passar na frente da prévia da folha (em
+    /// prioridade de impressão ela ainda cancelava a prévia
+    /// enfileirada — a prévia demorava a aparecer).
+    pub(crate) fn inspect_blocking_background(
+        &self,
+        path: &Path,
+    ) -> Result<crate::printing::PdfPrintInfo, OpenError> {
+        self.inspect_blocking_at(path, Priority::Metadata)
+    }
+
+    fn inspect_blocking_at(
+        &self,
+        path: &Path,
+        priority: Priority,
+    ) -> Result<crate::printing::PdfPrintInfo, OpenError> {
         let path = path.to_path_buf();
         self.blocking(
-            Priority::Print,
+            priority,
             move |sender| JobKind::Inspect {
                 path,
                 reply: sender,
@@ -1043,9 +1063,28 @@ impl PopplerService {
     /// Tamanhos de todas as páginas (fatiado, cacheado), para a
     /// impressão decidir cópia fiel e para o diálogo.
     pub(crate) fn page_sizes_blocking(&self, path: &Path) -> Result<Vec<(f64, f64)>, String> {
+        self.page_sizes_blocking_at(path, Priority::Print)
+    }
+
+    /// Tamanhos em prioridade de metadados (sonda do diálogo):
+    /// fatiado e cedendo lugar à prévia da folha, em vez de
+    /// segurar a thread do serviço lendo todas as páginas antes
+    /// de a prévia aparecer.
+    pub(crate) fn page_sizes_blocking_background(
+        &self,
+        path: &Path,
+    ) -> Result<Vec<(f64, f64)>, String> {
+        self.page_sizes_blocking_at(path, Priority::Metadata)
+    }
+
+    fn page_sizes_blocking_at(
+        &self,
+        path: &Path,
+        priority: Priority,
+    ) -> Result<Vec<(f64, f64)>, String> {
         let path = path.to_path_buf();
         self.blocking(
-            Priority::Print,
+            priority,
             move |sender| {
                 JobKind::PageSizes(crate::service_work::PageSizesJob::blocking(path, sender))
             },

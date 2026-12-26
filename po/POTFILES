@@ -2,6 +2,7 @@ src/app.rs
 src/bin/test_poppler.rs
 src/bookmark.rs
 src/cache.rs
+src/context_menu.rs
 src/daily_state.rs
 src/dialogs.rs
 src/document_actions.rs

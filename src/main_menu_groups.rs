@@ -385,45 +385,24 @@ pub(crate) fn build_editar_group(
             }
         },
     );
-    // Marca-texto só na tela: amarelo no atalho, cores no
-    // menu, limpar todas ao lado. Nunca grava no PDF.
-    let mut mark_items = Vec::new();
-    for (color, label) in [
-        (
-            crate::text_highlight::HighlightColor::Yellow,
-            tr("Mark text (yellow)"),
-        ),
-        (
-            crate::text_highlight::HighlightColor::Green,
-            tr("Mark text (green)"),
-        ),
-        (
-            crate::text_highlight::HighlightColor::Pink,
-            tr("Mark text (pink)"),
-        ),
-        (
-            crate::text_highlight::HighlightColor::Blue,
-            tr("Mark text (blue)"),
-        ),
-    ] {
-        let mark_manager = ctx.tab_manager.clone();
-        let shortcut = if color == crate::text_highlight::HighlightColor::Yellow {
-            menu_shortcuts.get("mark_text").map(String::as_str)
-        } else {
-            None
-        };
-        mark_items.push(append_menu_item_full(
-            &editar_box,
-            Some("bigpdfview-text-select-symbolic"),
-            &label,
-            shortcut,
-            move || {
-                if let Some(controller) = active_controller(&mark_manager) {
-                    crate::text_highlight::toggle_selection(&controller, color);
-                }
-            },
-        ));
-    }
+    // Marca-texto só na tela, uma linha só: a cor é a atual do
+    // pincel da barra (seletor ao lado dele), não quatro linhas
+    // de cor inchando o menu. Nunca grava no PDF.
+    let mark_manager = ctx.tab_manager.clone();
+    let mark_item = append_menu_item_full(
+        &editar_box,
+        Some("bigpdfview-highlight-symbolic"),
+        &tr("Mark text"),
+        menu_shortcuts.get("mark_text").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&mark_manager) {
+                crate::text_highlight::toggle_selection(
+                    &controller,
+                    crate::text_highlight::current_color(),
+                );
+            }
+        },
+    );
     let clear_marks_manager = ctx.tab_manager.clone();
     let clear_marks_item = append_menu_item_with_icon(
         &editar_box,
@@ -528,7 +507,7 @@ pub(crate) fn build_editar_group(
         copy_image_item,
         clear_marks_item,
     ];
-    doc_sensitive_items.extend(mark_items);
+    doc_sensitive_items.push(mark_item);
     (
         editar_box,
         edit_focus_item,

@@ -132,6 +132,45 @@ msgstr "Pas encore de marque-page dans ce document."
 msgid "Back to marked page {page}."
 msgstr "Retour à la page marquée {page}."
 
+msgid "Copy selected text"
+msgstr "Copier le texte sélectionné"
+
+msgid "Mark text"
+msgstr "Surligner le texte"
+
+msgid "Read selection aloud"
+msgstr "Lire la sélection à voix haute"
+
+msgid "Print selection"
+msgstr "Imprimer la sélection"
+
+msgid "Copy page as image"
+msgstr "Copier la page comme image"
+
+msgid "Save page as image..."
+msgstr "Enregistrer la page comme image..."
+
+msgid "Extract pages..."
+msgstr "Extraire des pages..."
+
+msgid "Rotate left"
+msgstr "Pivoter à gauche"
+
+msgid "Rotate right"
+msgstr "Pivoter à droite"
+
+msgid "Mirror page horizontally"
+msgstr "Inverser la page horizontalement"
+
+msgid "First page"
+msgstr "Première page"
+
+msgid "Last page"
+msgstr "Dernière page"
+
+msgid "Print"
+msgstr "Imprimer"
+
 msgid "Got it"
 msgstr "Compris"
 
@@ -273,20 +312,11 @@ msgstr "Ouvrir un fichier"
 msgid "Search"
 msgstr "Rechercher"
 
-msgid "Print"
-msgstr "Imprimer"
-
 msgid "Next page"
 msgstr "Page suivante"
 
 msgid "Previous page"
 msgstr "Page précédente"
-
-msgid "First page"
-msgstr "Première page"
-
-msgid "Last page"
-msgstr "Dernière page"
 
 msgid "Zoom +"
 msgstr "Zoom +"
@@ -300,20 +330,8 @@ msgstr "Ajuster à la largeur"
 msgid "Fit page"
 msgstr "Ajuster à la page"
 
-msgid "Rotate left"
-msgstr "Pivoter à gauche"
-
-msgid "Rotate right"
-msgstr "Pivoter à droite"
-
-msgid "Mirror page horizontally"
-msgstr "Inverser la page horizontalement"
-
 msgid "List of tabs"
 msgstr "Liste des onglets"
-
-msgid "Copy page as image"
-msgstr "Copier la page comme image"
 
 msgid "Mark or unmark this page"
 msgstr "Marquer ou démarquer cette page"
@@ -676,9 +694,6 @@ msgstr "Occurrence suivante"
 msgid "Previous match"
 msgstr "Occurrence précédente"
 
-msgid "Copy selected text"
-msgstr "Copier le texte sélectionné"
-
 msgid "Select all text"
 msgstr "Sélectionner tout le texte"
 
@@ -721,8 +736,8 @@ msgstr "Sélectionnez le texte et choisissez Lire la sélection à voix haute da
 msgid "Marking text"
 msgstr "Marquer du texte"
 
-msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Sélectionnez un morceau de texte et appuyez sur Ctrl+H (ou utilisez Marquer le texte dans le menu Édition) pour le peindre comme un surligneur, en jaune, vert, rose ou bleu. La marque vit uniquement dans le programme, jamais dans le PDF : rouvrir le document la montre à nouveau, imprimer et copier se font sans elle, et sélectionner le passage marqué puis marquer à nouveau la retire. Effacer toutes les marques, dans le menu Édition, retire toutes les marques du document."
+msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Sélectionnez un passage et appuyez sur Ctrl+H (ou le pinceau dans la barre, Surligner le texte dans le menu Édition, ou le menu du clic droit) pour le peindre comme au surligneur. Le sélecteur à côté du pinceau choisit jaune, vert, rose ou bleu. La marque vit uniquement dans le programme, jamais dans le PDF : rouvrir le document la montre à nouveau, l'impression et la copie sortent sans elle, et sélectionner le passage marqué puis surligner à nouveau la retire. Effacer toutes les marques, dans le menu Édition, retire toutes les marques du document."
 
 msgid "Printing"
 msgstr "Impression"
@@ -760,24 +775,6 @@ msgstr "Rechercher dans le document"
 msgid "Go to page..."
 msgstr "Aller à la page..."
 
-msgid "Print selection"
-msgstr "Imprimer la sélection"
-
-msgid "Read selection aloud"
-msgstr "Lire la sélection à voix haute"
-
-msgid "Mark text (yellow)"
-msgstr "Marquer le texte (jaune)"
-
-msgid "Mark text (green)"
-msgstr "Marquer le texte (vert)"
-
-msgid "Mark text (pink)"
-msgstr "Marquer le texte (rose)"
-
-msgid "Mark text (blue)"
-msgstr "Marquer le texte (bleu)"
-
 msgid "Clear all marks in this document"
 msgstr "Effacer toutes les marques de ce document"
 
@@ -786,12 +783,6 @@ msgstr "Tout sélectionner sur la page"
 
 msgid "Recognize page text (OCR)"
 msgstr "Reconnaître le texte de la page (OCR)"
-
-msgid "Extract pages..."
-msgstr "Extraire des pages..."
-
-msgid "Save page as image..."
-msgstr "Enregistrer la page comme image..."
 
 msgid "Settings"
 msgstr "Réglages"
@@ -2198,6 +2189,9 @@ msgstr "Dernière page ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Inverser la page horizontalement ({shortcut})"
 
+msgid "Mark selected text ({color}, {shortcut})"
+msgstr "Surligner le texte sélectionné ({color}, {shortcut})"
+
 msgid "Show document search"
 msgstr "Afficher la recherche dans le document"
 
@@ -2243,6 +2237,9 @@ msgstr "Ajuster à la page entière (mode persistant)"
 msgid "Switch between single page, continuous and two pages"
 msgstr "Basculer entre page unique, continu et deux pages"
 
+msgid "Choose mark color"
+msgstr "Choisir la couleur du surlignage"
+
 msgid "Close search (Esc)"
 msgstr "Fermer la recherche (Échap)"
 
@@ -2251,6 +2248,18 @@ msgstr "impossible de réserver un fichier temporaire"
 
 msgid "could not reserve a temporary folder"
 msgstr "impossible de réserver un dossier temporaire"
+
+msgid "yellow"
+msgstr "jaune"
+
+msgid "green"
+msgstr "vert"
+
+msgid "pink"
+msgstr "rose"
+
+msgid "blue"
+msgstr "bleu"
 
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "La marque est à l'écran, mais n'a pas pu être enregistrée pour ce document."

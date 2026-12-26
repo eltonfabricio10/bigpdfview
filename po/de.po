@@ -132,6 +132,45 @@ msgstr "Noch kein Lesezeichen in diesem Dokument."
 msgid "Back to marked page {page}."
 msgstr "Zurück zur markierten Seite {page}."
 
+msgid "Copy selected text"
+msgstr "Ausgewählten Text kopieren"
+
+msgid "Mark text"
+msgstr "Text markieren"
+
+msgid "Read selection aloud"
+msgstr "Auswahl vorlesen"
+
+msgid "Print selection"
+msgstr "Auswahl drucken"
+
+msgid "Copy page as image"
+msgstr "Seite als Bild kopieren"
+
+msgid "Save page as image..."
+msgstr "Seite als Bild speichern..."
+
+msgid "Extract pages..."
+msgstr "Seiten entnehmen..."
+
+msgid "Rotate left"
+msgstr "Nach links drehen"
+
+msgid "Rotate right"
+msgstr "Nach rechts drehen"
+
+msgid "Mirror page horizontally"
+msgstr "Seite horizontal spiegeln"
+
+msgid "First page"
+msgstr "Erste Seite"
+
+msgid "Last page"
+msgstr "Letzte Seite"
+
+msgid "Print"
+msgstr "Drucken"
+
 msgid "Got it"
 msgstr "Verstanden"
 
@@ -273,20 +312,11 @@ msgstr "Datei öffnen"
 msgid "Search"
 msgstr "Suchen"
 
-msgid "Print"
-msgstr "Drucken"
-
 msgid "Next page"
 msgstr "Nächste Seite"
 
 msgid "Previous page"
 msgstr "Vorherige Seite"
-
-msgid "First page"
-msgstr "Erste Seite"
-
-msgid "Last page"
-msgstr "Letzte Seite"
 
 msgid "Zoom +"
 msgstr "Zoom +"
@@ -300,20 +330,8 @@ msgstr "An Breite anpassen"
 msgid "Fit page"
 msgstr "An Seite anpassen"
 
-msgid "Rotate left"
-msgstr "Nach links drehen"
-
-msgid "Rotate right"
-msgstr "Nach rechts drehen"
-
-msgid "Mirror page horizontally"
-msgstr "Seite horizontal spiegeln"
-
 msgid "List of tabs"
 msgstr "Registerkartenliste"
-
-msgid "Copy page as image"
-msgstr "Seite als Bild kopieren"
 
 msgid "Mark or unmark this page"
 msgstr "Diese Seite markieren oder Markierung entfernen"
@@ -676,9 +694,6 @@ msgstr "Nächster Treffer"
 msgid "Previous match"
 msgstr "Vorheriger Treffer"
 
-msgid "Copy selected text"
-msgstr "Ausgewählten Text kopieren"
-
 msgid "Select all text"
 msgstr "Gesamten Text auswählen"
 
@@ -721,8 +736,8 @@ msgstr "Wählen Sie den Text aus und wählen Sie Auswahl vorlesen im Menü Bearb
 msgid "Marking text"
 msgstr "Text markieren"
 
-msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Wählen Sie ein Stück Text aus und drücken Sie Strg+H (oder verwenden Sie Text markieren im Menü Bearbeiten), um es wie mit einem Textmarker zu färben, in Gelb, Grün, Rosa oder Blau. Die Markierung lebt nur im Programm, nie in der PDF-Datei: Beim erneuten Öffnen des Dokuments erscheint sie wieder, Drucken und Kopieren erfolgen ohne sie, und erneutes Markieren der markierten Stelle entfernt sie. Alle Markierungen löschen im Menü Bearbeiten entfernt jede Markierung aus dem Dokument."
+msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Wählen Sie eine Textstelle und drücken Sie Strg+H (oder den Pinsel in der Leiste, Text markieren im Menü Bearbeiten oder das Rechtsklick-Menü), um sie wie mit einem Textmarker zu bemalen. Die Farbauswahl neben dem Pinsel wählt Gelb, Grün, Rosa oder Blau. Die Markierung lebt nur im Programm, nie im PDF: Beim erneuten Öffnen erscheint sie wieder, Drucken und Kopieren kommen ohne sie aus, und erneutes Markieren der markierten Stelle entfernt sie. Alle Markierungen löschen im Menü Bearbeiten entfernt jede Markierung aus dem Dokument."
 
 msgid "Printing"
 msgstr "Drucken"
@@ -760,24 +775,6 @@ msgstr "Im Dokument suchen"
 msgid "Go to page..."
 msgstr "Gehe zu Seite..."
 
-msgid "Print selection"
-msgstr "Auswahl drucken"
-
-msgid "Read selection aloud"
-msgstr "Auswahl vorlesen"
-
-msgid "Mark text (yellow)"
-msgstr "Text markieren (gelb)"
-
-msgid "Mark text (green)"
-msgstr "Text markieren (grün)"
-
-msgid "Mark text (pink)"
-msgstr "Text markieren (rosa)"
-
-msgid "Mark text (blue)"
-msgstr "Text markieren (blau)"
-
 msgid "Clear all marks in this document"
 msgstr "Alle Markierungen in diesem Dokument löschen"
 
@@ -786,12 +783,6 @@ msgstr "Alles auf der Seite auswählen"
 
 msgid "Recognize page text (OCR)"
 msgstr "Text der Seite erkennen (OCR)"
-
-msgid "Extract pages..."
-msgstr "Seiten entnehmen..."
-
-msgid "Save page as image..."
-msgstr "Seite als Bild speichern..."
 
 msgid "Settings"
 msgstr "Einstellungen"
@@ -2198,6 +2189,9 @@ msgstr "Letzte Seite ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Seite horizontal spiegeln ({shortcut})"
 
+msgid "Mark selected text ({color}, {shortcut})"
+msgstr "Ausgewählten Text markieren ({color}, {shortcut})"
+
 msgid "Show document search"
 msgstr "Dokumentsuche anzeigen"
 
@@ -2243,6 +2237,9 @@ msgstr "An ganze Seite anpassen (dauerhafter Modus)"
 msgid "Switch between single page, continuous and two pages"
 msgstr "Zwischen einzelner Seite, fortlaufend und zwei Seiten wechseln"
 
+msgid "Choose mark color"
+msgstr "Markierungsfarbe wählen"
+
 msgid "Close search (Esc)"
 msgstr "Suche schließen (Esc)"
 
@@ -2251,6 +2248,18 @@ msgstr "eine temporäre Datei konnte nicht reserviert werden"
 
 msgid "could not reserve a temporary folder"
 msgstr "ein temporärer Ordner konnte nicht reserviert werden"
+
+msgid "yellow"
+msgstr "Gelb"
+
+msgid "green"
+msgstr "Grün"
+
+msgid "pink"
+msgstr "Rosa"
+
+msgid "blue"
+msgstr "Blau"
 
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "Die Markierung ist auf dem Bildschirm, konnte aber für dieses Dokument nicht gespeichert werden."

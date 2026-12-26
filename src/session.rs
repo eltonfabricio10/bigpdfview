@@ -237,6 +237,9 @@ pub struct AppSettings {
     /// Voz da leitura em voz alta: "auto" (segue a interface)
     /// ou locale do catálogo de vozes naturais ("pt_BR", …).
     pub speech_voice: String,
+    /// Cor atual do marca-texto (pincel da barra): "yellow",
+    /// "green", "pink" ou "blue".
+    pub highlight_color: String,
 }
 
 /// Recentes mostrados na tela inicial por padrão.
@@ -375,6 +378,7 @@ impl Default for AppSettings {
             ocr_language: "auto".to_string(),
             ocr_cache_enabled: true,
             speech_voice: "auto".to_string(),
+            highlight_color: "yellow".to_string(),
         }
     }
 }
@@ -436,6 +440,10 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
         format!(
             "speech_voice={}",
             crate::voice::normalize_choice(&settings.speech_voice)
+        ),
+        format!(
+            "highlight_color={}",
+            crate::text_highlight::normalize_color_id(&settings.highlight_color)
         ),
     ];
     let mut shortcuts = settings.shortcuts.clone();
@@ -502,6 +510,10 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
             }
             "speech_voice" => {
                 settings.speech_voice = crate::voice::normalize_choice(value);
+            }
+            "highlight_color" => {
+                settings.highlight_color =
+                    crate::text_highlight::normalize_color_id(value).to_string();
             }
             "recent_limit" => {
                 if let Ok(parsed) = value.trim().parse::<usize>() {

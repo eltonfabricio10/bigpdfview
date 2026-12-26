@@ -32,6 +32,7 @@ impl PrintDialog {
                 };
                 if content.orientation() != orientation {
                     content.set_orientation(orientation);
+                    dialog.queue_draw();
                 }
             });
         let weak = Rc::downgrade(self);
@@ -136,6 +137,7 @@ impl PrintDialog {
                                 .ok();
                                 *self.shell.preview.surface.borrow_mut() = surface;
                                 self.shell.preview.picture.queue_draw();
+                                self.repaint_dialog();
                                 if let Some(error_label) =
                                     Some(self.shell.preview.error_label.clone())
                                 {
@@ -144,8 +146,10 @@ impl PrintDialog {
                             }
                             Err(error) if crate::printing::is_cancellation_message(&error) => {}
                             Err(error) => {
+                                *self.state.preview.last_key.borrow_mut() = None;
                                 *self.shell.preview.surface.borrow_mut() = None;
                                 self.shell.preview.picture.queue_draw();
+                                self.repaint_dialog();
                                 if let Some(error_label) =
                                     Some(self.shell.preview.error_label.clone())
                                 {
@@ -173,8 +177,10 @@ impl PrintDialog {
             let generation = self.state.preview.generation.get() + 1;
             self.state.preview.generation.set(generation);
             if let Some(blocked) = self.state.preview.blocked.borrow().clone() {
+                *self.state.preview.last_key.borrow_mut() = None;
                 *self.shell.preview.surface.borrow_mut() = None;
                 self.shell.preview.picture.queue_draw();
+                self.repaint_dialog();
                 if let Some(error_label) = Some(self.shell.preview.error_label.clone()) {
                     error_label.set_text(&trf(
                         "Preview unavailable: {blocked}",
@@ -185,16 +191,46 @@ impl PrintDialog {
             } else {
                 let options = self.collect_choice().options;
                 let sheet = self.state.preview.sheet_index.get();
-                let rx = request_print_preview(
-                    self.state.preview.owner,
-                    generation,
-                    &self.document_path,
-                    &options,
+                // Só o que muda o desenho da folha entra na chave:
+                // destino, cópias, agrupar e frente e verso não
+                // re-renderizam a mesma prévia (a descoberta de
+                // impressoras e o duplex chegando também não).
+                let key = format!(
+                    "{:?}|{:?}|{:?}|{:?}|{:?}|{}|{}|{:?}|{}|{:?}|{}|{}",
+                    self.document_path,
+                    options.page_range,
+                    options.page_set,
+                    options.orientation,
+                    options.scale,
+                    options.paper.name,
+                    options.margin_mm,
+                    options.sheet_order,
+                    options.pages_per_sheet,
+                    options.color,
+                    options.rotation,
                     sheet,
-                    480,
-                    self.state.wake.wake.clone(),
-                );
-                *self.state.preview.rx.borrow_mut() = Some((generation, rx));
+                ) + if options.booklet { "|livreto" } else { "" };
+                let already = self.state.preview.last_key.borrow().as_deref() == Some(&key)
+                    && (self.shell.preview.surface.borrow().is_some()
+                        || self.state.preview.rx.borrow().is_some());
+                if !already {
+                    *self.state.preview.last_key.borrow_mut() = Some(key);
+                    // Tamanho exibido (folha de 242×280, com a
+                    // escala da tela): renderizar a 480px fixos
+                    // custava ~2,5× os pixels sem ganho visível.
+                    let dimension =
+                        (300 * self.shell.preview.picture.scale_factor().max(1)).min(600) as u32;
+                    let rx = request_print_preview(
+                        self.state.preview.owner,
+                        generation,
+                        &self.document_path,
+                        &options,
+                        sheet,
+                        dimension,
+                        self.state.wake.wake.clone(),
+                    );
+                    *self.state.preview.rx.borrow_mut() = Some((generation, rx));
+                }
             }
         }
     }

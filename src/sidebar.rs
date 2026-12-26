@@ -1689,6 +1689,10 @@ fn append_outline_chunk(
         title.set_xalign(0.0);
         title.set_hexpand(true);
         title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        // Título longo corta com reticências (inteiro no
+        // tooltip), nunca alarga a barra.
+        title.set_width_chars(1);
+        title.set_max_width_chars(1);
         title.set_tooltip_text(Some(&entry.title));
         title.set_margin_start((entry.depth.min(8) * 12) as i32);
         row_box.append(&title);
@@ -1781,6 +1785,7 @@ fn populate_properties_result(list: &gtk4::ListBox, result: Result<Vec<(String, 
                 let name_label = gtk4::Label::new(Some(&name));
                 name_label.set_xalign(0.0);
                 name_label.set_wrap(true);
+                name_label.set_width_chars(1);
                 name_label.add_css_class("dim-label");
                 let value_label = gtk4::Label::new(Some(&value));
                 value_label.set_xalign(0.0);
@@ -1788,6 +1793,7 @@ fn populate_properties_result(list: &gtk4::ListBox, result: Result<Vec<(String, 
                 // Valor sem espaços (caminho comprido) quebra no
                 // meio: nenhuma linha cortada na largura mínima.
                 value_label.set_wrap_mode(gtk4::pango::WrapMode::WordChar);
+                value_label.set_width_chars(1);
                 value_label.set_selectable(true);
                 content.append(&name_label);
                 content.append(&value_label);
@@ -1871,6 +1877,7 @@ fn append_sidebar_message(list: &gtk4::ListBox, message: &str, vertical_margin: 
     let label = gtk4::Label::new(Some(message));
     label.set_xalign(0.0);
     label.set_wrap(true);
+    label.set_width_chars(1);
     label.set_margin_start(8);
     label.set_margin_end(8);
     label.set_margin_top(vertical_margin);
@@ -1983,7 +1990,12 @@ pub(crate) fn auxiliary_paned_position(total_width: i32, panel_width: i32) -> i3
 #[derive(Clone)]
 struct AuxiliaryPanel {
     stack: gtk4::Stack,
-    switcher: gtk4::StackSwitcher,
+    /// Seletor Sumário/Detalhes próprio (dois botões ligados):
+    /// o GtkStackSwitcher impunha mínimo de ~134px por botão e
+    /// alargava a barra para ~283px sozinho.
+    switcher: gtk4::Box,
+    outline_button: gtk4::ToggleButton,
+    details_button: gtk4::ToggleButton,
     title: gtk4::Label,
     outline_section: Rc<RefCell<Option<gtk4::Box>>>,
     outline_available: Rc<Cell<bool>>,
@@ -2001,6 +2013,8 @@ impl AuxiliaryPanel {
         // Seletor com uma aba só não serve para nada: some junto.
         self.switcher.set_visible(available);
         let show_outline = available && self.outline_desired.get();
+        self.outline_button.set_active(show_outline);
+        self.details_button.set_active(!show_outline);
         self.stack.set_visible_child_name(if show_outline {
             "outline"
         } else {
@@ -2047,29 +2061,68 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     auxiliary_scrolled.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
     auxiliary_scrolled.set_vexpand(true);
     let auxiliary_stack = gtk4::Stack::new();
+    // Não homogênea: a página escondida (detalhes com caminho
+    // comprido, sumário com título longo) não empurra a largura
+    // mínima do painel — quem manda é a largura desejada.
+    auxiliary_stack.set_hhomogeneous(false);
+    auxiliary_stack.set_vhomogeneous(false);
     auxiliary_stack.set_hexpand(true);
     auxiliary_stack.set_vexpand(true);
     auxiliary_scrolled.set_child(Some(&auxiliary_stack));
     auxiliary_sidebar.append(&auxiliary_scrolled);
-    let auxiliary_switcher = gtk4::StackSwitcher::new();
-    auxiliary_switcher.set_stack(Some(&auxiliary_stack));
-    auxiliary_switcher.set_halign(gtk4::Align::Center);
+    // Seletor próprio: dois botões ligados dividindo a largura
+    // do painel, rótulos elipsando — nunca empurram o mínimo
+    // para além do padrão estreito.
+    let auxiliary_switcher = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+    auxiliary_switcher.add_css_class("linked");
+    auxiliary_switcher.set_halign(gtk4::Align::Fill);
+    auxiliary_switcher.set_hexpand(true);
     auxiliary_switcher.set_margin_start(8);
     auxiliary_switcher.set_margin_end(8);
     auxiliary_switcher.set_margin_top(6);
     auxiliary_switcher.set_margin_bottom(10);
     auxiliary_switcher.set_visible(false);
+    let switcher_button = |label: &str| {
+        let button = gtk4::ToggleButton::new();
+        let text = gtk4::Label::new(Some(label));
+        text.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        text.set_width_chars(1);
+        text.set_max_width_chars(1);
+        button.set_child(Some(&text));
+        button.set_hexpand(true);
+        button
+    };
+    let outline_button = switcher_button(&tr("Outline"));
+    let details_button = switcher_button(&tr("Details"));
+    details_button.set_group(Some(&outline_button));
+    auxiliary_switcher.append(&outline_button);
+    auxiliary_switcher.append(&details_button);
     auxiliary_sidebar.append(&auxiliary_switcher);
 
     let panel = AuxiliaryPanel {
         stack: auxiliary_stack.clone(),
         switcher: auxiliary_switcher,
+        outline_button: outline_button.clone(),
+        details_button: details_button.clone(),
         title: auxiliary_title.clone(),
         outline_section: Rc::new(RefCell::new(None)),
         outline_available: Rc::new(Cell::new(false)),
         outline_desired: Rc::new(Cell::new(true)),
         applying: Rc::new(Cell::new(false)),
     };
+    // Clique no seletor troca a página; a escolha lembrada é
+    // registrada no notify da pilha, abaixo.
+    for (button, page) in [
+        (&outline_button, "outline"),
+        (&details_button, "properties"),
+    ] {
+        let stack = auxiliary_stack.clone();
+        button.connect_toggled(move |button| {
+            if button.is_active() {
+                stack.set_visible_child_name(page);
+            }
+        });
+    }
     // Troca feita pela pessoa no seletor vira a escolha lembrada;
     // troca programática (sumário sumiu/apareceu) não apaga a
     // escolha. O título acompanha a página visível.

@@ -982,10 +982,24 @@ pub struct PdfPrintInfo {
 /// aberto dá erro claro pedindo para abrir e informar a senha
 /// antes — nunca um envio que falha calado na fila.
 pub fn inspect_pdf(path: &Path) -> Result<PdfPrintInfo, String> {
+    inspect_pdf_at(path, false)
+}
+
+/// Inspeção da sonda do diálogo, em segundo plano: não passa na
+/// frente da prévia da folha nem cancela a prévia enfileirada.
+pub fn inspect_pdf_background(path: &Path) -> Result<PdfPrintInfo, String> {
+    inspect_pdf_at(path, true)
+}
+
+fn inspect_pdf_at(path: &Path, background: bool) -> Result<PdfPrintInfo, String> {
     crate::engine::validate_pdf_path(path)?;
-    let info = crate::poppler_service::PopplerService::global()
-        .inspect_blocking(path)
-        .map_err(|error| print_open_error(&error))?;
+    let service = crate::poppler_service::PopplerService::global();
+    let info = if background {
+        service.inspect_blocking_background(path)
+    } else {
+        service.inspect_blocking(path)
+    }
+    .map_err(|error| print_open_error(&error))?;
     if info.page_count <= 0 {
         return Err(tr("The PDF contains no printable pages."));
     }
@@ -997,13 +1011,32 @@ pub fn inspect_pdf(path: &Path) -> Result<PdfPrintInfo, String> {
 /// é fiel ao papel/orientação escolhidos. Vem do serviço Poppler
 /// (fatiado e cacheado no documento aberto).
 pub fn inspect_pdf_page_sizes(path: &Path) -> Result<Vec<(f64, f64)>, String> {
-    let sizes = crate::poppler_service::PopplerService::global()
-        .page_sizes_blocking(path)
+    inspect_pdf_page_sizes_at(path, false)
+}
+
+/// Tamanhos da sonda do diálogo, em segundo plano (ver
+/// `inspect_pdf_background`).
+pub fn inspect_pdf_page_sizes_background(path: &Path) -> Result<Vec<(f64, f64)>, String> {
+    inspect_pdf_page_sizes_at(path, true)
+}
+
+fn inspect_pdf_page_sizes_at(path: &Path, background: bool) -> Result<Vec<(f64, f64)>, String> {
+    let service = crate::poppler_service::PopplerService::global();
+    let sizes = if background {
+        service.page_sizes_blocking_background(path)
+    } else {
+        service.page_sizes_blocking(path)
+    }
         .map_err(|message| {
             // Senha detectada pelo tipo do erro, nunca pelo texto
             // exibido (que muda com o idioma).
             let needs_password = matches!(
-                crate::poppler_service::PopplerService::global().inspect_blocking(path),
+                if background {
+                    crate::poppler_service::PopplerService::global()
+                        .inspect_blocking_background(path)
+                } else {
+                    crate::poppler_service::PopplerService::global().inspect_blocking(path)
+                },
                 Err(crate::engine::OpenError::NeedsPassword)
             );
             if needs_password {
@@ -2801,24 +2834,23 @@ pub(crate) fn preview_sheet(
         options.page_range,
         options.page_set,
     )?;
-    let sheets: Vec<Vec<i32>> = crate::print_plan::composed_sheets(&options, &selected)
-        .into_iter()
-        .map(|sheet| {
-            sheet
-                .into_iter()
-                .map(|page| page.map(|page| page as i32 - 1).unwrap_or(-1))
-                .collect()
-        })
-        .collect();
-    let sheet_pages = sheets.get(sheet_index as usize).ok_or_else(|| {
-        trf(
-            "Sheet {sheet} does not exist in this job of {total} sheet(s).",
-            &[
-                ("sheet", (sheet_index + 1).to_string()),
-                ("total", sheets.len().to_string()),
-            ],
-        )
-    })?;
+    // Só a folha pedida: compor todas as folhas de um documento
+    // grande para mostrar uma atrasava a prévia.
+    let total_sheets = crate::print_plan::composed_sheet_count(&options, selected.len());
+    let sheet_pages: Vec<i32> =
+        crate::print_plan::composed_sheet(&options, &selected, sheet_index as usize)
+            .ok_or_else(|| {
+                trf(
+                    "Sheet {sheet} does not exist in this job of {total} sheet(s).",
+                    &[
+                        ("sheet", (sheet_index + 1).to_string()),
+                        ("total", total_sheets.to_string()),
+                    ],
+                )
+            })?
+            .into_iter()
+            .map(|page| page.map(|page| page as i32 - 1).unwrap_or(-1))
+            .collect();
     let first_page = sheet_pages
         .iter()
         .copied()
@@ -2848,7 +2880,7 @@ pub(crate) fn preview_sheet(
         draw_sheet(
             context,
             document,
-            sheet_pages,
+            &sheet_pages,
             &geometry,
             &options,
             &AtomicBool::new(false),

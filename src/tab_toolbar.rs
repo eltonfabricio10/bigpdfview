@@ -34,6 +34,11 @@ pub(crate) struct ToolbarPart {
     pub(crate) rotate_left: gtk::Button,
     pub(crate) rotate_right: gtk::Button,
     pub(crate) mirror_button: gtk::Button,
+    /// Pincel do marca-texto + seletor de cor ao lado.
+    pub(crate) highlight_button: gtk::Button,
+    pub(crate) highlight_swatch: gtk::Box,
+    pub(crate) highlight_color_button: gtk::MenuButton,
+    pub(crate) highlight_color_items: Vec<(gtk::Button, crate::text_highlight::HighlightColor)>,
     pub(crate) close_search_button: gtk::Button,
     pub(crate) search_count_label: gtk::Label,
     pub(crate) search_bar: gtk::Box,
@@ -77,6 +82,28 @@ pub(crate) fn mirror_page_tooltip(shortcuts: &std::collections::HashMap<String, 
     trf(
         "Mirror page horizontally ({shortcut})",
         &[("shortcut", key)],
+    )
+}
+
+/// Tooltip do pincel: ação, cor atual e tecla configurada.
+pub(crate) fn highlight_tooltip(color: crate::text_highlight::HighlightColor) -> String {
+    let shortcut = crate::session::with_current_app_settings(|settings| {
+        let defaults = crate::session::default_shortcuts();
+        crate::help::pretty_shortcut(
+            settings
+                .shortcuts
+                .get("mark_text")
+                .or_else(|| defaults.get("mark_text"))
+                .map(String::as_str)
+                .unwrap_or_default(),
+        )
+    });
+    trf(
+        "Mark selected text ({color}, {shortcut})",
+        &[
+            ("color", crate::text_highlight::color_name(color)),
+            ("shortcut", shortcut),
+        ],
     )
 }
 
@@ -203,6 +230,52 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         mirror_page_tooltip(&settings.shortcuts)
     });
     let mirror_button = action_button("bigpdfview-flip-horizontal-symbolic", &mirror_tooltip);
+    // Pincel do marca-texto com a cor atual em faixa embaixo do
+    // ícone e seletor de cor colado ao lado (pedido do Elton: a
+    // cor sai do menu Editar e mora na barra).
+    let highlight_color = crate::text_highlight::current_color();
+    let highlight_swatch = crate::ui_helpers::highlight_swatch(highlight_color);
+    let highlight_button = gtk::Button::new();
+    highlight_button.set_child(Some(&{
+        let column = gtk::Box::new(gtk::Orientation::Vertical, 1);
+        let icon = gtk::Image::from_icon_name("bigpdfview-highlight-symbolic");
+        icon.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
+        column.append(&icon);
+        column.append(&highlight_swatch);
+        column
+    }));
+    highlight_button.set_has_frame(false);
+    highlight_button.set_tooltip_text(Some(&highlight_tooltip(highlight_color)));
+    let (highlight_color_button, highlight_color_box, _highlight_popover) =
+        crate::main_menu::create_menu_button("");
+    highlight_color_button.set_child(Some(&{
+        let icon = gtk::Image::from_icon_name("bigpdfview-chevron-down-symbolic");
+        icon.set_pixel_size(16);
+        icon
+    }));
+    highlight_color_button.set_has_frame(false);
+    highlight_color_button.set_tooltip_text(Some(&tr("Choose mark color")));
+    let mut highlight_color_items = Vec::new();
+    for color in [
+        crate::text_highlight::HighlightColor::Yellow,
+        crate::text_highlight::HighlightColor::Green,
+        crate::text_highlight::HighlightColor::Pink,
+        crate::text_highlight::HighlightColor::Blue,
+    ] {
+        let item = gtk::Button::new();
+        item.set_child(Some(&{
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            row.append(&crate::ui_helpers::highlight_swatch(color));
+            let label = gtk::Label::new(Some(&crate::text_highlight::color_name(color)));
+            label.set_xalign(0.0);
+            label.set_hexpand(true);
+            row.append(&label);
+            row
+        }));
+        item.set_has_frame(false);
+        highlight_color_box.append(&item);
+        highlight_color_items.push((item, color));
+    }
     let close_search_button = action_button("bigpdfview-x-symbolic", &tr("Close search (Esc)"));
     let search_count_label = gtk::Label::new(None);
     search_count_label.add_css_class("dim-label");
@@ -241,6 +314,9 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     toolbar.append(&rotate_left);
     toolbar.append(&rotate_right);
     toolbar.append(&mirror_button);
+    toolbar.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+    toolbar.append(&highlight_button);
+    toolbar.append(&highlight_color_button);
     // Widget da página por textura (snapshot/append_texture):
     // rolar e dar zoom compõem a textura pronta na placa de
     // vídeo, sem repintar a página com Cairo a cada quadro.
@@ -272,6 +348,10 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         rotate_left,
         rotate_right,
         mirror_button,
+        highlight_button,
+        highlight_swatch,
+        highlight_color_button,
+        highlight_color_items,
         close_search_button,
         search_count_label,
         search_bar,

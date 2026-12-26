@@ -104,6 +104,52 @@ pub fn composed_sheets(options: &PrintOptions, selected: &[u32]) -> Vec<Vec<Opti
         .collect()
 }
 
+/// Total de folhas compostas, sem montar folha nenhuma.
+pub fn composed_sheet_count(options: &PrintOptions, selected_len: usize) -> usize {
+    let options = options.normalized();
+    if selected_len == 0 {
+        return 0;
+    }
+    if options.booklet {
+        selected_len.div_ceil(4) * 2
+    } else {
+        selected_len.div_ceil(options.pages_per_sheet.max(1) as usize)
+    }
+}
+
+/// Uma folha composta pelo índice, sem montar as outras: a
+/// prévia de um documento grande não compõe centenas de folhas
+/// para mostrar uma. Mesma ordem de `composed_sheets`.
+pub fn composed_sheet(
+    options: &PrintOptions,
+    selected: &[u32],
+    sheet_index: usize,
+) -> Option<Vec<Option<u32>>> {
+    let options = options.normalized();
+    if sheet_index >= composed_sheet_count(&options, selected.len()) {
+        return None;
+    }
+    if options.booklet {
+        let total = selected.len().div_ceil(4) * 4;
+        let at = |position: usize| selected.get(position - 1).copied();
+        let sheet = sheet_index / 2;
+        let side = if sheet_index.is_multiple_of(2) {
+            [at(total - 2 * sheet), at(2 * sheet + 1)]
+        } else {
+            [at(2 * sheet + 2), at(total - 2 * sheet - 1)]
+        };
+        return Some(side.to_vec());
+    }
+    let per_sheet = options.pages_per_sheet.max(1) as usize;
+    let start = sheet_index * per_sheet;
+    Some(
+        selected[start..(start + per_sheet).min(selected.len())]
+            .iter()
+            .map(|page| Some(*page))
+            .collect(),
+    )
+}
+
 /// Verdadeiro quando a seleção é o documento inteiro desde a página 1
 /// (sem intervalo, ou intervalo cobrindo tudo, e sem filtro par/ímpar).
 ///
@@ -838,6 +884,35 @@ mod tests {
 
     fn options() -> PrintOptions {
         PrintOptions::default()
+    }
+
+    #[test]
+    fn single_sheet_matches_the_full_composition() {
+        // A folha única da prévia é a mesma da composição inteira,
+        // em N-up e em livreto, inclusive a última incompleta.
+        let selected: Vec<u32> = (1..=13).collect();
+        for opts in [
+            PrintOptions {
+                pages_per_sheet: 4,
+                ..options()
+            },
+            PrintOptions {
+                booklet: true,
+                ..options()
+            },
+            options(),
+        ] {
+            let all = composed_sheets(&opts, &selected);
+            assert_eq!(composed_sheet_count(&opts, selected.len()), all.len());
+            for (index, sheet) in all.iter().enumerate() {
+                assert_eq!(
+                    composed_sheet(&opts, &selected, index).as_ref(),
+                    Some(sheet)
+                );
+            }
+            assert_eq!(composed_sheet(&opts, &selected, all.len()), None);
+        }
+        assert_eq!(composed_sheet_count(&options(), 0), 0);
     }
 
     #[test]

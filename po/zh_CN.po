@@ -132,6 +132,45 @@ msgstr "此文档尚无书签。"
 msgid "Back to marked page {page}."
 msgstr "已返回标记的第 {page} 页。"
 
+msgid "Copy selected text"
+msgstr "复制所选文本"
+
+msgid "Mark text"
+msgstr "标记文本"
+
+msgid "Read selection aloud"
+msgstr "朗读所选内容"
+
+msgid "Print selection"
+msgstr "打印所选内容"
+
+msgid "Copy page as image"
+msgstr "将页面复制为图像"
+
+msgid "Save page as image..."
+msgstr "将页面保存为图片..."
+
+msgid "Extract pages..."
+msgstr "提取页面..."
+
+msgid "Rotate left"
+msgstr "向左旋转"
+
+msgid "Rotate right"
+msgstr "向右旋转"
+
+msgid "Mirror page horizontally"
+msgstr "水平镜像页面"
+
+msgid "First page"
+msgstr "第一页"
+
+msgid "Last page"
+msgstr "最后一页"
+
+msgid "Print"
+msgstr "打印"
+
 msgid "Got it"
 msgstr "知道了"
 
@@ -273,20 +312,11 @@ msgstr "打开文件"
 msgid "Search"
 msgstr "搜索"
 
-msgid "Print"
-msgstr "打印"
-
 msgid "Next page"
 msgstr "下一页"
 
 msgid "Previous page"
 msgstr "上一页"
-
-msgid "First page"
-msgstr "第一页"
-
-msgid "Last page"
-msgstr "最后一页"
 
 msgid "Zoom +"
 msgstr "放大"
@@ -300,20 +330,8 @@ msgstr "适合宽度"
 msgid "Fit page"
 msgstr "适合页面"
 
-msgid "Rotate left"
-msgstr "向左旋转"
-
-msgid "Rotate right"
-msgstr "向右旋转"
-
-msgid "Mirror page horizontally"
-msgstr "水平镜像页面"
-
 msgid "List of tabs"
 msgstr "标签页列表"
-
-msgid "Copy page as image"
-msgstr "将页面复制为图像"
 
 msgid "Mark or unmark this page"
 msgstr "标记或取消标记此页"
@@ -674,9 +692,6 @@ msgstr "下一个匹配项"
 msgid "Previous match"
 msgstr "上一个匹配项"
 
-msgid "Copy selected text"
-msgstr "复制所选文本"
-
 msgid "Select all text"
 msgstr "选择全部文本"
 
@@ -719,8 +734,8 @@ msgstr "选中文本，在“编辑”菜单中选择“朗读所选内容”。
 msgid "Marking text"
 msgstr "标记文本"
 
-msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "选择一段文本并按 Ctrl+H（或使用“编辑”菜单中的“标记文本”），像荧光笔一样涂上黄色、绿色、粉色或蓝色。标记只存在于程序中，绝不写入 PDF：重新打开文档会再次显示，打印和复制不带标记，再次选择已标记段落并标记即可移除。“编辑”菜单中的“清除所有标记”会删除文档中的全部标记。"
+msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "选中一段文字并按 Ctrl+H（或工具栏的画笔、编辑菜单中的“标记文本”，或右键菜单），即可像荧光笔一样涂抹。画笔旁的颜色选择器可选择黄色、绿色、粉色或蓝色。标记只保存在程序中，绝不写入 PDF：重新打开文档会再次显示，打印和复制不带标记，再次选中已标记段落并标记即可移除。编辑菜单中的“清除全部标记”会删除文档的所有标记。"
 
 msgid "Printing"
 msgstr "打印"
@@ -758,24 +773,6 @@ msgstr "在文档中搜索"
 msgid "Go to page..."
 msgstr "转到页面..."
 
-msgid "Print selection"
-msgstr "打印所选内容"
-
-msgid "Read selection aloud"
-msgstr "朗读所选内容"
-
-msgid "Mark text (yellow)"
-msgstr "标记文本（黄色）"
-
-msgid "Mark text (green)"
-msgstr "标记文本（绿色）"
-
-msgid "Mark text (pink)"
-msgstr "标记文本（粉色）"
-
-msgid "Mark text (blue)"
-msgstr "标记文本（蓝色）"
-
 msgid "Clear all marks in this document"
 msgstr "清除本文档中的所有标记"
 
@@ -784,12 +781,6 @@ msgstr "选择页面上的全部内容"
 
 msgid "Recognize page text (OCR)"
 msgstr "识别页面文本 (OCR)"
-
-msgid "Extract pages..."
-msgstr "提取页面..."
-
-msgid "Save page as image..."
-msgstr "将页面保存为图片..."
 
 msgid "Settings"
 msgstr "设置"
@@ -2191,6 +2182,9 @@ msgstr "最后一页 ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "水平镜像页面（{shortcut}）"
 
+msgid "Mark selected text ({color}, {shortcut})"
+msgstr "标记所选文本（{color}，{shortcut}）"
+
 msgid "Show document search"
 msgstr "显示文档搜索"
 
@@ -2236,6 +2230,9 @@ msgstr "适合整页（持久模式）"
 msgid "Switch between single page, continuous and two pages"
 msgstr "在单页、连续和双页之间切换"
 
+msgid "Choose mark color"
+msgstr "选择标记颜色"
+
 msgid "Close search (Esc)"
 msgstr "关闭搜索 (Esc)"
 
@@ -2244,6 +2241,18 @@ msgstr "无法预留临时文件"
 
 msgid "could not reserve a temporary folder"
 msgstr "无法预留临时文件夹"
+
+msgid "yellow"
+msgstr "黄色"
+
+msgid "green"
+msgstr "绿色"
+
+msgid "pink"
+msgstr "粉色"
+
+msgid "blue"
+msgstr "蓝色"
 
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "标记已显示在屏幕上，但无法为本文档保存。"

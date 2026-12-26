@@ -102,6 +102,7 @@ impl PrintDialog {
                     if auto_fit {
                         this.controls.pages.scale_combo.set_active_id(Some("fit"));
                         this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: actual size would cut off the pages per sheet."));
+                        this.repaint_dialog();
                     }
                 });
         }
@@ -168,6 +169,7 @@ impl PrintDialog {
                     if auto_fit {
                         this.controls.pages.scale_combo.set_active_id(Some("fit"));
                         this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: actual size does not fit the booklet sheet."));
+                        this.repaint_dialog();
                     }
                 });
         }
@@ -413,6 +415,7 @@ impl PrintDialog {
             .destination_combo
             .set_active_id(Some(&target));
         self.state.flags.applying.set(false);
+        self.repaint_dialog();
     }
 
     /// Mostra o bloco de aviso da descoberta: mensagem na largura

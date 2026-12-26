@@ -132,6 +132,45 @@ msgstr "В этом документе ещё нет закладки."
 msgid "Back to marked page {page}."
 msgstr "Возврат к отмеченной странице {page}."
 
+msgid "Copy selected text"
+msgstr "Копировать выделенный текст"
+
+msgid "Mark text"
+msgstr "Выделить текст"
+
+msgid "Read selection aloud"
+msgstr "Читать выделение вслух"
+
+msgid "Print selection"
+msgstr "Печать выделения"
+
+msgid "Copy page as image"
+msgstr "Копировать страницу как изображение"
+
+msgid "Save page as image..."
+msgstr "Сохранить страницу как изображение..."
+
+msgid "Extract pages..."
+msgstr "Извлечь страницы..."
+
+msgid "Rotate left"
+msgstr "Повернуть влево"
+
+msgid "Rotate right"
+msgstr "Повернуть вправо"
+
+msgid "Mirror page horizontally"
+msgstr "Отразить страницу по горизонтали"
+
+msgid "First page"
+msgstr "Первая страница"
+
+msgid "Last page"
+msgstr "Последняя страница"
+
+msgid "Print"
+msgstr "Печать"
+
 msgid "Got it"
 msgstr "Понятно"
 
@@ -273,20 +312,11 @@ msgstr "Открыть файл"
 msgid "Search"
 msgstr "Поиск"
 
-msgid "Print"
-msgstr "Печать"
-
 msgid "Next page"
 msgstr "Следующая страница"
 
 msgid "Previous page"
 msgstr "Предыдущая страница"
-
-msgid "First page"
-msgstr "Первая страница"
-
-msgid "Last page"
-msgstr "Последняя страница"
 
 msgid "Zoom +"
 msgstr "Масштаб +"
@@ -300,20 +330,8 @@ msgstr "По ширине"
 msgid "Fit page"
 msgstr "По размеру страницы"
 
-msgid "Rotate left"
-msgstr "Повернуть влево"
-
-msgid "Rotate right"
-msgstr "Повернуть вправо"
-
-msgid "Mirror page horizontally"
-msgstr "Отразить страницу по горизонтали"
-
 msgid "List of tabs"
 msgstr "Список вкладок"
-
-msgid "Copy page as image"
-msgstr "Копировать страницу как изображение"
 
 msgid "Mark or unmark this page"
 msgstr "Отметить или убрать отметку с этой страницы"
@@ -678,9 +696,6 @@ msgstr "Следующее совпадение"
 msgid "Previous match"
 msgstr "Предыдущее совпадение"
 
-msgid "Copy selected text"
-msgstr "Копировать выделенный текст"
-
 msgid "Select all text"
 msgstr "Выделить весь текст"
 
@@ -723,8 +738,8 @@ msgstr "Выделите текст и выберите «Читать выде�
 msgid "Marking text"
 msgstr "Отметка текста"
 
-msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Выделите кусок текста и нажмите Ctrl+H (или используйте «Отметить текст» в меню «Правка»), чтобы закрасить его как маркером — жёлтым, зелёным, розовым или синим. Отметка живёт только в программе, никогда в PDF: при повторном открытии документа она снова видна, печать и копирование — без неё, а повторная отметка того же места убирает её. «Убрать все отметки» в меню «Правка» удаляет все отметки из документа."
+msgid "Select a piece of text and press Ctrl+H (or the brush in the toolbar, Mark text in the Edit menu, or the right-click menu) to paint it like a highlighter. The color picker beside the brush chooses yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Выделите фрагмент и нажмите Ctrl+H (или кисть на панели, «Выделить текст» в меню «Правка» или меню правого клика), чтобы закрасить его как маркером. Выбор цвета рядом с кистью задаёт жёлтый, зелёный, розовый или синий. Метка живёт только в программе, никогда в PDF: при повторном открытии она снова видна, печать и копирование выходят без неё, а повторное выделение отмеченного фрагмента убирает её. «Убрать все метки» в меню «Правка» удаляет все метки документа."
 
 msgid "Printing"
 msgstr "Печать"
@@ -762,24 +777,6 @@ msgstr "Поиск в документе"
 msgid "Go to page..."
 msgstr "Перейти к странице..."
 
-msgid "Print selection"
-msgstr "Печать выделения"
-
-msgid "Read selection aloud"
-msgstr "Читать выделение вслух"
-
-msgid "Mark text (yellow)"
-msgstr "Отметить текст (жёлтый)"
-
-msgid "Mark text (green)"
-msgstr "Отметить текст (зелёный)"
-
-msgid "Mark text (pink)"
-msgstr "Отметить текст (розовый)"
-
-msgid "Mark text (blue)"
-msgstr "Отметить текст (синий)"
-
 msgid "Clear all marks in this document"
 msgstr "Убрать все отметки в этом документе"
 
@@ -788,12 +785,6 @@ msgstr "Выделить всё на странице"
 
 msgid "Recognize page text (OCR)"
 msgstr "Распознать текст страницы (OCR)"
-
-msgid "Extract pages..."
-msgstr "Извлечь страницы..."
-
-msgid "Save page as image..."
-msgstr "Сохранить страницу как изображение..."
 
 msgid "Settings"
 msgstr "Настройки"
@@ -2205,6 +2196,9 @@ msgstr "Последняя страница ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Отразить страницу по горизонтали ({shortcut})"
 
+msgid "Mark selected text ({color}, {shortcut})"
+msgstr "Выделить выбранный текст ({color}, {shortcut})"
+
 msgid "Show document search"
 msgstr "Показать поиск в документе"
 
@@ -2250,6 +2244,9 @@ msgstr "По всей странице (постоянный режим)"
 msgid "Switch between single page, continuous and two pages"
 msgstr "Переключать между одной страницей, непрерывным режимом и двумя страницами"
 
+msgid "Choose mark color"
+msgstr "Выбрать цвет выделения"
+
 msgid "Close search (Esc)"
 msgstr "Закрыть поиск (Esc)"
 
@@ -2258,6 +2255,18 @@ msgstr "не удалось зарезервировать временный ф
 
 msgid "could not reserve a temporary folder"
 msgstr "не удалось зарезервировать временную папку"
+
+msgid "yellow"
+msgstr "жёлтый"
+
+msgid "green"
+msgstr "зелёный"
+
+msgid "pink"
+msgstr "розовый"
+
+msgid "blue"
+msgstr "синий"
 
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "Отметка на экране, но сохранить её для этого документа не удалось."

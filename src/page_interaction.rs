@@ -318,6 +318,8 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
         }
     });
     controller.widgets.area.add_controller(motion);
+    // Clique direito: menu de contexto com as ações comuns.
+    crate::context_menu::install(controller);
 }
 
 fn link_target_at(

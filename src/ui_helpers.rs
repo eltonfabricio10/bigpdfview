@@ -120,3 +120,51 @@ pub(crate) fn action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     button.set_has_frame(false);
     button
 }
+
+/// Faixa da cor atual do marca-texto (embaixo do pincel e no
+/// seletor): cor sólida visível em tema claro e escuro.
+pub(crate) fn highlight_swatch(color: crate::text_highlight::HighlightColor) -> gtk::Box {
+    install_highlight_swatch_css();
+    let swatch = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    swatch.set_size_request(18, 6);
+    swatch.set_halign(gtk::Align::Center);
+    swatch.set_valign(gtk::Align::Center);
+    set_highlight_swatch(&swatch, color);
+    swatch
+}
+
+pub(crate) fn set_highlight_swatch(
+    swatch: &gtk::Box,
+    color: crate::text_highlight::HighlightColor,
+) {
+    install_highlight_swatch_css();
+    for id in ["yellow", "green", "pink", "blue"] {
+        swatch.remove_css_class(&format!("bigpdfview-swatch-{id}"));
+    }
+    swatch.add_css_class(&format!("bigpdfview-swatch-{}", color.id()));
+}
+
+fn install_highlight_swatch_css() {
+    thread_local! {
+        static INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    INSTALLED.with(|installed| {
+        if installed.replace(true) {
+            return;
+        }
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(
+            ".bigpdfview-swatch-yellow { background-color: #ffd91a; border-radius: 2px; } \
+             .bigpdfview-swatch-green { background-color: #59e659; border-radius: 2px; } \
+             .bigpdfview-swatch-pink { background-color: #ff73bf; border-radius: 2px; } \
+             .bigpdfview-swatch-blue { background-color: #59a6ff; border-radius: 2px; }",
+        );
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
+}
