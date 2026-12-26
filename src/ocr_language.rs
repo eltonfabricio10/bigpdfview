@@ -196,8 +196,7 @@ pub fn resolve(
 /// mesmo quando o pacote não está instalado.
 pub fn options(installed: &[String], saved: &str, interface: &str) -> Vec<(String, String)> {
     let real = real_languages(installed);
-    let mut list: Vec<(String, String)> =
-        vec![("auto".to_string(), tr("Automatic (interface language)"))];
+    let mut list: Vec<(String, String)> = vec![("auto".to_string(), tr("Automatic (interface)"))];
     let mut singles: Vec<String> = real.clone();
     for extra in [interface, saved] {
         for part in extra.split('+') {

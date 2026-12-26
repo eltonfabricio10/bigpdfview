@@ -134,16 +134,16 @@ impl EmptyState {
         // Título à esquerda sobre o quadro, colado nele, e o
         // limpar discreto à direita na mesma linha. O botão só
         // aparece havendo lista guardada (refresh decide).
-        let recents_label = gtk::Label::new(Some(&tr("Recent documents")));
+        let recents_label = gtk::Label::new(Some(&tr("Recent")));
         recents_label.set_xalign(0.0);
         recents_label.set_halign(gtk::Align::Start);
         recents_label.set_hexpand(true);
         recents_label.add_css_class("heading");
-        let clear_recents_button = gtk::Button::with_label(&tr("Clear recent documents"));
+        let clear_recents_button = gtk::Button::with_label(&tr("Clear recent"));
         clear_recents_button.add_css_class("flat");
         clear_recents_button.set_halign(gtk::Align::End);
         clear_recents_button.set_valign(gtk::Align::Center);
-        clear_recents_button.set_tooltip_text(Some(&tr("Clear recent documents")));
+        clear_recents_button.set_tooltip_text(Some(&tr("Clear recent")));
         clear_recents_button.connect_clicked(move |_| on_clear_recents());
         let recents_header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         recents_header.append(&recents_label);
@@ -259,7 +259,7 @@ impl EmptyState {
             .take(limit)
             .collect();
         if recents.is_empty() {
-            self.recents_label.set_text(&tr("Recent documents"));
+            self.recents_label.set_text(&tr("Recent"));
             let label = gtk::Label::new(Some(&tr(
                 "No recent documents yet. Open a PDF and it will appear here.",
             )));
@@ -271,7 +271,7 @@ impl EmptyState {
             return;
         }
         self.recents_label.set_text(&trf(
-            "Recent documents ({count})",
+            "Recent ({count})",
             &[("count", recents.len().to_string())],
         ));
         for path in recents {

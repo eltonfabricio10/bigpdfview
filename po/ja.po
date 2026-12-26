@@ -51,8 +51,8 @@ msgstr "連続"
 msgid "Two pages"
 msgstr "2 ページ"
 
-msgid "Cancel printing in progress"
-msgstr "進行中の印刷をキャンセル"
+msgid "Cancel printing"
+msgstr "印刷をキャンセル"
 
 msgid "Print this document (another tab is printing; it will queue)"
 msgstr "この文書を印刷（別のタブが印刷中のため、キューに入ります）"
@@ -69,8 +69,8 @@ msgstr "プロパティを見る前に PDF を開いてください。"
 msgid "Reading PDF properties…"
 msgstr "PDF のプロパティを読み取っています…"
 
-msgid "Document properties"
-msgstr "文書のプロパティ"
+msgid "Properties"
+msgstr "プロパティ"
 
 msgid "Could not read the properties: {error}"
 msgstr "プロパティを読み取れませんでした: {error}"
@@ -132,14 +132,14 @@ msgstr "お気に入りページ {page} に戻りました。"
 msgid "No favorite page in this document yet."
 msgstr "このドキュメントにはまだお気に入りページがありません。"
 
-msgid "Unfavorite this page"
-msgstr "このページをお気に入りから削除"
+msgid "Unfavorite page"
+msgstr "ページをお気に入りから削除"
 
-msgid "Favorite this page"
-msgstr "このページをお気に入りに追加"
+msgid "Favorite page"
+msgstr "ページをお気に入りに追加"
 
-msgid "No favorite pages yet"
-msgstr "お気に入りページはまだありません"
+msgid "No favorite page"
+msgstr "お気に入りページなし"
 
 msgid "Page {page}"
 msgstr "{page} ページ"
@@ -153,17 +153,17 @@ msgstr "リンクを開く"
 msgid "Go to page {page}"
 msgstr "{page} ページへ移動"
 
-msgid "Copy link address"
-msgstr "リンクのアドレスをコピー"
+msgid "Copy link"
+msgstr "リンクをコピー"
 
-msgid "Copy selected text"
-msgstr "選択したテキストをコピー"
+msgid "Copy text"
+msgstr "テキストをコピー"
 
 msgid "Mark text"
 msgstr "テキストをマーク"
 
-msgid "Read selection aloud"
-msgstr "選択範囲を読み上げ"
+msgid "Read aloud"
+msgstr "読み上げ"
 
 msgid "Print selection"
 msgstr "選択範囲を印刷"
@@ -198,8 +198,8 @@ msgstr "印刷サポートに優れ、描画が速く、テキストをコピー
 msgid "Report a problem"
 msgstr "問題を報告"
 
-msgid "Open external address?"
-msgstr "外部アドレスを開きますか？"
+msgid "Open address?"
+msgstr "アドレスを開きますか？"
 
 msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
 msgstr "このリンクは文書の外へつながっています:\n\n{uri}\n\nブラウザー（またはメールプログラム）で開きますか？"
@@ -222,8 +222,8 @@ msgstr "閉じる"
 msgid "Preferences"
 msgstr "設定"
 
-msgid "BigPDFView settings"
-msgstr "BigPDFView の設定"
+msgid "Settings"
+msgstr "設定"
 
 msgid "Save"
 msgstr "保存"
@@ -279,14 +279,14 @@ msgstr "ダーク"
 msgid "Program menu:"
 msgstr "プログラムメニュー:"
 
-msgid "Menu button (hamburger)"
-msgstr "メニューボタン（ハンバーガー）"
+msgid "Hamburger menu"
+msgstr "ハンバーガーメニュー"
 
-msgid "Classic menu bar (File, Selection…)"
-msgstr "従来のメニューバー（ファイル、選択…）"
+msgid "Classic menu bar"
+msgstr "クラシックメニューバー"
 
-msgid "Default thumbnail size:"
-msgstr "サムネイルのデフォルトサイズ:"
+msgid "Thumbnail size:"
+msgstr "サムネイルサイズ："
 
 msgid "Small"
 msgstr "小"
@@ -297,11 +297,11 @@ msgstr "中"
 msgid "Large"
 msgstr "大"
 
-msgid "Reopen the last session on startup"
-msgstr "起動時に前回のセッションを再度開く"
+msgid "Reopen last session"
+msgstr "前回のセッションを再度開く"
 
-msgid "Recent documents on the home screen:"
-msgstr "ホーム画面の最近の文書:"
+msgid "Recent on home screen:"
+msgstr "ホーム画面の最近の項目："
 
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "ホーム画面に表示する最近の文書の数（既定: 50）。"
@@ -333,10 +333,10 @@ msgstr "ズームイン"
 msgid "Zoom -"
 msgstr "ズームアウト"
 
-msgid "Fit width"
+msgid "Fit to width"
 msgstr "幅に合わせる"
 
-msgid "Fit page"
+msgid "Fit to page"
 msgstr "ページに合わせる"
 
 msgid "Rotate left"
@@ -345,17 +345,14 @@ msgstr "左に回転"
 msgid "Rotate right"
 msgstr "右に回転"
 
-msgid "Mirror page horizontally"
-msgstr "ページを左右反転"
+msgid "Mirror page"
+msgstr "ページを反転"
 
-msgid "List of tabs"
-msgstr "タブの一覧"
+msgid "Tabs"
+msgstr "タブ"
 
-msgid "Go to favorite page"
-msgstr "お気に入りページへ移動"
-
-msgid "Mark selected text"
-msgstr "選択したテキストにマーク"
+msgid "Go to favorite"
+msgstr "お気に入りへ移動"
 
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "ショートカットをクリックして、新しいキーの組み合わせを押してください。Escでキャンセルします。"
@@ -402,17 +399,17 @@ msgstr "PDF を開いて読み始めるか、最近の文書を選んでくだ�
 msgid "Open PDF…"
 msgstr "PDF を開く…"
 
-msgid "Recent documents"
-msgstr "最近の文書"
+msgid "Recent"
+msgstr "最近"
 
-msgid "Clear recent documents"
-msgstr "最近のドキュメントを消去"
+msgid "Clear recent"
+msgstr "最近の項目を消去"
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "最近の文書はまだありません。PDF を開くと、ここに表示されます。"
 
-msgid "Recent documents ({count})"
-msgstr "最近の文書 ({count})"
+msgid "Recent ({count})"
+msgstr "最近の項目 ({count})"
 
 msgid "Open {path}"
 msgstr "{path} を開く"
@@ -545,8 +542,8 @@ msgstr "警告: この文書はパスワードで保護されています。抽�
 msgid "Could not check whether this document is password-protected. If it is, the extracted PDF will not have that protection."
 msgstr "この文書がパスワードで保護されているか確認できませんでした。保護されている場合、抽出した PDF にはその保護がありません。"
 
-msgid "Choose file and extract"
-msgstr "ファイルを選んで抽出"
+msgid "Extract"
+msgstr "抽出"
 
 msgid "The last page was smaller than the first. I swapped it to pages {from} to {to}; check and click again."
 msgstr "最後のページが最初のページより小さかったため、{from} ページから {to} ページに入れ替えました。確認して、もう一度クリックしてください。"
@@ -617,23 +614,17 @@ msgstr "ページを画像として保存"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "{page} ページを PNG 画像として保存します。元の PDF は変更されません。"
 
-msgid "Small size (96 dpi) — light file"
-msgstr "小さなサイズ (96 dpi) — 軽いファイル"
+msgid "Small (96 dpi)"
+msgstr "小 (96 dpi)"
 
-msgid "Normal size (150 dpi) — for sharing"
-msgstr "通常サイズ (150 dpi) — 共有用"
+msgid "Normal (150 dpi)"
+msgstr "通常 (150 dpi)"
 
-msgid "Large size (300 dpi) — for printing/OCR"
-msgstr "大きなサイズ (300 dpi) — 印刷/OCR 用"
-
-msgid "Choose file and save"
-msgstr "ファイルを選んで保存"
+msgid "Large (300 dpi)"
+msgstr "大 (300 dpi)"
 
 msgid "{stem}-page-{page}.png"
 msgstr "{stem}-page-{page}.png"
-
-msgid "Save page as PNG image"
-msgstr "ページを PNG 画像として保存"
 
 msgid "The destination file is the document itself. Choose another name so you do not lose the original."
 msgstr "保存先のファイルは文書そのものです。元のファイルを失わないよう、別の名前を選んでください。"
@@ -650,8 +641,8 @@ msgstr "画像を保存できませんでした"
 msgid "The page image was not saved."
 msgstr "ページの画像は保存されませんでした。"
 
-msgid "Replace the existing file?"
-msgstr "既存のファイルを置き換えますか？"
+msgid "Replace file?"
+msgstr "ファイルを置き換えますか？"
 
 msgid "A file with that name already exists:\n\n{path}\n\nReplace the current file with the new one?"
 msgstr "同じ名前のファイルがすでにあります:\n\n{path}\n\n現在のファイルを新しいファイルで置き換えますか？"
@@ -689,9 +680,6 @@ msgstr "領域を拡大"
 msgid "Back from region zoom"
 msgstr "領域拡大から戻る"
 
-msgid "Tabs"
-msgstr "タブ"
-
 msgid "Next tab"
 msgstr "次のタブ"
 
@@ -707,11 +695,11 @@ msgstr "次の一致"
 msgid "Previous match"
 msgstr "前の一致"
 
-msgid "Undo the last mark"
-msgstr "最後のマークを元に戻す"
+msgid "Undo mark"
+msgstr "マークを元に戻す"
 
-msgid "Select all text"
-msgstr "すべてのテキストを選択"
+msgid "Select all"
+msgstr "すべて選択"
 
 msgid "Close search or menu"
 msgstr "検索またはメニューを閉じる"
@@ -725,8 +713,8 @@ msgstr "ドキュメントを開く"
 msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
 msgstr "「開く」ボタン、ファイルをウィンドウにドラッグ、または空の画面の最近のドキュメントからPDFを開きます。各ドキュメントは独自のタブで開き、プログラムはそれぞれのページ、ズーム、サムネイルバーの幅を覚えます。"
 
-msgid "Tabs and last session"
-msgstr "タブと前回のセッション"
+msgid "Tabs and session"
+msgstr "タブとセッション"
 
 msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
 msgstr "タブをクリック、Ctrl+Tab、またはタブバーの端にあるタブ一覧から切り替えます。プログラムを閉じると開いていたタブが保存され、次回同じ順序で開き直します。設定でオフにできます。"
@@ -742,9 +730,6 @@ msgstr "検索、コピー、OCR"
 
 msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
 msgstr "Ctrl+F を押してテキストを検索します。コピーするには、マウスでテキストを選択して Ctrl+C を押します。選択した部分だけを印刷するには、「選択」メニューの「選択範囲を印刷」を使います。聞くには、同じメニューの「選択範囲を読み上げ」を使います（Esc で停止）。PDF がテキストのないスキャン画像の場合、プログラムは OCR を提案してテキストを認識し、検索やコピーができるようにします。認識されたテキストはキャッシュに保存され（設定、OCR セクション）、文書を再度開いても OCR を再実行しません。"
-
-msgid "Read aloud"
-msgstr "読み上げ"
 
 msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr "テキストを選択し、「選択」メニューで「選択範囲を読み上げ」を選びます。初回は、プログラムが公式ソースから自然な音声（Piper、エンジン込みで約 140 MB）をダウンロードするよう求めます。あなたの同意なしに何もダウンロードされず、ロボットのような音声もありません。音声の言語はインターフェースに従い、設定の「読み上げ」セクションで変更または削除できます。Esc を押すか、メニューを再度使って停止します。"
@@ -788,17 +773,8 @@ msgstr "メニュー"
 msgid "Open PDF..."
 msgstr "PDF を開く..."
 
-msgid "Recent"
-msgstr "最近"
-
 msgid "Search in document"
 msgstr "文書内を検索"
-
-msgid "Select all on page"
-msgstr "ページ上をすべて選択"
-
-msgid "Settings"
-msgstr "設定"
 
 msgid "Go to page..."
 msgstr "ページへ移動..."
@@ -806,8 +782,8 @@ msgstr "ページへ移動..."
 msgid "Layout"
 msgstr "レイアウト"
 
-msgid "Recognize page text (OCR)"
-msgstr "ページのテキストを認識 (OCR)"
+msgid "Recognize text (OCR)"
+msgstr "テキストを認識 (OCR)"
 
 msgid "Extract pages..."
 msgstr "ページを抽出..."
@@ -815,17 +791,8 @@ msgstr "ページを抽出..."
 msgid "Save page as image..."
 msgstr "ページを画像として保存..."
 
-msgid "Fit to width"
-msgstr "幅に合わせる"
-
-msgid "Fit to page"
-msgstr "ページに合わせる"
-
 msgid "Zoom"
 msgstr "ズーム"
-
-msgid "Toggle thumbnails"
-msgstr "サムネイルの表示切り替え"
 
 msgid "Toggle outline and details"
 msgstr "目次と詳細の表示切り替え"
@@ -905,8 +872,8 @@ msgstr "Tesseract はインストールされていますが、認識言語が�
 msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
 msgstr "{language} の OCR 言語パッケージがインストールされていません。Arch では {arch_package}、Ubuntu/Debian では {apt_package} をインストールしてください。その後もう一度試すか、設定で別の言語を選んでください。"
 
-msgid "Automatic (interface language)"
-msgstr "自動（インターフェースの言語）"
+msgid "Automatic (interface)"
+msgstr "自動（インターフェース）"
 
 msgid "{language} (not installed)"
 msgstr "{language}（未インストール）"
@@ -929,8 +896,8 @@ msgstr "OCR の言語："
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "スキャンした文書のテキスト認識に使う言語です。このコンピューターにインストール済みの言語だけが表示されます。英語との組み合わせは、両方が混ざった文書に役立ちます。"
 
-msgid "Save recognized text in cache:"
-msgstr "認識したテキストをキャッシュに保存："
+msgid "Save OCR in cache:"
+msgstr "OCRをキャッシュに保存："
 
 msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
 msgstr "認識したテキストはプログラムのフォルダーに保存され、スキャンした文書を再度開いても OCR を実行し直す必要がありません。パスワードで保護された文書とコピーを禁止する文書は決してキャッシュされません。"
@@ -952,9 +919,6 @@ msgstr "OCR をキャンセル"
 
 msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
 msgstr "この文書はスキャンされたもののようです。コピーや検索ができるテキストがほとんどありません。OCR はファイルを変更せずにテキストを認識します。"
-
-msgid "Recognize text (OCR)"
-msgstr "テキストを認識 (OCR)"
 
 msgid "Canceling OCR…"
 msgstr "OCR をキャンセルしています…"
@@ -1206,14 +1170,14 @@ msgstr "プリンターに送信できませんでした。電源が入り、用
 msgid "One side only"
 msgstr "片面のみ"
 
-msgid "Two-sided (the printer flips it, like a book)"
-msgstr "両面（プリンターが本のように裏返します）"
+msgid "Two-sided (like a book)"
+msgstr "両面（本のように）"
 
-msgid "Two-sided (the printer flips it, like a pad)"
-msgstr "両面（プリンターがメモ帳のように裏返します）"
+msgid "Two-sided (like a pad)"
+msgstr "両面（メモ帳のように）"
 
-msgid "Manual two-sided (you flip the stack)"
-msgstr "手動両面（用紙の束を裏返します）"
+msgid "Manual two-sided (flip the stack)"
+msgstr "手動両面（束を裏返す）"
 
 msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
 msgstr "ページ範囲が無効です。最初のページ ({from}) が最後のページ ({to}) より大きくなっています。範囲を直して印刷してください。"
@@ -1353,8 +1317,8 @@ msgstr "用紙"
 msgid "Orientation"
 msgstr "向き"
 
-msgid "Automatic (follows the page)"
-msgstr "自動（ページに従う）"
+msgid "Automatic"
+msgstr "自動"
 
 msgid "Portrait"
 msgstr "縦向き"
@@ -1392,8 +1356,8 @@ msgstr "列を優先"
 msgid "Booklet"
 msgstr "小冊子"
 
-msgid "Booklet mode (fold the sheet in half)"
-msgstr "小冊子モード（用紙を半分に折る）"
+msgid "Booklet (fold in half)"
+msgstr "小冊子（半分に折る）"
 
 msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
 msgstr "横向き用紙の各面に2ページ、折り順で配置。両面印刷して半分に折り、順に読めます。合計が4の倍数でない場合、末尾を白紙で補います。"
@@ -1578,23 +1542,17 @@ msgstr "手動両面印刷"
 msgid "{heading}\n\n{message}{path_note}"
 msgstr "{heading}\n\n{message}{path_note}"
 
-msgid "Cancel printing"
-msgstr "印刷をキャンセル"
-
 msgid "Could not start cancelling the job in the queue."
 msgstr "キュー内のジョブのキャンセルを開始できませんでした。"
 
 msgid "Cancelling the job in the printer queue…"
 msgstr "プリンターキューのジョブをキャンセルしています…"
 
-msgid "Replace the file?"
-msgstr "ファイルを置き換えますか？"
-
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "「{file_name}」という名前のファイルがすでにあります:\n{path}\n\n置き換えると、現在の内容が削除されます。よければ、現在のファイルを保持して別の名前で保存してください。"
 
-msgid "Keep the current file"
-msgstr "現在のファイルを保持"
+msgid "Keep file"
+msgstr "ファイルを保持"
 
 msgid "Replace"
 msgstr "置き換える"
@@ -1932,8 +1890,8 @@ msgstr "このジョブは {total} 枚で、{sheet} 枚目は存在しません�
 msgid "Could not load the first page of the sheet."
 msgstr "用紙の最初のページを読み込めませんでした。"
 
-msgid "Clear recent documents?"
-msgstr "最近のドキュメントを消去しますか？"
+msgid "Clear recent?"
+msgstr "最近の項目を消去しますか？"
 
 msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
 msgstr "削除されるのは最近のドキュメント一覧だけです。PDF ファイル、開いているタブ、ドキュメントの位置、OCR キャッシュは変更されません。"
@@ -2079,8 +2037,8 @@ msgstr "{page} · 読み込み中…"
 msgid "Open a PDF to see the thumbnails."
 msgstr "サムネイルを見るには PDF を開いてください。"
 
-msgid "Drag out to save this page as a PDF"
-msgstr "外へドラッグしてこのページを PDF として保存"
+msgid "Drag out to save page as PDF"
+msgstr "ドラッグしてページをPDFとして保存"
 
 msgid "Loading thumbnails…"
 msgstr "サムネイルを読み込んでいます…"
@@ -2209,11 +2167,11 @@ msgstr "ページを左右反転（{shortcut}）"
 msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr "蛍光ペンブラシ（{color}）：クリックして色を選び、テキストの上をドラッグしてマークします。右ドラッグで消し、Escでブラシを終了します。"
 
-msgid "Show document search"
-msgstr "文書検索を表示"
+msgid "Show search"
+msgstr "検索を表示"
 
-msgid "Search the whole document"
-msgstr "文書全体を検索"
+msgid "Search document"
+msgstr "文書内を検索"
 
 msgid "Match case"
 msgstr "大文字と小文字を区別"
@@ -2224,17 +2182,11 @@ msgstr "単語全体"
 msgid "Highlight all"
 msgstr "すべて強調表示"
 
-msgid "Find whole words only"
-msgstr "単語全体のみ検索"
-
-msgid "Highlight all matches on the page"
-msgstr "ページ上のすべての一致を強調表示"
-
 msgid "Zoom out"
 msgstr "ズームアウト"
 
-msgid "Choose zoom level"
-msgstr "ズームレベルを選択"
+msgid "Zoom level"
+msgstr "ズームレベル"
 
 msgid "Zoom in"
 msgstr "ズームイン"
@@ -2242,20 +2194,14 @@ msgstr "ズームイン"
 msgid "Width"
 msgstr "幅"
 
-msgid "Fit to width (persistent mode)"
-msgstr "幅に合わせる（持続モード）"
-
 msgid "Page"
 msgstr "ページ"
-
-msgid "Fit to whole page (persistent mode)"
-msgstr "ページ全体に合わせる（持続モード）"
 
 msgid "Switch between single page, continuous and two pages"
 msgstr "1 ページ、連続、2 ページを切り替え"
 
-msgid "Clear all marks in this document"
-msgstr "この文書のすべてのマークを消去"
+msgid "Clear all marks"
+msgstr "すべてのマークを消す"
 
 msgid "Close search (Esc)"
 msgstr "検索を閉じる (Esc)"
@@ -2326,20 +2272,17 @@ msgstr "テキストをマークする前に PDF を開いてください。"
 msgid "Custom color"
 msgstr "カスタム色"
 
-msgid "Turn the brush off"
-msgstr "ブラシをオフにする"
+msgid "Turn brush off"
+msgstr "ブラシをオフ"
 
 msgid "No marks in this document."
 msgstr "この文書にマークはありません。"
 
-msgid "Clear all marks in this document?"
-msgstr "この文書のすべてのマークを消しますか？"
+msgid "Clear all marks?"
+msgstr "すべてのマークを消去しますか？"
 
 msgid "Every mark made in this document will be removed. The PDF itself is never changed."
 msgstr "この文書に付けたすべてのマークが削除されます。PDF自体は決して変更されません。"
-
-msgid "Clear all marks"
-msgstr "すべてのマークを消す"
 
 msgid "All marks removed from this document."
 msgstr "この文書のすべてのマークを消しました。"
@@ -2413,8 +2356,8 @@ msgstr "{voice}の音声"
 msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
 msgstr "自然な音声のダウンロードには curl のインストールが必要ですが、このコンピューターでは見つかりませんでした。"
 
-msgid "Download the natural voice"
-msgstr "自然な音声をダウンロード"
+msgid "Download voice"
+msgstr "音声をダウンロード"
 
 msgid "Another voice download is already running. Wait for it to finish."
 msgstr "別の音声ダウンロードがすでに実行中です。終わるまでお待ちください。"
@@ -2422,8 +2365,8 @@ msgstr "別の音声ダウンロードがすでに実行中です。終わるま
 msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
 msgstr "読み上げには、まだダウンロードされていない自然な音声（Piper）を使います。\n\nダウンロードサイズ：約 {size}（{what}）。\nソース：PyPI の公式 piper-tts パッケージと Hugging Face の公式 rhasspy/piper-voices 音声。\nライセンス：エンジンはフリーソフトウェア（GPL-3.0-or-later）で、音声データは CC0/CC-BY です。音声のライセンスカードは音声の隣に残ります。\n\nユーザーフォルダーにのみ保存され、設定で削除できます。今ダウンロードしますか？"
 
-msgid "Download the natural voice?"
-msgstr "自然な音声をダウンロードしますか？"
+msgid "Download voice?"
+msgstr "音声をダウンロードしますか？"
 
 msgid "Download"
 msgstr "ダウンロード"
@@ -2470,8 +2413,8 @@ msgstr "音声の言語："
 msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
 msgstr "自然な音声（Piper）は、求めたときにだけダウンロードされ、ユーザーフォルダーに保存されます。自動はインターフェースの言語に従います。日本語と中国語にはまだ自然な音声がありません。"
 
-msgid "Remove downloaded voice and engine"
-msgstr "ダウンロードした音声とエンジンを削除"
+msgid "Remove voice"
+msgstr "音声を削除"
 
 msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
 msgstr "自然な音声は日本語と中国語にはまだ対応していません。上で別の音声言語を選んでください。"
@@ -2505,9 +2448,6 @@ msgstr "ダウンロードした音声を削除しました。"
 
 msgid "Download engine and voice"
 msgstr "エンジンと音声をダウンロード"
-
-msgid "Download voice"
-msgstr "音声をダウンロード"
 
 msgid "Download voice engine"
 msgstr "音声エンジンをダウンロード"
@@ -2553,12 +2493,6 @@ msgstr "表示"
 
 msgid "Help"
 msgstr "ヘルプ"
-
-msgid "Toggle thumbnail panel"
-msgstr "サムネイルパネルの表示切り替え"
-
-msgid "Open a PDF document"
-msgstr "PDF 文書を開く"
 
 msgid "Send the current PDF to the default printer"
 msgstr "現在の PDF を既定のプリンターに送信"

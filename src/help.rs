@@ -128,11 +128,11 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
     navigation.append(&shortcut_row(&tr("Scroll down"), "↓"));
     navigation.append(&shortcut_row(&tr("Scroll up"), "↑"));
     navigation.append(&shortcut_row(
-        &tr("Favorite this page"),
+        &tr("Favorite page"),
         &configured("set_bookmark"),
     ));
     navigation.append(&shortcut_row(
-        &tr("Go to favorite page"),
+        &tr("Go to favorite"),
         &configured("go_to_bookmark"),
     ));
     content.append(&navigation);
@@ -141,8 +141,8 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
     view.append(&shortcut_row(&tr("Zoom +"), &configured("zoom_in")));
     view.append(&shortcut_row(&tr("Zoom -"), &configured("zoom_out")));
     view.append(&shortcut_row(&tr("Actual size"), "Ctrl + 0"));
-    view.append(&shortcut_row(&tr("Fit width"), &configured("fit_width")));
-    view.append(&shortcut_row(&tr("Fit page"), &configured("fit_page")));
+    view.append(&shortcut_row(&tr("Fit to width"), &configured("fit_width")));
+    view.append(&shortcut_row(&tr("Fit to page"), &configured("fit_page")));
     view.append(&shortcut_row(
         &tr("Rotate left"),
         &configured("rotate_left"),
@@ -152,7 +152,7 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
         &configured("rotate_right"),
     ));
     view.append(&shortcut_row(
-        &tr("Mirror page horizontally"),
+        &tr("Mirror page"),
         &configured("mirror_page"),
     ));
     view.append(&shortcut_row(&tr("Zoom into region"), "Ctrl + drag"));
@@ -163,7 +163,7 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
     content.append(&view);
 
     let tabs = section_box(&tr("Tabs"));
-    tabs.append(&shortcut_row(&tr("List of tabs"), &configured("tab_list")));
+    tabs.append(&shortcut_row(&tr("Tabs"), &configured("tab_list")));
     tabs.append(&shortcut_row(&tr("Next tab"), "Ctrl + Tab"));
     tabs.append(&shortcut_row(&tr("Previous tab"), "Ctrl + Shift + Tab"));
     content.append(&tabs);
@@ -175,17 +175,14 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
         &tr("Previous match"),
         "Shift + Enter / Shift + F3",
     ));
-    search.append(&shortcut_row(&tr("Copy selected text"), "Ctrl + C"));
-    search.append(&shortcut_row(
-        &tr("Mark selected text"),
-        &configured("mark_text"),
-    ));
-    search.append(&shortcut_row(&tr("Undo the last mark"), "Ctrl + Z"));
+    search.append(&shortcut_row(&tr("Copy text"), "Ctrl + C"));
+    search.append(&shortcut_row(&tr("Mark text"), &configured("mark_text")));
+    search.append(&shortcut_row(&tr("Undo mark"), "Ctrl + Z"));
     search.append(&shortcut_row(
         &tr("Copy page as image"),
         &configured("copy_page_image"),
     ));
-    search.append(&shortcut_row(&tr("Select all text"), "Ctrl + A"));
+    search.append(&shortcut_row(&tr("Select all"), "Ctrl + A"));
     search.append(&shortcut_row(&tr("Close search or menu"), "Esc"));
     content.append(&search);
 
@@ -212,7 +209,7 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
             tr("Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."),
         ),
         (
-            tr("Tabs and last session"),
+            tr("Tabs and session"),
             tr("Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."),
         ),
         (

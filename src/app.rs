@@ -1013,7 +1013,7 @@ impl ViewerController {
                 .set_icon_name("bigpdfview-player-stop-symbolic");
             self.chrome
                 .print_button
-                .set_tooltip_text(Some(&crate::i18n::tr("Cancel printing in progress")));
+                .set_tooltip_text(Some(&crate::i18n::tr("Cancel printing")));
             self.chrome.print_button.set_sensitive(true);
         } else {
             self.chrome
@@ -1340,7 +1340,7 @@ impl ViewerController {
                     if let Some(window) = weak_window.upgrade() {
                         crate::dialogs::show_error_dialog(
                             &window,
-                            &crate::i18n::tr("Document properties"),
+                            &crate::i18n::tr("Properties"),
                             &crate::i18n::trf(
                                 "Could not read the properties: {error}",
                                 &[("error", error.to_string())],
@@ -1354,7 +1354,7 @@ impl ViewerController {
                     if let Some(window) = weak_window.upgrade() {
                         crate::dialogs::show_error_dialog(
                             &window,
-                            &crate::i18n::tr("Document properties"),
+                            &crate::i18n::tr("Properties"),
                             &crate::i18n::tr(
                                 "Reading the properties was interrupted before it finished.",
                             ),

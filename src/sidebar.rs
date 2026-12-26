@@ -1182,7 +1182,7 @@ fn build_thumbnail_list(
             return;
         };
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
-        content.set_tooltip_text(Some(&tr("Drag out to save this page as a PDF")));
+        content.set_tooltip_text(Some(&tr("Drag out to save page as PDF")));
         {
             let resolve_thumbnail = setup_thumbnail.clone();
             let resolve: crate::thumbnail_drag::DragResolver =

@@ -113,6 +113,40 @@ fn install_active_button_css() {
     });
 }
 
+/// Botão de grupo segmentado compacto (percentuais de zoom no
+/// menu Exibir): padding curto para o grupo ligado não comer a
+/// largura do menu, como pediu o Elton. A marca do ativo
+/// continua sendo mark_active_button.
+pub(crate) fn segment_button(label: &str) -> gtk::Button {
+    install_segment_button_css();
+    let button = gtk::Button::with_label(label);
+    button.add_css_class("bigpdfview-segment-button");
+    button
+}
+
+fn install_segment_button_css() {
+    thread_local! {
+        static INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    INSTALLED.with(|installed| {
+        if installed.replace(true) {
+            return;
+        }
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(
+            "button.bigpdfview-segment-button { \
+               min-width: 0; min-height: 0; padding: 3px 7px; }",
+        );
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
+}
+
 pub(crate) fn action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon_name);
     set_button_icon_size(&button, ICON_PIXEL_SIZE);

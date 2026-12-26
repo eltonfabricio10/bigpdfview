@@ -575,7 +575,7 @@ fn build_page_controls(
     attach_label(grid, &tr("Orientation"), row);
     let orientation_combo = gtk::ComboBoxText::new();
     ellipsize_combo(&orientation_combo);
-    orientation_combo.append(Some("auto"), &tr("Automatic (follows the page)"));
+    orientation_combo.append(Some("auto"), &tr("Automatic"));
     orientation_combo.append(Some("portrait"), &tr("Portrait"));
     orientation_combo.append(Some("landscape"), &tr("Landscape"));
     orientation_combo.set_active_id(Some("auto"));
@@ -699,7 +699,7 @@ fn build_sheet_controls(
     // Livreto: fixa 2 por folha deitada na ordem de dobra; os
     // controles que ele fixa travam enquanto estiver ligado.
     attach_label(grid, &tr("Booklet"), row);
-    let booklet_check = gtk::CheckButton::with_label(&tr("Booklet mode (fold the sheet in half)"));
+    let booklet_check = gtk::CheckButton::with_label(&tr("Booklet (fold in half)"));
     booklet_check.set_tooltip_text(Some(&tr(
         "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4.",
     )));

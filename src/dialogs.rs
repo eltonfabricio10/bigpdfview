@@ -206,7 +206,7 @@ fn confirm_report_problem(
     uri: String,
 ) {
     let dialog = libadwaita::AlertDialog::builder()
-        .heading(tr("Open external address?"))
+        .heading(tr("Open address?"))
         .body(trf("This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?", &[("uri", uri.clone())]))
         .build();
     dialog.add_response("cancel", &tr("Cancel"));
@@ -369,7 +369,7 @@ pub(crate) fn build_document_properties_dialog(
     properties: &[(String, String)],
 ) -> gtk::Window {
     let dialog = gtk::Window::new();
-    dialog.set_title(Some(&tr("Document properties")));
+    dialog.set_title(Some(&tr("Properties")));
     dialog.set_transient_for(Some(parent));
     dialog.set_modal(true);
     // Altura compacta, proporcional às linhas: todas as 10 linhas
@@ -471,9 +471,9 @@ pub(crate) fn build_settings_dialog(
     content.set_margin_end(18);
     content.set_margin_bottom(18);
 
-    let title = gtk::Label::new(Some(&tr("BigPDFView settings")));
+    let title = gtk::Label::new(Some(&tr("Settings")));
     title.set_xalign(0.0);
-    title.set_markup(&format!("<b>{}</b>", tr("BigPDFView settings")));
+    title.set_markup(&format!("<b>{}</b>", tr("Settings")));
     content.append(&title);
 
     let toast_overlay = libadwaita::ToastOverlay::new();
@@ -849,10 +849,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     menu_label.set_width_chars(30);
     menu_label.set_xalign(0.0);
     let menu_ids = ["hamburger", "menubar"];
-    let menu_labels = [
-        tr("Menu button (hamburger)"),
-        tr("Classic menu bar (File, Selection…)"),
-    ];
+    let menu_labels = [tr("Hamburger menu"), tr("Classic menu bar")];
     let menu_model =
         gtk::StringList::new(&menu_labels.iter().map(String::as_str).collect::<Vec<_>>());
     let menu_combo = gtk::DropDown::new(Some(menu_model.clone()), None::<gtk::Expression>);
@@ -867,7 +864,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&menu_row);
 
     let thumbnail_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let thumbnail_label = gtk::Label::new(Some(&tr("Default thumbnail size:")));
+    let thumbnail_label = gtk::Label::new(Some(&tr("Thumbnail size:")));
     thumbnail_label.set_width_chars(30);
     thumbnail_label.set_xalign(0.0);
     let thumbnail_ids = ["small", "medium", "large"];
@@ -893,7 +890,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&thumbnail_row);
 
     let resume_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let resume_label = gtk::Label::new(Some(&tr("Reopen the last session on startup")));
+    let resume_label = gtk::Label::new(Some(&tr("Reopen last session")));
     resume_label.set_xalign(0.0);
     resume_label.set_hexpand(true);
     let resume_switch = gtk::Switch::new();
@@ -903,7 +900,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     view_options.append(&resume_row);
 
     let recents_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let recents_label = gtk::Label::new(Some(&tr("Recent documents on the home screen:")));
+    let recents_label = gtk::Label::new(Some(&tr("Recent on home screen:")));
     recents_label.set_xalign(0.0);
     recents_label.set_hexpand(true);
     let recents_spin = gtk::SpinButton::with_range(
@@ -1034,16 +1031,16 @@ fn build_shortcuts_section(settings: &AppSettings, show_toast: &SettingsToast) -
         ("last_page", tr("Last page")),
         ("zoom_in", tr("Zoom +")),
         ("zoom_out", tr("Zoom -")),
-        ("fit_width", tr("Fit width")),
-        ("fit_page", tr("Fit page")),
+        ("fit_width", tr("Fit to width")),
+        ("fit_page", tr("Fit to page")),
         ("rotate_left", tr("Rotate left")),
         ("rotate_right", tr("Rotate right")),
-        ("mirror_page", tr("Mirror page horizontally")),
-        ("tab_list", tr("List of tabs")),
+        ("mirror_page", tr("Mirror page")),
+        ("tab_list", tr("Tabs")),
         ("copy_page_image", tr("Copy page as image")),
-        ("set_bookmark", tr("Favorite this page")),
-        ("go_to_bookmark", tr("Go to favorite page")),
-        ("mark_text", tr("Mark selected text")),
+        ("set_bookmark", tr("Favorite page")),
+        ("go_to_bookmark", tr("Go to favorite")),
+        ("mark_text", tr("Mark text")),
     ];
     let hint = gtk::Label::new(Some(&tr(
         "Click a shortcut and press the new key combination. Esc cancels.",

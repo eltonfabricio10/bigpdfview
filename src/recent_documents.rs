@@ -24,13 +24,13 @@ pub(crate) fn confirm_clear_recent_documents(
     after_clear: Rc<dyn Fn()>,
 ) {
     let dialog = adw::AlertDialog::builder()
-        .heading(tr("Clear recent documents?"))
+        .heading(tr("Clear recent?"))
         .body(tr(
             "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed.",
         ))
         .build();
     dialog.add_response("cancel", &tr("Cancel"));
-    dialog.add_response("clear", &tr("Clear recent documents"));
+    dialog.add_response("clear", &tr("Clear recent"));
     dialog.set_response_appearance("clear", adw::ResponseAppearance::Destructive);
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");

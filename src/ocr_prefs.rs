@@ -91,7 +91,7 @@ pub(crate) fn build_ocr_section(
     // as Configurações; limpar é imediato e não depende do
     // interruptor (quem desligou pode querer apagar o que ficou).
     let cache_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let cache_label = gtk::Label::new(Some(&tr("Save recognized text in cache:")));
+    let cache_label = gtk::Label::new(Some(&tr("Save OCR in cache:")));
     cache_label.set_width_chars(30);
     cache_label.set_xalign(0.0);
     let cache_switch = gtk::Switch::new();

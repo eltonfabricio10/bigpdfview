@@ -54,9 +54,9 @@ impl DuplexChoice {
     pub(crate) fn label(self) -> String {
         match self {
             DuplexChoice::OneSided => tr("One side only"),
-            DuplexChoice::AutomaticLongEdge => tr("Two-sided (the printer flips it, like a book)"),
-            DuplexChoice::AutomaticShortEdge => tr("Two-sided (the printer flips it, like a pad)"),
-            DuplexChoice::Manual => tr("Manual two-sided (you flip the stack)"),
+            DuplexChoice::AutomaticLongEdge => tr("Two-sided (like a book)"),
+            DuplexChoice::AutomaticShortEdge => tr("Two-sided (like a pad)"),
+            DuplexChoice::Manual => tr("Manual two-sided (flip the stack)"),
         }
     }
 

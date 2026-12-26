@@ -157,7 +157,7 @@ fn show_extract_dialog_allowed(controller: &Rc<ViewerController>) {
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
     let cancel = gtk::Button::with_label(&tr("Cancel"));
-    let extract = gtk::Button::with_label(&tr("Choose file and extract"));
+    let extract = gtk::Button::with_label(&tr("Extract"));
     extract.add_css_class("suggested-action");
     actions.append(&cancel);
     actions.append(&extract);
@@ -573,9 +573,9 @@ fn show_page_image_dialog_allowed(controller: &Rc<ViewerController>) {
     )));
     // Ordem natural crescente; o padrão continua o normal (150).
     let size_labels = [
-        tr("Small size (96 dpi) — light file"),
-        tr("Normal size (150 dpi) — for sharing"),
-        tr("Large size (300 dpi) — for printing/OCR"),
+        tr("Small (96 dpi)"),
+        tr("Normal (150 dpi)"),
+        tr("Large (300 dpi)"),
     ];
     let sizes =
         gtk::DropDown::from_strings(&size_labels.iter().map(String::as_str).collect::<Vec<_>>());
@@ -584,7 +584,7 @@ fn show_page_image_dialog_allowed(controller: &Rc<ViewerController>) {
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
     let cancel = gtk::Button::with_label(&tr("Cancel"));
-    let save = gtk::Button::with_label(&tr("Choose file and save"));
+    let save = gtk::Button::with_label(&tr("Save"));
     save.add_css_class("suggested-action");
     actions.append(&cancel);
     actions.append(&save);
@@ -620,7 +620,7 @@ fn choose_image_destination(
         &[("stem", stem), ("page", (page_index + 1).to_string())],
     );
     let dialog = gtk::FileDialog::builder()
-        .title(tr("Save page as PNG image"))
+        .title(tr("Save page as image"))
         .accept_label(tr("Save"))
         .initial_name(&suggested)
         .build();
@@ -782,7 +782,7 @@ fn confirm_overwrite(
 ) {
     use libadwaita::prelude::*;
     let dialog = libadwaita::AlertDialog::builder()
-        .heading(tr("Replace the existing file?"))
+        .heading(tr("Replace file?"))
         .body(trf(
             "A file with that name already exists:\n\n{path}\n\nReplace the current file with the new one?",
             &[("path", destination.display().to_string())],

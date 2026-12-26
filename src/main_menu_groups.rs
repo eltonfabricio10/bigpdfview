@@ -258,7 +258,7 @@ pub(crate) fn build_arquivo_group(
                 append_menu_item_full(
                     &recents_box,
                     Some("bigpdfview-x-symbolic"),
-                    &tr("Clear recent documents"),
+                    &tr("Clear recent"),
                     None,
                     move || {
                         let clear_box = clear_box.clone();
@@ -317,7 +317,7 @@ pub(crate) fn build_editar_group(
     let copy_item = append_menu_item_full(
         &editar_box,
         Some("bigpdfview-copy-symbolic"),
-        &tr("Copy selected text"),
+        &tr("Copy text"),
         Some("Ctrl+C"),
         move || {
             if let Some(controller) = active_controller(&copy_manager) {
@@ -340,7 +340,7 @@ pub(crate) fn build_editar_group(
     let speak_item = append_menu_item_with_icon(
         &editar_box,
         "audio-volume-high-symbolic",
-        &tr("Read selection aloud"),
+        &tr("Read aloud"),
         move || {
             if let Some(controller) = active_controller(&speak_manager) {
                 crate::speech::read_selection_aloud(&controller);
@@ -351,7 +351,7 @@ pub(crate) fn build_editar_group(
     let select_all_item = append_menu_item_full(
         &editar_box,
         Some("bigpdfview-text-select-symbolic"),
-        &tr("Select all on page"),
+        &tr("Select all"),
         Some("Ctrl+A"),
         move || {
             if let Some(controller) = active_controller(&select_all_manager) {
@@ -511,7 +511,7 @@ pub(crate) fn build_pagina_group(
     let mirror_item = append_menu_item_full(
         &pagina_box,
         Some("bigpdfview-flip-horizontal-symbolic"),
-        &tr("Mirror page horizontally"),
+        &tr("Mirror page"),
         menu_shortcuts.get("mirror_page").map(String::as_str),
         move || {
             if let Some(controller) = active_controller(&mirror_manager) {
@@ -524,7 +524,7 @@ pub(crate) fn build_pagina_group(
     let ocr_item = append_menu_item_with_icon(
         &pagina_box,
         "bigpdfview-scan-text-symbolic",
-        &tr("Recognize page text (OCR)"),
+        &tr("Recognize text (OCR)"),
         move || {
             if let Some(controller) = active_controller(&ocr_manager) {
                 crate::ocr_ui::start_ocr(&controller);
@@ -622,15 +622,23 @@ pub(crate) fn build_exibir_group(
         },
     );
     doc_sensitive_items.push(fit_page_item.clone());
-    // Zoom numa linha só de botões pequenos, sem submenu.
-    let zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    // Zoom num grupo de botões segmentado e compacto, sem
+    // submenu: os percentuais ligados um no outro, sem expandir
+    // pela largura do menu (pedido do Elton).
+    let zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     zoom_row.set_margin_start(10);
     zoom_row.set_margin_end(10);
     zoom_row.set_margin_top(4);
     zoom_row.set_margin_bottom(4);
     let zoom_label = gtk::Label::new(Some(&tr("Zoom")));
     zoom_label.add_css_class("dim-label");
+    zoom_label.set_hexpand(true);
+    zoom_label.set_halign(gtk::Align::Start);
     zoom_row.append(&zoom_label);
+    let zoom_group = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    zoom_group.add_css_class("linked");
+    zoom_group.set_halign(gtk::Align::End);
+    zoom_row.append(&zoom_group);
     // Botões guardados para marcar o percentual atual a cada
     // abertura do menu (refresh_menu_state), como o ✓ de
     // layout/Largura/Página.
@@ -643,9 +651,7 @@ pub(crate) fn build_exibir_group(
         (2.0, "200%"),
     ] {
         let manager = ctx.tab_manager.clone();
-        let button = gtk::Button::with_label(label);
-        button.set_has_frame(false);
-        button.set_hexpand(true);
+        let button = crate::ui_helpers::segment_button(label);
         button.connect_clicked(move |button| {
             if let Some(controller) = active_controller(&manager) {
                 dispatch_ui_command(controller, UiCommand::ZoomPreset(scale));
@@ -659,7 +665,7 @@ pub(crate) fn build_exibir_group(
                 ancestor = parent;
             }
         });
-        zoom_row.append(&button);
+        zoom_group.append(&button);
         doc_sensitive_items.push(button.clone());
         zoom_preset_items.push((button, scale));
     }
@@ -669,7 +675,7 @@ pub(crate) fn build_exibir_group(
     let view_sidebar_item = append_menu_item_with_icon(
         &exibir_box,
         "bigpdfview-layout-sidebar-symbolic",
-        &tr("Toggle thumbnails"),
+        &tr("Thumbnails"),
         move || {
             toggle_sidebar_visibility(&menu_sidebar);
         },
@@ -693,7 +699,7 @@ pub(crate) fn build_exibir_group(
     let properties_item = append_menu_item_with_icon(
         &exibir_box,
         "bigpdfview-file-info-symbolic",
-        &tr("Document properties"),
+        &tr("Properties"),
         move || {
             if let Some(controller) = active_controller(&properties_manager) {
                 dispatch_ui_command(controller, UiCommand::ShowDocumentProperties);

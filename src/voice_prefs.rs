@@ -32,7 +32,7 @@ pub(crate) fn build_voice_section(
     options_box.set_margin_end(16);
 
     let mut ids = vec!["auto".to_string()];
-    let mut labels = vec![tr("Automatic (interface language)")];
+    let mut labels = vec![tr("Automatic (interface)")];
     for voice in &voice::VOICES {
         ids.push(voice.locale.to_string());
         labels.push(voice.label());
@@ -65,7 +65,7 @@ pub(crate) fn build_voice_section(
 
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     let download_button = gtk::Button::new();
-    let remove_button = gtk::Button::with_label(&tr("Remove downloaded voice and engine"));
+    let remove_button = gtk::Button::with_label(&tr("Remove voice"));
     buttons.append(&download_button);
     buttons.append(&remove_button);
     options_box.append(&buttons);

@@ -321,9 +321,9 @@ fn make_refresh_menu_state(
         }
         if let Some(title) = crate::main_menu::menu_title_label(&mirror_item) {
             title.set_text(&if mirrored {
-                trf("✓ {label}", &[("label", tr("Mirror page horizontally"))])
+                trf("✓ {label}", &[("label", tr("Mirror page"))])
             } else {
-                tr("Mirror page horizontally")
+                tr("Mirror page")
             });
         }
         if let Some(title) = crate::main_menu::menu_title_label(&fit_page_item) {

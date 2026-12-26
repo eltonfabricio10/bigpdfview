@@ -48,7 +48,7 @@ msgstr ""
 msgid "Two pages"
 msgstr ""
 
-msgid "Cancel printing in progress"
+msgid "Cancel printing"
 msgstr ""
 
 msgid "Print this document (another tab is printing; it will queue)"
@@ -66,7 +66,7 @@ msgstr ""
 msgid "Reading PDF properties…"
 msgstr ""
 
-msgid "Document properties"
+msgid "Properties"
 msgstr ""
 
 msgid "Could not read the properties: {error}"
@@ -129,13 +129,13 @@ msgstr ""
 msgid "No favorite page in this document yet."
 msgstr ""
 
-msgid "Unfavorite this page"
+msgid "Unfavorite page"
 msgstr ""
 
-msgid "Favorite this page"
+msgid "Favorite page"
 msgstr ""
 
-msgid "No favorite pages yet"
+msgid "No favorite page"
 msgstr ""
 
 msgid "Page {page}"
@@ -150,16 +150,16 @@ msgstr ""
 msgid "Go to page {page}"
 msgstr ""
 
-msgid "Copy link address"
+msgid "Copy link"
 msgstr ""
 
-msgid "Copy selected text"
+msgid "Copy text"
 msgstr ""
 
 msgid "Mark text"
 msgstr ""
 
-msgid "Read selection aloud"
+msgid "Read aloud"
 msgstr ""
 
 msgid "Print selection"
@@ -195,7 +195,7 @@ msgstr ""
 msgid "Report a problem"
 msgstr ""
 
-msgid "Open external address?"
+msgid "Open address?"
 msgstr ""
 
 msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
@@ -219,7 +219,7 @@ msgstr ""
 msgid "Preferences"
 msgstr ""
 
-msgid "BigPDFView settings"
+msgid "Settings"
 msgstr ""
 
 msgid "Save"
@@ -276,13 +276,13 @@ msgstr ""
 msgid "Program menu:"
 msgstr ""
 
-msgid "Menu button (hamburger)"
+msgid "Hamburger menu"
 msgstr ""
 
-msgid "Classic menu bar (File, Selection…)"
+msgid "Classic menu bar"
 msgstr ""
 
-msgid "Default thumbnail size:"
+msgid "Thumbnail size:"
 msgstr ""
 
 msgid "Small"
@@ -294,10 +294,10 @@ msgstr ""
 msgid "Large"
 msgstr ""
 
-msgid "Reopen the last session on startup"
+msgid "Reopen last session"
 msgstr ""
 
-msgid "Recent documents on the home screen:"
+msgid "Recent on home screen:"
 msgstr ""
 
 msgid "How many recent documents appear on the home screen (default: 50)."
@@ -330,10 +330,10 @@ msgstr ""
 msgid "Zoom -"
 msgstr ""
 
-msgid "Fit width"
+msgid "Fit to width"
 msgstr ""
 
-msgid "Fit page"
+msgid "Fit to page"
 msgstr ""
 
 msgid "Rotate left"
@@ -342,16 +342,13 @@ msgstr ""
 msgid "Rotate right"
 msgstr ""
 
-msgid "Mirror page horizontally"
+msgid "Mirror page"
 msgstr ""
 
-msgid "List of tabs"
+msgid "Tabs"
 msgstr ""
 
-msgid "Go to favorite page"
-msgstr ""
-
-msgid "Mark selected text"
+msgid "Go to favorite"
 msgstr ""
 
 msgid "Click a shortcut and press the new key combination. Esc cancels."
@@ -399,16 +396,16 @@ msgstr ""
 msgid "Open PDF…"
 msgstr ""
 
-msgid "Recent documents"
+msgid "Recent"
 msgstr ""
 
-msgid "Clear recent documents"
+msgid "Clear recent"
 msgstr ""
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr ""
 
-msgid "Recent documents ({count})"
+msgid "Recent ({count})"
 msgstr ""
 
 msgid "Open {path}"
@@ -544,7 +541,7 @@ msgstr ""
 msgid "Could not check whether this document is password-protected. If it is, the extracted PDF will not have that protection."
 msgstr ""
 
-msgid "Choose file and extract"
+msgid "Extract"
 msgstr ""
 
 msgid "The last page was smaller than the first. I swapped it to pages {from} to {to}; check and click again."
@@ -616,22 +613,16 @@ msgstr ""
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr ""
 
-msgid "Small size (96 dpi) — light file"
+msgid "Small (96 dpi)"
 msgstr ""
 
-msgid "Normal size (150 dpi) — for sharing"
+msgid "Normal (150 dpi)"
 msgstr ""
 
-msgid "Large size (300 dpi) — for printing/OCR"
-msgstr ""
-
-msgid "Choose file and save"
+msgid "Large (300 dpi)"
 msgstr ""
 
 msgid "{stem}-page-{page}.png"
-msgstr ""
-
-msgid "Save page as PNG image"
 msgstr ""
 
 msgid "The destination file is the document itself. Choose another name so you do not lose the original."
@@ -649,7 +640,7 @@ msgstr ""
 msgid "The page image was not saved."
 msgstr ""
 
-msgid "Replace the existing file?"
+msgid "Replace file?"
 msgstr ""
 
 msgid "A file with that name already exists:\n\n{path}\n\nReplace the current file with the new one?"
@@ -688,9 +679,6 @@ msgstr ""
 msgid "Back from region zoom"
 msgstr ""
 
-msgid "Tabs"
-msgstr ""
-
 msgid "Next tab"
 msgstr ""
 
@@ -706,10 +694,10 @@ msgstr ""
 msgid "Previous match"
 msgstr ""
 
-msgid "Undo the last mark"
+msgid "Undo mark"
 msgstr ""
 
-msgid "Select all text"
+msgid "Select all"
 msgstr ""
 
 msgid "Close search or menu"
@@ -724,7 +712,7 @@ msgstr ""
 msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
 msgstr ""
 
-msgid "Tabs and last session"
+msgid "Tabs and session"
 msgstr ""
 
 msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
@@ -740,9 +728,6 @@ msgid "Search, copy and OCR"
 msgstr ""
 
 msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr ""
-
-msgid "Read aloud"
 msgstr ""
 
 msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
@@ -787,16 +772,7 @@ msgstr ""
 msgid "Open PDF..."
 msgstr ""
 
-msgid "Recent"
-msgstr ""
-
 msgid "Search in document"
-msgstr ""
-
-msgid "Select all on page"
-msgstr ""
-
-msgid "Settings"
 msgstr ""
 
 msgid "Go to page..."
@@ -805,7 +781,7 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
-msgid "Recognize page text (OCR)"
+msgid "Recognize text (OCR)"
 msgstr ""
 
 msgid "Extract pages..."
@@ -814,16 +790,7 @@ msgstr ""
 msgid "Save page as image..."
 msgstr ""
 
-msgid "Fit to width"
-msgstr ""
-
-msgid "Fit to page"
-msgstr ""
-
 msgid "Zoom"
-msgstr ""
-
-msgid "Toggle thumbnails"
 msgstr ""
 
 msgid "Toggle outline and details"
@@ -904,7 +871,7 @@ msgstr ""
 msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
 msgstr ""
 
-msgid "Automatic (interface language)"
+msgid "Automatic (interface)"
 msgstr ""
 
 msgid "{language} (not installed)"
@@ -928,7 +895,7 @@ msgstr ""
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr ""
 
-msgid "Save recognized text in cache:"
+msgid "Save OCR in cache:"
 msgstr ""
 
 msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
@@ -950,9 +917,6 @@ msgid "Cancel OCR"
 msgstr ""
 
 msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
-msgstr ""
-
-msgid "Recognize text (OCR)"
 msgstr ""
 
 msgid "Canceling OCR…"
@@ -1206,13 +1170,13 @@ msgstr ""
 msgid "One side only"
 msgstr ""
 
-msgid "Two-sided (the printer flips it, like a book)"
+msgid "Two-sided (like a book)"
 msgstr ""
 
-msgid "Two-sided (the printer flips it, like a pad)"
+msgid "Two-sided (like a pad)"
 msgstr ""
 
-msgid "Manual two-sided (you flip the stack)"
+msgid "Manual two-sided (flip the stack)"
 msgstr ""
 
 msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
@@ -1353,7 +1317,7 @@ msgstr ""
 msgid "Orientation"
 msgstr ""
 
-msgid "Automatic (follows the page)"
+msgid "Automatic"
 msgstr ""
 
 msgid "Portrait"
@@ -1392,7 +1356,7 @@ msgstr ""
 msgid "Booklet"
 msgstr ""
 
-msgid "Booklet mode (fold the sheet in half)"
+msgid "Booklet (fold in half)"
 msgstr ""
 
 msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
@@ -1578,22 +1542,16 @@ msgstr ""
 msgid "{heading}\n\n{message}{path_note}"
 msgstr ""
 
-msgid "Cancel printing"
-msgstr ""
-
 msgid "Could not start cancelling the job in the queue."
 msgstr ""
 
 msgid "Cancelling the job in the printer queue…"
 msgstr ""
 
-msgid "Replace the file?"
-msgstr ""
-
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr ""
 
-msgid "Keep the current file"
+msgid "Keep file"
 msgstr ""
 
 msgid "Replace"
@@ -1935,7 +1893,7 @@ msgstr ""
 msgid "Could not load the first page of the sheet."
 msgstr ""
 
-msgid "Clear recent documents?"
+msgid "Clear recent?"
 msgstr ""
 
 msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
@@ -2082,7 +2040,7 @@ msgstr ""
 msgid "Open a PDF to see the thumbnails."
 msgstr ""
 
-msgid "Drag out to save this page as a PDF"
+msgid "Drag out to save page as PDF"
 msgstr ""
 
 msgid "Loading thumbnails…"
@@ -2213,10 +2171,10 @@ msgstr ""
 msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr ""
 
-msgid "Show document search"
+msgid "Show search"
 msgstr ""
 
-msgid "Search the whole document"
+msgid "Search document"
 msgstr ""
 
 msgid "Match case"
@@ -2228,16 +2186,10 @@ msgstr ""
 msgid "Highlight all"
 msgstr ""
 
-msgid "Find whole words only"
-msgstr ""
-
-msgid "Highlight all matches on the page"
-msgstr ""
-
 msgid "Zoom out"
 msgstr ""
 
-msgid "Choose zoom level"
+msgid "Zoom level"
 msgstr ""
 
 msgid "Zoom in"
@@ -2246,19 +2198,13 @@ msgstr ""
 msgid "Width"
 msgstr ""
 
-msgid "Fit to width (persistent mode)"
-msgstr ""
-
 msgid "Page"
-msgstr ""
-
-msgid "Fit to whole page (persistent mode)"
 msgstr ""
 
 msgid "Switch between single page, continuous and two pages"
 msgstr ""
 
-msgid "Clear all marks in this document"
+msgid "Clear all marks"
 msgstr ""
 
 msgid "Close search (Esc)"
@@ -2330,19 +2276,16 @@ msgstr ""
 msgid "Custom color"
 msgstr ""
 
-msgid "Turn the brush off"
+msgid "Turn brush off"
 msgstr ""
 
 msgid "No marks in this document."
 msgstr ""
 
-msgid "Clear all marks in this document?"
+msgid "Clear all marks?"
 msgstr ""
 
 msgid "Every mark made in this document will be removed. The PDF itself is never changed."
-msgstr ""
-
-msgid "Clear all marks"
 msgstr ""
 
 msgid "All marks removed from this document."
@@ -2417,7 +2360,7 @@ msgstr ""
 msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
 msgstr ""
 
-msgid "Download the natural voice"
+msgid "Download voice"
 msgstr ""
 
 msgid "Another voice download is already running. Wait for it to finish."
@@ -2426,7 +2369,7 @@ msgstr ""
 msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
 msgstr ""
 
-msgid "Download the natural voice?"
+msgid "Download voice?"
 msgstr ""
 
 msgid "Download"
@@ -2474,7 +2417,7 @@ msgstr ""
 msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
 msgstr ""
 
-msgid "Remove downloaded voice and engine"
+msgid "Remove voice"
 msgstr ""
 
 msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
@@ -2508,9 +2451,6 @@ msgid "Downloaded voice removed."
 msgstr ""
 
 msgid "Download engine and voice"
-msgstr ""
-
-msgid "Download voice"
 msgstr ""
 
 msgid "Download voice engine"
@@ -2556,12 +2496,6 @@ msgid "View"
 msgstr ""
 
 msgid "Help"
-msgstr ""
-
-msgid "Toggle thumbnail panel"
-msgstr ""
-
-msgid "Open a PDF document"
 msgstr ""
 
 msgid "Send the current PDF to the default printer"

@@ -106,7 +106,7 @@ pub(crate) fn confirm_and_download(
     if DOWNLOADING.load(Ordering::SeqCst) {
         crate::dialogs::show_error_dialog(
             parent,
-            &tr("Download the natural voice"),
+            &tr("Download voice"),
             &tr("Another voice download is already running. Wait for it to finish."),
         );
         on_done(DownloadOutcome::Failed);
@@ -115,7 +115,7 @@ pub(crate) fn confirm_and_download(
     let plan = match build_plan(voice) {
         Ok(plan) => plan,
         Err(message) => {
-            crate::dialogs::show_error_dialog(parent, &tr("Download the natural voice"), &message);
+            crate::dialogs::show_error_dialog(parent, &tr("Download voice"), &message);
             on_done(DownloadOutcome::Failed);
             return;
         }
@@ -135,7 +135,7 @@ pub(crate) fn confirm_and_download(
         ],
     );
     let dialog = adw::AlertDialog::builder()
-        .heading(tr("Download the natural voice?"))
+        .heading(tr("Download voice?"))
         .body(body)
         .build();
     dialog.add_response("cancel", &tr("Not now"));
@@ -169,7 +169,7 @@ fn start_download(
         Ok(plan) => plan,
         Err(message) => {
             DOWNLOADING.store(false, Ordering::SeqCst);
-            crate::dialogs::show_error_dialog(parent, &tr("Download the natural voice"), &message);
+            crate::dialogs::show_error_dialog(parent, &tr("Download voice"), &message);
             on_done(DownloadOutcome::Failed);
             return;
         }

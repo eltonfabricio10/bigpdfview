@@ -554,7 +554,7 @@ pub(crate) fn activate_link(controller: &Rc<ViewerController>, target: LinkTarge
 fn confirm_external_link(controller: &Rc<ViewerController>, uri: String) {
     use libadwaita::prelude::*;
     let dialog = libadwaita::AlertDialog::builder()
-        .heading(tr("Open external address?"))
+        .heading(tr("Open address?"))
         .body(trf("This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?", &[("uri", uri.clone())]))
         .build();
     dialog.add_response("cancel", &tr("Cancel"));

@@ -85,7 +85,7 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
             append_menu_item_full(
                 &menu_box,
                 Some("bigpdfview-copy-symbolic"),
-                &tr("Copy link address"),
+                &tr("Copy link"),
                 None,
                 move || {
                     if let Some(controller) = weak.upgrade() {
@@ -100,7 +100,7 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
         append_menu_item_full(
             &menu_box,
             Some("bigpdfview-copy-symbolic"),
-            &tr("Copy selected text"),
+            &tr("Copy text"),
             Some("Ctrl+C"),
             move || {
                 if let Some(controller) = weak.upgrade() {
@@ -127,7 +127,7 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
         append_menu_item_full(
             &menu_box,
             Some("audio-volume-high-symbolic"),
-            &tr("Read selection aloud"),
+            &tr("Read aloud"),
             None,
             move || {
                 if let Some(controller) = weak.upgrade() {
@@ -159,9 +159,9 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
                 "bigpdfview-star-outline-symbolic"
             }),
             &if is_favorite {
-                tr("Unfavorite this page")
+                tr("Unfavorite page")
             } else {
-                tr("Favorite this page")
+                tr("Favorite page")
             },
             key("set_bookmark"),
             move || {

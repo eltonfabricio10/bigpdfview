@@ -136,31 +136,25 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     next_button.set_sensitive(false);
     let last_page_button = action_button("bigpdfview-arrow-bar-to-right-symbolic", &last_tooltip);
     last_page_button.set_sensitive(false);
-    let search_open_button = action_button(
-        "bigpdfview-list-search-symbolic",
-        &tr("Show document search"),
-    );
+    let search_open_button = action_button("bigpdfview-list-search-symbolic", &tr("Show search"));
     let search_entry = gtk::SearchEntry::new();
     search_entry.set_placeholder_text(Some(&tr("Search in document")));
     search_entry.set_hexpand(true);
-    let search_button = action_button(
-        "bigpdfview-search-symbolic",
-        &tr("Search the whole document"),
-    );
+    let search_button = action_button("bigpdfview-search-symbolic", &tr("Search document"));
     let prev_match = action_button("bigpdfview-chevron-up-symbolic", &tr("Previous match"));
     let next_match = action_button("bigpdfview-chevron-down-symbolic", &tr("Next match"));
     let search_case_sensitive = gtk::CheckButton::with_label(&tr("Match case"));
     search_case_sensitive.set_tooltip_text(Some(&tr("Match case")));
     let search_whole_words = gtk::CheckButton::with_label(&tr("Whole words"));
     let search_highlight_all = gtk::CheckButton::with_label(&tr("Highlight all"));
-    search_whole_words.set_tooltip_text(Some(&tr("Find whole words only")));
-    search_highlight_all.set_tooltip_text(Some(&tr("Highlight all matches on the page")));
+    search_whole_words.set_tooltip_text(Some(&tr("Whole words")));
+    search_highlight_all.set_tooltip_text(Some(&tr("Highlight all")));
     prev_match.set_sensitive(false);
     next_match.set_sensitive(false);
     let zoom_out = action_button("bigpdfview-zoom-out-symbolic", &tr("Zoom out"));
     let (zoom_button, zoom_menu_box, _zoom_popover) = crate::main_menu::create_menu_button("—");
     zoom_button.set_has_frame(true);
-    zoom_button.set_tooltip_text(Some(&tr("Choose zoom level")));
+    zoom_button.set_tooltip_text(Some(&tr("Zoom level")));
     zoom_button.set_size_request(88, -1);
     zoom_button.set_sensitive(false);
     let zoom_in = action_button("bigpdfview-zoom-in-symbolic", &tr("Zoom in"));
@@ -175,7 +169,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         row
     }));
     fit_width.set_has_frame(false);
-    fit_width.set_tooltip_text(Some(&tr("Fit to width (persistent mode)")));
+    fit_width.set_tooltip_text(Some(&tr("Fit to width")));
     let fit_page = gtk::Button::new();
     fit_page.set_child(Some(&{
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -186,7 +180,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         row
     }));
     fit_page.set_has_frame(false);
-    fit_page.set_tooltip_text(Some(&tr("Fit to whole page (persistent mode)")));
+    fit_page.set_tooltip_text(Some(&tr("Fit to page")));
     // Modo de exibição com ícone do modo atual + texto, como os
     // botões Largura/Página vizinhos: só texto ficava sem ícone na
     // barra e só ícone seria críptico para usuário leigo. O ícone
@@ -232,10 +226,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     }));
     highlight_button.set_has_frame(false);
     highlight_button.set_tooltip_text(Some(&highlight_tooltip(highlight_color)));
-    let clear_marks_button = action_button(
-        "bigpdfview-eraser-symbolic",
-        &tr("Clear all marks in this document"),
-    );
+    let clear_marks_button = action_button("bigpdfview-eraser-symbolic", &tr("Clear all marks"));
     let close_search_button = action_button("bigpdfview-x-symbolic", &tr("Close search (Esc)"));
     let search_count_label = gtk::Label::new(None);
     search_count_label.add_css_class("dim-label");

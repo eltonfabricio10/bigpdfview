@@ -79,7 +79,7 @@ pub(crate) fn build_tab_list_button(
     }
     button.set_has_frame(false);
     button.set_always_show_arrow(false);
-    button.set_tooltip_text(Some(&tr("List of tabs")));
+    button.set_tooltip_text(Some(&tr("Tabs")));
     button.set_valign(gtk::Align::Center);
     button.add_css_class("flat");
 

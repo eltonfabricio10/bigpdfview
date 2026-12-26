@@ -183,9 +183,9 @@ pub(crate) fn build_favoritos_group(
                 "bigpdfview-star-outline-symbolic"
             }),
             &if is_favorite {
-                tr("Unfavorite this page")
+                tr("Unfavorite page")
             } else {
-                tr("Favorite this page")
+                tr("Favorite page")
             },
             shortcut.as_deref(),
             move || {
@@ -200,7 +200,7 @@ pub(crate) fn build_favoritos_group(
             let empty = append_menu_item_full(
                 &refresh_box,
                 Some("bigpdfview-star-arrow-symbolic"),
-                &tr("No favorite pages yet"),
+                &tr("No favorite page"),
                 None,
                 || {},
             );

@@ -99,15 +99,9 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     let title = gtk::Label::new(Some("BigPDFView"));
     header.set_title_widget(Some(&title));
 
-    let sidebar_button = action_button(
-        "bigpdfview-layout-sidebar-symbolic",
-        &tr("Toggle thumbnail panel"),
-    );
+    let sidebar_button = action_button("bigpdfview-layout-sidebar-symbolic", &tr("Thumbnails"));
     header.pack_start(&sidebar_button);
-    let open_button = action_button(
-        "bigpdfview-folder-open-symbolic",
-        &tr("Open a PDF document"),
-    );
+    let open_button = action_button("bigpdfview-folder-open-symbolic", &tr("Open PDF"));
     header.pack_start(&open_button);
     // Sem botão de detalhes no header (pedido do Elton): o
     // painel de sumário/detalhes fica no menu Exibir, com o

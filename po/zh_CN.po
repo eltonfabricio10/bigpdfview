@@ -51,8 +51,8 @@ msgstr "连续"
 msgid "Two pages"
 msgstr "双页"
 
-msgid "Cancel printing in progress"
-msgstr "取消正在进行的打印"
+msgid "Cancel printing"
+msgstr "取消打印"
 
 msgid "Print this document (another tab is printing; it will queue)"
 msgstr "打印此文档（另一个标签页正在打印，将加入队列）"
@@ -69,8 +69,8 @@ msgstr "请先打开 PDF，再查看其属性。"
 msgid "Reading PDF properties…"
 msgstr "正在读取 PDF 属性…"
 
-msgid "Document properties"
-msgstr "文档属性"
+msgid "Properties"
+msgstr "属性"
 
 msgid "Could not read the properties: {error}"
 msgstr "无法读取属性：{error}"
@@ -132,14 +132,14 @@ msgstr "已回到收藏页 {page}。"
 msgid "No favorite page in this document yet."
 msgstr "此文档还没有收藏页。"
 
-msgid "Unfavorite this page"
-msgstr "取消收藏此页"
+msgid "Unfavorite page"
+msgstr "取消收藏页面"
 
-msgid "Favorite this page"
-msgstr "收藏此页"
+msgid "Favorite page"
+msgstr "收藏页面"
 
-msgid "No favorite pages yet"
-msgstr "还没有收藏页"
+msgid "No favorite page"
+msgstr "没有收藏的页面"
 
 msgid "Page {page}"
 msgstr "第 {page} 页"
@@ -153,17 +153,17 @@ msgstr "打开链接"
 msgid "Go to page {page}"
 msgstr "转到第 {page} 页"
 
-msgid "Copy link address"
-msgstr "复制链接地址"
+msgid "Copy link"
+msgstr "复制链接"
 
-msgid "Copy selected text"
-msgstr "复制所选文本"
+msgid "Copy text"
+msgstr "复制文本"
 
 msgid "Mark text"
 msgstr "标记文本"
 
-msgid "Read selection aloud"
-msgstr "朗读所选内容"
+msgid "Read aloud"
+msgstr "朗读"
 
 msgid "Print selection"
 msgstr "打印所选内容"
@@ -198,8 +198,8 @@ msgstr "轻量级 PDF 阅读器，打印支持出色，渲染快速，可复制�
 msgid "Report a problem"
 msgstr "报告问题"
 
-msgid "Open external address?"
-msgstr "打开外部地址吗？"
+msgid "Open address?"
+msgstr "打开地址？"
 
 msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
 msgstr "此链接指向文档之外：\n\n{uri}\n\n要在浏览器（或邮件程序）中打开吗？"
@@ -222,8 +222,8 @@ msgstr "关闭"
 msgid "Preferences"
 msgstr "首选项"
 
-msgid "BigPDFView settings"
-msgstr "BigPDFView 设置"
+msgid "Settings"
+msgstr "设置"
 
 msgid "Save"
 msgstr "保存"
@@ -279,14 +279,14 @@ msgstr "深色"
 msgid "Program menu:"
 msgstr "程序菜单："
 
-msgid "Menu button (hamburger)"
-msgstr "菜单按钮（汉堡菜单）"
+msgid "Hamburger menu"
+msgstr "汉堡菜单"
 
-msgid "Classic menu bar (File, Selection…)"
-msgstr "经典菜单栏（文件、选择…）"
+msgid "Classic menu bar"
+msgstr "经典菜单栏"
 
-msgid "Default thumbnail size:"
-msgstr "默认缩略图大小："
+msgid "Thumbnail size:"
+msgstr "缩略图大小："
 
 msgid "Small"
 msgstr "小"
@@ -297,11 +297,11 @@ msgstr "中"
 msgid "Large"
 msgstr "大"
 
-msgid "Reopen the last session on startup"
-msgstr "启动时重新打开上次会话"
+msgid "Reopen last session"
+msgstr "重新打开上次会话"
 
-msgid "Recent documents on the home screen:"
-msgstr "主屏幕上的最近文档："
+msgid "Recent on home screen:"
+msgstr "主页上的最近文件："
 
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "主屏幕上显示的最近文档数量（默认：50）。"
@@ -333,10 +333,10 @@ msgstr "放大"
 msgid "Zoom -"
 msgstr "缩小"
 
-msgid "Fit width"
+msgid "Fit to width"
 msgstr "适合宽度"
 
-msgid "Fit page"
+msgid "Fit to page"
 msgstr "适合页面"
 
 msgid "Rotate left"
@@ -345,17 +345,14 @@ msgstr "向左旋转"
 msgid "Rotate right"
 msgstr "向右旋转"
 
-msgid "Mirror page horizontally"
-msgstr "水平镜像页面"
+msgid "Mirror page"
+msgstr "镜像页面"
 
-msgid "List of tabs"
-msgstr "标签页列表"
+msgid "Tabs"
+msgstr "标签页"
 
-msgid "Go to favorite page"
+msgid "Go to favorite"
 msgstr "转到收藏页"
-
-msgid "Mark selected text"
-msgstr "标记所选文本"
 
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "单击一个快捷键，然后按下新的组合键。Esc 取消。"
@@ -402,17 +399,17 @@ msgstr "打开一个 PDF 开始阅读，或选择一个最近的文档。您也�
 msgid "Open PDF…"
 msgstr "打开 PDF…"
 
-msgid "Recent documents"
-msgstr "最近的文档"
+msgid "Recent"
+msgstr "最近"
 
-msgid "Clear recent documents"
-msgstr "清除最近文档"
+msgid "Clear recent"
+msgstr "清除最近文件"
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "暂无最近的文档。打开一个 PDF 后，它会出现在这里。"
 
-msgid "Recent documents ({count})"
-msgstr "最近的文档 ({count})"
+msgid "Recent ({count})"
+msgstr "最近文件 ({count})"
 
 msgid "Open {path}"
 msgstr "打开 {path}"
@@ -545,8 +542,8 @@ msgstr "警告：此文档受密码保护。提取出的 PDF 将没有该保护�
 msgid "Could not check whether this document is password-protected. If it is, the extracted PDF will not have that protection."
 msgstr "无法检查此文档是否受密码保护。如果受保护，提取出的 PDF 将没有该保护。"
 
-msgid "Choose file and extract"
-msgstr "选择文件并提取"
+msgid "Extract"
+msgstr "提取"
 
 msgid "The last page was smaller than the first. I swapped it to pages {from} to {to}; check and click again."
 msgstr "最后一页小于第一页。已交换为第 {from} 页到第 {to} 页；请检查后再次点击。"
@@ -617,23 +614,17 @@ msgstr "将页面保存为图片"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "将第 {page} 页保存为 PNG 图片。原 PDF 不会被修改。"
 
-msgid "Small size (96 dpi) — light file"
-msgstr "小尺寸 (96 dpi) — 文件较小"
+msgid "Small (96 dpi)"
+msgstr "小 (96 dpi)"
 
-msgid "Normal size (150 dpi) — for sharing"
-msgstr "普通大小 (150 dpi) — 用于分享"
+msgid "Normal (150 dpi)"
+msgstr "正常 (150 dpi)"
 
-msgid "Large size (300 dpi) — for printing/OCR"
-msgstr "大尺寸 (300 dpi) — 用于打印/OCR"
-
-msgid "Choose file and save"
-msgstr "选择文件并保存"
+msgid "Large (300 dpi)"
+msgstr "大 (300 dpi)"
 
 msgid "{stem}-page-{page}.png"
 msgstr "{stem}-page-{page}.png"
-
-msgid "Save page as PNG image"
-msgstr "将页面保存为 PNG 图片"
 
 msgid "The destination file is the document itself. Choose another name so you do not lose the original."
 msgstr "目标文件就是文档本身。请选择其他名称，以免丢失原文件。"
@@ -650,8 +641,8 @@ msgstr "无法保存图片"
 msgid "The page image was not saved."
 msgstr "页面图片未保存。"
 
-msgid "Replace the existing file?"
-msgstr "替换现有文件吗？"
+msgid "Replace file?"
+msgstr "替换文件？"
 
 msgid "A file with that name already exists:\n\n{path}\n\nReplace the current file with the new one?"
 msgstr "已存在同名文件：\n\n{path}\n\n要用新文件替换当前文件吗？"
@@ -689,9 +680,6 @@ msgstr "放大区域"
 msgid "Back from region zoom"
 msgstr "从区域放大返回"
 
-msgid "Tabs"
-msgstr "标签页"
-
 msgid "Next tab"
 msgstr "下一个标签页"
 
@@ -707,11 +695,11 @@ msgstr "下一个匹配项"
 msgid "Previous match"
 msgstr "上一个匹配项"
 
-msgid "Undo the last mark"
-msgstr "撤销上一个标记"
+msgid "Undo mark"
+msgstr "撤销标记"
 
-msgid "Select all text"
-msgstr "选择全部文本"
+msgid "Select all"
+msgstr "全选"
 
 msgid "Close search or menu"
 msgstr "关闭搜索或菜单"
@@ -725,8 +713,8 @@ msgstr "打开文档"
 msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
 msgstr "使用“打开”按钮、将文件拖入窗口，或从空白屏幕上的最近文档打开 PDF。每个文档在自己的标签页中打开，程序会记住每个文档的页码、缩放和缩略图栏宽度。"
 
-msgid "Tabs and last session"
-msgstr "标签页和上次会话"
+msgid "Tabs and session"
+msgstr "标签页和会话"
 
 msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
 msgstr "单击标签页、使用 Ctrl+Tab 或标签栏末尾的标签列表来切换标签页。关闭程序时，打开的标签页会被保存，下次按相同顺序重新打开——您可以在“设置”中关闭此功能。"
@@ -742,9 +730,6 @@ msgstr "搜索、复制和 OCR"
 
 msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
 msgstr "按 Ctrl+F 搜索文本。要复制，用鼠标选中文本并按 Ctrl+C；要只打印选中的部分，在“选择”菜单中使用“打印所选内容”；要听它，在同一菜单中使用“朗读所选内容”（Esc 停止）。如果 PDF 是没有文本的扫描图像，程序会提供 OCR 来识别文本，以便搜索和复制。识别的文本会保存在缓存中（设置，OCR 部分），重新打开文档时无需再次运行 OCR。"
-
-msgid "Read aloud"
-msgstr "朗读"
 
 msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr "选中文本，在“选择”菜单中选择“朗读所选内容”。第一次时，程序会请求从官方来源下载自然语音（Piper，连同引擎约 140 MB）；没有你的同意不会下载任何东西，也没有机器人语音。语音语言跟随界面，可以在设置的“朗读”部分更改或删除。按 Esc 或再次使用菜单停止。"
@@ -788,17 +773,8 @@ msgstr "菜单"
 msgid "Open PDF..."
 msgstr "打开 PDF..."
 
-msgid "Recent"
-msgstr "最近"
-
 msgid "Search in document"
 msgstr "在文档中搜索"
-
-msgid "Select all on page"
-msgstr "选择页面上的全部内容"
-
-msgid "Settings"
-msgstr "设置"
 
 msgid "Go to page..."
 msgstr "转到页面..."
@@ -806,8 +782,8 @@ msgstr "转到页面..."
 msgid "Layout"
 msgstr "布局"
 
-msgid "Recognize page text (OCR)"
-msgstr "识别页面文本 (OCR)"
+msgid "Recognize text (OCR)"
+msgstr "识别文本 (OCR)"
 
 msgid "Extract pages..."
 msgstr "提取页面..."
@@ -815,17 +791,8 @@ msgstr "提取页面..."
 msgid "Save page as image..."
 msgstr "将页面保存为图片..."
 
-msgid "Fit to width"
-msgstr "适合宽度"
-
-msgid "Fit to page"
-msgstr "适合页面"
-
 msgid "Zoom"
 msgstr "缩放"
-
-msgid "Toggle thumbnails"
-msgstr "切换缩略图"
 
 msgid "Toggle outline and details"
 msgstr "切换目录和详情"
@@ -905,8 +872,8 @@ msgstr "Tesseract 已安装，但没有任何识别语言。请安装语言包�
 msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
 msgstr "{language} 的 OCR 语言包未安装。在 Arch 上请安装 {arch_package}；在 Ubuntu/Debian 上请安装 {apt_package}。然后重试，或在偏好设置中选择其他语言。"
 
-msgid "Automatic (interface language)"
-msgstr "自动（界面语言）"
+msgid "Automatic (interface)"
+msgstr "自动（界面）"
 
 msgid "{language} (not installed)"
 msgstr "{language}（未安装）"
@@ -929,8 +896,8 @@ msgstr "OCR 语言："
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "用于识别扫描文档文本的语言。仅列出此计算机上已安装的语言；与英语组合有助于处理混合两种语言的文档。"
 
-msgid "Save recognized text in cache:"
-msgstr "将识别的文本保存在缓存中："
+msgid "Save OCR in cache:"
+msgstr "将 OCR 保存在缓存中："
 
 msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
 msgstr "识别的文本保存在程序文件夹中，重新打开扫描文档时无需再次运行 OCR。受密码保护的文档和禁止复制的文档永远不会被缓存。"
@@ -952,9 +919,6 @@ msgstr "取消 OCR"
 
 msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
 msgstr "此文档看起来是扫描件：几乎没有可复制或搜索的文本。OCR 可在不修改文件的情况下识别文本。"
-
-msgid "Recognize text (OCR)"
-msgstr "识别文本 (OCR)"
 
 msgid "Canceling OCR…"
 msgstr "正在取消 OCR…"
@@ -1206,14 +1170,14 @@ msgstr "无法发送到打印机。请检查它是否已开启、有纸且无错
 msgid "One side only"
 msgstr "仅单面"
 
-msgid "Two-sided (the printer flips it, like a book)"
-msgstr "双面（打印机自动翻面，如书本）"
+msgid "Two-sided (like a book)"
+msgstr "双面（像书一样）"
 
-msgid "Two-sided (the printer flips it, like a pad)"
-msgstr "双面（打印机自动翻面，如便笺本）"
+msgid "Two-sided (like a pad)"
+msgstr "双面（像便笺本一样）"
 
-msgid "Manual two-sided (you flip the stack)"
-msgstr "手动双面（您来翻转纸叠）"
+msgid "Manual two-sided (flip the stack)"
+msgstr "手动双面（翻转纸叠）"
 
 msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
 msgstr "页面范围无效：第一页 ({from}) 大于最后一页 ({to})。请修正范围后再打印。"
@@ -1353,8 +1317,8 @@ msgstr "纸张"
 msgid "Orientation"
 msgstr "方向"
 
-msgid "Automatic (follows the page)"
-msgstr "自动（跟随页面）"
+msgid "Automatic"
+msgstr "自动"
 
 msgid "Portrait"
 msgstr "纵向"
@@ -1392,8 +1356,8 @@ msgstr "先列"
 msgid "Booklet"
 msgstr "小册子"
 
-msgid "Booklet mode (fold the sheet in half)"
-msgstr "小册子模式（将纸对折）"
+msgid "Booklet (fold in half)"
+msgstr "小册子（对折）"
 
 msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
 msgstr "横向纸每面 2 页，按折叠顺序。双面打印，对折后按顺序阅读。总数不是 4 的倍数时，末尾用空白页补齐。"
@@ -1578,23 +1542,17 @@ msgstr "手动双面打印"
 msgid "{heading}\n\n{message}{path_note}"
 msgstr "{heading}\n\n{message}{path_note}"
 
-msgid "Cancel printing"
-msgstr "取消打印"
-
 msgid "Could not start cancelling the job in the queue."
 msgstr "无法开始取消队列中的作业。"
 
 msgid "Cancelling the job in the printer queue…"
 msgstr "正在取消打印机队列中的作业…"
 
-msgid "Replace the file?"
-msgstr "替换文件吗？"
-
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "已存在名为“{file_name}”的文件：\n{path}\n\n替换它将删除其当前内容。如果您愿意，可以保留当前文件并以其他名称保存。"
 
-msgid "Keep the current file"
-msgstr "保留当前文件"
+msgid "Keep file"
+msgstr "保留文件"
 
 msgid "Replace"
 msgstr "替换"
@@ -1932,8 +1890,8 @@ msgstr "此作业共 {total} 张，其中不存在第 {sheet} 张。"
 msgid "Could not load the first page of the sheet."
 msgstr "无法加载纸张的第一页。"
 
-msgid "Clear recent documents?"
-msgstr "清除最近文档？"
+msgid "Clear recent?"
+msgstr "清除最近文件？"
 
 msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
 msgstr "这只会移除最近文档列表。您的 PDF 文件、打开的标签页、文档位置和 OCR 缓存不会改变。"
@@ -2079,8 +2037,8 @@ msgstr "{page} · 正在加载…"
 msgid "Open a PDF to see the thumbnails."
 msgstr "打开 PDF 以查看缩略图。"
 
-msgid "Drag out to save this page as a PDF"
-msgstr "拖出以将此页保存为 PDF"
+msgid "Drag out to save page as PDF"
+msgstr "拖出以将页面另存为 PDF"
 
 msgid "Loading thumbnails…"
 msgstr "正在加载缩略图…"
@@ -2209,11 +2167,11 @@ msgstr "水平镜像页面（{shortcut}）"
 msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr "荧光笔画笔（{color}）：单击选择颜色，然后在文本上拖动进行标记。右键擦除；Esc 退出画笔。"
 
-msgid "Show document search"
-msgstr "显示文档搜索"
+msgid "Show search"
+msgstr "显示搜索"
 
-msgid "Search the whole document"
-msgstr "搜索整个文档"
+msgid "Search document"
+msgstr "在文档中搜索"
 
 msgid "Match case"
 msgstr "区分大小写"
@@ -2224,17 +2182,11 @@ msgstr "全字匹配"
 msgid "Highlight all"
 msgstr "全部突出显示"
 
-msgid "Find whole words only"
-msgstr "仅查找完整的词"
-
-msgid "Highlight all matches on the page"
-msgstr "突出显示页面上的所有匹配项"
-
 msgid "Zoom out"
 msgstr "缩小"
 
-msgid "Choose zoom level"
-msgstr "选择缩放级别"
+msgid "Zoom level"
+msgstr "缩放级别"
 
 msgid "Zoom in"
 msgstr "放大"
@@ -2242,20 +2194,14 @@ msgstr "放大"
 msgid "Width"
 msgstr "宽度"
 
-msgid "Fit to width (persistent mode)"
-msgstr "适合宽度（持久模式）"
-
 msgid "Page"
 msgstr "页面"
-
-msgid "Fit to whole page (persistent mode)"
-msgstr "适合整页（持久模式）"
 
 msgid "Switch between single page, continuous and two pages"
 msgstr "在单页、连续和双页之间切换"
 
-msgid "Clear all marks in this document"
-msgstr "清除本文档中的所有标记"
+msgid "Clear all marks"
+msgstr "清除所有标记"
 
 msgid "Close search (Esc)"
 msgstr "关闭搜索 (Esc)"
@@ -2326,20 +2272,17 @@ msgstr "标记文本前请先打开 PDF。"
 msgid "Custom color"
 msgstr "自定义颜色"
 
-msgid "Turn the brush off"
+msgid "Turn brush off"
 msgstr "关闭画笔"
 
 msgid "No marks in this document."
 msgstr "本文档中没有标记。"
 
-msgid "Clear all marks in this document?"
-msgstr "清除此文档中的所有标记？"
+msgid "Clear all marks?"
+msgstr "清除所有标记？"
 
 msgid "Every mark made in this document will be removed. The PDF itself is never changed."
 msgstr "此文档中的所有标记都将被删除。PDF 本身永远不会被更改。"
-
-msgid "Clear all marks"
-msgstr "清除所有标记"
 
 msgid "All marks removed from this document."
 msgstr "本文档中的所有标记已移除。"
@@ -2413,8 +2356,8 @@ msgstr "{voice}语音"
 msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
 msgstr "下载自然语音需要安装 curl，在此计算机上找不到。"
 
-msgid "Download the natural voice"
-msgstr "下载自然语音"
+msgid "Download voice"
+msgstr "下载语音"
 
 msgid "Another voice download is already running. Wait for it to finish."
 msgstr "另一个语音下载已在进行中。请等它完成。"
@@ -2422,8 +2365,8 @@ msgstr "另一个语音下载已在进行中。请等它完成。"
 msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
 msgstr "朗读使用尚未下载的自然语音（Piper）。\n\n下载大小：约 {size}（{what}）。\n来源：PyPI 上的官方 piper-tts 包和 Hugging Face 上的官方 rhasspy/piper-voices 语音。\n许可证：引擎是自由软件（GPL-3.0-or-later），语音数据是 CC0/CC-BY；语音的许可证卡会保留在语音旁边。\n\n它只保存在你的用户文件夹中，可以在设置中删除。现在下载吗？"
 
-msgid "Download the natural voice?"
-msgstr "下载自然语音？"
+msgid "Download voice?"
+msgstr "下载语音？"
 
 msgid "Download"
 msgstr "下载"
@@ -2470,8 +2413,8 @@ msgstr "语音语言："
 msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
 msgstr "自然语音（Piper），仅在你要求时下载并保存在你的用户文件夹中。自动跟随界面语言。日语和中文尚无自然语音。"
 
-msgid "Remove downloaded voice and engine"
-msgstr "删除已下载的语音和引擎"
+msgid "Remove voice"
+msgstr "删除语音"
 
 msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
 msgstr "自然语音尚不支持日语或中文。请在上方选择其他语音语言。"
@@ -2505,9 +2448,6 @@ msgstr "已下载的语音已删除。"
 
 msgid "Download engine and voice"
 msgstr "下载引擎和语音"
-
-msgid "Download voice"
-msgstr "下载语音"
 
 msgid "Download voice engine"
 msgstr "下载语音引擎"
@@ -2553,12 +2493,6 @@ msgstr "查看"
 
 msgid "Help"
 msgstr "帮助"
-
-msgid "Toggle thumbnail panel"
-msgstr "切换缩略图面板"
-
-msgid "Open a PDF document"
-msgstr "打开 PDF 文档"
 
 msgid "Send the current PDF to the default printer"
 msgstr "将当前 PDF 发送到默认打印机"

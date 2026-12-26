@@ -51,8 +51,8 @@ msgstr "Contínuo"
 msgid "Two pages"
 msgstr "Duas páginas"
 
-msgid "Cancel printing in progress"
-msgstr "Cancelar a impressão em andamento"
+msgid "Cancel printing"
+msgstr "Cancelar impressão"
 
 msgid "Print this document (another tab is printing; it will queue)"
 msgstr "Imprimir este documento (outra aba está imprimindo; entra na fila)"
@@ -69,8 +69,8 @@ msgstr "Abra um PDF antes de consultar suas propriedades."
 msgid "Reading PDF properties…"
 msgstr "Lendo propriedades do PDF…"
 
-msgid "Document properties"
-msgstr "Propriedades do documento"
+msgid "Properties"
+msgstr "Propriedades"
 
 msgid "Could not read the properties: {error}"
 msgstr "Não foi possível ler as propriedades: {error}"
@@ -132,14 +132,14 @@ msgstr "De volta à página favorita {page}."
 msgid "No favorite page in this document yet."
 msgstr "Ainda não há página favorita neste documento."
 
-msgid "Unfavorite this page"
-msgstr "Desfavoritar esta página"
+msgid "Unfavorite page"
+msgstr "Desfavoritar página"
 
-msgid "Favorite this page"
-msgstr "Favoritar esta página"
+msgid "Favorite page"
+msgstr "Favoritar página"
 
-msgid "No favorite pages yet"
-msgstr "Nenhuma página favoritada ainda"
+msgid "No favorite page"
+msgstr "Sem página favoritada"
 
 msgid "Page {page}"
 msgstr "Página {page}"
@@ -153,17 +153,17 @@ msgstr "Abrir link"
 msgid "Go to page {page}"
 msgstr "Ir para a página {page}"
 
-msgid "Copy link address"
-msgstr "Copiar endereço do link"
+msgid "Copy link"
+msgstr "Copiar link"
 
-msgid "Copy selected text"
-msgstr "Copiar texto selecionado"
+msgid "Copy text"
+msgstr "Copiar texto"
 
 msgid "Mark text"
 msgstr "Marcar texto"
 
-msgid "Read selection aloud"
-msgstr "Ler seleção em voz alta"
+msgid "Read aloud"
+msgstr "Leitura em voz alta"
 
 msgid "Print selection"
 msgstr "Imprimir seleção"
@@ -198,8 +198,8 @@ msgstr "Visualizador de PDF leve, com excelente suporte a impressão, renderiza�
 msgid "Report a problem"
 msgstr "Relatar problema"
 
-msgid "Open external address?"
-msgstr "Abrir endereço externo?"
+msgid "Open address?"
+msgstr "Abrir endereço?"
 
 msgid "This link leads outside the document:\n\n{uri}\n\nOpen it in the browser (or e-mail program)?"
 msgstr "Este link leva para fora do documento:\n\n{uri}\n\nAbrir no navegador (ou programa de e-mail)?"
@@ -222,8 +222,8 @@ msgstr "Fechar"
 msgid "Preferences"
 msgstr "Preferências"
 
-msgid "BigPDFView settings"
-msgstr "Configurações do BigPDFView"
+msgid "Settings"
+msgstr "Configurações"
 
 msgid "Save"
 msgstr "Salvar"
@@ -279,14 +279,14 @@ msgstr "Escuro"
 msgid "Program menu:"
 msgstr "Menu do programa:"
 
-msgid "Menu button (hamburger)"
-msgstr "Botão de menu (hambúrguer)"
+msgid "Hamburger menu"
+msgstr "Menu hambúrguer"
 
-msgid "Classic menu bar (File, Selection…)"
-msgstr "Barra de menu clássica (Arquivo, Seleção…)"
+msgid "Classic menu bar"
+msgstr "Barra de menu clássica"
 
-msgid "Default thumbnail size:"
-msgstr "Tamanho padrão das miniaturas:"
+msgid "Thumbnail size:"
+msgstr "Tamanho da miniatura:"
 
 msgid "Small"
 msgstr "Pequenas"
@@ -297,11 +297,11 @@ msgstr "Médias"
 msgid "Large"
 msgstr "Grandes"
 
-msgid "Reopen the last session on startup"
-msgstr "Reabrir a última sessão ao iniciar"
+msgid "Reopen last session"
+msgstr "Reabrir última sessão"
 
-msgid "Recent documents on the home screen:"
-msgstr "Documentos recentes na tela inicial:"
+msgid "Recent on home screen:"
+msgstr "Recentes na tela inicial:"
 
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "Quantos documentos recentes aparecem na tela inicial (padrão: 50)."
@@ -333,10 +333,10 @@ msgstr "Zoom +"
 msgid "Zoom -"
 msgstr "Zoom -"
 
-msgid "Fit width"
+msgid "Fit to width"
 msgstr "Ajustar à largura"
 
-msgid "Fit page"
+msgid "Fit to page"
 msgstr "Ajustar à página"
 
 msgid "Rotate left"
@@ -345,17 +345,14 @@ msgstr "Girar à esquerda"
 msgid "Rotate right"
 msgstr "Girar à direita"
 
-msgid "Mirror page horizontally"
-msgstr "Espelhar página horizontalmente"
+msgid "Mirror page"
+msgstr "Espelhar página"
 
-msgid "List of tabs"
-msgstr "Lista de abas"
+msgid "Tabs"
+msgstr "Abas"
 
-msgid "Go to favorite page"
-msgstr "Ir para a página favorita"
-
-msgid "Mark selected text"
-msgstr "Marcar texto selecionado"
+msgid "Go to favorite"
+msgstr "Ir para a favorita"
 
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "Clique num atalho e aperte a nova combinação de teclas. Esc cancela."
@@ -402,17 +399,17 @@ msgstr "Abra um PDF para começar a leitura ou escolha um documento recente. Voc
 msgid "Open PDF…"
 msgstr "Abrir PDF…"
 
-msgid "Recent documents"
-msgstr "Documentos recentes"
+msgid "Recent"
+msgstr "Recentes"
 
-msgid "Clear recent documents"
-msgstr "Limpar documentos recentes"
+msgid "Clear recent"
+msgstr "Limpar recentes"
 
 msgid "No recent documents yet. Open a PDF and it will appear here."
 msgstr "Nenhum documento recente ainda. Abra um PDF e ele aparece aqui."
 
-msgid "Recent documents ({count})"
-msgstr "Documentos recentes ({count})"
+msgid "Recent ({count})"
+msgstr "Recentes ({count})"
 
 msgid "Open {path}"
 msgstr "Abrir {path}"
@@ -547,8 +544,8 @@ msgstr "Atenção: este documento está protegido por senha. O PDF extraído NÃ
 msgid "Could not check whether this document is password-protected. If it is, the extracted PDF will not have that protection."
 msgstr "Não foi possível conferir se este documento está protegido por senha. Se ele estiver, o PDF extraído não terá essa proteção."
 
-msgid "Choose file and extract"
-msgstr "Escolher arquivo e extrair"
+msgid "Extract"
+msgstr "Extrair"
 
 msgid "The last page was smaller than the first. I swapped it to pages {from} to {to}; check and click again."
 msgstr "A página final era menor que a inicial. Troquei para da {from} até {to}; confira e clique de novo."
@@ -619,23 +616,17 @@ msgstr "Salvar página como imagem"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "Salvar a página {page} como imagem PNG. O PDF original não é alterado."
 
-msgid "Small size (96 dpi) — light file"
-msgstr "Tamanho pequeno (96 dpi) — arquivo leve"
+msgid "Small (96 dpi)"
+msgstr "Pequeno (96 dpi)"
 
-msgid "Normal size (150 dpi) — for sharing"
-msgstr "Tamanho normal (150 dpi) — para compartilhar"
+msgid "Normal (150 dpi)"
+msgstr "Normal (150 dpi)"
 
-msgid "Large size (300 dpi) — for printing/OCR"
-msgstr "Tamanho grande (300 dpi) — para imprimir/OCR"
-
-msgid "Choose file and save"
-msgstr "Escolher arquivo e salvar"
+msgid "Large (300 dpi)"
+msgstr "Grande (300 dpi)"
 
 msgid "{stem}-page-{page}.png"
 msgstr "{stem}-pagina-{page}.png"
-
-msgid "Save page as PNG image"
-msgstr "Salvar página como imagem PNG"
 
 msgid "The destination file is the document itself. Choose another name so you do not lose the original."
 msgstr "O arquivo de destino é o próprio documento. Escolha outro nome para não perder o original."
@@ -652,8 +643,8 @@ msgstr "Não foi possível salvar a imagem"
 msgid "The page image was not saved."
 msgstr "A imagem da página não foi salva."
 
-msgid "Replace the existing file?"
-msgstr "Substituir o arquivo existente?"
+msgid "Replace file?"
+msgstr "Substituir arquivo?"
 
 msgid "A file with that name already exists:\n\n{path}\n\nReplace the current file with the new one?"
 msgstr "Já existe um arquivo com esse nome:\n\n{path}\n\nSubstituir o arquivo atual pelo novo?"
@@ -691,9 +682,6 @@ msgstr "Zoom na região"
 msgid "Back from region zoom"
 msgstr "Voltar do zoom na região"
 
-msgid "Tabs"
-msgstr "Abas"
-
 msgid "Next tab"
 msgstr "Próxima aba"
 
@@ -709,11 +697,11 @@ msgstr "Próxima ocorrência"
 msgid "Previous match"
 msgstr "Ocorrência anterior"
 
-msgid "Undo the last mark"
-msgstr "Desfazer a última marca"
+msgid "Undo mark"
+msgstr "Desfazer marca"
 
-msgid "Select all text"
-msgstr "Selecionar todo o texto"
+msgid "Select all"
+msgstr "Selecionar tudo"
 
 msgid "Close search or menu"
 msgstr "Fechar a busca ou o menu"
@@ -727,8 +715,8 @@ msgstr "Abrindo documentos"
 msgid "Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."
 msgstr "Abra um PDF pelo botão Abrir, arrastando o arquivo para a janela ou pelos documentos recentes na tela vazia. Cada documento abre na sua aba, e o programa lembra a página, o zoom e a largura da barra de miniaturas de cada um."
 
-msgid "Tabs and last session"
-msgstr "Abas e última sessão"
+msgid "Tabs and session"
+msgstr "Abas e sessão"
 
 msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
 msgstr "Troque de aba clicando nela, com Ctrl+Tab ou pela lista de abas no fim da faixa de abas. Ao fechar o programa, as abas abertas são guardadas e reabertas da próxima vez, na mesma ordem — dá para desligar isso nas Configurações."
@@ -744,9 +732,6 @@ msgstr "Busca, cópia e OCR"
 
 msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
 msgstr "Aperte Ctrl+F para buscar o texto. Para copiar, selecione o texto com o mouse e aperte Ctrl+C; para imprimir só o pedaço selecionado, use Imprimir seleção no menu Seleção; para ouvir, use Ler seleção em voz alta no mesmo menu (Esc para). Se o PDF for imagem escaneada sem texto, o programa oferece OCR para reconhecer o texto e você poder buscar e copiar. O texto reconhecido fica em cache (Configurações, seção OCR), para reabrir o documento sem rodar o OCR de novo."
-
-msgid "Read aloud"
-msgstr "Leitura em voz alta"
 
 msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr "Selecione o texto e escolha Ler seleção em voz alta no menu Seleção. Na primeira vez, o programa pede para baixar uma voz natural (Piper, cerca de 140 MB com o motor) das fontes oficiais; nada é baixado sem o seu sim, e não há voz robótica. O idioma da voz segue a interface e pode ser trocado ou apagado nas Configurações, na seção Leitura em voz alta. Aperte Esc ou use o menu de novo para parar."
@@ -790,17 +775,8 @@ msgstr "Menu"
 msgid "Open PDF..."
 msgstr "Abrir PDF..."
 
-msgid "Recent"
-msgstr "Recentes"
-
 msgid "Search in document"
 msgstr "Buscar no documento"
-
-msgid "Select all on page"
-msgstr "Selecionar tudo da página"
-
-msgid "Settings"
-msgstr "Configurações"
 
 msgid "Go to page..."
 msgstr "Ir para página..."
@@ -808,8 +784,8 @@ msgstr "Ir para página..."
 msgid "Layout"
 msgstr "Layout"
 
-msgid "Recognize page text (OCR)"
-msgstr "Reconhecer texto da página (OCR)"
+msgid "Recognize text (OCR)"
+msgstr "Reconhecer texto (OCR)"
 
 msgid "Extract pages..."
 msgstr "Extrair páginas..."
@@ -817,17 +793,8 @@ msgstr "Extrair páginas..."
 msgid "Save page as image..."
 msgstr "Salvar página como imagem..."
 
-msgid "Fit to width"
-msgstr "Ajustar à largura"
-
-msgid "Fit to page"
-msgstr "Ajustar à página"
-
 msgid "Zoom"
 msgstr "Zoom"
-
-msgid "Toggle thumbnails"
-msgstr "Alternar miniaturas"
 
 msgid "Toggle outline and details"
 msgstr "Alternar sumário e detalhes"
@@ -907,8 +874,8 @@ msgstr "O Tesseract está instalado, mas sem nenhum idioma de reconhecimento. In
 msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
 msgstr "O pacote de idioma do OCR para {language} não está instalado. No Arch, instale {arch_package}; no Ubuntu/Debian, instale {apt_package}. Depois tente de novo, ou escolha outro idioma nas Preferências."
 
-msgid "Automatic (interface language)"
-msgstr "Automático (idioma da interface)"
+msgid "Automatic (interface)"
+msgstr "Automático (interface)"
 
 msgid "{language} (not installed)"
 msgstr "{language} (não instalado)"
@@ -931,8 +898,8 @@ msgstr "Idioma do OCR:"
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "Idioma usado para reconhecer o texto de documentos escaneados. Só aparecem os idiomas instalados neste computador; combinações com inglês ajudam em documentos que misturam os dois."
 
-msgid "Save recognized text in cache:"
-msgstr "Salvar texto reconhecido em cache:"
+msgid "Save OCR in cache:"
+msgstr "Guardar OCR em cache:"
 
 msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
 msgstr "O texto reconhecido fica guardado na pasta do programa para reabrir um documento escaneado sem rodar o OCR de novo. Documentos com senha e documentos que proíbem copiar nunca entram no cache."
@@ -954,9 +921,6 @@ msgstr "Cancelar OCR"
 
 msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
 msgstr "Este documento parece escaneado: praticamente nada dele tem texto para copiar ou buscar. O OCR reconhece o texto sem alterar o arquivo."
-
-msgid "Recognize text (OCR)"
-msgstr "Reconhecer texto (OCR)"
 
 msgid "Canceling OCR…"
 msgstr "Cancelando o OCR…"
@@ -1209,14 +1173,14 @@ msgstr "Não foi possível enviar para a impressora. Verifique se ela está liga
 msgid "One side only"
 msgstr "Um lado só"
 
-msgid "Two-sided (the printer flips it, like a book)"
-msgstr "Frente e verso (a impressora vira, como livro)"
+msgid "Two-sided (like a book)"
+msgstr "Frente e verso (como livro)"
 
-msgid "Two-sided (the printer flips it, like a pad)"
-msgstr "Frente e verso (a impressora vira, como bloco)"
+msgid "Two-sided (like a pad)"
+msgstr "Frente e verso (como bloco)"
 
-msgid "Manual two-sided (you flip the stack)"
-msgstr "Frente e verso manual (você vira a pilha)"
+msgid "Manual two-sided (flip the stack)"
+msgstr "Frente e verso manual (virar a pilha)"
 
 msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
 msgstr "Intervalo de páginas inválido: a página inicial ({from}) é maior que a final ({to}). Corrija o intervalo para imprimir."
@@ -1356,8 +1320,8 @@ msgstr "Papel"
 msgid "Orientation"
 msgstr "Orientação"
 
-msgid "Automatic (follows the page)"
-msgstr "Automática (segue a página)"
+msgid "Automatic"
+msgstr "Automático"
 
 msgid "Portrait"
 msgstr "Retrato"
@@ -1395,8 +1359,8 @@ msgstr "Colunas primeiro"
 msgid "Booklet"
 msgstr "Livreto"
 
-msgid "Booklet mode (fold the sheet in half)"
-msgstr "Modo livreto (dobrar a folha ao meio)"
+msgid "Booklet (fold in half)"
+msgstr "Livreto (dobrar ao meio)"
 
 msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
 msgstr "2 páginas por lado da folha deitada, na ordem de dobra. Imprima frente e verso, dobre ao meio e leia em ordem. Brancos completam o fim se o total não for múltiplo de 4."
@@ -1581,23 +1545,17 @@ msgstr "Frente e verso manual"
 msgid "{heading}\n\n{message}{path_note}"
 msgstr "{heading}\n\n{message}{path_note}"
 
-msgid "Cancel printing"
-msgstr "Cancelar impressão"
-
 msgid "Could not start cancelling the job in the queue."
 msgstr "Não foi possível iniciar o cancelamento do trabalho na fila."
 
 msgid "Cancelling the job in the printer queue…"
 msgstr "Cancelando o trabalho na fila da impressora…"
 
-msgid "Replace the file?"
-msgstr "Substituir o arquivo?"
-
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "Já existe um arquivo chamado “{file_name}”:\n{path}\n\nSubstituir apaga o conteúdo atual dele. Se preferir, mantenha o arquivo atual e salve com outro nome."
 
-msgid "Keep the current file"
-msgstr "Manter o arquivo atual"
+msgid "Keep file"
+msgstr "Manter arquivo"
 
 msgid "Replace"
 msgstr "Substituir"
@@ -1938,8 +1896,8 @@ msgstr "A folha {sheet} não existe neste trabalho de {total} folha(s)."
 msgid "Could not load the first page of the sheet."
 msgstr "Não foi possível carregar a primeira página da folha."
 
-msgid "Clear recent documents?"
-msgstr "Limpar documentos recentes?"
+msgid "Clear recent?"
+msgstr "Limpar recentes?"
 
 msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
 msgstr "Isso remove só a lista de documentos recentes. Seus arquivos PDF, abas abertas, posições dos documentos e cache de OCR não serão alterados."
@@ -2085,8 +2043,8 @@ msgstr "{page} · carregando…"
 msgid "Open a PDF to see the thumbnails."
 msgstr "Abra um PDF para ver as miniaturas."
 
-msgid "Drag out to save this page as a PDF"
-msgstr "Arraste para fora para salvar esta página como PDF"
+msgid "Drag out to save page as PDF"
+msgstr "Arrastar para salvar página como PDF"
 
 msgid "Loading thumbnails…"
 msgstr "Carregando miniaturas…"
@@ -2216,11 +2174,11 @@ msgstr "Espelhar página horizontalmente ({shortcut})"
 msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr "Pincel marca-texto ({color}): clique para escolher a cor, depois arraste sobre o texto para marcar. Botão direito apaga; Esc sai do pincel."
 
-msgid "Show document search"
-msgstr "Mostrar busca no documento"
+msgid "Show search"
+msgstr "Mostrar busca"
 
-msgid "Search the whole document"
-msgstr "Buscar no documento inteiro"
+msgid "Search document"
+msgstr "Buscar no documento"
 
 msgid "Match case"
 msgstr "Diferenciar maiúsculas de minúsculas"
@@ -2231,17 +2189,11 @@ msgstr "Palavras inteiras"
 msgid "Highlight all"
 msgstr "Destacar tudo"
 
-msgid "Find whole words only"
-msgstr "Encontrar somente palavras inteiras"
-
-msgid "Highlight all matches on the page"
-msgstr "Destacar todas as ocorrências na página"
-
 msgid "Zoom out"
 msgstr "Reduzir zoom"
 
-msgid "Choose zoom level"
-msgstr "Escolher nível de zoom"
+msgid "Zoom level"
+msgstr "Nível de zoom"
 
 msgid "Zoom in"
 msgstr "Ampliar zoom"
@@ -2249,20 +2201,14 @@ msgstr "Ampliar zoom"
 msgid "Width"
 msgstr "Largura"
 
-msgid "Fit to width (persistent mode)"
-msgstr "Ajustar à largura (modo persistente)"
-
 msgid "Page"
 msgstr "Página"
-
-msgid "Fit to whole page (persistent mode)"
-msgstr "Ajustar à página inteira (modo persistente)"
 
 msgid "Switch between single page, continuous and two pages"
 msgstr "Alternar entre página única, contínuo e duas páginas"
 
-msgid "Clear all marks in this document"
-msgstr "Limpar todas as marcas deste documento"
+msgid "Clear all marks"
+msgstr "Limpar todas as marcas"
 
 msgid "Close search (Esc)"
 msgstr "Fechar busca (Esc)"
@@ -2333,20 +2279,17 @@ msgstr "Abra um PDF antes de marcar texto."
 msgid "Custom color"
 msgstr "Cor personalizada"
 
-msgid "Turn the brush off"
-msgstr "Desligar o pincel"
+msgid "Turn brush off"
+msgstr "Desligar pincel"
 
 msgid "No marks in this document."
 msgstr "Nenhuma marca neste documento."
 
-msgid "Clear all marks in this document?"
-msgstr "Limpar todas as marcas deste documento?"
+msgid "Clear all marks?"
+msgstr "Limpar todas as marcas?"
 
 msgid "Every mark made in this document will be removed. The PDF itself is never changed."
 msgstr "Todas as marcas feitas neste documento serão removidas. O PDF em si nunca é alterado."
-
-msgid "Clear all marks"
-msgstr "Limpar todas as marcas"
 
 msgid "All marks removed from this document."
 msgstr "Todas as marcas removidas deste documento."
@@ -2420,8 +2363,8 @@ msgstr "voz {voice}"
 msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
 msgstr "Baixar a voz natural precisa do curl instalado, que não foi encontrado neste computador."
 
-msgid "Download the natural voice"
-msgstr "Baixar a voz natural"
+msgid "Download voice"
+msgstr "Baixar voz"
 
 msgid "Another voice download is already running. Wait for it to finish."
 msgstr "Outro download de voz já está rodando. Espere ele terminar."
@@ -2429,8 +2372,8 @@ msgstr "Outro download de voz já está rodando. Espere ele terminar."
 msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
 msgstr "A leitura em voz alta usa uma voz natural (Piper) que ainda não foi baixada.\n\nTamanho do download: cerca de {size} ({what}).\nOrigem: o pacote oficial piper-tts no PyPI e as vozes oficiais rhasspy/piper-voices no Hugging Face.\nLicença: o motor é software livre (GPL-3.0-or-later) e os dados da voz são CC0/CC-BY; o cartão de licença da voz fica junto dela.\n\nFica salvo só na sua pasta de usuário e pode ser apagado nas Configurações. Baixar agora?"
 
-msgid "Download the natural voice?"
-msgstr "Baixar a voz natural?"
+msgid "Download voice?"
+msgstr "Baixar voz?"
 
 msgid "Download"
 msgstr "Baixar"
@@ -2477,8 +2420,8 @@ msgstr "Idioma da voz:"
 msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
 msgstr "Voz natural (Piper), baixada só quando você pede e salva na sua pasta de usuário. Automático segue o idioma da interface. Japonês e chinês ainda não têm voz natural."
 
-msgid "Remove downloaded voice and engine"
-msgstr "Apagar voz e motor baixados"
+msgid "Remove voice"
+msgstr "Remover voz"
 
 msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
 msgstr "A voz natural ainda não está disponível para japonês ou chinês. Escolha outro idioma de voz acima."
@@ -2512,9 +2455,6 @@ msgstr "Voz baixada apagada."
 
 msgid "Download engine and voice"
 msgstr "Baixar motor e voz"
-
-msgid "Download voice"
-msgstr "Baixar voz"
 
 msgid "Download voice engine"
 msgstr "Baixar motor da voz"
@@ -2560,12 +2500,6 @@ msgstr "Exibir"
 
 msgid "Help"
 msgstr "Ajuda"
-
-msgid "Toggle thumbnail panel"
-msgstr "Alternar painel de miniaturas"
-
-msgid "Open a PDF document"
-msgstr "Abrir um documento PDF"
 
 msgid "Send the current PDF to the default printer"
 msgstr "Enviar o PDF atual para a impressora padrão"

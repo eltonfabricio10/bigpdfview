@@ -389,10 +389,10 @@ impl ViewerController {
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_else(|| destination.display().to_string());
         let dialog = adw::AlertDialog::builder()
-            .heading(tr("Replace the file?"))
+            .heading(tr("Replace file?"))
             .body(trf("A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name.", &[("file_name", file_name.clone()), ("path", destination.display().to_string())]))
             .build();
-        dialog.add_response("keep", &tr("Keep the current file"));
+        dialog.add_response("keep", &tr("Keep file"));
         dialog.add_response("replace", &tr("Replace"));
         dialog.set_response_appearance("replace", adw::ResponseAppearance::Destructive);
         dialog.set_default_response(Some("keep"));

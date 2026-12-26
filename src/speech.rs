@@ -86,14 +86,14 @@ pub(crate) fn speak(controller: &Rc<ViewerController>, text: &str) {
     let Some(voice) = voice::resolve_voice(&settings.speech_voice, crate::i18n::current_language())
     else {
         controller.show_error_dialog(
-            &tr("Read selection aloud"),
+            &tr("Read aloud"),
             &tr("The natural voice is not available yet for Japanese or Chinese. You can choose another voice language in Settings, in the Read aloud section."),
         );
         return;
     };
     let Some(root) = voice::voice_root() else {
         controller.show_error_dialog(
-            &tr("Read selection aloud"),
+            &tr("Read aloud"),
             &tr("The natural voice could not be saved because the user folder (HOME) was not found."),
         );
         return;
@@ -101,7 +101,7 @@ pub(crate) fn speak(controller: &Rc<ViewerController>, text: &str) {
     let (python, python_minor) = match voice::system_python() {
         Ok(pair) => pair,
         Err(message) => {
-            controller.show_error_dialog(&tr("Read selection aloud"), &message);
+            controller.show_error_dialog(&tr("Read aloud"), &message);
             return;
         }
     };
@@ -148,7 +148,7 @@ fn start_reading(
 ) {
     let Some(player) = find_player() else {
         controller.show_error_dialog(
-            &tr("Read selection aloud"),
+            &tr("Read aloud"),
             &tr("No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."),
         );
         return;
@@ -207,7 +207,7 @@ fn start_reading(
                 controller.runtime.daily.borrow_mut().speech = None;
                 if failed {
                     controller.show_error_dialog(
-                        &tr("Read selection aloud"),
+                        &tr("Read aloud"),
                         &tr("The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."),
                     );
                 } else {

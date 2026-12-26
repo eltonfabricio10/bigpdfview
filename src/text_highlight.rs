@@ -895,7 +895,7 @@ pub(crate) fn show_brush_bar(controller: &Rc<ViewerController>, anchor: &gtk4::B
         let off = gtk4::Button::from_icon_name("bigpdfview-x-symbolic");
         crate::ui_helpers::set_button_icon_size(&off, crate::ui_helpers::ICON_PIXEL_SIZE);
         off.set_has_frame(false);
-        off.set_tooltip_text(Some(&tr("Turn the brush off")));
+        off.set_tooltip_text(Some(&tr("Turn brush off")));
         let weak = Rc::downgrade(controller);
         let popover_weak = popover.downgrade();
         off.connect_clicked(move |_| {
@@ -979,7 +979,7 @@ pub(crate) fn confirm_clear_all(controller: &Rc<ViewerController>) {
         return;
     }
     let dialog = libadwaita::AlertDialog::builder()
-        .heading(tr("Clear all marks in this document?"))
+        .heading(tr("Clear all marks?"))
         .body(tr(
             "Every mark made in this document will be removed. The PDF itself is never changed.",
         ))
