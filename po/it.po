@@ -736,8 +736,8 @@ msgstr "Seleziona il testo e scegli Leggi selezione ad alta voce nel menu Modifi
 msgid "Marking text"
 msgstr "Evidenziare il testo"
 
-msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Fai clic sul pennello nella barra e trascina sul testo per dipingerlo come un evidenziatore, nel colore scelto accanto al pennello (giallo, verde, rosa o blu). Trascinare con il tasto destro cancella; Esc o un nuovo clic sul pennello esce dalla modalità pennello. Selezionare un passaggio e premere Ctrl+H (o Segna testo nel menu Modifica o nel clic destro) lo segna anche, e segnare un passaggio segnato rimuove il segno. I segni vivono solo nel programma, mai nel PDF: riaprendo il documento si vedono di nuovo, stampare e copiare escono senza. Cancella tutti i segni nel menu Modifica rimuove tutti i segni dal documento."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
+msgstr "Fai clic sul pennello nella barra e scegli un colore dai cerchi che si aprono (o il cerchio arcobaleno per un colore personalizzato), poi trascina sul testo per dipingerlo come un evidenziatore. Trascinare con il pulsante destro cancella; Esc esce dalla modalità pennello. Selezionare un brano e premere Ctrl+H (o Segna testo nel menu del pulsante destro) lo segna anche, e segnare un brano già segnato lo deseleziona. I segni vivono solo nel programma, mai nel PDF: riaprendo il documento si vedono di nuovo, stampa e copia escono senza. Il pulsante gomma accanto al pennello rimuove tutti i segni dal documento, dopo aver chiesto conferma."
 
 msgid "Printing"
 msgstr "Stampa"
@@ -774,9 +774,6 @@ msgstr "Cerca nel documento"
 
 msgid "Go to page..."
 msgstr "Vai alla pagina..."
-
-msgid "Clear all marks in this document"
-msgstr "Cancella tutti i segni in questo documento"
 
 msgid "Select all on page"
 msgstr "Seleziona tutto nella pagina"
@@ -2189,8 +2186,8 @@ msgstr "Ultima pagina ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Specchia pagina orizzontalmente ({shortcut})"
 
-msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
-msgstr "Pennello evidenziatore ({color}): fai clic e trascina sul testo per segnarlo. Trascinare con il tasto destro cancella; Esc esce dal pennello."
+msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Pennello evidenziatore ({color}): fai clic per scegliere il colore, poi trascina sul testo per segnarlo. Il pulsante destro cancella; Esc esce dal pennello."
 
 msgid "Show document search"
 msgstr "Mostra ricerca nel documento"
@@ -2237,8 +2234,8 @@ msgstr "Adatta alla pagina intera (modalità persistente)"
 msgid "Switch between single page, continuous and two pages"
 msgstr "Passa tra pagina singola, continuo e due pagine"
 
-msgid "Choose mark color"
-msgstr "Scegli il colore dell'evidenziazione"
+msgid "Clear all marks in this document"
+msgstr "Cancella tutti i segni in questo documento"
 
 msgid "Close search (Esc)"
 msgstr "Chiudi ricerca (Esc)"
@@ -2261,6 +2258,15 @@ msgstr "rosa"
 msgid "blue"
 msgstr "azzurro"
 
+msgid "orange"
+msgstr "arancione"
+
+msgid "purple"
+msgstr "viola"
+
+msgid "custom"
+msgstr "personalizzato"
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "Il segno è sullo schermo, ma non è stato possibile salvarlo per questo documento."
 
@@ -2279,17 +2285,32 @@ msgstr "Nessun testo sotto il pennello. Trascina sulle parole che vuoi segnare."
 msgid "Brush off."
 msgstr "Pennello disattivato."
 
-msgid "Open a PDF before marking text."
-msgstr "Apri un PDF prima di segnare il testo."
-
 msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr "Pennello attivo ({color}): trascina sul testo per segnarlo. Trascinare con il tasto destro cancella; Esc esce dal pennello."
 
-msgid "All marks removed from this document."
-msgstr "Tutti i segni rimossi da questo documento."
+msgid "Open a PDF before marking text."
+msgstr "Apri un PDF prima di segnare il testo."
+
+msgid "Custom color"
+msgstr "Colore personalizzato"
+
+msgid "Turn the brush off"
+msgstr "Spegni il pennello"
 
 msgid "No marks in this document."
 msgstr "Nessun segno in questo documento."
+
+msgid "Clear all marks in this document?"
+msgstr "Cancellare tutti i segni in questo documento?"
+
+msgid "Every mark made in this document will be removed. The PDF itself is never changed."
+msgstr "Tutti i segni fatti in questo documento verranno rimossi. Il PDF in sé non viene mai modificato."
+
+msgid "Clear all marks"
+msgstr "Cancella tutti i segni"
+
+msgid "All marks removed from this document."
+msgstr "Tutti i segni rimossi da questo documento."
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "Questo documento è protetto da password, quindi le sue pagine non possono essere trascinate fuori. Usa Estrai pagine, che avvisa della protezione."

@@ -734,8 +734,8 @@ msgstr "テキストを選択し、「編集」メニューで「選択範囲を
 msgid "Marking text"
 msgstr "テキストにマーク"
 
-msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "ツールバーのブラシをクリックし、テキストの上をドラッグすると、ブラシの横で選んだ色（黄色、緑、ピンク、青）で蛍光ペンのように塗れます。右ドラッグで消去し、Esc またはブラシの再クリックでブラシモードを終了します。範囲を選択して Ctrl+H（または編集メニューや右クリックメニューの「テキストをマーク」）でもマークでき、マーク済みの範囲を再度マークすると消えます。マークはプログラム内だけにあり、PDF には入りません。再度開くと表示され、印刷とコピーには含まれません。編集メニューの「すべてのマークを消去」で文書のマークをすべて消せます。"
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
+msgstr "ツールバーのブラシをクリックし、開いた円から色を選んで（カスタム色は虹色の円）、テキストの上をドラッグして蛍光ペンのように塗ります。右ドラッグで消し、Escでブラシモードを終了します。文章を選択してCtrl+Hを押す（または右クリックメニューの「テキストをマーク」）ことでもマークでき、マーク済みの文章を再度マークすると解除されます。マークはプログラム内にだけあり、PDFには決して入りません。文書を開き直すと再び表示され、印刷とコピーには含まれません。ブラシの横の消しゴムボタンは、確認のうえ文書のすべてのマークを削除します。"
 
 msgid "Printing"
 msgstr "印刷"
@@ -772,9 +772,6 @@ msgstr "文書内を検索"
 
 msgid "Go to page..."
 msgstr "ページへ移動..."
-
-msgid "Clear all marks in this document"
-msgstr "この文書のすべてのマークを消去"
 
 msgid "Select all on page"
 msgstr "ページ上をすべて選択"
@@ -2182,8 +2179,8 @@ msgstr "最後のページ ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "ページを左右反転（{shortcut}）"
 
-msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
-msgstr "蛍光ペンブラシ（{color}）：クリックしてテキスト上をドラッグするとマークできます。右ドラッグで消去し、Esc でブラシを終了します。"
+msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "蛍光ペンブラシ（{color}）：クリックして色を選び、テキストの上をドラッグしてマークします。右ドラッグで消し、Escでブラシを終了します。"
 
 msgid "Show document search"
 msgstr "文書検索を表示"
@@ -2230,8 +2227,8 @@ msgstr "ページ全体に合わせる（持続モード）"
 msgid "Switch between single page, continuous and two pages"
 msgstr "1 ページ、連続、2 ページを切り替え"
 
-msgid "Choose mark color"
-msgstr "マークの色を選ぶ"
+msgid "Clear all marks in this document"
+msgstr "この文書のすべてのマークを消去"
 
 msgid "Close search (Esc)"
 msgstr "検索を閉じる (Esc)"
@@ -2254,6 +2251,15 @@ msgstr "ピンク"
 msgid "blue"
 msgstr "青"
 
+msgid "orange"
+msgstr "オレンジ"
+
+msgid "purple"
+msgstr "紫"
+
+msgid "custom"
+msgstr "カスタム"
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "マークは画面にありますが、この文書用に保存できませんでした。"
 
@@ -2272,17 +2278,32 @@ msgstr "ブラシの下にテキストがありません。マークしたい単
 msgid "Brush off."
 msgstr "ブラシをオフにしました。"
 
-msgid "Open a PDF before marking text."
-msgstr "テキストをマークする前に PDF を開いてください。"
-
 msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr "ブラシ オン（{color}）：テキスト上をドラッグするとマークできます。右ドラッグで消去し、Esc でブラシを終了します。"
 
-msgid "All marks removed from this document."
-msgstr "この文書のすべてのマークを消しました。"
+msgid "Open a PDF before marking text."
+msgstr "テキストをマークする前に PDF を開いてください。"
+
+msgid "Custom color"
+msgstr "カスタム色"
+
+msgid "Turn the brush off"
+msgstr "ブラシをオフにする"
 
 msgid "No marks in this document."
 msgstr "この文書にマークはありません。"
+
+msgid "Clear all marks in this document?"
+msgstr "この文書のすべてのマークを消しますか？"
+
+msgid "Every mark made in this document will be removed. The PDF itself is never changed."
+msgstr "この文書に付けたすべてのマークが削除されます。PDF自体は決して変更されません。"
+
+msgid "Clear all marks"
+msgstr "すべてのマークを消す"
+
+msgid "All marks removed from this document."
+msgstr "この文書のすべてのマークを消しました。"
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "この文書はパスワードで保護されているため、ページを外へドラッグできません。保護について警告する「ページを抽出」を使ってください。"

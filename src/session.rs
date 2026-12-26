@@ -512,8 +512,7 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
                 settings.speech_voice = crate::voice::normalize_choice(value);
             }
             "highlight_color" => {
-                settings.highlight_color =
-                    crate::text_highlight::normalize_color_id(value).to_string();
+                settings.highlight_color = crate::text_highlight::normalize_color_id(value);
             }
             "recent_limit" => {
                 if let Ok(parsed) = value.trim().parse::<usize>() {

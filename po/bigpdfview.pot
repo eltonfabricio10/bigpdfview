@@ -733,7 +733,7 @@ msgstr ""
 msgid "Marking text"
 msgstr ""
 
-msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
 msgstr ""
 
 msgid "Printing"
@@ -770,9 +770,6 @@ msgid "Search in document"
 msgstr ""
 
 msgid "Go to page..."
-msgstr ""
-
-msgid "Clear all marks in this document"
 msgstr ""
 
 msgid "Select all on page"
@@ -2186,7 +2183,7 @@ msgstr ""
 msgid "Mirror page horizontally ({shortcut})"
 msgstr ""
 
-msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr ""
 
 msgid "Show document search"
@@ -2234,7 +2231,7 @@ msgstr ""
 msgid "Switch between single page, continuous and two pages"
 msgstr ""
 
-msgid "Choose mark color"
+msgid "Clear all marks in this document"
 msgstr ""
 
 msgid "Close search (Esc)"
@@ -2258,6 +2255,15 @@ msgstr ""
 msgid "blue"
 msgstr ""
 
+msgid "orange"
+msgstr ""
+
+msgid "purple"
+msgstr ""
+
+msgid "custom"
+msgstr ""
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr ""
 
@@ -2276,16 +2282,31 @@ msgstr ""
 msgid "Brush off."
 msgstr ""
 
-msgid "Open a PDF before marking text."
-msgstr ""
-
 msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr ""
 
-msgid "All marks removed from this document."
+msgid "Open a PDF before marking text."
+msgstr ""
+
+msgid "Custom color"
+msgstr ""
+
+msgid "Turn the brush off"
 msgstr ""
 
 msgid "No marks in this document."
+msgstr ""
+
+msgid "Clear all marks in this document?"
+msgstr ""
+
+msgid "Every mark made in this document will be removed. The PDF itself is never changed."
+msgstr ""
+
+msgid "Clear all marks"
+msgstr ""
+
+msgid "All marks removed from this document."
 msgstr ""
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."

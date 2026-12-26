@@ -734,8 +734,8 @@ msgstr "选中文本，在“编辑”菜单中选择“朗读所选内容”。
 msgid "Marking text"
 msgstr "标记文本"
 
-msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "点击工具栏中的画笔并在文本上拖动，像荧光笔一样涂抹，颜色为画笔旁所选的颜色（黄色、绿色、粉色或蓝色）。右键拖动可擦除；Esc 或再次点击画笔可退出画笔模式。选中一段文字并按 Ctrl+H（或编辑菜单、右键菜单中的“标记文本”）也可以标记，再次标记已标记的段落会移除标记。标记只存在于程序中，绝不写入 PDF：重新打开文档会再次显示，打印和复制不带标记。编辑菜单中的“清除所有标记”会移除文档的全部标记。"
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
+msgstr "单击工具栏中的画笔，从打开的圆圈中选择颜色（或选择彩虹圆圈自定义颜色），然后在文本上拖动，像荧光笔一样涂抹。按住右键拖动可擦除；Esc 退出画笔模式。选中一段文字并按 Ctrl+H（或右键菜单中的“标记文本”）也可以标记，再次标记已标记的段落会取消标记。标记只存在于程序中，绝不写入 PDF：重新打开文档会再次显示，打印和复制则不带标记。画笔旁边的橡皮擦按钮会在询问后删除文档中的所有标记。"
 
 msgid "Printing"
 msgstr "打印"
@@ -772,9 +772,6 @@ msgstr "在文档中搜索"
 
 msgid "Go to page..."
 msgstr "转到页面..."
-
-msgid "Clear all marks in this document"
-msgstr "清除本文档中的所有标记"
 
 msgid "Select all on page"
 msgstr "选择页面上的全部内容"
@@ -2182,8 +2179,8 @@ msgstr "最后一页 ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "水平镜像页面（{shortcut}）"
 
-msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
-msgstr "荧光笔画笔（{color}）：点击后在文本上拖动即可标记。右键拖动可擦除；Esc 退出画笔。"
+msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "荧光笔画笔（{color}）：单击选择颜色，然后在文本上拖动进行标记。右键擦除；Esc 退出画笔。"
 
 msgid "Show document search"
 msgstr "显示文档搜索"
@@ -2230,8 +2227,8 @@ msgstr "适合整页（持久模式）"
 msgid "Switch between single page, continuous and two pages"
 msgstr "在单页、连续和双页之间切换"
 
-msgid "Choose mark color"
-msgstr "选择标记颜色"
+msgid "Clear all marks in this document"
+msgstr "清除本文档中的所有标记"
 
 msgid "Close search (Esc)"
 msgstr "关闭搜索 (Esc)"
@@ -2254,6 +2251,15 @@ msgstr "粉色"
 msgid "blue"
 msgstr "蓝色"
 
+msgid "orange"
+msgstr "橙色"
+
+msgid "purple"
+msgstr "紫色"
+
+msgid "custom"
+msgstr "自定义"
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "标记已显示在屏幕上，但无法为本文档保存。"
 
@@ -2272,17 +2278,32 @@ msgstr "画笔下没有文本。在要标记的词语上拖动。"
 msgid "Brush off."
 msgstr "画笔已关闭。"
 
-msgid "Open a PDF before marking text."
-msgstr "标记文本前请先打开 PDF。"
-
 msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr "画笔已开启（{color}）：在文本上拖动即可标记。右键拖动可擦除；Esc 退出画笔。"
 
-msgid "All marks removed from this document."
-msgstr "本文档中的所有标记已移除。"
+msgid "Open a PDF before marking text."
+msgstr "标记文本前请先打开 PDF。"
+
+msgid "Custom color"
+msgstr "自定义颜色"
+
+msgid "Turn the brush off"
+msgstr "关闭画笔"
 
 msgid "No marks in this document."
 msgstr "本文档中没有标记。"
+
+msgid "Clear all marks in this document?"
+msgstr "清除此文档中的所有标记？"
+
+msgid "Every mark made in this document will be removed. The PDF itself is never changed."
+msgstr "此文档中的所有标记都将被删除。PDF 本身永远不会被更改。"
+
+msgid "Clear all marks"
+msgstr "清除所有标记"
+
+msgid "All marks removed from this document."
+msgstr "本文档中的所有标记已移除。"
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "此文档受密码保护，因此其页面不能拖出。请使用“提取页面”，它会提示保护警告。"

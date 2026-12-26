@@ -736,8 +736,8 @@ msgstr "Selecciona el texto y elige Leer selección en voz alta en el menú Edit
 msgid "Marking text"
 msgstr "Marcar texto"
 
-msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Haz clic en el pincel de la barra y arrastra sobre el texto para pintarlo como con un marcador, en el color elegido junto al pincel (amarillo, verde, rosa o azul). Arrastrar con el botón derecho borra; Esc o hacer clic de nuevo en el pincel sale del modo pincel. Seleccionar un pasaje y pulsar Ctrl+H (o Marcar texto en el menú Editar o en el clic derecho) también lo marca, y marcar un pasaje marcado quita la marca. Las marcas viven solo en el programa, nunca en el PDF: al reabrir el documento se ven de nuevo, imprimir y copiar salen sin ellas. Borrar todas las marcas en el menú Editar quita todas las marcas del documento."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
+msgstr "Haz clic en el pincel de la barra y elige un color en los círculos que se abren (o el círculo arcoíris para un color personalizado), luego arrastra sobre el texto para pintarlo como un resaltador. Arrastrar con el botón derecho borra; Esc sale del modo pincel. Seleccionar un fragmento y pulsar Ctrl+H (o Marcar texto en el menú del botón derecho) también lo marca, y marcar un fragmento marcado lo desmarca. Las marcas viven solo en el programa, nunca en el PDF: al reabrir el documento se ven de nuevo, imprimir y copiar salen sin ellas. El botón de goma junto al pincel elimina todas las marcas del documento, después de preguntar."
 
 msgid "Printing"
 msgstr "Impresión"
@@ -774,9 +774,6 @@ msgstr "Buscar en el documento"
 
 msgid "Go to page..."
 msgstr "Ir a la página..."
-
-msgid "Clear all marks in this document"
-msgstr "Borrar todas las marcas de este documento"
 
 msgid "Select all on page"
 msgstr "Seleccionar todo en la página"
@@ -2189,8 +2186,8 @@ msgstr "Última página ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Reflejar página horizontalmente ({shortcut})"
 
-msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
-msgstr "Pincel marcador ({color}): haz clic y arrastra sobre el texto para marcarlo. Arrastrar con el botón derecho borra; Esc sale del pincel."
+msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Pincel resaltador ({color}): haz clic para elegir el color, luego arrastra sobre el texto para marcarlo. El botón derecho borra; Esc sale del pincel."
 
 msgid "Show document search"
 msgstr "Mostrar la búsqueda en el documento"
@@ -2237,8 +2234,8 @@ msgstr "Ajustar a la página completa (modo persistente)"
 msgid "Switch between single page, continuous and two pages"
 msgstr "Alternar entre una página, continuo y dos páginas"
 
-msgid "Choose mark color"
-msgstr "Elegir el color de la marca"
+msgid "Clear all marks in this document"
+msgstr "Borrar todas las marcas de este documento"
 
 msgid "Close search (Esc)"
 msgstr "Cerrar búsqueda (Esc)"
@@ -2261,6 +2258,15 @@ msgstr "rosa"
 msgid "blue"
 msgstr "azul"
 
+msgid "orange"
+msgstr "naranja"
+
+msgid "purple"
+msgstr "morado"
+
+msgid "custom"
+msgstr "personalizado"
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "La marca está en pantalla, pero no se pudo guardar en este documento."
 
@@ -2279,17 +2285,32 @@ msgstr "Ningún texto bajo el pincel. Arrastra sobre las palabras que quieres ma
 msgid "Brush off."
 msgstr "Pincel desactivado."
 
-msgid "Open a PDF before marking text."
-msgstr "Abre un PDF antes de marcar texto."
-
 msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr "Pincel activado ({color}): arrastra sobre el texto para marcarlo. Arrastrar con el botón derecho borra; Esc sale del pincel."
 
-msgid "All marks removed from this document."
-msgstr "Todas las marcas eliminadas de este documento."
+msgid "Open a PDF before marking text."
+msgstr "Abre un PDF antes de marcar texto."
+
+msgid "Custom color"
+msgstr "Color personalizado"
+
+msgid "Turn the brush off"
+msgstr "Apagar el pincel"
 
 msgid "No marks in this document."
 msgstr "No hay marcas en este documento."
+
+msgid "Clear all marks in this document?"
+msgstr "¿Borrar todas las marcas de este documento?"
+
+msgid "Every mark made in this document will be removed. The PDF itself is never changed."
+msgstr "Se eliminarán todas las marcas hechas en este documento. El PDF en sí nunca se modifica."
+
+msgid "Clear all marks"
+msgstr "Borrar todas las marcas"
+
+msgid "All marks removed from this document."
+msgstr "Todas las marcas eliminadas de este documento."
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "Este documento tiene contraseña, así que sus páginas no se pueden arrastrar fuera. Usa Extraer páginas, que avisa sobre la protección."

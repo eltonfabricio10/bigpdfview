@@ -738,8 +738,8 @@ msgstr "Выделите текст и выберите «Читать выде�
 msgid "Marking text"
 msgstr "Отметка текста"
 
-msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Нажмите кисть на панели и проведите по тексту, чтобы закрасить его как маркером, цветом, выбранным рядом с кистью (жёлтый, зелёный, розовый или синий). Перетаскивание правой кнопкой стирает; Esc или повторный щелчок по кисти выходит из режима кисти. Выделение отрывка и нажатие Ctrl+H (или «Отметить текст» в меню «Правка» или в контекстном меню) тоже отмечает его, а повторная отметка снимает её. Отметки живут только в программе, никогда в PDF: при повторном открытии документа они видны снова, печать и копирование выходят без них. «Убрать все отметки» в меню «Правка» удаляет все отметки документа."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
+msgstr "Нажмите кисть на панели и выберите цвет из открывшихся кружков (или радужный кружок для своего цвета), затем проведите по тексту, чтобы закрасить его как маркером. Перетаскивание правой кнопкой стирает; Esc выходит из режима кисти. Выделение фрагмента и нажатие Ctrl+H (или «Отметить текст» в меню правой кнопки) тоже отмечает его, а повторная отметка отмеченного фрагмента снимает отметку. Отметки живут только в программе, никогда в PDF: при повторном открытии документа они видны снова, печать и копирование выходят без них. Кнопка ластика рядом с кистью удаляет все отметки из документа после подтверждения."
 
 msgid "Printing"
 msgstr "Печать"
@@ -776,9 +776,6 @@ msgstr "Поиск в документе"
 
 msgid "Go to page..."
 msgstr "Перейти к странице..."
-
-msgid "Clear all marks in this document"
-msgstr "Убрать все отметки в этом документе"
 
 msgid "Select all on page"
 msgstr "Выделить всё на странице"
@@ -2196,8 +2193,8 @@ msgstr "Последняя страница ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Отразить страницу по горизонтали ({shortcut})"
 
-msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
-msgstr "Кисть-маркер ({color}): нажмите и проведите по тексту, чтобы отметить его. Перетаскивание правой кнопкой стирает; Esc выходит из кисти."
+msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Кисть-маркер ({color}): нажмите, чтобы выбрать цвет, затем проведите по тексту, чтобы отметить его. Правая кнопка стирает; Esc выходит из кисти."
 
 msgid "Show document search"
 msgstr "Показать поиск в документе"
@@ -2244,8 +2241,8 @@ msgstr "По всей странице (постоянный режим)"
 msgid "Switch between single page, continuous and two pages"
 msgstr "Переключать между одной страницей, непрерывным режимом и двумя страницами"
 
-msgid "Choose mark color"
-msgstr "Выбрать цвет выделения"
+msgid "Clear all marks in this document"
+msgstr "Убрать все отметки в этом документе"
 
 msgid "Close search (Esc)"
 msgstr "Закрыть поиск (Esc)"
@@ -2268,6 +2265,15 @@ msgstr "розовый"
 msgid "blue"
 msgstr "синий"
 
+msgid "orange"
+msgstr "оранжевый"
+
+msgid "purple"
+msgstr "фиолетовый"
+
+msgid "custom"
+msgstr "свой"
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "Отметка на экране, но сохранить её для этого документа не удалось."
 
@@ -2286,17 +2292,32 @@ msgstr "Под кистью нет текста. Проведите по сло�
 msgid "Brush off."
 msgstr "Кисть выключена."
 
-msgid "Open a PDF before marking text."
-msgstr "Откройте PDF, прежде чем отмечать текст."
-
 msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr "Кисть включена ({color}): проведите по тексту, чтобы отметить его. Перетаскивание правой кнопкой стирает; Esc выходит из кисти."
 
-msgid "All marks removed from this document."
-msgstr "Все отметки убраны из этого документа."
+msgid "Open a PDF before marking text."
+msgstr "Откройте PDF, прежде чем отмечать текст."
+
+msgid "Custom color"
+msgstr "Свой цвет"
+
+msgid "Turn the brush off"
+msgstr "Выключить кисть"
 
 msgid "No marks in this document."
 msgstr "В этом документе нет отметок."
+
+msgid "Clear all marks in this document?"
+msgstr "Удалить все отметки в этом документе?"
+
+msgid "Every mark made in this document will be removed. The PDF itself is never changed."
+msgstr "Все отметки, сделанные в этом документе, будут удалены. Сам PDF никогда не изменяется."
+
+msgid "Clear all marks"
+msgstr "Удалить все отметки"
+
+msgid "All marks removed from this document."
+msgstr "Все отметки убраны из этого документа."
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "Этот документ защищён паролем, поэтому его страницы нельзя перетаскивать наружу. Используйте «Извлечь страницы» — там есть предупреждение о защите."

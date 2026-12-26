@@ -26,23 +26,42 @@ const MAX_MARKS: usize = 20_000;
 const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
 
-/// Cor do marca-texto. Amarelo é o padrão (atalho e primeiro
-/// item do menu); as outras três ficam no menu Editar.
+/// Cor do marca-texto: círculos padrão da barra sobreposta do
+/// pincel mais a cor personalizada do seletor do GTK, guardada
+/// como `custom-rrggbb` nas configurações e nas marcas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum HighlightColor {
     Yellow,
     Green,
     Pink,
     Blue,
+    Orange,
+    Purple,
+    Custom(u8, u8, u8),
 }
 
 impl HighlightColor {
-    pub(crate) fn id(self) -> &'static str {
+    /// Círculos padrão da barra do pincel, na ordem mostrada.
+    pub(crate) fn presets() -> [Self; 6] {
+        [
+            HighlightColor::Yellow,
+            HighlightColor::Green,
+            HighlightColor::Pink,
+            HighlightColor::Blue,
+            HighlightColor::Orange,
+            HighlightColor::Purple,
+        ]
+    }
+
+    pub(crate) fn id(self) -> String {
         match self {
-            HighlightColor::Yellow => "yellow",
-            HighlightColor::Green => "green",
-            HighlightColor::Pink => "pink",
-            HighlightColor::Blue => "blue",
+            HighlightColor::Yellow => "yellow".to_string(),
+            HighlightColor::Green => "green".to_string(),
+            HighlightColor::Pink => "pink".to_string(),
+            HighlightColor::Blue => "blue".to_string(),
+            HighlightColor::Orange => "orange".to_string(),
+            HighlightColor::Purple => "purple".to_string(),
+            HighlightColor::Custom(r, g, b) => format!("custom-{r:02x}{g:02x}{b:02x}"),
         }
     }
 
@@ -52,7 +71,21 @@ impl HighlightColor {
             "green" => Some(HighlightColor::Green),
             "pink" => Some(HighlightColor::Pink),
             "blue" => Some(HighlightColor::Blue),
-            _ => None,
+            "orange" => Some(HighlightColor::Orange),
+            "purple" => Some(HighlightColor::Purple),
+            _ => {
+                let hex = id.strip_prefix("custom-")?;
+                if hex.len() != 6 {
+                    return None;
+                }
+                let channel =
+                    |range: std::ops::Range<usize>| u8::from_str_radix(hex.get(range)?, 16).ok();
+                Some(HighlightColor::Custom(
+                    channel(0..2)?,
+                    channel(2..4)?,
+                    channel(4..6)?,
+                ))
+            }
         }
     }
 
@@ -63,15 +96,27 @@ impl HighlightColor {
             HighlightColor::Green => (0.35, 0.90, 0.35, 0.40),
             HighlightColor::Pink => (1.0, 0.45, 0.75, 0.40),
             HighlightColor::Blue => (0.35, 0.65, 1.0, 0.40),
+            HighlightColor::Orange => (1.0, 0.55, 0.15, 0.40),
+            HighlightColor::Purple => (0.65, 0.40, 1.0, 0.40),
+            HighlightColor::Custom(r, g, b) => {
+                (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 0.40)
+            }
         }
     }
 }
 
 /// Cor atual guardada nas configurações, normalizada.
-pub(crate) fn normalize_color_id(id: &str) -> &'static str {
+pub(crate) fn normalize_color_id(id: &str) -> String {
     HighlightColor::from_id(id.trim())
         .unwrap_or(HighlightColor::Yellow)
         .id()
+}
+
+/// Guarda a cor escolhida como a atual do pincel.
+pub(crate) fn set_current_color(color: HighlightColor) {
+    let mut settings = crate::session::current_app_settings();
+    settings.highlight_color = color.id();
+    let _ = crate::session::save_current_app_settings(&settings);
 }
 
 /// Cor atual do pincel, das configurações.
@@ -88,6 +133,9 @@ pub(crate) fn color_name(color: HighlightColor) -> String {
         HighlightColor::Green => tr("green"),
         HighlightColor::Pink => tr("pink"),
         HighlightColor::Blue => tr("blue"),
+        HighlightColor::Orange => tr("orange"),
+        HighlightColor::Purple => tr("purple"),
+        HighlightColor::Custom(..) => tr("custom"),
     }
 }
 
@@ -578,12 +626,19 @@ pub(crate) fn deactivate_brush(controller: &ViewerController) -> bool {
     was_active
 }
 
-/// Botão pincel da barra: liga/desliga o modo. Ligar confere a
+/// Liga o modo pincel na cor escolhida na barra sobreposta
+/// (ou troca a cor, se já estava ligado). Ligar confere a
 /// permissão de cópia antes (respeitar sempre): documento que
 /// proíbe cópia não entra no modo. Sem documento, aviso claro.
-pub(crate) fn toggle_brush(controller: &Rc<ViewerController>) {
+pub(crate) fn activate_brush(controller: &Rc<ViewerController>, color: HighlightColor) {
+    set_current_color(color);
     if controller.runtime.daily.borrow().brush_active {
-        deactivate_brush(controller);
+        set_brush_cursor(controller);
+        controller.sync_highlight_button();
+        controller.show_status(&trf(
+            "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush.",
+            &[("color", color_name(color))],
+        ));
         return;
     }
     let (path, page_index) = {
@@ -591,6 +646,7 @@ pub(crate) fn toggle_brush(controller: &Rc<ViewerController>) {
         (state.path.clone(), state.page_index)
     };
     let Some(path) = path else {
+        controller.sync_highlight_button();
         controller.show_toast(&tr("Open a PDF before marking text."));
         return;
     };
@@ -612,6 +668,155 @@ pub(crate) fn toggle_brush(controller: &Rc<ViewerController>) {
             &[("color", color_name(current_color()))],
         ));
     });
+}
+
+/// Círculo de cor da barra sobreposta: disco cheio na cor,
+/// anel quando é a cor atual. O de personalizar é arco-íris
+/// com sinal de mais.
+fn color_circle(color: Option<HighlightColor>, current: HighlightColor) -> gtk4::DrawingArea {
+    let area = gtk4::DrawingArea::new();
+    area.set_content_width(30);
+    area.set_content_height(30);
+    area.set_draw_func(move |_, context, width, height| {
+        let (cx, cy) = (width as f64 / 2.0, height as f64 / 2.0);
+        match color {
+            Some(color) => {
+                let (r, g, b, _) = color.rgba();
+                context.set_source_rgba(r as f64, g as f64, b as f64, 1.0);
+                context.arc(cx, cy, 11.0, 0.0, std::f64::consts::TAU);
+                let _ = context.fill();
+                if color == current {
+                    context.set_source_rgba(0.45, 0.45, 0.48, 1.0);
+                    context.set_line_width(2.0);
+                    context.arc(cx, cy, 13.5, 0.0, std::f64::consts::TAU);
+                    let _ = context.stroke();
+                }
+            }
+            None => {
+                let slices = [
+                    (1.0, 0.35, 0.35),
+                    (1.0, 0.65, 0.20),
+                    (1.0, 0.90, 0.20),
+                    (0.40, 0.85, 0.40),
+                    (0.35, 0.65, 1.0),
+                    (0.65, 0.40, 1.0),
+                ];
+                for (index, (r, g, b)) in slices.iter().enumerate() {
+                    let start = index as f64 * std::f64::consts::TAU / 6.0;
+                    context.set_source_rgba(*r, *g, *b, 1.0);
+                    context.move_to(cx, cy);
+                    context.arc(cx, cy, 11.0, start, start + std::f64::consts::TAU / 6.0);
+                    context.close_path();
+                    let _ = context.fill();
+                }
+                context.set_source_rgba(1.0, 1.0, 1.0, 1.0);
+                context.set_line_width(2.4);
+                context.move_to(cx - 4.0, cy);
+                context.line_to(cx + 4.0, cy);
+                context.move_to(cx, cy - 4.0);
+                context.line_to(cx, cy + 4.0);
+                let _ = context.stroke();
+            }
+        }
+    });
+    area
+}
+
+/// Barra sobreposta do pincel: clicar no pincel abre os
+/// círculos de cor padrão e o de personalizar (seletor do
+/// GTK); escolher uma cor liga o modo pincel nela. Com o
+/// pincel ligado, a barra traz também o botão de desligar —
+/// clicar no pincel sempre abre a barra, nunca desliga sem
+/// mostrar as cores.
+pub(crate) fn show_brush_bar(controller: &Rc<ViewerController>, anchor: &gtk4::Button) {
+    let current = current_color();
+    let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 2);
+    row.set_margin_start(6);
+    row.set_margin_end(6);
+    row.set_margin_top(6);
+    row.set_margin_bottom(6);
+    let popover = gtk4::Popover::new();
+    popover.set_child(Some(&row));
+    popover.set_parent(anchor);
+    for color in HighlightColor::presets() {
+        let button = gtk4::Button::new();
+        button.set_child(Some(&color_circle(Some(color), current)));
+        button.set_has_frame(false);
+        button.set_tooltip_text(Some(&color_name(color)));
+        let weak = Rc::downgrade(controller);
+        let popover_weak = popover.downgrade();
+        button.connect_clicked(move |_| {
+            if let Some(popover) = popover_weak.upgrade() {
+                popover.popdown();
+            }
+            if let Some(controller) = weak.upgrade() {
+                activate_brush(&controller, color);
+            }
+        });
+        row.append(&button);
+    }
+    // Personalizar: seletor de cor do GTK; a cor escolhida
+    // fica guardada como atual e liga o pincel nela.
+    let custom = gtk4::Button::new();
+    custom.set_child(Some(&color_circle(None, current)));
+    custom.set_has_frame(false);
+    custom.set_tooltip_text(Some(&tr("Custom color")));
+    let weak = Rc::downgrade(controller);
+    let popover_weak = popover.downgrade();
+    custom.connect_clicked(move |button| {
+        if let Some(popover) = popover_weak.upgrade() {
+            popover.popdown();
+        }
+        let Some(controller) = weak.upgrade() else {
+            return;
+        };
+        let (r, g, b, _) = current_color().rgba();
+        let dialog = gtk4::ColorDialog::new();
+        dialog.set_title(&tr("Custom color"));
+        dialog.set_with_alpha(false);
+        let window = button
+            .root()
+            .and_then(|root| root.downcast::<gtk4::Window>().ok());
+        let weak = Rc::downgrade(&controller);
+        dialog.choose_rgba(
+            window.as_ref(),
+            Some(&gtk4::gdk::RGBA::new(r, g, b, 1.0)),
+            None::<&gtk4::gio::Cancellable>,
+            move |result| {
+                if let (Ok(rgba), Some(controller)) = (result, weak.upgrade()) {
+                    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+                    activate_brush(
+                        &controller,
+                        HighlightColor::Custom(
+                            channel(rgba.red()),
+                            channel(rgba.green()),
+                            channel(rgba.blue()),
+                        ),
+                    );
+                }
+            },
+        );
+    });
+    row.append(&custom);
+    if controller.runtime.daily.borrow().brush_active {
+        row.append(&gtk4::Separator::new(gtk4::Orientation::Vertical));
+        let off = gtk4::Button::from_icon_name("bigpdfview-x-symbolic");
+        crate::ui_helpers::set_button_icon_size(&off, crate::ui_helpers::ICON_PIXEL_SIZE);
+        off.set_has_frame(false);
+        off.set_tooltip_text(Some(&tr("Turn the brush off")));
+        let weak = Rc::downgrade(controller);
+        let popover_weak = popover.downgrade();
+        off.connect_clicked(move |_| {
+            if let Some(popover) = popover_weak.upgrade() {
+                popover.popdown();
+            }
+            if let Some(controller) = weak.upgrade() {
+                deactivate_brush(&controller);
+            }
+        });
+        row.append(&off);
+    }
+    popover.popup();
 }
 
 /// Ação "Marcar texto" (menu/atalho): com a seleção já lida,
@@ -664,7 +869,46 @@ pub(crate) fn toggle_selection(controller: &Rc<ViewerController>, color: Highlig
     );
 }
 
-/// Limpar todas as marcas do documento aberto (menu Editar).
+/// Botão de limpar marcas ao lado do pincel: confirma antes
+/// de apagar tudo do documento (cancelar é o padrão).
+pub(crate) fn confirm_clear_all(controller: &Rc<ViewerController>) {
+    use libadwaita::prelude::{AdwDialogExt, AlertDialogExt};
+    let Some(path) = controller.runtime.state.borrow().path.clone() else {
+        controller.show_toast(&tr("Open a PDF before marking text."));
+        return;
+    };
+    ensure_loaded(controller);
+    let has_marks = {
+        let daily = controller.runtime.daily.borrow();
+        daily.highlights_path.as_deref() == Some(path.as_path()) && !daily.highlights.is_empty()
+    };
+    if !has_marks {
+        controller.show_status(&tr("No marks in this document."));
+        return;
+    }
+    let dialog = libadwaita::AlertDialog::builder()
+        .heading(tr("Clear all marks in this document?"))
+        .body(tr(
+            "Every mark made in this document will be removed. The PDF itself is never changed.",
+        ))
+        .build();
+    dialog.add_response("cancel", &tr("Cancel"));
+    dialog.add_response("clear", &tr("Clear all marks"));
+    dialog.set_response_appearance("clear", libadwaita::ResponseAppearance::Destructive);
+    dialog.set_default_response(Some("cancel"));
+    dialog.set_close_response("cancel");
+    let weak = Rc::downgrade(controller);
+    dialog.connect_response(None, move |_, response| {
+        if response == "clear" {
+            if let Some(controller) = weak.upgrade() {
+                clear_all(&controller);
+            }
+        }
+    });
+    dialog.present(Some(&controller.chrome.window));
+}
+
+/// Limpar todas as marcas do documento aberto.
 pub(crate) fn clear_all(controller: &ViewerController) {
     let Some(path) = controller.runtime.state.borrow().path.clone() else {
         return;
@@ -753,6 +997,20 @@ mod tests {
             HighlightColor::Yellow
         ));
         assert_eq!(marks.len(), 3);
+    }
+
+    #[test]
+    fn custom_color_roundtrips_through_its_id() {
+        let color = HighlightColor::Custom(0x12, 0xab, 0xff);
+        assert_eq!(color.id(), "custom-12abff");
+        assert_eq!(HighlightColor::from_id("custom-12abff"), Some(color));
+        assert_eq!(
+            HighlightColor::from_id("orange"),
+            Some(HighlightColor::Orange)
+        );
+        assert_eq!(HighlightColor::from_id("custom-xyz"), None);
+        assert_eq!(super::normalize_color_id("custom-12abff"), "custom-12abff");
+        assert_eq!(super::normalize_color_id("nada"), "yellow");
     }
 
     #[test]

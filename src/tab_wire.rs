@@ -565,36 +565,21 @@ pub(crate) fn wire_view_buttons(controller: &Rc<ViewerController>, widgets: &Tab
         }
     });
 
-    // Pincel: liga/desliga o modo pincel (arrastar sobre o
-    // texto marca na cor atual, sem selecionar antes).
-    // Seletor ao lado troca a cor, guarda nas configurações e
-    // atualiza faixa/tooltip/cursor.
+    // Pincel: clicar abre a barra sobreposta de círculos de
+    // cor; escolher liga o modo naquela cor. Ao lado, limpar
+    // marcas com confirmação.
     let highlight_controller = Rc::downgrade(controller);
-    widgets.highlight_button.connect_clicked(move |_| {
+    widgets.highlight_button.connect_clicked(move |button| {
         if let Some(controller) = highlight_controller.upgrade() {
-            crate::text_highlight::toggle_brush(&controller);
+            crate::text_highlight::show_brush_bar(&controller, button);
         }
     });
-    for (item, color) in &widgets.highlight_color_items {
-        let color = *color;
-        let item_controller = Rc::downgrade(controller);
-        item.connect_clicked(move |button| {
-            let mut settings = crate::session::current_app_settings();
-            settings.highlight_color = color.id().to_string();
-            let _ = crate::session::save_current_app_settings(&settings);
-            if let Some(controller) = item_controller.upgrade() {
-                controller.sync_highlight_button();
-            }
-            let mut ancestor = button.clone().upcast::<gtk::Widget>();
-            while let Some(parent) = ancestor.parent() {
-                if let Ok(popover) = parent.clone().downcast::<gtk::Popover>() {
-                    popover.popdown();
-                    break;
-                }
-                ancestor = parent;
-            }
-        });
-    }
+    let clear_controller = Rc::downgrade(controller);
+    widgets.clear_marks_button.connect_clicked(move |_| {
+        if let Some(controller) = clear_controller.upgrade() {
+            crate::text_highlight::confirm_clear_all(&controller);
+        }
+    });
 
     // Sem poll: as respostas dos serviços acordam a interface por
     // evento (ui_dispatch) e cada aba drena a caixa dela.

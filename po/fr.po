@@ -736,8 +736,8 @@ msgstr "Sélectionnez le texte et choisissez Lire la sélection à voix haute da
 msgid "Marking text"
 msgstr "Marquer du texte"
 
-msgid "Click the brush in the toolbar and drag over the text to paint it like a highlighter, in the color chosen beside the brush (yellow, green, pink or blue). Right-drag with the brush erases; Esc or clicking the brush again leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the Edit or right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. Clear all marks in the Edit menu removes every mark from the document."
-msgstr "Cliquez sur le pinceau dans la barre et faites glisser sur le texte pour le peindre comme un surligneur, dans la couleur choisie à côté du pinceau (jaune, vert, rose ou bleu). Faire glisser avec le bouton droit efface ; Échap ou un nouveau clic sur le pinceau quitte le mode pinceau. Sélectionner un passage et appuyer sur Ctrl+H (ou Marquer le texte dans le menu Édition ou le clic droit) le marque aussi, et marquer un passage marqué retire la marque. Les marques vivent seulement dans le programme, jamais dans le PDF : rouvrir le document les montre à nouveau, imprimer et copier sortent sans elles. Effacer toutes les marques dans le menu Édition retire toutes les marques du document."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
+msgstr "Cliquez sur le pinceau dans la barre et choisissez une couleur dans les cercles qui s'ouvrent (ou le cercle arc-en-ciel pour une couleur personnalisée), puis glissez sur le texte pour le peindre comme un surligneur. Glisser avec le bouton droit efface ; Échap quitte le mode pinceau. Sélectionner un passage et appuyer sur Ctrl+H (ou Marquer le texte dans le menu du clic droit) le marque aussi, et marquer un passage marqué le démarque. Les marques vivent uniquement dans le programme, jamais dans le PDF : rouvrir le document les montre à nouveau, l'impression et la copie sortent sans elles. Le bouton gomme à côté du pinceau supprime toutes les marques du document, après confirmation."
 
 msgid "Printing"
 msgstr "Impression"
@@ -774,9 +774,6 @@ msgstr "Rechercher dans le document"
 
 msgid "Go to page..."
 msgstr "Aller à la page..."
-
-msgid "Clear all marks in this document"
-msgstr "Effacer toutes les marques de ce document"
 
 msgid "Select all on page"
 msgstr "Tout sélectionner sur la page"
@@ -2189,8 +2186,8 @@ msgstr "Dernière page ({shortcut})"
 msgid "Mirror page horizontally ({shortcut})"
 msgstr "Inverser la page horizontalement ({shortcut})"
 
-msgid "Highlighter brush ({color}): click, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
-msgstr "Pinceau surligneur ({color}) : cliquez, puis faites glisser sur le texte pour le marquer. Faire glisser avec le bouton droit efface ; Échap quitte le pinceau."
+msgid "Highlighter brush ({color}): click to choose a color, then drag over the text to mark it. Right-drag erases; Esc leaves the brush."
+msgstr "Pinceau surligneur ({color}) : cliquez pour choisir la couleur, puis glissez sur le texte pour le marquer. Le bouton droit efface ; Échap quitte le pinceau."
 
 msgid "Show document search"
 msgstr "Afficher la recherche dans le document"
@@ -2237,8 +2234,8 @@ msgstr "Ajuster à la page entière (mode persistant)"
 msgid "Switch between single page, continuous and two pages"
 msgstr "Basculer entre page unique, continu et deux pages"
 
-msgid "Choose mark color"
-msgstr "Choisir la couleur du surlignage"
+msgid "Clear all marks in this document"
+msgstr "Effacer toutes les marques de ce document"
 
 msgid "Close search (Esc)"
 msgstr "Fermer la recherche (Échap)"
@@ -2261,6 +2258,15 @@ msgstr "rose"
 msgid "blue"
 msgstr "bleu"
 
+msgid "orange"
+msgstr "orange"
+
+msgid "purple"
+msgstr "violet"
+
+msgid "custom"
+msgstr "personnalisée"
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "La marque est à l'écran, mais n'a pas pu être enregistrée pour ce document."
 
@@ -2279,17 +2285,32 @@ msgstr "Aucun texte sous le pinceau. Faites glisser sur les mots à marquer."
 msgid "Brush off."
 msgstr "Pinceau désactivé."
 
-msgid "Open a PDF before marking text."
-msgstr "Ouvrez un PDF avant de marquer du texte."
-
 msgid "Brush on ({color}): drag over the text to mark it. Right-drag erases; Esc leaves the brush."
 msgstr "Pinceau activé ({color}) : faites glisser sur le texte pour le marquer. Faire glisser avec le bouton droit efface ; Échap quitte le pinceau."
 
-msgid "All marks removed from this document."
-msgstr "Toutes les marques retirées de ce document."
+msgid "Open a PDF before marking text."
+msgstr "Ouvrez un PDF avant de marquer du texte."
+
+msgid "Custom color"
+msgstr "Couleur personnalisée"
+
+msgid "Turn the brush off"
+msgstr "Éteindre le pinceau"
 
 msgid "No marks in this document."
 msgstr "Aucune marque dans ce document."
+
+msgid "Clear all marks in this document?"
+msgstr "Effacer toutes les marques de ce document ?"
+
+msgid "Every mark made in this document will be removed. The PDF itself is never changed."
+msgstr "Toutes les marques faites dans ce document seront supprimées. Le PDF lui-même n’est jamais modifié."
+
+msgid "Clear all marks"
+msgstr "Effacer toutes les marques"
+
+msgid "All marks removed from this document."
+msgstr "Toutes les marques retirées de ce document."
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "Ce document est protégé par mot de passe, ses pages ne peuvent donc pas être glissées dehors. Utilisez Extraire des pages, qui avertit de la protection."

@@ -144,7 +144,7 @@ pub(crate) struct TabWidgets {
     pub(crate) last_page_button: gtk::Button,
     pub(crate) mirror_button: gtk::Button,
     pub(crate) highlight_button: gtk::Button,
-    pub(crate) highlight_swatch: gtk::Box,
+    pub(crate) highlight_swatch: gtk::DrawingArea,
     pub(crate) layout_toggle: gtk::Button,
     pub(crate) fit_width_button: gtk::Button,
     pub(crate) fit_page_button: gtk::Button,
