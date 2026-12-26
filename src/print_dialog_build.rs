@@ -265,9 +265,6 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     scrolled.set_vexpand(true);
     scrolled.set_child(Some(&content));
 
-    let dialog_status = wrap_label(None);
-    dialog_status.set_margin_start(12);
-    dialog_status.set_margin_end(12);
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
     actions.set_margin_top(4);
@@ -282,9 +279,12 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
 
     let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
     root.append(&scrolled);
-    root.append(&dialog_status);
     root.append(&actions);
-    dialog.set_child(Some(&root));
+    // Toast sobre o diálogo: aviso transitório (impressora não
+    // encontrada, escala ajustada, validação) não ocupa o corpo.
+    let toast_overlay = adw::ToastOverlay::new();
+    toast_overlay.set_child(Some(&root));
+    dialog.set_child(Some(&toast_overlay));
     DialogShell {
         dialog,
         content,
@@ -301,36 +301,10 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
             details_label,
             warning_label,
         },
-        dialog_status,
+        toast_overlay,
         cancel_button,
         submit_button,
     }
-}
-
-/// Cartão de aviso em largura total: fundo discreto do tema
-/// (classe `card` do libadwaita, clara/escura) com respiro interno,
-/// para mensagem de erro/aviso não ficar misturada aos controles.
-/// Tem × próprio: fechar esconde o bloco sem deixar buraco (a
-/// linha da grade colapsa) e ele não volta sozinho nesta abertura
-/// do diálogo — só um erro novo ou reabrir o diálogo mostra de
-/// novo, com o "Procurar de novo" junto.
-fn notice_card(child: &impl IsA<gtk::Widget>) -> gtk::Box {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    card.add_css_class("card");
-    let close_button = crate::ui_helpers::small_close_button(&tr("Close"));
-    close_button.set_valign(gtk::Align::Start);
-    let card_to_close = card.clone();
-    close_button.connect_clicked(move |_| card_to_close.set_visible(false));
-    let inner = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    inner.set_margin_top(10);
-    inner.set_margin_bottom(10);
-    inner.set_margin_start(12);
-    inner.set_margin_end(6);
-    child.set_hexpand(true);
-    inner.append(child);
-    inner.append(&close_button);
-    card.append(&inner);
-    card
 }
 
 /// Controles montados + destino de arquivo padrão.
@@ -382,19 +356,6 @@ fn build_destination_controls(
     default_file_dir: Option<&Path>,
 ) -> (DestinationControls, Rc<RefCell<Option<PathBuf>>>, String) {
     let mut row = *next_row;
-    // Aviso quando não há CUPS: bloco próprio em largura total,
-    // separado dos controles — erro misturado entre componentes
-    // fica espremido e ilegível. Só dá para salvar como PDF.
-    let cups_warning_label = wrap_label(Some(&tr("No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works.")));
-    // Rótulo com quebra dentro do grid: largura natural limitada,
-    // senão a altura mínima dele (medida na largura mínima das
-    // colunas) passa da altura natural e o grid mede inconsistente.
-    cups_warning_label.set_max_width_chars(52);
-    let cups_warning_box = notice_card(&cups_warning_label);
-    cups_warning_box.set_visible(!cups_available);
-    grid.attach(&cups_warning_box, 0, row, 2, 1);
-    row += 1;
-
     attach_label(grid, &tr("Destination"), row);
     let destination_combo = gtk::ComboBoxText::new();
     ellipsize_combo(&destination_combo);
@@ -407,34 +368,19 @@ fn build_destination_controls(
     grid.attach(&destination_combo, 1, row, 1, 1);
     row += 1;
 
-    // Descoberta de impressoras: bloco de aviso em largura total.
-    // Procurando: spinner + texto. Falhou/não achou: mensagem na
-    // largura toda, detalhe do sistema em linha secundária apagada
-    // e "Procurar de novo" em tamanho natural, à direita, embaixo
-    // do texto — nunca esticado ao lado dele.
+    // Descoberta de impressoras: linha enxuta sob o destino,
+    // só spinner + "Procurando…" enquanto busca. Não achou/
+    // falhou é toast com "Procurar de novo" no próprio toast,
+    // nada no corpo (pedido do Elton).
     let discovery_spinner = gtk::Spinner::new();
     discovery_spinner.set_visible(false);
-    discovery_spinner.set_valign(gtk::Align::Start);
+    discovery_spinner.set_valign(gtk::Align::Center);
     let discovery_label = wrap_label(None);
-    discovery_label.set_max_width_chars(52);
     discovery_label.set_hexpand(true);
-    let discovery_message_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    discovery_message_row.append(&discovery_spinner);
-    discovery_message_row.append(&discovery_label);
-    let discovery_detail_label = wrap_label(None);
-    discovery_detail_label.set_max_width_chars(52);
-    discovery_detail_label.add_css_class("dim-label");
-    discovery_detail_label.add_css_class("caption");
-    discovery_detail_label.set_visible(false);
-    let retry_discovery_button = gtk::Button::with_label(&tr("Search again"));
-    retry_discovery_button.set_halign(gtk::Align::End);
-    retry_discovery_button.set_valign(gtk::Align::Center);
-    retry_discovery_button.set_visible(false);
-    let discovery_inner = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    discovery_inner.append(&discovery_message_row);
-    discovery_inner.append(&discovery_detail_label);
-    discovery_inner.append(&retry_discovery_button);
-    let discovery_box = notice_card(&discovery_inner);
+    discovery_label.set_valign(gtk::Align::Center);
+    let discovery_box = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    discovery_box.append(&discovery_spinner);
+    discovery_box.append(&discovery_label);
     discovery_box.set_visible(false);
     grid.attach(&discovery_box, 0, row, 2, 1);
     row += 1;
@@ -482,8 +428,6 @@ fn build_destination_controls(
             discovery_box,
             discovery_spinner,
             discovery_label,
-            discovery_detail_label,
-            retry_discovery_button,
             file_label,
             file_row,
             file_path_label,

@@ -1239,6 +1239,9 @@ msgstr "正面"
 msgid "back"
 msgstr "背面"
 
+msgid "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works."
+msgstr "没有打印机：未找到 lp (CUPS)。请安装 cups-client；仍可保存为 PDF。"
+
 msgid "You cannot print like this: {error}"
 msgstr "无法以这种方式打印：{error}"
 
@@ -1266,6 +1269,9 @@ msgstr "此打印机不支持自动双面：已改为手动（由您翻纸堆）
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "记住的选项要求自动双面，但此打印机未声明支持：已改为手动。"
 
+msgid "Search again"
+msgstr "重新搜索"
+
 msgid "Sheet preview"
 msgstr "纸张预览"
 
@@ -1278,9 +1284,6 @@ msgstr "下一张"
 msgid "Sending details"
 msgstr "发送详情"
 
-msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
-msgstr "没有打印机：找不到 lp (CUPS) 命令。安装 cups-client 包即可打印；另存为 PDF 仍可使用。"
-
 msgid "Destination"
 msgstr "目标"
 
@@ -1289,9 +1292,6 @@ msgstr "正在搜索打印机…"
 
 msgid "Save as PDF…"
 msgstr "保存为 PDF…"
-
-msgid "Search again"
-msgstr "重新搜索"
 
 msgid "{stem}-printing.pdf"
 msgstr "{stem}-printing.pdf"
@@ -1410,8 +1410,8 @@ msgstr "双面"
 msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr "手动：先打印正面，您翻转纸堆，程序再打印背面。"
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
-msgstr "无法搜索打印机。请检查打印服务 (CUPS) 是否正在运行，然后重试；您仍可保存为 PDF。"
+msgid "Could not search for printers. Check that CUPS is running."
+msgstr "无法搜索打印机。请检查 CUPS 是否正在运行。"
 
 msgid "Could not generate the preview: {error}"
 msgstr "无法生成预览：{error}"
@@ -1434,9 +1434,6 @@ msgstr "{printer}（默认）"
 msgid "No printer found"
 msgstr "未找到打印机"
 
-msgid "No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."
-msgstr "未找到打印机。请检查它是否已开启并连接，然后点击“重新搜索”；您仍可保存为 PDF。"
-
 msgid "System default printer"
 msgstr "系统默认打印机"
 
@@ -1448,9 +1445,6 @@ msgstr "打印失败：{error}"
 
 msgid "Still searching for printers. You can already choose “Save as PDF…”."
 msgstr "仍在查找打印机。您已经可以选择“另存为 PDF…”。"
-
-msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
-msgstr "未找到打印机。点按“重新查找”或选择“另存为 PDF…”。"
 
 msgid "Printing unavailable: lp command not found. Save as PDF instead."
 msgstr "无法打印：找不到 lp 命令。请另存为 PDF。"
@@ -1752,11 +1746,11 @@ msgstr "现在无法准备要打印的所选文本。请稍后再试。"
 msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
 msgstr "打印不可用：未找到 lp (CUPS) 命令。请安装 cups-client 软件包以打印到打印机。您仍可将文档保存为 PDF 文件。"
 
-msgid "Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF."
-msgstr "无法搜索打印机：未找到 lpstat (CUPS) 命令。请安装 cups-client 软件包以打印到打印机；您仍可保存为 PDF。"
+msgid "Printer search failed: lpstat (CUPS) not found. Install cups-client."
+msgstr "打印机搜索失败：未找到 lpstat (CUPS)。请安装 cups-client。"
 
-msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
-msgstr "搜索打印机耗时过长（超过 {seconds} 秒），已被停止。请检查打印服务 (CUPS) 是否正常工作，然后重试；您仍可保存为 PDF。"
+msgid "Printer search timed out ({seconds}s). Check CUPS and try again."
+msgstr "打印机搜索超时（{seconds} 秒）。请检查 CUPS 后重试。"
 
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
 msgstr "每张页数无效：{count}。请使用 1、2、4、6、9 或 16。"

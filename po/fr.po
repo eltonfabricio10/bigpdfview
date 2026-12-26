@@ -1242,6 +1242,9 @@ msgstr "recto"
 msgid "back"
 msgstr "verso"
 
+msgid "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works."
+msgstr "Aucune imprimante : lp (CUPS) introuvable. Installez cups-client ; l'enregistrement en PDF fonctionne toujours."
+
 msgid "You cannot print like this: {error}"
 msgstr "Vous ne pouvez pas imprimer ainsi : {error}"
 
@@ -1269,6 +1272,9 @@ msgstr "Pas de recto verso automatique sur cette imprimante : passé en manuel (
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "Les options mémorisées demandaient le recto verso automatique, que cette imprimante n'annonce pas : passé en manuel."
 
+msgid "Search again"
+msgstr "Rechercher à nouveau"
+
 msgid "Sheet preview"
 msgstr "Aperçu de la feuille"
 
@@ -1281,9 +1287,6 @@ msgstr "Feuille suivante"
 msgid "Sending details"
 msgstr "Détails de l'envoi"
 
-msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
-msgstr "Aucune imprimante : commande lp (CUPS) introuvable. Installez le paquet cups-client pour imprimer ; l'enregistrement en PDF reste disponible."
-
 msgid "Destination"
 msgstr "Destination"
 
@@ -1292,9 +1295,6 @@ msgstr "Recherche d’imprimantes…"
 
 msgid "Save as PDF…"
 msgstr "Enregistrer en PDF…"
-
-msgid "Search again"
-msgstr "Rechercher à nouveau"
 
 msgid "{stem}-printing.pdf"
 msgstr "{stem}-impression.pdf"
@@ -1413,8 +1413,8 @@ msgstr "Recto verso"
 msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr "Manuel : imprime le recto, vous retournez la pile et le programme imprime le verso."
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
-msgstr "Impossible de rechercher des imprimantes. Vérifiez que le service d’impression (CUPS) est en cours d’exécution et réessayez ; vous pouvez toujours enregistrer en PDF."
+msgid "Could not search for printers. Check that CUPS is running."
+msgstr "Impossible de rechercher les imprimantes. Vérifiez que CUPS fonctionne."
 
 msgid "Could not generate the preview: {error}"
 msgstr "Impossible de générer l’aperçu : {error}"
@@ -1437,9 +1437,6 @@ msgstr "{printer} (par défaut)"
 msgid "No printer found"
 msgstr "Aucune imprimante trouvée"
 
-msgid "No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."
-msgstr "Aucune imprimante n’a été trouvée. Vérifiez qu’elle est allumée et connectée et touchez « Rechercher à nouveau » ; vous pouvez toujours enregistrer en PDF."
-
 msgid "System default printer"
 msgstr "Imprimante par défaut du système"
 
@@ -1451,9 +1448,6 @@ msgstr "L’impression a échoué : {error}"
 
 msgid "Still searching for printers. You can already choose “Save as PDF…”."
 msgstr "Recherche d'imprimantes en cours. Vous pouvez déjà choisir « Enregistrer en PDF… »."
-
-msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
-msgstr "Aucune imprimante trouvée. Touchez « Rechercher » ou choisissez « Enregistrer en PDF… »."
 
 msgid "Printing unavailable: lp command not found. Save as PDF instead."
 msgstr "Impression indisponible : commande lp introuvable. Enregistrez en PDF."
@@ -1758,11 +1752,11 @@ msgstr "Impossible de préparer le texte sélectionné à imprimer pour le momen
 msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
 msgstr "Impression indisponible : la commande lp (CUPS) est introuvable. Installez le paquet cups-client pour imprimer sur une imprimante. Vous pouvez toujours enregistrer le document comme fichier PDF."
 
-msgid "Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF."
-msgstr "Impossible de rechercher des imprimantes : la commande lpstat (CUPS) est introuvable. Installez le paquet cups-client pour imprimer sur une imprimante ; vous pouvez toujours enregistrer en PDF."
+msgid "Printer search failed: lpstat (CUPS) not found. Install cups-client."
+msgstr "Échec de la recherche d'imprimantes : lpstat (CUPS) introuvable. Installez cups-client."
 
-msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
-msgstr "La recherche d’imprimantes a pris trop de temps (plus de {seconds} secondes) et a été arrêtée. Vérifiez que le service d’impression (CUPS) fonctionne et réessayez ; vous pouvez toujours enregistrer en PDF."
+msgid "Printer search timed out ({seconds}s). Check CUPS and try again."
+msgstr "La recherche d'imprimantes a expiré ({seconds}s). Vérifiez CUPS et réessayez."
 
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
 msgstr "Nombre de pages par feuille invalide : {count}. Utilisez 1, 2, 4, 6, 9 ou 16."

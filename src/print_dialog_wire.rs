@@ -101,7 +101,7 @@ impl PrintDialog {
                     this.user_changed();
                     if auto_fit {
                         this.controls.pages.scale_combo.set_active_id(Some("fit"));
-                        this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: actual size would cut off the pages per sheet."));
+                        this.show_toast(&tr("Scale changed to “Fit to page”: actual size would cut off the pages per sheet."));
                         this.repaint_dialog();
                     }
                 });
@@ -177,7 +177,7 @@ impl PrintDialog {
                     this.user_changed();
                     if auto_fit {
                         this.controls.pages.scale_combo.set_active_id(Some("fit"));
-                        this.shell.dialog_status.set_text(&tr("Scale changed to “Fit to page”: actual size does not fit the booklet sheet."));
+                        this.show_toast(&tr("Scale changed to “Fit to page”: actual size does not fit the booklet sheet."));
                         this.repaint_dialog();
                     }
                 });
@@ -191,7 +191,6 @@ impl PrintDialog {
         if !by_program {
             self.state.flags.destination_touched.set(true);
             self.state.flags.controls_touched.set(true);
-            self.shell.dialog_status.set_text("");
         }
         let destination = combo
             .active_id()
@@ -208,14 +207,14 @@ impl PrintDialog {
         // aplica sempre; na chegada da descoberta, só se ela
         // ainda não mexeu nas opções.
         if let Some(printer) = &printer {
-            if (!by_program || !self.state.flags.controls_touched.get())
-                && self.apply_remembered(printer)
-                && self.shell.dialog_status.text().is_empty()
-            {
-                self.shell.dialog_status.set_text(&trf(
-                    "Remembered options for {printer} applied.",
-                    &[("printer", printer.clone())],
-                ));
+            if !by_program || !self.state.flags.controls_touched.get() {
+                let (applied, warned) = self.apply_remembered(printer);
+                if applied && !warned {
+                    self.show_toast(&trf(
+                        "Remembered options for {printer} applied.",
+                        &[("printer", printer.clone())],
+                    ));
+                }
             }
         }
         self.state.preview.dirty.set(true);
@@ -391,10 +390,7 @@ impl PrintDialog {
                     .destination
                     .destination_combo
                     .append(Some("file"), &tr("Save as PDF…"));
-                self.show_discovery_notice(
-                    &tr("No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."),
-                    None,
-                );
+                self.show_discovery_notice(&tr("No printer found"), None);
                 if user_chose && previous == "file" {
                     previous
                 } else {
@@ -427,24 +423,25 @@ impl PrintDialog {
         self.repaint_dialog();
     }
 
-    /// Mostra o bloco de aviso da descoberta: mensagem na largura
-    /// toda, detalhe do sistema (se houver) em linha secundária
-    /// apagada e "Procurar de novo" em tamanho natural.
+    /// Descoberta sem impressora ou com erro: toast sobre o
+    /// diálogo com "Procurar de novo" no próprio toast e o
+    /// detalhe do sistema junto quando houver; no corpo,
+    /// nada — a linha de descoberta some.
     fn show_discovery_notice(&self, message: &str, detail: Option<&str>) {
+        let text = match detail {
+            Some(detail) => format!(
+                "{message}
+{}",
+                trf("System detail: {detail}", &[("detail", detail.to_string())],)
+            ),
+            None => message.to_string(),
+        };
+        self.show_toast_with_retry(&text);
         let destination = &self.controls.destination;
-        destination.discovery_label.set_text(message);
-        match detail {
-            Some(detail) => {
-                destination.discovery_detail_label.set_text(&trf(
-                    "System detail: {detail}",
-                    &[("detail", detail.to_string())],
-                ));
-                destination.discovery_detail_label.set_visible(true);
-            }
-            None => destination.discovery_detail_label.set_visible(false),
-        }
-        destination.retry_discovery_button.set_visible(true);
-        destination.discovery_box.set_visible(true);
+        destination.discovery_spinner.stop();
+        destination.discovery_spinner.set_visible(false);
+        destination.discovery_label.set_text("");
+        destination.discovery_box.set_visible(false);
     }
 
     pub(crate) fn start_discovery(&self, force_refresh: bool) {
@@ -457,14 +454,6 @@ impl PrintDialog {
             .destination
             .discovery_label
             .set_text(&tr("Searching for printers…"));
-        self.controls
-            .destination
-            .discovery_detail_label
-            .set_visible(false);
-        self.controls
-            .destination
-            .retry_discovery_button
-            .set_visible(false);
         self.controls.destination.discovery_box.set_visible(true);
         *self.state.discovery_rx.borrow_mut() = Some(discover_printers_async(
             self.backend.clone(),
@@ -476,11 +465,6 @@ impl PrintDialog {
     /// Descoberta inicial: cache da sessão ou busca em segundo
     /// plano; sem CUPS, o destino já é arquivo.
     pub(crate) fn start_initial_discovery(self: &Rc<Self>) {
-        let this = self.clone();
-        self.controls
-            .destination
-            .retry_discovery_button
-            .connect_clicked(move |_| this.start_discovery(true));
         if self.cups_available {
             match cached_printers() {
                 Some(printers) => self.apply_discovery(Ok(printers)),
@@ -532,9 +516,7 @@ impl PrintDialog {
         match result {
             Ok(()) => self.shell.dialog.close(),
             Err(error) => {
-                self.shell
-                    .dialog_status
-                    .set_text(&trf("Printing failed: {error}", &[("error", error)]));
+                self.show_toast(&trf("Printing failed: {error}", &[("error", error)]));
             }
         }
     }
@@ -564,22 +546,20 @@ impl PrintDialog {
                     .as_deref()
                 {
                     Some("searching") => {
-                        this.shell.dialog_status.set_text(&tr(
+                        this.show_toast(&tr(
                             "Still searching for printers. You can already choose “Save as PDF…”.",
                         ));
                         return;
                     }
                     Some("none") => {
-                        this.shell.dialog_status.set_text(&tr(
-                            "No printer found. Tap “Search again” or choose “Save as PDF…”.",
-                        ));
+                        this.show_toast_with_retry(&tr("No printer found"));
                         return;
                     }
                     _ => {}
                 }
                 let choice = this.collect_choice();
                 if !choice.is_file() && !this.cups_available {
-                    this.shell.dialog_status.set_text(&tr(
+                    this.show_toast(&tr(
                         "Printing unavailable: lp command not found. Save as PDF instead.",
                     ));
                     return;
@@ -590,7 +570,7 @@ impl PrintDialog {
                     match validate_choice(&choice, this.page_count, this.automatic_support()) {
                         Ok(validated) => validated,
                         Err(error) => {
-                            this.shell.dialog_status.set_text(&error);
+                            this.show_toast(&error);
                             this.refresh_summary();
                             return;
                         }

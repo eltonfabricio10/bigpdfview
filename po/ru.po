@@ -1245,6 +1245,9 @@ msgstr "лицевая сторона"
 msgid "back"
 msgstr "оборотная сторона"
 
+msgid "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works."
+msgstr "Нет принтера: lp (CUPS) не найден. Установите cups-client; сохранение в PDF по-прежнему работает."
+
 msgid "You cannot print like this: {error}"
 msgstr "Так печатать нельзя: {error}"
 
@@ -1272,6 +1275,9 @@ msgstr "На этом принтере нет автоматической дв�
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "Сохранённые параметры требовали автоматической двусторонней печати, которую этот принтер не заявляет: изменено на ручную."
 
+msgid "Search again"
+msgstr "Искать снова"
+
 msgid "Sheet preview"
 msgstr "Предпросмотр листа"
 
@@ -1284,9 +1290,6 @@ msgstr "Следующий лист"
 msgid "Sending details"
 msgstr "Сведения об отправке"
 
-msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
-msgstr "Нет принтера: команда lp (CUPS) не найдена. Установите пакет cups-client для печати; сохранение в PDF по-прежнему доступно."
-
 msgid "Destination"
 msgstr "Назначение"
 
@@ -1295,9 +1298,6 @@ msgstr "Поиск принтеров…"
 
 msgid "Save as PDF…"
 msgstr "Сохранить как PDF…"
-
-msgid "Search again"
-msgstr "Искать снова"
 
 msgid "{stem}-printing.pdf"
 msgstr "{stem}-pechat.pdf"
@@ -1416,8 +1416,8 @@ msgstr "Двусторонняя печать"
 msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr "Вручную: печатает лицевую сторону, вы переворачиваете стопку, программа печатает оборот."
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
-msgstr "Не удалось найти принтеры. Проверьте, что служба печати (CUPS) работает, и попробуйте снова; сохранить как PDF по-прежнему можно."
+msgid "Could not search for printers. Check that CUPS is running."
+msgstr "Не удалось найти принтеры. Проверьте, что CUPS запущен."
 
 msgid "Could not generate the preview: {error}"
 msgstr "Не удалось создать предпросмотр: {error}"
@@ -1440,9 +1440,6 @@ msgstr "{printer} (по умолчанию)"
 msgid "No printer found"
 msgstr "Принтеры не найдены"
 
-msgid "No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."
-msgstr "Принтер не найден. Проверьте, что он включён и подключён, и нажмите «Искать снова»; сохранить как PDF по-прежнему можно."
-
 msgid "System default printer"
 msgstr "Системный принтер по умолчанию"
 
@@ -1454,9 +1451,6 @@ msgstr "Ошибка печати: {error}"
 
 msgid "Still searching for printers. You can already choose “Save as PDF…”."
 msgstr "Поиск принтеров ещё идёт. Уже можно выбрать «Сохранить как PDF…»."
-
-msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
-msgstr "Принтер не найден. Нажмите «Искать снова» или выберите «Сохранить как PDF…»."
 
 msgid "Printing unavailable: lp command not found. Save as PDF instead."
 msgstr "Печать недоступна: команда lp не найдена. Сохраните как PDF."
@@ -1764,11 +1758,11 @@ msgstr "Сейчас не удалось подготовить выделенн
 msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
 msgstr "Печать недоступна: команда lp (CUPS) не найдена. Установите пакет cups-client для печати на принтере. Документ по-прежнему можно сохранить как файл PDF."
 
-msgid "Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF."
-msgstr "Не удалось найти принтеры: команда lpstat (CUPS) не найдена. Установите пакет cups-client для печати на принтере; сохранить как PDF по-прежнему можно."
+msgid "Printer search failed: lpstat (CUPS) not found. Install cups-client."
+msgstr "Поиск принтеров не удался: lpstat (CUPS) не найден. Установите cups-client."
 
-msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
-msgstr "Поиск принтеров занял слишком много времени (больше {seconds} секунд) и был остановлен. Проверьте, что служба печати (CUPS) работает, и попробуйте снова; сохранить как PDF по-прежнему можно."
+msgid "Printer search timed out ({seconds}s). Check CUPS and try again."
+msgstr "Поиск принтеров занял слишком много времени ({seconds} с). Проверьте CUPS и попробуйте снова."
 
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
 msgstr "Недопустимое число страниц на листе: {count}. Используйте 1, 2, 4, 6, 9 или 16."

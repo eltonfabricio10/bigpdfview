@@ -1239,6 +1239,9 @@ msgstr "表"
 msgid "back"
 msgstr "裏"
 
+msgid "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works."
+msgstr "プリンターがありません: lp (CUPS) が見つかりません。cups-client をインストールしてください。PDF として保存はできます。"
+
 msgid "You cannot print like this: {error}"
 msgstr "この方法では印刷できません: {error}"
 
@@ -1266,6 +1269,9 @@ msgstr "このプリンターは自動両面に未対応です。手動に変更
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "保存された設定は自動両面でしたが、このプリンターは通知していません。手動に変更しました。"
 
+msgid "Search again"
+msgstr "もう一度検索"
+
 msgid "Sheet preview"
 msgstr "用紙のプレビュー"
 
@@ -1278,9 +1284,6 @@ msgstr "次の用紙"
 msgid "Sending details"
 msgstr "送信の詳細"
 
-msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
-msgstr "プリンターがありません：lp (CUPS) コマンドが見つかりません。印刷するには cups-client パッケージを入れてください。PDF保存はそのまま使えます。"
-
 msgid "Destination"
 msgstr "出力先"
 
@@ -1289,9 +1292,6 @@ msgstr "プリンターを検索しています…"
 
 msgid "Save as PDF…"
 msgstr "PDF として保存…"
-
-msgid "Search again"
-msgstr "もう一度検索"
 
 msgid "{stem}-printing.pdf"
 msgstr "{stem}-printing.pdf"
@@ -1410,8 +1410,8 @@ msgstr "両面"
 msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr "手動：表面を印刷し、束を裏返すと、プログラムが裏面を印刷します。"
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
-msgstr "プリンターを検索できませんでした。印刷サービス (CUPS) が実行中か確認して、もう一度お試しください。PDF として保存はできます。"
+msgid "Could not search for printers. Check that CUPS is running."
+msgstr "プリンターを検索できませんでした。CUPS が動作しているか確認してください。"
 
 msgid "Could not generate the preview: {error}"
 msgstr "プレビューを生成できませんでした: {error}"
@@ -1434,9 +1434,6 @@ msgstr "{printer}（既定）"
 msgid "No printer found"
 msgstr "プリンターが見つかりません"
 
-msgid "No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."
-msgstr "プリンターが見つかりませんでした。電源が入って接続されているか確認し、「もう一度検索」をタップしてください。PDF として保存はできます。"
-
 msgid "System default printer"
 msgstr "システムの既定のプリンター"
 
@@ -1448,9 +1445,6 @@ msgstr "印刷に失敗しました: {error}"
 
 msgid "Still searching for printers. You can already choose “Save as PDF…”."
 msgstr "プリンターを検索中です。「PDFとして保存…」はもう選べます。"
-
-msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
-msgstr "プリンターが見つかりません。「再検索」を押すか「PDFとして保存…」を選んでください。"
 
 msgid "Printing unavailable: lp command not found. Save as PDF instead."
 msgstr "印刷できません：lp コマンドがありません。PDFとして保存してください。"
@@ -1752,11 +1746,11 @@ msgstr "今は選択したテキストを印刷用に準備できませんでし
 msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
 msgstr "印刷を利用できません。lp (CUPS) コマンドが見つかりませんでした。プリンターへ印刷するには cups-client パッケージをインストールしてください。文書を PDF ファイルとして保存はできます。"
 
-msgid "Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF."
-msgstr "プリンターを検索できませんでした。lpstat (CUPS) コマンドが見つかりませんでした。プリンターへ印刷するには cups-client パッケージをインストールしてください。PDF として保存はできます。"
+msgid "Printer search failed: lpstat (CUPS) not found. Install cups-client."
+msgstr "プリンター検索に失敗しました: lpstat (CUPS) が見つかりません。cups-client をインストールしてください。"
 
-msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
-msgstr "プリンターの検索に時間がかかりすぎた（{seconds} 秒超）ため停止しました。印刷サービス (CUPS) が動作しているか確認して、もう一度お試しください。PDF として保存はできます。"
+msgid "Printer search timed out ({seconds}s). Check CUPS and try again."
+msgstr "プリンター検索がタイムアウトしました（{seconds}秒）。CUPS を確認して、もう一度お試しください。"
 
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
 msgstr "1 枚あたりのページ数が無効です: {count}。1、2、4、6、9、16 のいずれかを使ってください。"

@@ -1239,6 +1239,9 @@ msgstr ""
 msgid "back"
 msgstr ""
 
+msgid "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works."
+msgstr ""
+
 msgid "You cannot print like this: {error}"
 msgstr ""
 
@@ -1266,6 +1269,9 @@ msgstr ""
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr ""
 
+msgid "Search again"
+msgstr ""
+
 msgid "Sheet preview"
 msgstr ""
 
@@ -1278,9 +1284,6 @@ msgstr ""
 msgid "Sending details"
 msgstr ""
 
-msgid "No printer: the lp (CUPS) command was not found. Install the cups-client package to print; saving as PDF still works."
-msgstr ""
-
 msgid "Destination"
 msgstr ""
 
@@ -1288,9 +1291,6 @@ msgid "Searching for printers…"
 msgstr ""
 
 msgid "Save as PDF…"
-msgstr ""
-
-msgid "Search again"
 msgstr ""
 
 msgid "{stem}-printing.pdf"
@@ -1410,7 +1410,7 @@ msgstr ""
 msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr ""
 
-msgid "Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."
+msgid "Could not search for printers. Check that CUPS is running."
 msgstr ""
 
 msgid "Could not generate the preview: {error}"
@@ -1434,9 +1434,6 @@ msgstr ""
 msgid "No printer found"
 msgstr ""
 
-msgid "No printer was found. Check that it is on and connected and tap “Search again”; you can still save as PDF."
-msgstr ""
-
 msgid "System default printer"
 msgstr ""
 
@@ -1447,9 +1444,6 @@ msgid "Printing failed: {error}"
 msgstr ""
 
 msgid "Still searching for printers. You can already choose “Save as PDF…”."
-msgstr ""
-
-msgid "No printer found. Tap “Search again” or choose “Save as PDF…”."
 msgstr ""
 
 msgid "Printing unavailable: lp command not found. Save as PDF instead."
@@ -1755,10 +1749,10 @@ msgstr ""
 msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
 msgstr ""
 
-msgid "Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF."
+msgid "Printer search failed: lpstat (CUPS) not found. Install cups-client."
 msgstr ""
 
-msgid "Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF."
+msgid "Printer search timed out ({seconds}s). Check CUPS and try again."
 msgstr ""
 
 msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."

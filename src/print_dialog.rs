@@ -74,7 +74,10 @@ pub(crate) struct DialogShell {
     pub(crate) content: gtk::Box,
     pub(crate) grid: gtk::Grid,
     pub(crate) preview: PreviewWidgets,
-    pub(crate) dialog_status: gtk::Label,
+    /// Toasts do próprio diálogo (modal: o toast da janela
+    /// principal ficaria atrás dele). Aviso transitório mora
+    /// aqui, não no corpo; decisão/bloqueio fica visível.
+    pub(crate) toast_overlay: adw::ToastOverlay,
     pub(crate) cancel_button: gtk::Button,
     pub(crate) submit_button: gtk::Button,
 }
@@ -105,13 +108,13 @@ pub(crate) struct PreviewWidgets {
 /// Controles de destino: impressora/arquivo e descoberta.
 pub(crate) struct DestinationControls {
     pub(crate) destination_combo: gtk::ComboBoxText,
-    /// Bloco de aviso da descoberta (largura total, separado dos
-    /// controles): mensagem, detalhe do sistema e "Procurar de novo".
+    /// Linha da descoberta: só spinner + "Procurando…"
+    /// enquanto busca. Não achou/falhou é toast com a ação
+    /// "Procurar de novo" no próprio toast (pedido do Elton),
+    /// nada no corpo do diálogo.
     pub(crate) discovery_box: gtk::Box,
     pub(crate) discovery_spinner: gtk::Spinner,
     pub(crate) discovery_label: gtk::Label,
-    pub(crate) discovery_detail_label: gtk::Label,
-    pub(crate) retry_discovery_button: gtk::Button,
     pub(crate) file_label: gtk::Label,
     pub(crate) file_row: gtk::Box,
     pub(crate) file_path_label: gtk::Label,
@@ -218,6 +221,9 @@ pub(crate) struct DialogState {
     pub(crate) duplex: DuplexState,
     pub(crate) discovery_rx: Rc<RefCell<Option<mpsc::Receiver<PrinterDiscoveryResult>>>>,
     pub(crate) document: DocumentProbe,
+    /// Fraco para si mesmo: a ação do toast ("Procurar de
+    /// novo") precisa voltar ao diálogo sem ciclo de Rc.
+    pub(crate) self_weak: RefCell<Option<std::rc::Weak<PrintDialog>>>,
 }
 
 /// O diálogo aberto: contexto do documento + casca + controles +
@@ -398,6 +404,7 @@ fn show_dialog(
         controls: built.controls,
         state,
     });
+    *dialog.state.self_weak.borrow_mut() = Some(Rc::downgrade(&dialog));
     dialog.wire_controls();
     dialog.wire_preview_navigation();
     dialog.wire_file_chooser();
@@ -406,6 +413,13 @@ fn show_dialog(
     dialog.refresh_summary();
     dialog.wire_actions();
     dialog.shell.dialog.present();
+    if !cups_available {
+        // Sem CUPS o destino já é arquivo; o porquê é aviso
+        // transitório, toast — não cartão no corpo do diálogo.
+        dialog.show_toast(&tr(
+            "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works.",
+        ));
+    }
 }
 
 impl DialogState {
@@ -451,6 +465,7 @@ impl DialogState {
                 page_sizes_rx: Rc::new(RefCell::new(page_sizes_rx)),
                 page_sizes_tx,
             },
+            self_weak: RefCell::new(None),
         }
     }
 
@@ -624,7 +639,6 @@ impl PrintDialog {
             self.shell.preview.summary_label.clone().upcast(),
             self.shell.preview.details_label.clone().upcast(),
             self.shell.preview.warning_label.clone().upcast(),
-            self.shell.dialog_status.clone().upcast(),
         ];
         for widget in &widgets {
             widget.queue_draw();
@@ -758,14 +772,13 @@ impl PrintDialog {
         self.repaint_dialog();
     }
 
-    /// Mudança feita pela pessoa: marca, limpa a nota anterior,
-    /// agenda prévia nova e atualiza o resumo na hora.
+    /// Mudança feita pela pessoa: marca, agenda prévia nova
+    /// e atualiza o resumo na hora.
     pub(crate) fn user_changed(&self) {
         if self.state.flags.applying.get() {
             return;
         }
         self.state.flags.controls_touched.set(true);
-        self.shell.dialog_status.set_text("");
         self.state.preview.dirty.set(true);
         self.refresh_summary();
     }
@@ -822,7 +835,7 @@ impl PrintDialog {
                 .sheet
                 .duplex_combo
                 .set_active_id(Some(DuplexChoice::Manual.id()));
-            self.shell.dialog_status.set_text(&tr(
+            self.show_toast(&tr(
                 "No automatic two-sided on this printer: changed to manual (you flip the stack).",
             ));
         }
@@ -830,10 +843,12 @@ impl PrintDialog {
     }
 
     /// Aplica as opções lembradas de uma impressora, se houver.
-    /// Devolve verdadeiro quando aplicou (para a nota no diálogo).
-    pub(crate) fn apply_remembered(&self, printer: &str) -> bool {
+    /// Devolve (aplicou, avisou): quem chama só anuncia
+    /// "opções lembradas aplicadas" se nenhum aviso mais
+    /// importante (duplex trocado) já tiver ido para o toast.
+    pub(crate) fn apply_remembered(&self, printer: &str) -> (bool, bool) {
         let Some(remembered) = self.remembered_by_printer.get(printer) else {
-            return false;
+            return (false, false);
         };
         self.state.flags.applying.set(true);
         self.controls
@@ -892,6 +907,7 @@ impl PrintDialog {
             .sheet
             .duplex_combo
             .set_active_id(Some(&remembered.duplex));
+        let mut warned = false;
         if self.controls.sheet.duplex_combo.active_id().as_deref()
             != Some(remembered.duplex.as_str())
         {
@@ -901,10 +917,39 @@ impl PrintDialog {
                 .sheet
                 .duplex_combo
                 .set_active_id(Some(DuplexChoice::Manual.id()));
-            self.shell.dialog_status.set_text(&tr("Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."));
+            self.show_toast(&tr("Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."));
+            warned = true;
         }
         self.state.flags.applying.set(false);
-        true
+        (true, warned)
+    }
+
+    /// Aviso transitório do diálogo: toast sobre ele mesmo,
+    /// com tempo de ler a frase inteira antes de sumir.
+    pub(crate) fn show_toast(&self, message: &str) {
+        self.shell
+            .toast_overlay
+            .add_toast(adw::Toast::builder().title(message).timeout(8).build());
+    }
+
+    /// Toast da descoberta sem impressora/com erro: a ação
+    /// "Procurar de novo" vai no próprio toast (pedido do
+    /// Elton), não em botão no corpo do diálogo. Tempo maior
+    /// para dar tempo de tocar.
+    pub(crate) fn show_toast_with_retry(&self, message: &str) {
+        let toast = adw::Toast::builder()
+            .title(message)
+            .timeout(10)
+            .button_label(tr("Search again"))
+            .build();
+        if let Some(weak) = self.state.self_weak.borrow().clone() {
+            toast.connect_button_clicked(move |_| {
+                if let Some(dialog) = weak.upgrade() {
+                    dialog.start_discovery(true);
+                }
+            });
+        }
+        self.shell.toast_overlay.add_toast(toast);
     }
 
     /// Consulta o frente e verso anunciado pela impressora, fora da

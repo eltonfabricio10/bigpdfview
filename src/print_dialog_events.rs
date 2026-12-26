@@ -64,7 +64,9 @@ impl PrintDialog {
                 Some(Err(mpsc::TryRecvError::Disconnected)) => {
                     *pending = None;
                     Some(Err(crate::printing::DiscoveryError {
-                        message: crate::i18n::tr("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."),
+                        message: crate::i18n::tr(
+                            "Could not search for printers. Check that CUPS is running.",
+                        ),
                         detail: None,
                     }))
                 }

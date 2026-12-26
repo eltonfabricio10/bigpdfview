@@ -451,7 +451,7 @@ pub fn list_printers(backend: &PrintBackend) -> Result<Vec<PrinterInfo>, Discove
         .clone()
         .or_else(|| find_in_path("lpstat"))
         .ok_or_else(|| DiscoveryError {
-            message: tr("Could not search for printers: the lpstat (CUPS) command was not found. Install the cups-client package to print to a printer; you can still save as PDF."),
+            message: tr("Printer search failed: lpstat (CUPS) not found. Install cups-client."),
             detail: None,
         })?;
     let detailed = {
@@ -515,12 +515,15 @@ pub struct DiscoveryError {
 fn discovery_error_message(error: &CommandRunError) -> DiscoveryError {
     if matches!(error, CommandRunError::Timeout(_)) {
         DiscoveryError {
-            message: trf("Searching for printers took too long (more than {seconds} seconds) and was stopped. Check that the printing service (CUPS) is working and try again; you can still save as PDF.", &[("seconds", DISCOVERY_TIMEOUT.as_secs().to_string())]),
+            message: trf(
+                "Printer search timed out ({seconds}s). Check CUPS and try again.",
+                &[("seconds", DISCOVERY_TIMEOUT.as_secs().to_string())],
+            ),
             detail: None,
         }
     } else {
         DiscoveryError {
-            message: tr("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."),
+            message: tr("Could not search for printers. Check that CUPS is running."),
             detail: Some(error.message()),
         }
     }
@@ -531,7 +534,7 @@ fn discovery_error_message(error: &CommandRunError) -> DiscoveryError {
 /// sistema vai separado, curto, só para ajudar a diagnosticar.
 fn discovery_failure_message(stderr: &str) -> DiscoveryError {
     DiscoveryError {
-        message: tr("Could not search for printers. Check that the printing service (CUPS) is running and try again; you can still save as PDF."),
+        message: tr("Could not search for printers. Check that CUPS is running."),
         detail: stderr
             .lines()
             .map(str::trim)
@@ -3705,7 +3708,7 @@ mod tests {
         };
         let error = list_printers(&backend).expect_err("failing lpstat must be an error");
         assert!(error.message.contains("Could not search for printers"));
-        assert!(error.message.contains("save as PDF"));
+        assert!(error.message.contains("CUPS is running"));
         // O detalhe cru do sistema vem separado da mensagem.
         assert_eq!(error.detail.as_deref(), Some("lpstat: Connection refused"));
         assert!(!error.message.contains("Connection refused"));
