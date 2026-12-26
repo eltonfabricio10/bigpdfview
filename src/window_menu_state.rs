@@ -359,13 +359,13 @@ pub(crate) fn install_menu_presentation(
     refresh_favorites: &Rc<dyn Fn()>,
     refresh_menu_state: &Rc<dyn Fn()>,
 ) {
-    // Barra de menu clássica (Arquivo/Editar/Página/Favoritos/Exibir/Ajuda) e
+    // Barra de menu clássica (Arquivo/Seleção/Página/Favoritos/Exibir/Ajuda) e
     // hambúrguer: duas apresentações dos mesmos grupos. A troca é
     // imediata ao salvar as Configurações, sem reiniciar.
     let (arquivo_button, arquivo_pop_box, arquivo_popover) =
         crate::main_menu::create_menu_button(&tr("File"));
     let (editar_button, editar_pop_box, editar_popover) =
-        crate::main_menu::create_menu_button(&tr("Edit"));
+        crate::main_menu::create_menu_button(&tr("Selection"));
     let (pagina_button, pagina_pop_box, pagina_popover) =
         crate::main_menu::create_menu_button(&tr("Page"));
     let (favoritos_button, favoritos_pop_box, favoritos_popover) =
@@ -462,7 +462,7 @@ pub(crate) fn install_menu_presentation(
                 menu_bar.set_visible(true);
                 hamburger_button.set_visible(false);
             } else {
-                // Ordem do hambúrguer: Arquivo, Editar, Página,
+                // Ordem do hambúrguer: Arquivo, Seleção, Página,
                 // Favoritos, Exibir, Ajuda e Sair por último,
                 // separados.
                 let groups = [

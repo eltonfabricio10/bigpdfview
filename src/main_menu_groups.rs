@@ -1,4 +1,4 @@
-//! Grupos do menu principal: Arquivo, Editar, Página,
+//! Grupos do menu principal: Arquivo, Seleção, Página,
 //! Favoritos (em `bookmark`), Exibir e Ajuda/Sair. Os itens são os mesmos nas duas apresentações.
 
 use std::cell::Cell;
@@ -293,7 +293,7 @@ pub(crate) fn build_arquivo_group(
     )
 }
 
-/// Grupo Editar: só texto e seleção (buscar, copiar, imprimir
+/// Grupo Seleção: só texto e seleção (buscar, copiar, imprimir
 /// e ler a seleção, selecionar tudo) e Configurações. Itens de
 /// página moram no grupo Página, não aqui.
 pub(crate) fn build_editar_group(
@@ -712,7 +712,7 @@ pub(crate) fn build_exibir_group(
 }
 
 /// Grupos Ajuda (sobre) e Sair (fechar documento, sair).
-/// Configurações ficam no Editar, como pediu o Elton.
+/// Configurações ficam na Seleção, como pediu o Elton.
 pub(crate) fn build_ajuda_sair_groups(
     ctx: &MenuContext,
     doc_sensitive_items: &mut Vec<gtk::Button>,

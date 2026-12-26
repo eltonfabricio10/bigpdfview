@@ -97,6 +97,7 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
                 );
             }
         }
+        KeyAction::UndoMark => crate::text_highlight::undo_last(controller),
         KeyAction::SelectAll => {
             if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
                 crate::page_interaction::select_all(&controller);

@@ -215,7 +215,7 @@ pub struct AppSettings {
     /// code forced dark with no way to change it.
     pub theme: String,
     /// Apresentação do menu: "hamburger" (botão ☰, padrão) ou
-    /// "menubar" (barra clássica Arquivo/Editar/Exibir/Ajuda).
+    /// "menubar" (barra clássica Arquivo/Seleção/Página/Favoritos/Exibir/Ajuda).
     /// As ações são as mesmas nos dois modos.
     pub menu_style: String,
     pub shortcuts: HashMap<String, String>,

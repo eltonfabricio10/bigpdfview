@@ -851,7 +851,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     let menu_ids = ["hamburger", "menubar"];
     let menu_labels = [
         tr("Menu button (hamburger)"),
-        tr("Classic menu bar (File, Edit…)"),
+        tr("Classic menu bar (File, Selection…)"),
     ];
     let menu_model =
         gtk::StringList::new(&menu_labels.iter().map(String::as_str).collect::<Vec<_>>());
@@ -1041,7 +1041,7 @@ fn build_shortcuts_section(settings: &AppSettings, show_toast: &SettingsToast) -
         ("mirror_page", tr("Mirror page horizontally")),
         ("tab_list", tr("List of tabs")),
         ("copy_page_image", tr("Copy page as image")),
-        ("set_bookmark", tr("Favorite or unfavorite this page")),
+        ("set_bookmark", tr("Favorite this page")),
         ("go_to_bookmark", tr("Go to favorite page")),
         ("mark_text", tr("Mark selected text")),
     ];

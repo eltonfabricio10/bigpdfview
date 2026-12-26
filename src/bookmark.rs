@@ -54,6 +54,12 @@ fn current_favorites(controller: &ViewerController) -> Option<(PathBuf, i32, i32
     Some((path, page_index, page_count, favorites))
 }
 
+/// A página atual já é favorita? (rótulo dinâmico nos menus)
+pub(crate) fn current_page_is_favorite(controller: &ViewerController) -> bool {
+    current_favorites(controller)
+        .is_some_and(|(_, page_index, _, favorites)| favorites.contains(&page_index))
+}
+
 fn save_favorites(controller: &ViewerController, path: &Path, favorites: &[i32]) -> bool {
     match crate::session::try_set_favorites(path, favorites) {
         Ok(()) => true,
@@ -157,11 +163,30 @@ pub(crate) fn build_favoritos_group(
         let has_document = controller
             .as_ref()
             .is_some_and(|c| c.runtime.state.borrow().path.is_some());
+        let current = controller.as_ref().and_then(|c| current_favorites(c));
+        let favorites = current
+            .as_ref()
+            .map(|(_, _, _, favorites)| favorites.clone())
+            .unwrap_or_default();
+        // Rótulo e estrela acompanham o estado da página atual:
+        // não favoritada convida a favoritar (estrela vazia);
+        // favoritada oferece desfavoritar (estrela cheia).
+        let is_favorite = current
+            .as_ref()
+            .is_some_and(|(_, page_index, _, favorites)| favorites.contains(page_index));
         let toggle_manager = tab_manager.clone();
         let toggle_item = append_menu_item_full(
             &refresh_box,
-            Some("bigpdfview-star-symbolic"),
-            &tr("Favorite or unfavorite this page"),
+            Some(if is_favorite {
+                "bigpdfview-star-symbolic"
+            } else {
+                "bigpdfview-star-outline-symbolic"
+            }),
+            &if is_favorite {
+                tr("Unfavorite this page")
+            } else {
+                tr("Favorite this page")
+            },
             shortcut.as_deref(),
             move || {
                 if let Some(controller) = active_controller(&toggle_manager) {
@@ -171,11 +196,6 @@ pub(crate) fn build_favoritos_group(
         );
         toggle_item.set_sensitive(has_document);
         append_menu_separator(&refresh_box);
-        let favorites = controller
-            .as_ref()
-            .and_then(|c| current_favorites(c))
-            .map(|(_, _, _, favorites)| favorites)
-            .unwrap_or_default();
         if favorites.is_empty() {
             let empty = append_menu_item_full(
                 &refresh_box,

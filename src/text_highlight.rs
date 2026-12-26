@@ -343,6 +343,68 @@ pub(crate) struct BrushStroke {
     pub(crate) last_fetch: Option<(i32, (f64, f64))>,
 }
 
+/// O que a última ação fez, para o status do Ctrl+Z nomear
+/// o que desfez.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum UndoKind {
+    Marked,
+    Erased,
+    ClearedAll,
+}
+
+/// Foto das marcas antes da última ação, por documento na
+/// sessão da aba. Ctrl+Z restaura só ela — sem pilha profunda
+/// nem refazer, como pediu o Elton ("só a última").
+#[derive(Clone, Debug)]
+pub(crate) struct HighlightUndo {
+    pub(crate) path: PathBuf,
+    pub(crate) marks_before: Vec<TextHighlight>,
+    pub(crate) kind: UndoKind,
+}
+
+/// Guarda a foto para o Ctrl+Z (chamar antes de mexer).
+fn remember_undo(daily: &mut crate::daily_state::DailyState, path: &Path, kind: UndoKind) {
+    daily.highlight_undo = Some(HighlightUndo {
+        path: path.to_path_buf(),
+        marks_before: daily.highlights.clone(),
+        kind,
+    });
+}
+
+/// Ctrl+Z: desfaz só a última ação de marca deste documento
+/// (pincelada, clique, borracha ou limpar todas) e some com a
+/// foto — desfazer de novo não volta mais nada.
+pub(crate) fn undo_last(controller: &ViewerController) {
+    let Some(path) = controller.runtime.state.borrow().path.clone() else {
+        controller.show_status(&tr("Nothing to undo."));
+        return;
+    };
+    ensure_loaded(controller);
+    let undo = {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        match daily.highlight_undo.take() {
+            Some(undo) if undo.path == path => Some(undo),
+            _ => None,
+        }
+    };
+    let Some(undo) = undo else {
+        controller.show_status(&tr("Nothing to undo."));
+        return;
+    };
+    {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        daily.highlights = undo.marks_before;
+        daily.highlights_path = Some(path.clone());
+    }
+    persist(controller, &path);
+    controller.widgets.area.queue_draw();
+    controller.show_status(&match undo.kind {
+        UndoKind::Marked => tr("Marking undone."),
+        UndoKind::Erased => tr("Erasure undone."),
+        UndoKind::ClearedAll => tr("Marks restored."),
+    });
+}
+
 /// Pinta os retângulos na cor pedida, sem duplicar: trecho já
 /// marcado na mesma cor fica como está; marca de outra cor no
 /// mesmo trecho é substituída. Devolve se algo mudou.
@@ -455,7 +517,19 @@ pub(crate) fn apply_toggle(
             daily.highlights.clear();
             daily.highlights_path = Some(path.to_path_buf());
         }
-        toggle_marks(&mut daily.highlights, rects, color)
+        // Foto antes de alternar; o tipo se sabe pelo resultado.
+        let before = daily.highlights.clone();
+        let marked = toggle_marks(&mut daily.highlights, rects, color);
+        daily.highlight_undo = Some(HighlightUndo {
+            path: path.to_path_buf(),
+            marks_before: before,
+            kind: if marked {
+                UndoKind::Marked
+            } else {
+                UndoKind::Erased
+            },
+        });
+        marked
     };
     persist(controller, path);
     controller.widgets.area.queue_draw();
@@ -486,11 +560,29 @@ pub(crate) fn apply_brush(
             daily.highlights.clear();
             daily.highlights_path = Some(path.to_path_buf());
         }
+        // Foto antes da primeira mudança da pincelada: o
+        // Ctrl+Z desfaz a pincelada inteira, não cada pedaço.
+        let stroke_already_changed = daily
+            .brush_stroke
+            .as_ref()
+            .is_some_and(|stroke| stroke.changed);
+        let before = daily.highlights.clone();
         let changed = if erase {
             erase_marks(&mut daily.highlights, rects)
         } else {
             add_marks(&mut daily.highlights, rects, color)
         };
+        if changed && !stroke_already_changed {
+            daily.highlight_undo = Some(HighlightUndo {
+                path: path.to_path_buf(),
+                marks_before: before,
+                kind: if erase {
+                    UndoKind::Erased
+                } else {
+                    UndoKind::Marked
+                },
+            });
+        }
         if let Some(stroke) = &mut daily.brush_stroke {
             stroke.changed |= changed;
         }
@@ -918,6 +1010,9 @@ pub(crate) fn clear_all(controller: &ViewerController) {
         let mut daily = controller.runtime.daily.borrow_mut();
         let had = daily.highlights_path.as_deref() == Some(path.as_path())
             && !daily.highlights.is_empty();
+        if had {
+            remember_undo(&mut daily, &path, UndoKind::ClearedAll);
+        }
         daily.highlights.clear();
         daily.highlights_path = Some(path.clone());
         had
@@ -997,6 +1092,28 @@ mod tests {
             HighlightColor::Yellow
         ));
         assert_eq!(marks.len(), 3);
+    }
+
+    #[test]
+    fn undo_keeps_only_the_last_action() {
+        // Foto antes de cada ação substitui a anterior: o
+        // Ctrl+Z volta só a última, sem pilha profunda.
+        let mut daily = crate::daily_state::DailyState::default();
+        let path = PathBuf::from("/documento.pdf");
+        let line = vec![(0, (72.0, 100.0, 200.0, 12.0))];
+        super::remember_undo(&mut daily, &path, super::UndoKind::Marked);
+        assert!(add_marks(
+            &mut daily.highlights,
+            &line,
+            HighlightColor::Yellow
+        ));
+        super::remember_undo(&mut daily, &path, super::UndoKind::ClearedAll);
+        daily.highlights.clear();
+        let undo = daily.highlight_undo.take().expect("foto da última ação");
+        assert_eq!(undo.kind, super::UndoKind::ClearedAll);
+        assert_eq!(undo.marks_before.len(), 1);
+        // Desfez: a foto some, desfazer de novo não volta nada.
+        assert!(daily.highlight_undo.is_none());
     }
 
     #[test]

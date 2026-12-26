@@ -1,10 +1,11 @@
-//! Menu de contexto no clique direito sobre a página: as ações
-//! comuns ao alcance do mouse, as mesmas dos menus (mesmas
-//! funções, mesmas permissões do PDF, atalhos mostrados).
-//! Itens de seleção só acendem com trecho selecionado; sem
-//! documento o menu nem abre. O gesto é só o botão direito:
-//! seleção, arrastar e Ctrl+arrastar (zoom na região) seguem
-//! como estavam.
+//! Menu de contexto no clique direito, por demanda: só mostra
+//! o que cabe no contexto do clique, sem item desabilitado
+//! ocupando espaço. Sobre link: abrir/copiar o link. Com
+//! seleção: ações da seleção (copiar, marcar, ler em voz
+//! alta, imprimir seleção). Sem seleção sobre a página: ações
+//! da página enxutas (favoritar, copiar página como imagem,
+//! imprimir). Sem documento o menu nem abre; no modo pincel o
+//! botão direito é a borracha.
 
 use std::rc::Rc;
 
@@ -12,9 +13,9 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 
 use crate::app::ViewerController;
-use crate::i18n::tr;
-use crate::keyboard::KeyAction;
-use crate::main_menu::{append_menu_item_full, append_menu_separator, menu_popover};
+use crate::i18n::{tr, trf};
+use crate::main_menu::{append_menu_item_full, menu_popover};
+use crate::page_ops::LinkTarget;
 
 /// Instala o clique direito na área da página desta aba.
 pub(crate) fn install(controller: &Rc<ViewerController>) {
@@ -48,6 +49,7 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
         .selection
         .as_ref()
         .is_some_and(|selection| !selection.is_click());
+    let link = crate::page_interaction::link_at_canvas(controller, (x, y));
 
     let menu_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
     menu_box.set_margin_start(6);
@@ -56,158 +58,143 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
     menu_box.set_margin_bottom(6);
     menu_box.set_size_request(280, -1);
 
-    // Ações sobre o trecho selecionado.
-    let mut selection_items = Vec::new();
-    let weak = Rc::downgrade(controller);
-    selection_items.push(append_menu_item_full(
-        &menu_box,
-        Some("bigpdfview-copy-symbolic"),
-        &tr("Copy selected text"),
-        Some("Ctrl+C"),
-        move || {
-            if let Some(controller) = weak.upgrade() {
-                crate::page_interaction::copy_selection(&controller);
-            }
-        },
-    ));
-    let weak = Rc::downgrade(controller);
-    selection_items.push(append_menu_item_full(
-        &menu_box,
-        Some("bigpdfview-highlight-symbolic"),
-        &tr("Mark text"),
-        key("mark_text"),
-        move || {
-            if let Some(controller) = weak.upgrade() {
-                crate::text_highlight::toggle_selection(
-                    &controller,
-                    crate::text_highlight::current_color(),
-                );
-            }
-        },
-    ));
-    let weak = Rc::downgrade(controller);
-    selection_items.push(append_menu_item_full(
-        &menu_box,
-        Some("audio-volume-high-symbolic"),
-        &tr("Read selection aloud"),
-        None,
-        move || {
-            if let Some(controller) = weak.upgrade() {
-                crate::speech::read_selection_aloud(&controller);
-            }
-        },
-    ));
-    let weak = Rc::downgrade(controller);
-    selection_items.push(append_menu_item_full(
-        &menu_box,
-        Some("bigpdfview-printer-symbolic"),
-        &tr("Print selection"),
-        None,
-        move || {
-            if let Some(controller) = weak.upgrade() {
-                crate::print_selection::print_selection(&controller);
-            }
-        },
-    ));
-    for item in &selection_items {
-        item.set_sensitive(has_selection);
-    }
-    append_menu_separator(&menu_box);
-
-    // Página como imagem e extração (permissão conferida nas
-    // próprias ações, como nos menus).
-    let weak = Rc::downgrade(controller);
-    append_menu_item_full(
-        &menu_box,
-        Some("bigpdfview-copy-symbolic"),
-        &tr("Copy page as image"),
-        key("copy_page_image"),
-        move || {
-            if let Some(controller) = weak.upgrade() {
-                crate::export_ui::copy_page_image(&controller);
-            }
-        },
-    );
-    let weak = Rc::downgrade(controller);
-    append_menu_item_full(
-        &menu_box,
-        Some("bigpdfview-photo-symbolic"),
-        &tr("Save page as image..."),
-        None,
-        move || {
-            if let Some(controller) = weak.upgrade() {
-                crate::export_ui::show_page_image_dialog(&controller);
-            }
-        },
-    );
-    let weak = Rc::downgrade(controller);
-    append_menu_item_full(
-        &menu_box,
-        Some("bigpdfview-file-export-symbolic"),
-        &tr("Extract pages..."),
-        None,
-        move || {
-            if let Some(controller) = weak.upgrade() {
-                crate::export_ui::show_extract_dialog(&controller);
-            }
-        },
-    );
-    append_menu_separator(&menu_box);
-
-    // Vista e navegação.
-    for (icon, label, shortcut, action) in [
-        (
-            "bigpdfview-rotate-counterclockwise-symbolic",
-            tr("Rotate left"),
-            key("rotate_left"),
-            KeyAction::RotateLeft,
-        ),
-        (
-            "bigpdfview-rotate-clockwise-symbolic",
-            tr("Rotate right"),
-            key("rotate_right"),
-            KeyAction::RotateRight,
-        ),
-        (
-            "bigpdfview-flip-horizontal-symbolic",
-            tr("Mirror page horizontally"),
-            key("mirror_page"),
-            KeyAction::ToggleMirror,
-        ),
-        (
-            "bigpdfview-arrow-bar-to-left-symbolic",
-            tr("First page"),
-            key("first_page"),
-            KeyAction::FirstPage,
-        ),
-        (
-            "bigpdfview-arrow-bar-to-right-symbolic",
-            tr("Last page"),
-            key("last_page"),
-            KeyAction::LastPage,
-        ),
-    ] {
+    if let Some(target) = link {
+        // Contexto link: abrir (externo confirma, como no
+        // clique) e copiar o endereço quando ele existe.
         let weak = Rc::downgrade(controller);
-        append_menu_item_full(&menu_box, Some(icon), &label, shortcut, move || {
-            if let Some(controller) = weak.upgrade() {
-                controller.handle_key_action(action);
+        let open_target = target.clone();
+        let label = match &target {
+            LinkTarget::External(_) => tr("Open link"),
+            LinkTarget::Internal(page) => {
+                trf("Go to page {page}", &[("page", (page + 1).to_string())])
             }
-        });
+        };
+        append_menu_item_full(
+            &menu_box,
+            Some("bigpdfview-corner-up-right-symbolic"),
+            &label,
+            None,
+            move || {
+                if let Some(controller) = weak.upgrade() {
+                    crate::page_interaction::activate_link(&controller, open_target.clone());
+                }
+            },
+        );
+        if let LinkTarget::External(uri) = target {
+            let weak = Rc::downgrade(controller);
+            append_menu_item_full(
+                &menu_box,
+                Some("bigpdfview-copy-symbolic"),
+                &tr("Copy link address"),
+                None,
+                move || {
+                    if let Some(controller) = weak.upgrade() {
+                        crate::page_interaction::copy_link_address(&controller, &uri);
+                    }
+                },
+            );
+        }
+    } else if has_selection {
+        // Contexto seleção: só as ações do trecho selecionado.
+        let weak = Rc::downgrade(controller);
+        append_menu_item_full(
+            &menu_box,
+            Some("bigpdfview-copy-symbolic"),
+            &tr("Copy selected text"),
+            Some("Ctrl+C"),
+            move || {
+                if let Some(controller) = weak.upgrade() {
+                    crate::page_interaction::copy_selection(&controller);
+                }
+            },
+        );
+        let weak = Rc::downgrade(controller);
+        append_menu_item_full(
+            &menu_box,
+            Some("bigpdfview-highlight-symbolic"),
+            &tr("Mark text"),
+            key("mark_text"),
+            move || {
+                if let Some(controller) = weak.upgrade() {
+                    crate::text_highlight::toggle_selection(
+                        &controller,
+                        crate::text_highlight::current_color(),
+                    );
+                }
+            },
+        );
+        let weak = Rc::downgrade(controller);
+        append_menu_item_full(
+            &menu_box,
+            Some("audio-volume-high-symbolic"),
+            &tr("Read selection aloud"),
+            None,
+            move || {
+                if let Some(controller) = weak.upgrade() {
+                    crate::speech::read_selection_aloud(&controller);
+                }
+            },
+        );
+        let weak = Rc::downgrade(controller);
+        append_menu_item_full(
+            &menu_box,
+            Some("bigpdfview-printer-symbolic"),
+            &tr("Print selection"),
+            None,
+            move || {
+                if let Some(controller) = weak.upgrade() {
+                    crate::print_selection::print_selection(&controller);
+                }
+            },
+        );
+    } else {
+        // Contexto página: enxuto, o resto mora nos menus.
+        let is_favorite = crate::bookmark::current_page_is_favorite(controller);
+        let weak = Rc::downgrade(controller);
+        append_menu_item_full(
+            &menu_box,
+            Some(if is_favorite {
+                "bigpdfview-star-symbolic"
+            } else {
+                "bigpdfview-star-outline-symbolic"
+            }),
+            &if is_favorite {
+                tr("Unfavorite this page")
+            } else {
+                tr("Favorite this page")
+            },
+            key("set_bookmark"),
+            move || {
+                if let Some(controller) = weak.upgrade() {
+                    crate::bookmark::toggle_favorite(&controller);
+                }
+            },
+        );
+        let weak = Rc::downgrade(controller);
+        append_menu_item_full(
+            &menu_box,
+            Some("bigpdfview-copy-symbolic"),
+            &tr("Copy page as image"),
+            key("copy_page_image"),
+            move || {
+                if let Some(controller) = weak.upgrade() {
+                    crate::export_ui::copy_page_image(&controller);
+                }
+            },
+        );
+        let weak = Rc::downgrade(controller);
+        append_menu_item_full(
+            &menu_box,
+            Some("bigpdfview-printer-symbolic"),
+            &tr("Print"),
+            key("print"),
+            move || {
+                if let Some(controller) = weak.upgrade() {
+                    controller.submit_print();
+                }
+            },
+        );
     }
-    append_menu_separator(&menu_box);
-
-    let weak = Rc::downgrade(controller);
-    append_menu_item_full(
-        &menu_box,
-        Some("bigpdfview-printer-symbolic"),
-        &tr("Print"),
-        key("print"),
-        move || {
-            if let Some(controller) = weak.upgrade() {
-                controller.submit_print();
-            }
-        },
-    );
 
     let popover = menu_popover(&menu_box);
     popover.set_parent(&controller.widgets.area);

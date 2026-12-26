@@ -132,8 +132,11 @@ msgstr "Di nuovo alla pagina preferita {page}."
 msgid "No favorite page in this document yet."
 msgstr "Nessuna pagina preferita in questo documento."
 
-msgid "Favorite or unfavorite this page"
-msgstr "Aggiungi o rimuovi questa pagina dai preferiti"
+msgid "Unfavorite this page"
+msgstr "Rimuovi questa pagina dai preferiti"
+
+msgid "Favorite this page"
+msgstr "Aggiungi questa pagina ai preferiti"
 
 msgid "No favorite pages yet"
 msgstr "Nessuna pagina preferita"
@@ -143,6 +146,15 @@ msgstr "Pagina {page}"
 
 msgid "Remove from favorites"
 msgstr "Rimuovi dai preferiti"
+
+msgid "Open link"
+msgstr "Apri collegamento"
+
+msgid "Go to page {page}"
+msgstr "Vai alla pagina {page}"
+
+msgid "Copy link address"
+msgstr "Copia indirizzo del collegamento"
 
 msgid "Copy selected text"
 msgstr "Copia il testo selezionato"
@@ -158,27 +170,6 @@ msgstr "Stampa selezione"
 
 msgid "Copy page as image"
 msgstr "Copia pagina come immagine"
-
-msgid "Save page as image..."
-msgstr "Salva pagina come immagine..."
-
-msgid "Extract pages..."
-msgstr "Estrai pagine..."
-
-msgid "Rotate left"
-msgstr "Ruota a sinistra"
-
-msgid "Rotate right"
-msgstr "Ruota a destra"
-
-msgid "Mirror page horizontally"
-msgstr "Specchia pagina orizzontalmente"
-
-msgid "First page"
-msgstr "Prima pagina"
-
-msgid "Last page"
-msgstr "Ultima pagina"
 
 msgid "Print"
 msgstr "Stampa"
@@ -291,8 +282,8 @@ msgstr "Menu del programma:"
 msgid "Menu button (hamburger)"
 msgstr "Pulsante menu (hamburger)"
 
-msgid "Classic menu bar (File, Edit…)"
-msgstr "Barra dei menu classica (File, Modifica…)"
+msgid "Classic menu bar (File, Selection…)"
+msgstr "Barra dei menu classica (File, Selezione…)"
 
 msgid "Default thumbnail size:"
 msgstr "Dimensione predefinita delle miniature:"
@@ -330,6 +321,12 @@ msgstr "Pagina successiva"
 msgid "Previous page"
 msgstr "Pagina precedente"
 
+msgid "First page"
+msgstr "Prima pagina"
+
+msgid "Last page"
+msgstr "Ultima pagina"
+
 msgid "Zoom +"
 msgstr "Zoom +"
 
@@ -341,6 +338,15 @@ msgstr "Adatta alla larghezza"
 
 msgid "Fit page"
 msgstr "Adatta alla pagina"
+
+msgid "Rotate left"
+msgstr "Ruota a sinistra"
+
+msgid "Rotate right"
+msgstr "Ruota a destra"
+
+msgid "Mirror page horizontally"
+msgstr "Specchia pagina orizzontalmente"
 
 msgid "List of tabs"
 msgstr "Elenco delle schede"
@@ -703,6 +709,9 @@ msgstr "Occorrenza successiva"
 msgid "Previous match"
 msgstr "Occorrenza precedente"
 
+msgid "Undo the last mark"
+msgstr "Annulla l’ultima evidenziazione"
+
 msgid "Select all text"
 msgstr "Seleziona tutto il testo"
 
@@ -733,20 +742,20 @@ msgstr "La barra delle miniature segue il documento e cliccare su una miniatura 
 msgid "Search, copy and OCR"
 msgstr "Ricerca, copia e OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "Premi Ctrl+F per cercare il testo. Per copiare, seleziona il testo con il mouse e premi Ctrl+C; per stampare solo il pezzo selezionato, usa Stampa selezione nel menu Modifica; per ascoltarlo, usa Leggi selezione ad alta voce nello stesso menu (Esc ferma). Se il PDF è un'immagine scansionata senza testo, il programma offre l'OCR per riconoscere il testo in modo da poter cercare e copiare. Il testo riconosciuto è conservato in cache (Impostazioni, sezione OCR), per riaprire il documento senza eseguire di nuovo l'OCR."
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Premi Ctrl+F per cercare il testo. Per copiare, seleziona il testo con il mouse e premi Ctrl+C; per stampare solo il pezzo selezionato, usa Stampa selezione nel menu Selezione; per ascoltarlo, usa Leggi selezione ad alta voce nello stesso menu (Esc ferma). Se il PDF è un'immagine scansionata senza testo, il programma offre l'OCR per riconoscere il testo in modo da poter cercare e copiare. Il testo riconosciuto è conservato in cache (Impostazioni, sezione OCR), per riaprire il documento senza eseguire di nuovo l'OCR."
 
 msgid "Read aloud"
 msgstr "Lettura ad alta voce"
 
-msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
-msgstr "Seleziona il testo e scegli Leggi selezione ad alta voce nel menu Modifica. La prima volta, il programma chiede di scaricare una voce naturale (Piper, circa 140 MB con il motore) dalle fonti ufficiali; nulla viene scaricato senza il tuo sì, e non c'è nessuna voce robotica. La lingua della voce segue l'interfaccia e può essere cambiata o rimossa nelle Impostazioni, sezione Lettura ad alta voce. Premi Esc o usa di nuovo il menu per fermare."
+msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "Seleziona il testo e scegli Leggi selezione ad alta voce nel menu Selezione. La prima volta, il programma chiede di scaricare una voce naturale (Piper, circa 140 MB con il motore) dalle fonti ufficiali; nulla viene scaricato senza il tuo sì, e non c'è nessuna voce robotica. La lingua della voce segue l'interfaccia e può essere cambiata o rimossa nelle Impostazioni, sezione Lettura ad alta voce. Premi Esc o usa di nuovo il menu per fermare."
 
 msgid "Marking text"
 msgstr "Evidenziare il testo"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
-msgstr "Fai clic sul pennello nella barra e scegli un colore dai cerchi che si aprono (o il cerchio arcobaleno per un colore personalizzato), poi trascina sul testo per dipingerlo come un evidenziatore. Trascinare con il pulsante destro cancella; Esc esce dalla modalità pennello. Selezionare un brano e premere Ctrl+H (o Segna testo nel menu del pulsante destro) lo segna anche, e segnare un brano già segnato lo deseleziona. I segni vivono solo nel programma, mai nel PDF: riaprendo il documento si vedono di nuovo, stampa e copia escono senza. Il pulsante gomma accanto al pennello rimuove tutti i segni dal documento, dopo aver chiesto conferma."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "Fai clic sul pennello nella barra e scegli un colore dai cerchi che si aprono (o il cerchio arcobaleno per un colore personalizzato), poi trascina sul testo per dipingerlo come un evidenziatore. Trascinare con il pulsante destro cancella; Esc esce dalla modalità pennello. Selezionare un brano e premere Ctrl+H (o Segna testo nel menu del pulsante destro) lo segna anche, e segnare un brano già segnato lo deseleziona. I segni vivono solo nel programma, mai nel PDF: riaprendo il documento si vedono di nuovo, stampa e copia escono senza. Il pulsante gomma accanto al pennello rimuove tutti i segni dal documento, dopo aver chiesto conferma. Ctrl+Z annulla l’ultima azione di evidenziazione."
 
 msgid "Favorite pages"
 msgstr "Pagine preferite"
@@ -801,6 +810,12 @@ msgstr "Layout"
 
 msgid "Recognize page text (OCR)"
 msgstr "Riconosci il testo della pagina (OCR)"
+
+msgid "Extract pages..."
+msgstr "Estrai pagine..."
+
+msgid "Save page as image..."
+msgstr "Salva pagina come immagine..."
 
 msgid "Fit to width"
 msgstr "Adatta alla larghezza"
@@ -1026,11 +1041,11 @@ msgstr "Testo selezionato dalle pagine {first} a {last}. Premi Ctrl+C per copiar
 msgid "Text selected. Press Ctrl+C to copy."
 msgstr "Testo selezionato. Premi Ctrl+C per copiare."
 
+msgid "Link address copied."
+msgstr "Indirizzo del collegamento copiato."
+
 msgid "Open address: {uri}"
 msgstr "Apri indirizzo: {uri}"
-
-msgid "Go to page {page}"
-msgstr "Vai alla pagina {page}"
 
 msgid "Internal link: page {page}."
 msgstr "Link interno: pagina {page}."
@@ -2279,6 +2294,18 @@ msgstr "viola"
 msgid "custom"
 msgstr "personalizzato"
 
+msgid "Nothing to undo."
+msgstr "Niente da annullare."
+
+msgid "Marking undone."
+msgstr "Evidenziazione annullata."
+
+msgid "Erasure undone."
+msgstr "Cancellazione annullata."
+
+msgid "Marks restored."
+msgstr "Evidenziazioni ripristinate."
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "Il segno è sullo schermo, ma non è stato possibile salvarlo per questo documento."
 
@@ -2522,8 +2549,8 @@ msgstr "Mostra indice e dettagli"
 msgid "✓ {label}"
 msgstr "✓ {label}"
 
-msgid "Edit"
-msgstr "Modifica"
+msgid "Selection"
+msgstr "Selezione"
 
 msgid "Favorites"
 msgstr "Preferiti"

@@ -132,8 +132,11 @@ msgstr "Zurück zur Favoritenseite {page}."
 msgid "No favorite page in this document yet."
 msgstr "Noch keine Favoritenseite in diesem Dokument."
 
-msgid "Favorite or unfavorite this page"
-msgstr "Diese Seite als Favorit markieren oder entfernen"
+msgid "Unfavorite this page"
+msgstr "Diese Seite aus den Favoriten entfernen"
+
+msgid "Favorite this page"
+msgstr "Diese Seite als Favorit markieren"
 
 msgid "No favorite pages yet"
 msgstr "Noch keine Favoritenseiten"
@@ -143,6 +146,15 @@ msgstr "Seite {page}"
 
 msgid "Remove from favorites"
 msgstr "Aus Favoriten entfernen"
+
+msgid "Open link"
+msgstr "Link öffnen"
+
+msgid "Go to page {page}"
+msgstr "Gehe zu Seite {page}"
+
+msgid "Copy link address"
+msgstr "Linkadresse kopieren"
 
 msgid "Copy selected text"
 msgstr "Ausgewählten Text kopieren"
@@ -158,27 +170,6 @@ msgstr "Auswahl drucken"
 
 msgid "Copy page as image"
 msgstr "Seite als Bild kopieren"
-
-msgid "Save page as image..."
-msgstr "Seite als Bild speichern..."
-
-msgid "Extract pages..."
-msgstr "Seiten entnehmen..."
-
-msgid "Rotate left"
-msgstr "Nach links drehen"
-
-msgid "Rotate right"
-msgstr "Nach rechts drehen"
-
-msgid "Mirror page horizontally"
-msgstr "Seite horizontal spiegeln"
-
-msgid "First page"
-msgstr "Erste Seite"
-
-msgid "Last page"
-msgstr "Letzte Seite"
 
 msgid "Print"
 msgstr "Drucken"
@@ -291,8 +282,8 @@ msgstr "Programmmenü:"
 msgid "Menu button (hamburger)"
 msgstr "Menüschaltfläche (Hamburger)"
 
-msgid "Classic menu bar (File, Edit…)"
-msgstr "Klassische Menüleiste (Datei, Bearbeiten…)"
+msgid "Classic menu bar (File, Selection…)"
+msgstr "Klassische Menüleiste (Datei, Auswahl…)"
 
 msgid "Default thumbnail size:"
 msgstr "Standardgröße der Miniaturansichten:"
@@ -330,6 +321,12 @@ msgstr "Nächste Seite"
 msgid "Previous page"
 msgstr "Vorherige Seite"
 
+msgid "First page"
+msgstr "Erste Seite"
+
+msgid "Last page"
+msgstr "Letzte Seite"
+
 msgid "Zoom +"
 msgstr "Zoom +"
 
@@ -341,6 +338,15 @@ msgstr "An Breite anpassen"
 
 msgid "Fit page"
 msgstr "An Seite anpassen"
+
+msgid "Rotate left"
+msgstr "Nach links drehen"
+
+msgid "Rotate right"
+msgstr "Nach rechts drehen"
+
+msgid "Mirror page horizontally"
+msgstr "Seite horizontal spiegeln"
 
 msgid "List of tabs"
 msgstr "Registerkartenliste"
@@ -703,6 +709,9 @@ msgstr "Nächster Treffer"
 msgid "Previous match"
 msgstr "Vorheriger Treffer"
 
+msgid "Undo the last mark"
+msgstr "Letzte Markierung rückgängig machen"
+
 msgid "Select all text"
 msgstr "Gesamten Text auswählen"
 
@@ -733,20 +742,20 @@ msgstr "Die Miniaturleiste folgt dem Dokument, und ein Klick auf eine Miniatur s
 msgid "Search, copy and OCR"
 msgstr "Suche, Kopieren und OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "Drücken Sie Strg+F, um den Text zu durchsuchen. Zum Kopieren wählen Sie den Text mit der Maus aus und drücken Strg+C; um nur das ausgewählte Stück zu drucken, verwenden Sie Auswahl drucken im Menü Bearbeiten; um es zu hören, verwenden Sie Auswahl vorlesen im selben Menü (Esc stoppt). Wenn das PDF ein gescanntes Bild ohne Text ist, bietet das Programm OCR an, um den Text zu erkennen, damit Sie suchen und kopieren können. Erkannter Text wird im Cache behalten (Einstellungen, Abschnitt OCR), damit das Dokument ohne erneutes OCR wieder geöffnet werden kann."
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Drücken Sie Strg+F, um den Text zu durchsuchen. Zum Kopieren wählen Sie den Text mit der Maus aus und drücken Strg+C; um nur das ausgewählte Stück zu drucken, verwenden Sie Auswahl drucken im Menü Auswahl; um es zu hören, verwenden Sie Auswahl vorlesen im selben Menü (Esc stoppt). Wenn das PDF ein gescanntes Bild ohne Text ist, bietet das Programm OCR an, um den Text zu erkennen, damit Sie suchen und kopieren können. Erkannter Text wird im Cache behalten (Einstellungen, Abschnitt OCR), damit das Dokument ohne erneutes OCR wieder geöffnet werden kann."
 
 msgid "Read aloud"
 msgstr "Vorlesen"
 
-msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
-msgstr "Wählen Sie den Text aus und wählen Sie Auswahl vorlesen im Menü Bearbeiten. Beim ersten Mal bittet das Programm darum, eine natürliche Stimme (Piper, etwa 140 MB mit der Engine) von den offiziellen Quellen herunterzuladen; ohne Ihr Ja wird nichts heruntergeladen, und es gibt keine Roboterstimme. Die Sprache der Stimme folgt der Oberfläche und kann in den Einstellungen im Abschnitt Vorlesen geändert oder entfernt werden. Drücken Sie Esc oder verwenden Sie das Menü erneut, um zu stoppen."
+msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "Wählen Sie den Text aus und wählen Sie Auswahl vorlesen im Menü Auswahl. Beim ersten Mal bittet das Programm darum, eine natürliche Stimme (Piper, etwa 140 MB mit der Engine) von den offiziellen Quellen herunterzuladen; ohne Ihr Ja wird nichts heruntergeladen, und es gibt keine Roboterstimme. Die Sprache der Stimme folgt der Oberfläche und kann in den Einstellungen im Abschnitt Vorlesen geändert oder entfernt werden. Drücken Sie Esc oder verwenden Sie das Menü erneut, um zu stoppen."
 
 msgid "Marking text"
 msgstr "Text markieren"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
-msgstr "Klicken Sie auf den Pinsel in der Leiste und wählen Sie eine Farbe aus den Kreisen, die sich öffnen (oder den Regenbogenkreis für eine eigene Farbe), und ziehen Sie dann über den Text, um ihn wie mit einem Textmarker zu bemalen. Ziehen mit der rechten Taste löscht; Esc verlässt den Pinselmodus. Einen Abschnitt auswählen und Strg+H drücken (oder Text markieren im Rechtsklickmenü) markiert ihn ebenfalls, und einen markierten Abschnitt erneut zu markieren entfernt die Markierung. Markierungen leben nur im Programm, nie in der PDF-Datei: Beim erneuten Öffnen erscheinen sie wieder, Drucken und Kopieren kommen ohne sie aus. Die Radierer-Schaltfläche neben dem Pinsel entfernt nach Rückfrage alle Markierungen aus dem Dokument."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "Klicken Sie auf den Pinsel in der Leiste und wählen Sie eine Farbe aus den Kreisen, die sich öffnen (oder den Regenbogenkreis für eine eigene Farbe), und ziehen Sie dann über den Text, um ihn wie mit einem Textmarker zu bemalen. Ziehen mit der rechten Taste löscht; Esc verlässt den Pinselmodus. Einen Abschnitt auswählen und Strg+H drücken (oder Text markieren im Rechtsklickmenü) markiert ihn ebenfalls, und einen markierten Abschnitt erneut zu markieren entfernt die Markierung. Markierungen leben nur im Programm, nie in der PDF-Datei: Beim erneuten Öffnen erscheinen sie wieder, Drucken und Kopieren kommen ohne sie aus. Die Radierer-Schaltfläche neben dem Pinsel entfernt nach Rückfrage alle Markierungen aus dem Dokument. Strg+Z macht die letzte Markierungsaktion rückgängig."
 
 msgid "Favorite pages"
 msgstr "Favoritenseiten"
@@ -801,6 +810,12 @@ msgstr "Layout"
 
 msgid "Recognize page text (OCR)"
 msgstr "Text der Seite erkennen (OCR)"
+
+msgid "Extract pages..."
+msgstr "Seiten entnehmen..."
+
+msgid "Save page as image..."
+msgstr "Seite als Bild speichern..."
 
 msgid "Fit to width"
 msgstr "An Breite anpassen"
@@ -1026,11 +1041,11 @@ msgstr "Text von den Seiten {first} bis {last} ausgewählt. Drücken Sie Strg+C 
 msgid "Text selected. Press Ctrl+C to copy."
 msgstr "Text ausgewählt. Drücken Sie Strg+C zum Kopieren."
 
+msgid "Link address copied."
+msgstr "Linkadresse kopiert."
+
 msgid "Open address: {uri}"
 msgstr "Adresse öffnen: {uri}"
-
-msgid "Go to page {page}"
-msgstr "Gehe zu Seite {page}"
 
 msgid "Internal link: page {page}."
 msgstr "Interner Link: Seite {page}."
@@ -2279,6 +2294,18 @@ msgstr "Violett"
 msgid "custom"
 msgstr "benutzerdefiniert"
 
+msgid "Nothing to undo."
+msgstr "Nichts rückgängig zu machen."
+
+msgid "Marking undone."
+msgstr "Markierung rückgängig gemacht."
+
+msgid "Erasure undone."
+msgstr "Löschen rückgängig gemacht."
+
+msgid "Marks restored."
+msgstr "Markierungen wiederhergestellt."
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "Die Markierung ist auf dem Bildschirm, konnte aber für dieses Dokument nicht gespeichert werden."
 
@@ -2522,8 +2549,8 @@ msgstr "Inhaltsverzeichnis und Details anzeigen"
 msgid "✓ {label}"
 msgstr "✓ {label}"
 
-msgid "Edit"
-msgstr "Bearbeiten"
+msgid "Selection"
+msgstr "Auswahl"
 
 msgid "Favorites"
 msgstr "Favoriten"

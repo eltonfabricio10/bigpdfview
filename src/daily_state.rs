@@ -73,6 +73,9 @@ pub struct DailyState {
     pub brush_active: bool,
     /// Pincelada em andamento (botão apertado arrastando).
     pub brush_stroke: Option<crate::text_highlight::BrushStroke>,
+    /// Foto das marcas antes da última ação (Ctrl+Z desfaz só
+    /// ela; sem pilha profunda nem refazer).
+    pub highlight_undo: Option<crate::text_highlight::HighlightUndo>,
     /// Leitura em voz alta em andamento nesta aba.
     pub speech: Option<crate::speech::SpeechHandle>,
 }
@@ -89,6 +92,7 @@ impl DailyState {
         self.highlights_path = None;
         self.brush_active = false;
         self.brush_stroke = None;
+        self.highlight_undo = None;
         self.region_drag = None;
         self.zoom_return = None;
         if let Some(speech) = self.speech.take() {

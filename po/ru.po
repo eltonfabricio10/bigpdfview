@@ -132,8 +132,11 @@ msgstr "Возврат к избранной странице {page}."
 msgid "No favorite page in this document yet."
 msgstr "В этом документе пока нет избранной страницы."
 
-msgid "Favorite or unfavorite this page"
-msgstr "Добавить или убрать эту страницу из избранного"
+msgid "Unfavorite this page"
+msgstr "Убрать эту страницу из избранного"
+
+msgid "Favorite this page"
+msgstr "Добавить эту страницу в избранное"
 
 msgid "No favorite pages yet"
 msgstr "Пока нет избранных страниц"
@@ -143,6 +146,15 @@ msgstr "Страница {page}"
 
 msgid "Remove from favorites"
 msgstr "Убрать из избранного"
+
+msgid "Open link"
+msgstr "Открыть ссылку"
+
+msgid "Go to page {page}"
+msgstr "Перейти к странице {page}"
+
+msgid "Copy link address"
+msgstr "Копировать адрес ссылки"
 
 msgid "Copy selected text"
 msgstr "Копировать выделенный текст"
@@ -158,27 +170,6 @@ msgstr "Печать выделения"
 
 msgid "Copy page as image"
 msgstr "Копировать страницу как изображение"
-
-msgid "Save page as image..."
-msgstr "Сохранить страницу как изображение..."
-
-msgid "Extract pages..."
-msgstr "Извлечь страницы..."
-
-msgid "Rotate left"
-msgstr "Повернуть влево"
-
-msgid "Rotate right"
-msgstr "Повернуть вправо"
-
-msgid "Mirror page horizontally"
-msgstr "Отразить страницу по горизонтали"
-
-msgid "First page"
-msgstr "Первая страница"
-
-msgid "Last page"
-msgstr "Последняя страница"
 
 msgid "Print"
 msgstr "Печать"
@@ -291,8 +282,8 @@ msgstr "Меню программы:"
 msgid "Menu button (hamburger)"
 msgstr "Кнопка меню («гамбургер»)"
 
-msgid "Classic menu bar (File, Edit…)"
-msgstr "Классическая строка меню (Файл, Правка…)"
+msgid "Classic menu bar (File, Selection…)"
+msgstr "Классическая строка меню (Файл, Выделение…)"
 
 msgid "Default thumbnail size:"
 msgstr "Размер миниатюр по умолчанию:"
@@ -330,6 +321,12 @@ msgstr "Следующая страница"
 msgid "Previous page"
 msgstr "Предыдущая страница"
 
+msgid "First page"
+msgstr "Первая страница"
+
+msgid "Last page"
+msgstr "Последняя страница"
+
 msgid "Zoom +"
 msgstr "Масштаб +"
 
@@ -341,6 +338,15 @@ msgstr "По ширине"
 
 msgid "Fit page"
 msgstr "По размеру страницы"
+
+msgid "Rotate left"
+msgstr "Повернуть влево"
+
+msgid "Rotate right"
+msgstr "Повернуть вправо"
+
+msgid "Mirror page horizontally"
+msgstr "Отразить страницу по горизонтали"
 
 msgid "List of tabs"
 msgstr "Список вкладок"
@@ -705,6 +711,9 @@ msgstr "Следующее совпадение"
 msgid "Previous match"
 msgstr "Предыдущее совпадение"
 
+msgid "Undo the last mark"
+msgstr "Отменить последнее выделение"
+
 msgid "Select all text"
 msgstr "Выделить весь текст"
 
@@ -735,20 +744,20 @@ msgstr "Панель миниатюр следует за документом, 
 msgid "Search, copy and OCR"
 msgstr "Поиск, копирование и OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "Нажмите Ctrl+F, чтобы искать текст. Чтобы скопировать, выделите текст мышью и нажмите Ctrl+C; чтобы напечатать только выделенный кусок, используйте «Печать выделения» в меню «Правка»; чтобы услышать его, используйте «Читать выделение вслух» в том же меню (Esc останавливает). Если PDF — отсканированное изображение без текста, программа предлагает OCR, чтобы распознать текст и можно было искать и копировать. Распознанный текст хранится в кэше (Настройки, раздел OCR), чтобы документ открывался снова без повторного OCR."
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Нажмите Ctrl+F, чтобы искать текст. Чтобы скопировать, выделите текст мышью и нажмите Ctrl+C; чтобы напечатать только выделенный кусок, используйте «Печать выделения» в меню «Выделение»; чтобы услышать его, используйте «Читать выделение вслух» в том же меню (Esc останавливает). Если PDF — отсканированное изображение без текста, программа предлагает OCR, чтобы распознать текст и можно было искать и копировать. Распознанный текст хранится в кэше (Настройки, раздел OCR), чтобы документ открывался снова без повторного OCR."
 
 msgid "Read aloud"
 msgstr "Чтение вслух"
 
-msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
-msgstr "Выделите текст и выберите «Читать выделение вслух» в меню «Правка». В первый раз программа попросит скачать естественный голос (Piper, около 140 МБ вместе с движком) из официальных источников; без вашего «да» ничего не скачивается, и роботизированного голоса нет. Язык голоса следует за интерфейсом и может быть изменён или удалён в Настройках, в разделе «Чтение вслух». Нажмите Esc или снова используйте меню, чтобы остановить."
+msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "Выделите текст и выберите «Читать выделение вслух» в меню «Выделение». В первый раз программа попросит скачать естественный голос (Piper, около 140 МБ вместе с движком) из официальных источников; без вашего «да» ничего не скачивается, и роботизированного голоса нет. Язык голоса следует за интерфейсом и может быть изменён или удалён в Настройках, в разделе «Чтение вслух». Нажмите Esc или снова используйте меню, чтобы остановить."
 
 msgid "Marking text"
 msgstr "Отметка текста"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
-msgstr "Нажмите кисть на панели и выберите цвет из открывшихся кружков (или радужный кружок для своего цвета), затем проведите по тексту, чтобы закрасить его как маркером. Перетаскивание правой кнопкой стирает; Esc выходит из режима кисти. Выделение фрагмента и нажатие Ctrl+H (или «Отметить текст» в меню правой кнопки) тоже отмечает его, а повторная отметка отмеченного фрагмента снимает отметку. Отметки живут только в программе, никогда в PDF: при повторном открытии документа они видны снова, печать и копирование выходят без них. Кнопка ластика рядом с кистью удаляет все отметки из документа после подтверждения."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "Нажмите кисть на панели и выберите цвет из открывшихся кружков (или радужный кружок для своего цвета), затем проведите по тексту, чтобы закрасить его как маркером. Перетаскивание правой кнопкой стирает; Esc выходит из режима кисти. Выделение фрагмента и нажатие Ctrl+H (или «Отметить текст» в меню правой кнопки) тоже отмечает его, а повторная отметка отмеченного фрагмента снимает отметку. Отметки живут только в программе, никогда в PDF: при повторном открытии документа они видны снова, печать и копирование выходят без них. Кнопка ластика рядом с кистью удаляет все отметки из документа после подтверждения. Ctrl+Z отменяет последнее действие выделения."
 
 msgid "Favorite pages"
 msgstr "Избранные страницы"
@@ -803,6 +812,12 @@ msgstr "Макет"
 
 msgid "Recognize page text (OCR)"
 msgstr "Распознать текст страницы (OCR)"
+
+msgid "Extract pages..."
+msgstr "Извлечь страницы..."
+
+msgid "Save page as image..."
+msgstr "Сохранить страницу как изображение..."
 
 msgid "Fit to width"
 msgstr "По ширине"
@@ -1029,11 +1044,11 @@ msgstr "Выделен текст со страниц {first}–{last}. Нажм
 msgid "Text selected. Press Ctrl+C to copy."
 msgstr "Текст выделен. Нажмите Ctrl+C, чтобы скопировать."
 
+msgid "Link address copied."
+msgstr "Адрес ссылки скопирован."
+
 msgid "Open address: {uri}"
 msgstr "Открыть адрес: {uri}"
-
-msgid "Go to page {page}"
-msgstr "Перейти к странице {page}"
 
 msgid "Internal link: page {page}."
 msgstr "Внутренняя ссылка: страница {page}."
@@ -2286,6 +2301,18 @@ msgstr "фиолетовый"
 msgid "custom"
 msgstr "свой"
 
+msgid "Nothing to undo."
+msgstr "Нечего отменять."
+
+msgid "Marking undone."
+msgstr "Выделение отменено."
+
+msgid "Erasure undone."
+msgstr "Стирание отменено."
+
+msgid "Marks restored."
+msgstr "Выделения восстановлены."
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "Отметка на экране, но сохранить её для этого документа не удалось."
 
@@ -2529,8 +2556,8 @@ msgstr "Показать оглавление и сведения"
 msgid "✓ {label}"
 msgstr "✓ {label}"
 
-msgid "Edit"
-msgstr "Правка"
+msgid "Selection"
+msgstr "Выделение"
 
 msgid "Favorites"
 msgstr "Избранное"

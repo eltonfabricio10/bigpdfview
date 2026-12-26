@@ -132,8 +132,11 @@ msgstr "お気に入りページ {page} に戻りました。"
 msgid "No favorite page in this document yet."
 msgstr "このドキュメントにはまだお気に入りページがありません。"
 
-msgid "Favorite or unfavorite this page"
-msgstr "このページをお気に入りに追加／解除"
+msgid "Unfavorite this page"
+msgstr "このページをお気に入りから削除"
+
+msgid "Favorite this page"
+msgstr "このページをお気に入りに追加"
 
 msgid "No favorite pages yet"
 msgstr "お気に入りページはまだありません"
@@ -143,6 +146,15 @@ msgstr "{page} ページ"
 
 msgid "Remove from favorites"
 msgstr "お気に入りから削除"
+
+msgid "Open link"
+msgstr "リンクを開く"
+
+msgid "Go to page {page}"
+msgstr "{page} ページへ移動"
+
+msgid "Copy link address"
+msgstr "リンクのアドレスをコピー"
 
 msgid "Copy selected text"
 msgstr "選択したテキストをコピー"
@@ -158,27 +170,6 @@ msgstr "選択範囲を印刷"
 
 msgid "Copy page as image"
 msgstr "ページを画像としてコピー"
-
-msgid "Save page as image..."
-msgstr "ページを画像として保存..."
-
-msgid "Extract pages..."
-msgstr "ページを抽出..."
-
-msgid "Rotate left"
-msgstr "左に回転"
-
-msgid "Rotate right"
-msgstr "右に回転"
-
-msgid "Mirror page horizontally"
-msgstr "ページを左右反転"
-
-msgid "First page"
-msgstr "最初のページ"
-
-msgid "Last page"
-msgstr "最後のページ"
 
 msgid "Print"
 msgstr "印刷"
@@ -291,8 +282,8 @@ msgstr "プログラムメニュー:"
 msgid "Menu button (hamburger)"
 msgstr "メニューボタン（ハンバーガー）"
 
-msgid "Classic menu bar (File, Edit…)"
-msgstr "従来のメニューバー（ファイル、編集…）"
+msgid "Classic menu bar (File, Selection…)"
+msgstr "従来のメニューバー（ファイル、選択…）"
 
 msgid "Default thumbnail size:"
 msgstr "サムネイルのデフォルトサイズ:"
@@ -330,6 +321,12 @@ msgstr "次のページ"
 msgid "Previous page"
 msgstr "前のページ"
 
+msgid "First page"
+msgstr "最初のページ"
+
+msgid "Last page"
+msgstr "最後のページ"
+
 msgid "Zoom +"
 msgstr "ズームイン"
 
@@ -341,6 +338,15 @@ msgstr "幅に合わせる"
 
 msgid "Fit page"
 msgstr "ページに合わせる"
+
+msgid "Rotate left"
+msgstr "左に回転"
+
+msgid "Rotate right"
+msgstr "右に回転"
+
+msgid "Mirror page horizontally"
+msgstr "ページを左右反転"
 
 msgid "List of tabs"
 msgstr "タブの一覧"
@@ -701,6 +707,9 @@ msgstr "次の一致"
 msgid "Previous match"
 msgstr "前の一致"
 
+msgid "Undo the last mark"
+msgstr "最後のマークを元に戻す"
+
 msgid "Select all text"
 msgstr "すべてのテキストを選択"
 
@@ -731,20 +740,20 @@ msgstr "サムネイルバーは文書に追随し、サムネイルをクリッ
 msgid "Search, copy and OCR"
 msgstr "検索、コピー、OCR"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Edit menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "Ctrl+F を押してテキストを検索します。コピーするには、マウスでテキストを選択して Ctrl+C を押します。選択した部分だけを印刷するには、「編集」メニューの「選択範囲を印刷」を使います。聞くには、同じメニューの「選択範囲を読み上げ」を使います（Esc で停止）。PDF がテキストのないスキャン画像の場合、プログラムは OCR を提案してテキストを認識し、検索やコピーができるようにします。認識されたテキストはキャッシュに保存され（設定、OCR セクション）、文書を再度開いても OCR を再実行しません。"
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgstr "Ctrl+F を押してテキストを検索します。コピーするには、マウスでテキストを選択して Ctrl+C を押します。選択した部分だけを印刷するには、「選択」メニューの「選択範囲を印刷」を使います。聞くには、同じメニューの「選択範囲を読み上げ」を使います（Esc で停止）。PDF がテキストのないスキャン画像の場合、プログラムは OCR を提案してテキストを認識し、検索やコピーができるようにします。認識されたテキストはキャッシュに保存され（設定、OCR セクション）、文書を再度開いても OCR を再実行しません。"
 
 msgid "Read aloud"
 msgstr "読み上げ"
 
-msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
-msgstr "テキストを選択し、「編集」メニューで「選択範囲を読み上げ」を選びます。初回は、プログラムが公式ソースから自然な音声（Piper、エンジン込みで約 140 MB）をダウンロードするよう求めます。あなたの同意なしに何もダウンロードされず、ロボットのような音声もありません。音声の言語はインターフェースに従い、設定の「読み上げ」セクションで変更または削除できます。Esc を押すか、メニューを再度使って停止します。"
+msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "テキストを選択し、「選択」メニューで「選択範囲を読み上げ」を選びます。初回は、プログラムが公式ソースから自然な音声（Piper、エンジン込みで約 140 MB）をダウンロードするよう求めます。あなたの同意なしに何もダウンロードされず、ロボットのような音声もありません。音声の言語はインターフェースに従い、設定の「読み上げ」セクションで変更または削除できます。Esc を押すか、メニューを再度使って停止します。"
 
 msgid "Marking text"
 msgstr "テキストにマーク"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
-msgstr "ツールバーのブラシをクリックし、開いた円から色を選んで（カスタム色は虹色の円）、テキストの上をドラッグして蛍光ペンのように塗ります。右ドラッグで消し、Escでブラシモードを終了します。文章を選択してCtrl+Hを押す（または右クリックメニューの「テキストをマーク」）ことでもマークでき、マーク済みの文章を再度マークすると解除されます。マークはプログラム内にだけあり、PDFには決して入りません。文書を開き直すと再び表示され、印刷とコピーには含まれません。ブラシの横の消しゴムボタンは、確認のうえ文書のすべてのマークを削除します。"
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "ツールバーのブラシをクリックし、開いた円から色を選んで（カスタム色は虹色の円）、テキストの上をドラッグして蛍光ペンのように塗ります。右ドラッグで消し、Escでブラシモードを終了します。文章を選択してCtrl+Hを押す（または右クリックメニューの「テキストをマーク」）ことでもマークでき、マーク済みの文章を再度マークすると解除されます。マークはプログラム内にだけあり、PDFには決して入りません。文書を開き直すと再び表示され、印刷とコピーには含まれません。ブラシの横の消しゴムボタンは、確認のうえ文書のすべてのマークを削除します。 Ctrl+Z で最後のマーク操作を元に戻します。"
 
 msgid "Favorite pages"
 msgstr "お気に入りページ"
@@ -799,6 +808,12 @@ msgstr "レイアウト"
 
 msgid "Recognize page text (OCR)"
 msgstr "ページのテキストを認識 (OCR)"
+
+msgid "Extract pages..."
+msgstr "ページを抽出..."
+
+msgid "Save page as image..."
+msgstr "ページを画像として保存..."
 
 msgid "Fit to width"
 msgstr "幅に合わせる"
@@ -1023,11 +1038,11 @@ msgstr "{first} ページから {last} ページまでのテキストを選択�
 msgid "Text selected. Press Ctrl+C to copy."
 msgstr "テキストを選択しました。Ctrl+C を押してコピーしてください。"
 
+msgid "Link address copied."
+msgstr "リンクのアドレスをコピーしました。"
+
 msgid "Open address: {uri}"
 msgstr "アドレスを開く: {uri}"
-
-msgid "Go to page {page}"
-msgstr "{page} ページへ移動"
 
 msgid "Internal link: page {page}."
 msgstr "内部リンク: {page} ページ。"
@@ -2272,6 +2287,18 @@ msgstr "紫"
 msgid "custom"
 msgstr "カスタム"
 
+msgid "Nothing to undo."
+msgstr "元に戻すものはありません。"
+
+msgid "Marking undone."
+msgstr "マークを元に戻しました。"
+
+msgid "Erasure undone."
+msgstr "消去を元に戻しました。"
+
+msgid "Marks restored."
+msgstr "マークを復元しました。"
+
 msgid "The mark is on screen, but could not be saved for this document."
 msgstr "マークは画面にありますが、この文書用に保存できませんでした。"
 
@@ -2515,8 +2542,8 @@ msgstr "目次と詳細を表示"
 msgid "✓ {label}"
 msgstr "✓ {label}"
 
-msgid "Edit"
-msgstr "編集"
+msgid "Selection"
+msgstr "選択"
 
 msgid "Favorites"
 msgstr "お気に入り"

@@ -1,7 +1,7 @@
 //! Menu principal enxuto: só o essencial do objetivo (abrir e
 //! imprimir rápido), com os recentes num submenu do grupo
 //! Arquivo. Os itens vivem em grupos
-//! únicos (Arquivo/Editar/Página/Favoritos/Exibir/Ajuda/Sair) que mudam de lugar
+//! únicos (Arquivo/Seleção/Página/Favoritos/Exibir/Ajuda/Sair) que mudam de lugar
 //! entre o hambúrguer e a barra de menu clássica — mesmas ações,
 //! mesmos atalhos, nenhum item duplicado ou morto.
 

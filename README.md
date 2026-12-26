@@ -37,11 +37,11 @@ Escrito em Rust com GTK4/libadwaita e Poppler, para Linux.
   botões − e + ao lado do título), sumário do PDF e detalhes do
   documento.
 - **Tela inicial**: documentos recentes num espaço centralizado com
-  rolagem, até 50 por padrão (configurável em Editar →
+  rolagem, até 50 por padrão (configurável em Seleção →
   Configurações, de 1 a 200).
 - **Menu do seu jeito**: hambúrguer ou barra de menu clássica logo
   abaixo da barra de título, com a mesma ordem nos dois modos
-  (Arquivo: Abrir, Imprimir, Recentes; Configurações no Editar).
+  (Arquivo: Abrir, Imprimir, Recentes; Configurações no Seleção).
   Atalhos configuráveis, tema claro/escuro/seguir o sistema.
 - Ícones [Tabler](https://tabler.io/icons) (MIT) embutidos,
   exibidos no tamanho nativo da grade (24px) para ficarem nítidos.

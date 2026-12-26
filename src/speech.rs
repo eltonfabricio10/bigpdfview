@@ -45,7 +45,7 @@ fn kill_child(slot: &Mutex<Option<Child>>) {
     }
 }
 
-/// Menu Editar → Ler seleção em voz alta. Clicar de novo (ou
+/// Menu Seleção → Ler seleção em voz alta. Clicar de novo (ou
 /// Esc) para a leitura.
 pub(crate) fn read_selection_aloud(controller: &Rc<ViewerController>) {
     if stop(controller) {

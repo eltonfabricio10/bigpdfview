@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Star outline (page not favorited), filled ring shape for
+     GTK symbolic recoloring at 24px. -->
+<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
+  <path fill="#2e3436" fill-rule="evenodd" d="M12.00,2.50 L14.35,8.76 L21.04,9.06 L15.80,13.24 L17.58,19.69 L12.00,16.00 L6.42,19.69 L8.20,13.24 L2.96,9.06 L9.65,8.76 Z M12.00,5.59 L13.55,9.73 L17.97,9.92 L14.51,12.68 L15.68,16.94 L12.00,14.50 L8.32,16.94 L9.49,12.68 L6.03,9.92 L10.45,9.73 Z"/>
+</svg>

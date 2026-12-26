@@ -25,7 +25,7 @@ thread_local! {
         const { RefCell::new(Vec::new()) };
 }
 
-/// Menu Editar → Imprimir seleção.
+/// Menu Seleção → Imprimir seleção.
 pub(crate) fn print_selection(controller: &Rc<ViewerController>) {
     let (path, selection) = {
         let daily = controller.runtime.daily.borrow();

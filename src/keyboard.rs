@@ -24,6 +24,8 @@ pub(crate) enum KeyAction {
     GoToBookmark,
     /// Marcar/desmarcar o texto selecionado na tela (Ctrl+H).
     MarkText,
+    /// Desfazer a última ação de marca (Ctrl+Z, fixo).
+    UndoMark,
     SelectAll,
     CloseTab,
     NextTab,
@@ -177,6 +179,9 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     if has_only_ctrl && lowered == "a" {
         return Some(KeyAction::SelectAll);
     }
+    if has_only_ctrl && lowered == "z" {
+        return Some(KeyAction::UndoMark);
+    }
     if has_only_ctrl && lowered == "w" {
         return Some(KeyAction::CloseTab);
     }
@@ -262,6 +267,8 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         KeyAction::SetBookmark => "set_bookmark",
         KeyAction::GoToBookmark => "go_to_bookmark",
         KeyAction::MarkText => "mark_text",
+        // Ctrl+Z fixo, como copiar/selecionar tudo.
+        KeyAction::UndoMark => "undo_mark",
         KeyAction::SelectAll => "select_all",
         KeyAction::CloseTab => "close_tab",
         KeyAction::NextTab => "next_tab",
@@ -309,7 +316,7 @@ pub(crate) fn resolve_key_action_with_settings(
     // Ctrl+C/Ctrl+A são fixos do sistema: uma configuração antiga
     // que remapeou outra ação para eles não pode roubar copiar/
     // selecionar (a validação das Configurações recusa gravar).
-    if let Some(action @ (KeyAction::CopySelection | KeyAction::SelectAll)) =
+    if let Some(action @ (KeyAction::CopySelection | KeyAction::SelectAll | KeyAction::UndoMark)) =
         resolve_key_action(key, modifiers)
     {
         return Some(action);

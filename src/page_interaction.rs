@@ -432,6 +432,22 @@ fn brush_fetch_if_moved(controller: &Rc<ViewerController>) {
     );
 }
 
+/// Link sob um ponto do canvas (menu de contexto por demanda).
+pub(crate) fn link_at_canvas(
+    controller: &ViewerController,
+    canvas: (f64, f64),
+) -> Option<LinkTarget> {
+    let (page_index, point) = page_at_canvas(controller, canvas)?;
+    link_target_at(controller, page_index, point)
+}
+
+/// Copia o endereço de um link externo (menu de contexto).
+pub(crate) fn copy_link_address(controller: &ViewerController, uri: &str) {
+    controller.widgets.area.clipboard().set_text(uri);
+    controller.show_status(&tr("Link address copied."));
+    controller.show_toast(&tr("Link address copied."));
+}
+
 fn link_target_at(
     controller: &ViewerController,
     page_index: i32,
@@ -522,7 +538,7 @@ fn update_hover(controller: &ViewerController, canvas: (f64, f64)) {
 /// endereço e só abre (navegador/programa de e-mail) com o sim
 /// da pessoa. Nada além de http/https/mailto chega aqui — o
 /// filtro mora na leitura dos links (`page_ops`).
-fn activate_link(controller: &Rc<ViewerController>, target: LinkTarget) {
+pub(crate) fn activate_link(controller: &Rc<ViewerController>, target: LinkTarget) {
     match target {
         LinkTarget::Internal(page_index) => {
             controller.navigate_to(page_index);
