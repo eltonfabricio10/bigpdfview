@@ -251,6 +251,50 @@ fn resume_last_document_fallback(context: &OpenDocumentContext) {
     }
 }
 
+/// Marca o arrasto de um divisor enquanto o botão está apertado
+/// sobre a alça. O GestureClick sozinho não serve: o gesto
+/// interno do GtkPaned reivindica a sequência e cancela o nosso
+/// logo que o arrasto começa. O movimento com o botão apertado,
+/// depois de apertar perto da alça, é o sinal confiável — quem
+/// reajusta a página (fit) espera o arrasto acabar.
+fn track_divider_drag(paned: &gtk::Paned) {
+    let pressed_near_handle = Rc::new(Cell::new(false));
+    let click = gtk::GestureClick::new();
+    click.set_button(1);
+    click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let pressed_for_click = pressed_near_handle.clone();
+    let paned_for_click = paned.downgrade();
+    click.connect_pressed(move |_, _, x, _| {
+        let near = paned_for_click
+            .upgrade()
+            .is_some_and(|paned| (x - f64::from(paned.position())).abs() <= 12.0);
+        pressed_for_click.set(near);
+        if near {
+            crate::sidebar::set_divider_dragging(true);
+        }
+    });
+    let pressed_for_release = pressed_near_handle.clone();
+    click.connect_released(move |_, _, _, _| {
+        pressed_for_release.set(false);
+        crate::sidebar::set_divider_dragging(false);
+    });
+    paned.add_controller(click);
+    let motion = gtk::EventControllerMotion::new();
+    let pressed_for_motion = pressed_near_handle.clone();
+    motion.connect_motion(move |controller, _, _| {
+        let button_down = controller
+            .current_event_state()
+            .contains(gtk::gdk::ModifierType::BUTTON1_MASK);
+        if pressed_for_motion.get() && button_down {
+            crate::sidebar::set_divider_dragging(true);
+        } else if !button_down {
+            pressed_for_motion.set(false);
+            crate::sidebar::set_divider_dragging(false);
+        }
+    });
+    paned.add_controller(motion);
+}
+
 /// Layout: notebook/estado vazio entre miniaturas e painel
 /// auxiliar, com os divisores e suas larguras mínimas.
 pub(crate) fn build_layout(
@@ -280,60 +324,44 @@ pub(crate) fn build_layout(
     // título longo elipsa em vez de empurrar o divisor e
     // alargar a barra sozinho (relato do Elton, sumário
     // grande medido em ~328px). Quem manda na largura é a
-    // desejada, ancorada no tick e presa nos limites ao
+    // desejada, ancorada ao redimensionar e presa nos limites ao
     // arrastar — nunca o mínimo de um rótulo.
     document_paned.set_shrink_end_child(true);
     // A largura é do painel (padrão estreito), não sobra da
     // janela: a posição inicial fixa fazia o sumário esticar
-    // junto com a janela. O tick ancora o divisor na largura
+    // junto com a janela. A âncora mantém o divisor na largura
     // desejada — abertura, redimensionar e reabrir o painel —
     // e arrastar o divisor muda a desejada, presa nos limites.
     document_paned.set_position(i32::MAX);
     let auxiliary_width = Rc::new(Cell::new(crate::sidebar::AUXILIARY_PANEL_WIDTH_DEFAULT));
     let auxiliary_adjusting = Rc::new(Cell::new(false));
     let auxiliary_initialized = Rc::new(Cell::new(false));
-    // A largura desejada só muda com o mouse arrastando o
-    // divisor. Sem isso, qualquer mudança de posição que não é
-    // arrasto — janela abrindo/maximizando, painel reabrindo,
-    // sumário carregando com título longo empurrando o mínimo —
-    // era "aprendida" como largura nova e a barra alargava
-    // sozinha (relato do Elton), até o teto.
-    let auxiliary_dragging = Rc::new(Cell::new(false));
-    let drag_gesture = gtk::GestureClick::new();
-    drag_gesture.set_button(1);
-    drag_gesture.set_propagation_phase(gtk::PropagationPhase::Capture);
-    let dragging_for_press = auxiliary_dragging.clone();
-    let paned_for_press = document_paned.downgrade();
-    // Só aperto perto da alça do divisor é arrasto: clique no
-    // documento ou no painel não pode "aprender" uma largura
-    // nova se a posição mudar por layout durante o aperto —
-    // era a catraca que alargava a barra um pouco a cada vez.
-    drag_gesture.connect_pressed(move |_, _, x, _| {
-        let near_handle = paned_for_press
-            .upgrade()
-            .is_some_and(|paned| (x - f64::from(paned.position())).abs() <= 10.0);
-        dragging_for_press.set(near_handle);
-    });
-    let dragging_for_release = auxiliary_dragging.clone();
-    drag_gesture.connect_released(move |_, _, _, _| dragging_for_release.set(false));
-    let dragging_for_cancel = auxiliary_dragging.clone();
-    drag_gesture.connect_cancel(move |_, _| dragging_for_cancel.set(false));
-    document_paned.add_controller(drag_gesture);
+    // A largura desejada só muda arrastando o divisor: posição
+    // mudando com o total constante é arrasto; total mudando é
+    // janela abrindo/redimensionando, e aí quem manda é a
+    // âncora abaixo. Depender do gesto de clique para saber do
+    // arrasto falhava: o gesto interno do GtkPaned reivindica a
+    // sequência e cancela o nosso, a largura nova não era
+    // aprendida e a âncora puxava o painel de volta — durante o
+    // arrasto, isso é a tela tremendo (relato do Elton).
+    track_divider_drag(&document_paned);
+    let auxiliary_last_total = Rc::new(Cell::new(0_i32));
     let auxiliary_for_position = auxiliary_sidebar.clone();
     let width_for_position = auxiliary_width.clone();
     let adjusting_for_position = auxiliary_adjusting.clone();
     let initialized_for_position = auxiliary_initialized.clone();
-    let dragging_for_position = auxiliary_dragging.clone();
+    let last_total_for_position = auxiliary_last_total.clone();
     document_paned.connect_position_notify(move |paned| {
-        if adjusting_for_position.get()
-            || !initialized_for_position.get()
-            || !dragging_for_position.get()
-            || !auxiliary_for_position.is_visible()
-        {
-            return;
-        }
         let total = paned.width();
         if total <= 0 {
+            return;
+        }
+        let total_changed = last_total_for_position.replace(total) != total;
+        if adjusting_for_position.get()
+            || !initialized_for_position.get()
+            || total_changed
+            || !auxiliary_for_position.is_visible()
+        {
             return;
         }
         let panel_width = total - paned.position();
@@ -345,35 +373,42 @@ pub(crate) fn build_layout(
             adjusting_for_position.set(false);
         }
     });
+    // Ancora o divisor na largura desejada só quando o total
+    // muda (janela abrindo/redimensionando, painel reabrindo) e
+    // nunca durante o arrasto. Uma tentativa por total: a
+    // posição alocada pode diferir do alvo pela alça/mínimos do
+    // GTK, e exigir igualdade fazia a âncora tentar de novo a
+    // cada quadro, brigando com o mouse (relato do Elton).
     let auxiliary_for_tick = auxiliary_sidebar.clone();
     let width_for_tick = auxiliary_width.clone();
     let adjusting_for_tick = auxiliary_adjusting.clone();
     let initialized_for_tick = auxiliary_initialized.clone();
-    let dragging_for_tick = auxiliary_dragging.clone();
-    // Última tentativa de ancoragem (total, alvo, largura
-    // alocada): se o GTK prender a posição (janela estreita),
-    // não brigar a cada quadro repetindo a mesma tentativa —
-    // mas se a alocação mudar (conteúdo carregou, painel
-    // reabriu), tenta ancorar de novo em vez de ficar largo.
-    let auxiliary_attempt = Rc::new(Cell::new(None::<(i32, i32, i32)>));
+    let last_total_for_tick = auxiliary_last_total.clone();
+    let anchored_total = Rc::new(Cell::new(None::<i32>));
+    let anchored_for_tick = anchored_total.clone();
     document_paned.add_tick_callback(move |paned, _clock| {
-        if auxiliary_for_tick.is_visible() && !dragging_for_tick.get() {
+        if auxiliary_for_tick.is_visible() && !crate::sidebar::divider_dragging() {
             let total = paned.width();
-            if total > 0 {
+            if total > 0 && anchored_for_tick.get() != Some(total) {
                 let target = crate::sidebar::auxiliary_paned_position(total, width_for_tick.get());
-                let attempt = (total, target, auxiliary_for_tick.width());
-                if paned.position() == target {
-                    auxiliary_attempt.set(None);
-                } else if auxiliary_attempt.get() != Some(attempt) {
-                    auxiliary_attempt.set(Some(attempt));
+                if paned.position() != target {
                     adjusting_for_tick.set(true);
                     paned.set_position(target);
                     adjusting_for_tick.set(false);
                 }
+                anchored_for_tick.set(Some(total));
+                last_total_for_tick.set(total);
                 initialized_for_tick.set(true);
             }
         }
         gtk::glib::ControlFlow::Continue
+    });
+    // Reabrir o painel ancora de novo mesmo com o mesmo total.
+    let anchored_for_visible = anchored_total.clone();
+    auxiliary_sidebar.connect_visible_notify(move |panel| {
+        if panel.is_visible() {
+            anchored_for_visible.set(None);
+        }
     });
     // Painel auxiliar também respeita a escolha: mostrar/ocultar
     // pelo menu ou pelo × fica gravado para a próxima abertura.
@@ -394,6 +429,7 @@ pub(crate) fn build_layout(
     // A largura é a do documento ativo: a miniatura acompanha
     // a barra ao arrastar o divisor (sem botões −/+).
     crate::sidebar::register_sidebar_paned(&content_paned);
+    track_divider_drag(&content_paned);
     content_paned.set_position(crate::sidebar::sidebar_target_width());
 
     let sidebar_for_resize = sidebar.clone();

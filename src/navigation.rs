@@ -515,7 +515,7 @@ fn scroll_continuous_to_page(controller: &ViewerController, page_index: i32, sca
 /// pela razão dos zooms acumulava o vão entre páginas (que não
 /// escala) página a página — na página 300, "Página" caía várias
 /// páginas antes da atual e a tela parecia vazia/errada.
-fn anchored_scroll(
+pub(crate) fn anchored_scroll(
     anchor: RefitAnchor,
     old_page_top: f64,
     scroll_before: f64,

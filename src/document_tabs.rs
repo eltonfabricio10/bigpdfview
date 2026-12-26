@@ -214,6 +214,90 @@ fn remove_page(
     true
 }
 
+/// Valores do menu da aba (clique direito): nome do arquivo,
+/// diretório (pasta) e caminho completo — nomes decididos pelo
+/// Elton: Copiar nome, Copiar diretório, Copiar caminho.
+fn tab_copy_values(path: &Path) -> (String, String, String) {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.to_string_lossy().into_owned());
+    let directory = path
+        .parent()
+        .map(|parent| parent.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    (name, directory, path.to_string_lossy().into_owned())
+}
+
+/// Menu enxuto da aba no clique direito: copiar nome, diretório
+/// ou caminho, com toast confirmando a cópia. Sem caminho, o
+/// menu nem abre.
+fn install_tab_context_menu(
+    label_box: &gtk4::Box,
+    page: &gtk4::Box,
+    tabs: &Rc<RefCell<HashMap<usize, TabMetadata>>>,
+    controllers: &Controllers,
+) {
+    let gesture = gtk4::GestureClick::new();
+    gesture.set_button(3);
+    let weak_label = label_box.downgrade();
+    let weak_page = page.downgrade();
+    let tabs = Rc::clone(tabs);
+    let controllers = Rc::clone(controllers);
+    gesture.connect_pressed(move |gesture, _, x, y| {
+        let (Some(label_box), Some(page)) = (weak_label.upgrade(), weak_page.upgrade()) else {
+            return;
+        };
+        let Some(path) = tabs
+            .borrow()
+            .get(&page_key(&page))
+            .and_then(|metadata| metadata.path.clone())
+        else {
+            return;
+        };
+        gesture.set_state(gtk4::EventSequenceState::Claimed);
+        let (name, directory, full_path) = tab_copy_values(&path);
+        let menu_box = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        menu_box.set_margin_start(6);
+        menu_box.set_margin_end(6);
+        menu_box.set_margin_top(6);
+        menu_box.set_margin_bottom(6);
+        for (label, value, toast) in [
+            (tr("Copy name"), name, tr("Name copied.")),
+            (tr("Copy directory"), directory, tr("Directory copied.")),
+            (tr("Copy path"), full_path, tr("Path copied.")),
+        ] {
+            let weak_label = label_box.downgrade();
+            let weak_page = page.downgrade();
+            let controllers = Rc::clone(&controllers);
+            crate::main_menu::append_menu_item_full(
+                &menu_box,
+                Some("bigpdfview-copy-symbolic"),
+                &label,
+                None,
+                move || {
+                    if let Some(label_box) = weak_label.upgrade() {
+                        label_box.clipboard().set_text(&value);
+                    }
+                    if let Some(controller) = weak_page
+                        .upgrade()
+                        .and_then(|page| controllers.borrow().get(&page_key(&page)).cloned())
+                    {
+                        controller.show_toast(&toast);
+                    }
+                },
+            );
+        }
+        let popover = crate::main_menu::menu_popover(&menu_box);
+        popover.set_parent(&label_box);
+        popover.set_pointing_to(Some(&gtk4::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+        popover.set_has_arrow(false);
+        popover.connect_closed(|popover| popover.unparent());
+        popover.popup();
+    });
+    label_box.add_controller(gesture);
+}
+
 impl DocumentTabManager {
     pub fn new(notebook: gtk4::Notebook) -> Self {
         let controllers = Rc::new(RefCell::new(HashMap::new()));
@@ -347,6 +431,7 @@ impl DocumentTabManager {
             );
         });
         label_box.append(&close_button);
+        install_tab_context_menu(&label_box, page, &self.tabs, &self.controllers);
 
         notebook.append_page(page, Some(&label_box));
         notebook.set_tab_reorderable(page, true);
@@ -741,6 +826,15 @@ mod tests {
         assert!(!manager.has_open_path(Path::new("/tmp/Alpha.pdf")));
         // Fechar de novo, já vazio, não é erro nem fecha nada.
         assert_eq!(manager.close_all_tabs(), 0);
+    }
+
+    #[test]
+    fn tab_copy_values_split_name_directory_and_path() {
+        let (name, directory, full) =
+            tab_copy_values(Path::new("/home/elton/documentos/contrato.pdf"));
+        assert_eq!(name, "contrato.pdf");
+        assert_eq!(directory, "/home/elton/documentos");
+        assert_eq!(full, "/home/elton/documentos/contrato.pdf");
     }
 
     #[test]

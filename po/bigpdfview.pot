@@ -387,6 +387,24 @@ msgstr ""
 msgid "Could not open the file picker: {error}"
 msgstr ""
 
+msgid "Copy name"
+msgstr ""
+
+msgid "Name copied."
+msgstr ""
+
+msgid "Copy directory"
+msgstr ""
+
+msgid "Directory copied."
+msgstr ""
+
+msgid "Copy path"
+msgstr ""
+
+msgid "Path copied."
+msgstr ""
+
 msgid "Close tab"
 msgstr ""
 

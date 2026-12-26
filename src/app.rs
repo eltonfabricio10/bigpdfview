@@ -383,6 +383,25 @@ impl ViewerController {
             .borrow()
             .unwrap_or(current_scale);
         let target = crate::viewer_state::sanitize_scale(base + direction.signum() * step);
+        // Âncora da rolagem antes de trocar a escala: sem ela o
+        // valor em pixels ficava o mesmo com o conteúdo maior/
+        // menor e o ponto de leitura andava — parecia que a roda
+        // rolava a página junto com o zoom (relato do Elton).
+        let old_display_scale = self.display_scale();
+        let (layout_mode, page_index) = {
+            let state = self.runtime.state.borrow();
+            (state.layout_mode, state.page_index)
+        };
+        let scroll_before = self.widgets.scrolled.vadjustment().value();
+        let hscroll_before = self.widgets.scrolled.hadjustment().value();
+        let continuous_tops =
+            (layout_mode == crate::viewer_state::LayoutMode::Continuous).then(|| {
+                (
+                    self.continuous_geometry(old_display_scale)
+                        .page_top(page_index),
+                    self.continuous_geometry(target).page_top(page_index),
+                )
+            });
         *self.runtime.zoom_pending_target.borrow_mut() = Some(target);
         self.widgets
             .zoom_button
@@ -394,6 +413,29 @@ impl ViewerController {
         self.runtime.preview_scale.set(Some(target));
         self.sync_zoom_buttons();
         crate::rendering::update_canvas_size(self);
+        // Mesmo ponto de leitura no topo da área visível, na
+        // escala nova: zoom da roda não rola a página.
+        if old_display_scale > 0.0 && (target - old_display_scale).abs() > f64::EPSILON {
+            let adjustment = self.widgets.scrolled.vadjustment();
+            let anchored = match continuous_tops {
+                Some((old_top, new_top)) => crate::navigation::anchored_scroll(
+                    crate::navigation::RefitAnchor::PreservePoint,
+                    old_top,
+                    scroll_before,
+                    old_display_scale,
+                    new_top,
+                    target,
+                ),
+                None => scroll_before * target / old_display_scale,
+            };
+            let max_value = (adjustment.upper() - adjustment.page_size()).max(adjustment.lower());
+            self.set_scroll_value_programmatic(anchored.clamp(adjustment.lower(), max_value));
+            let hadjustment = self.widgets.scrolled.hadjustment();
+            let hmax = (hadjustment.upper() - hadjustment.page_size()).max(hadjustment.lower());
+            hadjustment.set_value(
+                (hscroll_before * target / old_display_scale).clamp(hadjustment.lower(), hmax),
+            );
+        }
         self.widgets.area.queue_draw();
         let generation = self
             .runtime

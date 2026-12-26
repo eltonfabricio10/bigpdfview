@@ -390,6 +390,24 @@ msgstr "未选择 PDF 文件。"
 msgid "Could not open the file picker: {error}"
 msgstr "无法打开文件选择器：{error}"
 
+msgid "Copy name"
+msgstr "复制名称"
+
+msgid "Name copied."
+msgstr "名称已复制。"
+
+msgid "Copy directory"
+msgstr "复制目录"
+
+msgid "Directory copied."
+msgstr "目录已复制。"
+
+msgid "Copy path"
+msgstr "复制路径"
+
+msgid "Path copied."
+msgstr "路径已复制。"
+
 msgid "Close tab"
 msgstr "关闭标签页"
 

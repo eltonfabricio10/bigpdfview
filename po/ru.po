@@ -390,6 +390,24 @@ msgstr "Файл PDF не выбран."
 msgid "Could not open the file picker: {error}"
 msgstr "Не удалось открыть окно выбора файла: {error}"
 
+msgid "Copy name"
+msgstr "Копировать имя"
+
+msgid "Name copied."
+msgstr "Имя скопировано."
+
+msgid "Copy directory"
+msgstr "Копировать папку"
+
+msgid "Directory copied."
+msgstr "Папка скопирована."
+
+msgid "Copy path"
+msgstr "Копировать путь"
+
+msgid "Path copied."
+msgstr "Путь скопирован."
+
 msgid "Close tab"
 msgstr "Закрыть вкладку"
 

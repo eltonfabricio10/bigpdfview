@@ -158,6 +158,11 @@ pub(crate) fn wire_dispatch_and_page(controller: &Rc<ViewerController>, widgets:
 pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
     let scroll_controller =
         gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+    // Captura no ScrolledWindow: com Ctrl, a roda é só zoom e o
+    // evento para aqui, antes do controlador de rolagem do
+    // próprio ScrolledWindow — na fase de bolha sobre o canvas,
+    // a rolagem também acontecia junto (relato do Elton).
+    scroll_controller.set_propagation_phase(gtk::PropagationPhase::Capture);
     let scroll_zoom = Rc::downgrade(controller);
     scroll_controller.connect_scroll(move |scroll, delta_x, delta_y| {
         let _ = delta_x;
@@ -175,7 +180,10 @@ pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
 
         gtk::glib::Propagation::Proceed
     });
-    controller.widgets.area.add_controller(scroll_controller);
+    controller
+        .widgets
+        .scrolled
+        .add_controller(scroll_controller);
 
     let continuous_sync_controller = Rc::downgrade(controller);
     controller
@@ -223,8 +231,10 @@ pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
     // Modo fit persistente: quando a área visível muda de tamanho
     // (janela redimensionada, painel aberto/fechado), a
     // página reajusta. O page_size dos ajustes é o tamanho do
-    // viewport; debounce de 150 ms para não renderizar a cada pixel
-    // do arrasto da borda.
+    // viewport; debounce de 300 ms para não renderizar a cada pixel
+    // do arrasto da borda nem reajustar a página no meio de um
+    // arrasto lento do divisor (a página pulando de escala no
+    // meio do gesto fazia a tela tremer — relato do Elton).
     let refit_generation = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     for adjustment in [
         controller.widgets.scrolled.vadjustment(),
@@ -237,15 +247,23 @@ pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
                 refit_generation.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
             let refit_controller = refit_controller.clone();
             let refit_generation = refit_generation.clone();
-            gtk::glib::timeout_add_local(std::time::Duration::from_millis(150), move || {
-                if refit_generation.load(std::sync::atomic::Ordering::Relaxed) == generation {
-                    if let Some(controller) = refit_controller.upgrade() {
-                        if crate::navigation::refit_if_needed(
-                            &controller,
-                            crate::navigation::RefitAnchor::PreservePoint,
-                        ) {
-                            controller.notify_state_changed();
-                        }
+            gtk::glib::timeout_add_local(std::time::Duration::from_millis(300), move || {
+                if refit_generation.load(std::sync::atomic::Ordering::Relaxed) != generation {
+                    return gtk::glib::ControlFlow::Break;
+                }
+                // Divisor sendo arrastado: espera soltar. O
+                // debounce sozinho não basta num arrasto lento
+                // com pausas — a página reajustava no meio do
+                // gesto e a tela tremia (relato do Elton).
+                if crate::sidebar::divider_dragging() {
+                    return gtk::glib::ControlFlow::Continue;
+                }
+                if let Some(controller) = refit_controller.upgrade() {
+                    if crate::navigation::refit_if_needed(
+                        &controller,
+                        crate::navigation::RefitAnchor::PreservePoint,
+                    ) {
+                        controller.notify_state_changed();
                     }
                 }
                 gtk::glib::ControlFlow::Break

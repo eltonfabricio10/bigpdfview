@@ -390,6 +390,24 @@ msgstr "PDF ファイルが選択されていません。"
 msgid "Could not open the file picker: {error}"
 msgstr "ファイル選択を開けませんでした: {error}"
 
+msgid "Copy name"
+msgstr "名前をコピー"
+
+msgid "Name copied."
+msgstr "名前をコピーしました。"
+
+msgid "Copy directory"
+msgstr "フォルダーをコピー"
+
+msgid "Directory copied."
+msgstr "フォルダーをコピーしました。"
+
+msgid "Copy path"
+msgstr "パスをコピー"
+
+msgid "Path copied."
+msgstr "パスをコピーしました。"
+
 msgid "Close tab"
 msgstr "タブを閉じる"
 

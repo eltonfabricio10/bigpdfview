@@ -146,20 +146,38 @@ struct SidebarWidthState {
     applying: Cell<bool>,
     /// Geração do settle do arrasto: só o último timer vale.
     settle_generation: Cell<u64>,
+    /// Redimensionar miniaturas já agendado para o próximo
+    /// quadro: eventos de arrasto mais rápidos que o quadro
+    /// só atualizam a largura pendente, sem repetir o trabalho.
+    resize_scheduled: Cell<bool>,
     paned: RefCell<Option<gtk4::glib::WeakRef<gtk4::Paned>>>,
     root: RefCell<Option<gtk4::glib::WeakRef<gtk4::Box>>>,
     thumbnail: RefCell<Option<ThumbnailContext>>,
 }
 
 thread_local! {
+    /// Algum divisor lateral está sendo arrastado agora. Quem
+    /// reajusta a página ao viewport (fit) espera o arrasto
+    /// acabar: reajustar no meio do gesto, numa pausa do mouse,
+    /// fazia a página pular de escala e a tela tremer.
+    static DIVIDER_DRAGGING: Cell<bool> = const { Cell::new(false) };
     static SIDEBAR_WIDTH: SidebarWidthState = const { SidebarWidthState {
         current_width: Cell::new(crate::session::SIDEBAR_WIDTH_DEFAULT),
         applying: Cell::new(false),
         settle_generation: Cell::new(0),
+        resize_scheduled: Cell::new(false),
         paned: RefCell::new(None),
         root: RefCell::new(None),
         thumbnail: RefCell::new(None),
     } };
+}
+
+pub(crate) fn set_divider_dragging(dragging: bool) {
+    DIVIDER_DRAGGING.with(|state| state.set(dragging));
+}
+
+pub(crate) fn divider_dragging() -> bool {
+    DIVIDER_DRAGGING.with(|state| state.get())
 }
 
 /// Limites do divisor: os mesmos da largura guardada.
@@ -218,10 +236,11 @@ fn apply_sidebar_width(width: i32) {
 }
 
 /// Usuário arrastou o divisor: a miniatura acompanha na hora
-/// (itens ligados redimensionam e a imagem atual escala, sem
-/// pedir render a cada pixel); ao assentar (250 ms sem mexer),
-/// grava a largura para o documento ativo e repovoa pedindo só
-/// a janela visível no tamanho novo — sem tempestade de pedidos.
+/// (só a janela visível redimensiona, agrupada por quadro, e a
+/// imagem atual escala sem pedir render a cada pixel); ao
+/// assentar (250 ms sem mexer), grava a largura para o
+/// documento ativo e repovoa pedindo só a janela visível no
+/// tamanho novo — sem tempestade de pedidos.
 pub(crate) fn note_sidebar_drag(width: i32) {
     let (thumbnail, generation) = SIDEBAR_WIDTH.with(|state| {
         if state.applying.get() {
@@ -246,7 +265,24 @@ pub(crate) fn note_sidebar_drag(width: i32) {
     {
         set_controller_sidebar_width(&thumbnail, &controller, width);
     }
-    resize_bound_thumbnails(&thumbnail, width);
+    // Agrupa por quadro: arrastar dispara posição a cada pixel,
+    // e redimensionar miniatura a cada evento fazia a tela
+    // tremer (relato do Elton) — o quadro usa a última largura.
+    let schedule_resize = SIDEBAR_WIDTH.with(|state| {
+        if state.resize_scheduled.get() {
+            false
+        } else {
+            state.resize_scheduled.set(true);
+            true
+        }
+    });
+    if schedule_resize {
+        let resize_thumbnail = thumbnail.clone();
+        gtk4::glib::idle_add_local_once(move || {
+            SIDEBAR_WIDTH.with(|state| state.resize_scheduled.set(false));
+            resize_bound_thumbnails(&resize_thumbnail, sidebar_target_width());
+        });
+    }
     gtk4::glib::timeout_add_local_once(Duration::from_millis(250), move || {
         let current = SIDEBAR_WIDTH.with(|state| state.settle_generation.get());
         if current != generation {
@@ -308,15 +344,34 @@ fn set_controller_sidebar_width(
     }
 }
 
-/// Redimensiona os itens ligados para a moldura da largura nova
-/// durante o arrasto: a imagem que já está lá escala no desenho
-/// (draw usa a alocação), nenhum render novo é pedido aqui.
+/// Redimensiona só as miniaturas da janela visível da barra
+/// para a moldura da largura nova durante o arrasto: a imagem
+/// que já está lá escala no desenho (draw usa a alocação),
+/// nenhum render novo é pedido aqui. Ligado não é visível — o
+/// GtkListView liga centenas de itens (medido: 205 num documento
+/// de 477 páginas) e redimensionar todos a cada quadro do
+/// arrasto invalidava o layout da lista inteira e fazia a tela
+/// tremer (relato do Elton). Fora da janela, o item assume a
+/// moldura nova ao ligar de novo ou no repovoar do settle.
 fn resize_bound_thumbnails(thumbnail: &ThumbnailContext, bar_width: i32) {
-    let Some((_, rotation, _, _, _)) = thumbnail.shown.borrow().clone() else {
+    let Some((_, rotation, page_count, _, _)) = thumbnail.shown.borrow().clone() else {
         return;
     };
     let sizing = thumbnail_sizing_for_width(bar_width, rotation);
-    for content in thumbnail.bound_contents.borrow().values() {
+    let adjustment = thumbnail.scrolled.vadjustment();
+    let Some((first, last)) = thumbnail_request_range(
+        adjustment.value(),
+        adjustment.page_size(),
+        sizing.item_height(),
+        page_count,
+    ) else {
+        return;
+    };
+    let bound = thumbnail.bound_contents.borrow();
+    for page_index in first..=last {
+        let Some(content) = bound.get(&page_index) else {
+            continue;
+        };
         content.set_size_request(sizing.frame_width + 8, sizing.item_height());
         if let Some(preview) = content
             .first_child()
@@ -325,7 +380,6 @@ fn resize_bound_thumbnails(thumbnail: &ThumbnailContext, bar_width: i32) {
             preview.set_content_width(sizing.frame_width);
             preview.set_content_height(sizing.frame_height);
             preview.set_size_request(sizing.frame_width, sizing.frame_height);
-            preview.queue_draw();
         }
     }
 }
@@ -1016,11 +1070,14 @@ fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Obj
     else {
         return;
     };
-    let Some((path, rotation, _page_count, sizing, mirrored)) =
+    let Some((path, rotation, _page_count, _shown_sizing, mirrored)) =
         bind_thumbnail.shown.borrow().clone()
     else {
         return;
     };
+    // Moldura da largura de agora: item que liga no meio do
+    // arrasto já nasce no tamanho novo, sem esperar o settle.
+    let sizing = thumbnail_sizing_for_width(sidebar_target_width(), rotation);
     let token = bind_thumbnail.next_token.get().wrapping_add(1);
     bind_thumbnail.next_token.set(token);
     bind_thumbnail

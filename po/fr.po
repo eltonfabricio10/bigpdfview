@@ -390,6 +390,24 @@ msgstr "Aucun fichier PDF sélectionné."
 msgid "Could not open the file picker: {error}"
 msgstr "Impossible d’ouvrir le sélecteur de fichiers : {error}"
 
+msgid "Copy name"
+msgstr "Copier le nom"
+
+msgid "Name copied."
+msgstr "Nom copié."
+
+msgid "Copy directory"
+msgstr "Copier le dossier"
+
+msgid "Directory copied."
+msgstr "Dossier copié."
+
+msgid "Copy path"
+msgstr "Copier le chemin"
+
+msgid "Path copied."
+msgstr "Chemin copié."
+
 msgid "Close tab"
 msgstr "Fermer l’onglet"
 
