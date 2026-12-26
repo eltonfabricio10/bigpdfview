@@ -228,19 +228,15 @@ fn selection_and_link(
             paint_rect(mark.rect, gdk::RGBA::new(r, g, b, a));
         }
     }
-    if daily.selection_path.as_deref() == Some(path) {
+    // Pincelada em andamento não pinta a seleção interna: ela
+    // é só o trecho arrastado, e o retângulo bruto dela virava
+    // uma área de seleção sobre a página. Quem aparece é só a
+    // marca, aplicada em tempo real conforme o texto chega
+    // (na borracha, a marca sumindo). Fora do pincel, a
+    // seleção normal pinta como sempre.
+    if daily.brush_stroke.is_none() && daily.selection_path.as_deref() == Some(path) {
         if let Some(selection) = &daily.selection {
-            // Pincelada em andamento pinta o trecho arrastado
-            // na cor do pincel (borracha em cinza), até os
-            // retângulos do texto chegarem e virarem marca.
-            let color = match &daily.brush_stroke {
-                Some(stroke) if stroke.erase => gdk::RGBA::new(0.45, 0.45, 0.50, 0.35),
-                Some(_) => {
-                    let (r, g, b, a) = crate::text_highlight::current_color().rgba();
-                    gdk::RGBA::new(r, g, b, a)
-                }
-                None => gdk::RGBA::new(0.20, 0.45, 0.95, 0.35),
-            };
+            let color = gdk::RGBA::new(0.20, 0.45, 0.95, 0.35);
             for rect in selection.highlight_rects_for(page_index, (page_width, page_height)) {
                 paint_rect(rect, color);
             }

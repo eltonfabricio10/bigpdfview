@@ -190,10 +190,13 @@ pub(crate) fn install_main_menu(ctx: &MenuInstall) {
     let MenuState {
         arquivo_box,
         editar_box,
+        pagina_box,
+        favoritos_box,
         exibir_box,
         ajuda_box,
         sair_box,
         refresh_recents,
+        refresh_favorites,
         refresh_menu_state,
     } = wire_menu_state(
         menu,
@@ -211,10 +214,13 @@ pub(crate) fn install_main_menu(ctx: &MenuInstall) {
         &ctx.menu_box,
         &arquivo_box,
         &editar_box,
+        &pagina_box,
+        &favoritos_box,
         &exibir_box,
         &ajuda_box,
         &sair_box,
         &refresh_recents,
+        &refresh_favorites,
         &refresh_menu_state,
     );
 }

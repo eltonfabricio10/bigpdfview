@@ -87,8 +87,8 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
                 crate::export_ui::copy_page_image(&controller);
             }
         }
-        KeyAction::SetBookmark => crate::bookmark::set_bookmark(controller),
-        KeyAction::GoToBookmark => crate::bookmark::go_to_bookmark(controller),
+        KeyAction::SetBookmark => crate::bookmark::toggle_favorite(controller),
+        KeyAction::GoToBookmark => crate::bookmark::go_to_next_favorite(controller),
         KeyAction::MarkText => {
             if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
                 crate::text_highlight::toggle_selection(

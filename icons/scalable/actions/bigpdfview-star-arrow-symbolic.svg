@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Star with arrow (go to favorite page), filled shapes for
+     GTK symbolic recoloring at 24px. -->
+<svg xmlns="http://www.w3.org/2000/svg" height="24px" width="24px" viewBox="0 0 24 24">
+  <path fill="#2e3436" d="M10.00,2.50 L11.88,7.41 L17.13,7.68 L13.04,10.99 L14.41,16.07 L10.00,13.20 L5.59,16.07 L6.96,10.99 L2.87,7.68 L8.12,7.41 Z"/>
+  <path fill="#2e3436" d="M3.00,18.50 L16.00,18.50 L16.00,15.50 L22.00,19.50 L16.00,23.50 L16.00,20.50 L3.00,20.50 Z"/>
+</svg>

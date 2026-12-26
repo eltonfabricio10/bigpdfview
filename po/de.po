@@ -117,20 +117,32 @@ msgstr "Das Dokument ist bereits geöffnet."
 msgid "Could not start the print service: {error}"
 msgstr "Der Druckdienst konnte nicht gestartet werden: {error}"
 
-msgid "Bookmark removed from page {page}."
-msgstr "Lesezeichen von Seite {page} entfernt."
+msgid "Could not save the favorite page for this document."
+msgstr "Die Favoritenseite für dieses Dokument konnte nicht gespeichert werden."
 
-msgid "Page {page} marked."
-msgstr "Seite {page} markiert."
+msgid "Favorite removed from page {page}."
+msgstr "Favorit von Seite {page} entfernt."
 
-msgid "Could not save the bookmark for this document."
-msgstr "Das Lesezeichen für dieses Dokument konnte nicht gespeichert werden."
+msgid "Page {page} favorited."
+msgstr "Seite {page} als Favorit markiert."
 
-msgid "No bookmark in this document yet."
-msgstr "Noch kein Lesezeichen in diesem Dokument."
+msgid "Back to favorite page {page}."
+msgstr "Zurück zur Favoritenseite {page}."
 
-msgid "Back to marked page {page}."
-msgstr "Zurück zur markierten Seite {page}."
+msgid "No favorite page in this document yet."
+msgstr "Noch keine Favoritenseite in diesem Dokument."
+
+msgid "Favorite or unfavorite this page"
+msgstr "Diese Seite als Favorit markieren oder entfernen"
+
+msgid "No favorite pages yet"
+msgstr "Noch keine Favoritenseiten"
+
+msgid "Page {page}"
+msgstr "Seite {page}"
+
+msgid "Remove from favorites"
+msgstr "Aus Favoriten entfernen"
 
 msgid "Copy selected text"
 msgstr "Ausgewählten Text kopieren"
@@ -333,11 +345,8 @@ msgstr "An Seite anpassen"
 msgid "List of tabs"
 msgstr "Registerkartenliste"
 
-msgid "Mark or unmark this page"
-msgstr "Diese Seite markieren oder Markierung entfernen"
-
-msgid "Go to marked page"
-msgstr "Zur markierten Seite"
+msgid "Go to favorite page"
+msgstr "Zur Favoritenseite gehen"
 
 msgid "Mark selected text"
 msgstr "Ausgewählten Text markieren"
@@ -739,6 +748,12 @@ msgstr "Text markieren"
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
 msgstr "Klicken Sie auf den Pinsel in der Leiste und wählen Sie eine Farbe aus den Kreisen, die sich öffnen (oder den Regenbogenkreis für eine eigene Farbe), und ziehen Sie dann über den Text, um ihn wie mit einem Textmarker zu bemalen. Ziehen mit der rechten Taste löscht; Esc verlässt den Pinselmodus. Einen Abschnitt auswählen und Strg+H drücken (oder Text markieren im Rechtsklickmenü) markiert ihn ebenfalls, und einen markierten Abschnitt erneut zu markieren entfernt die Markierung. Markierungen leben nur im Programm, nie in der PDF-Datei: Beim erneuten Öffnen erscheinen sie wieder, Drucken und Kopieren kommen ohne sie aus. Die Radierer-Schaltfläche neben dem Pinsel entfernt nach Rückfrage alle Markierungen aus dem Dokument."
 
+msgid "Favorite pages"
+msgstr "Favoritenseiten"
+
+msgid "Press B (or use the Favorites menu) to favorite the current page; press it again on the same page to unfavorite. Each document keeps its own list of favorite pages. The Favorites menu shows the list: click a page to jump to it, or the x beside it to remove it. Shift+B jumps to the next favorite after the current page."
+msgstr "Drücken Sie B (oder nutzen Sie das Menü Favoriten), um die aktuelle Seite als Favorit zu markieren; drücken Sie es auf derselben Seite erneut, um sie zu entfernen. Jedes Dokument behält seine Liste von Favoritenseiten. Das Menü Favoriten zeigt die Liste: Klicken Sie auf eine Seite, um dorthin zu springen, oder auf das x daneben, um sie zu entfernen. Umschalt+B springt zum nächsten Favoriten nach der aktuellen Seite."
+
 msgid "Printing"
 msgstr "Drucken"
 
@@ -772,17 +787,20 @@ msgstr "Zuletzt verwendet"
 msgid "Search in document"
 msgstr "Im Dokument suchen"
 
-msgid "Go to page..."
-msgstr "Gehe zu Seite..."
-
 msgid "Select all on page"
 msgstr "Alles auf der Seite auswählen"
 
-msgid "Recognize page text (OCR)"
-msgstr "Text der Seite erkennen (OCR)"
-
 msgid "Settings"
 msgstr "Einstellungen"
+
+msgid "Go to page..."
+msgstr "Gehe zu Seite..."
+
+msgid "Layout"
+msgstr "Layout"
+
+msgid "Recognize page text (OCR)"
+msgstr "Text der Seite erkennen (OCR)"
 
 msgid "Fit to width"
 msgstr "An Breite anpassen"
@@ -798,9 +816,6 @@ msgstr "Miniaturansichten umschalten"
 
 msgid "Toggle outline and details"
 msgstr "Inhaltsverzeichnis und Details umschalten"
-
-msgid "Close document"
-msgstr "Dokument schließen"
 
 msgid "Close all tabs"
 msgstr "Alle Registerkarten schließen"
@@ -1926,9 +1941,6 @@ msgstr "Seite {page} von {total} wird geladen…"
 msgid "Page {page} of {total}"
 msgstr "Seite {page} von {total}"
 
-msgid "Page {page}"
-msgstr "Seite {page}"
-
 msgid "The page is taking longer than expected to load. If it does not appear, close and reopen the app."
 msgstr "Die Seite braucht länger als erwartet zum Laden. Wenn sie nicht erscheint, schließen Sie die Anwendung und öffnen Sie sie erneut."
 
@@ -2512,6 +2524,9 @@ msgstr "✓ {label}"
 
 msgid "Edit"
 msgstr "Bearbeiten"
+
+msgid "Favorites"
+msgstr "Favoriten"
 
 msgid "View"
 msgstr "Ansicht"

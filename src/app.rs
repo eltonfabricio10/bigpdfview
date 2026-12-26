@@ -612,7 +612,7 @@ impl ViewerController {
     }
 
     /// Clears every piece of document state (B12): both close paths —
-    /// closing the tab and "Fechar documento" from the menu — run this
+    /// closing the tab and "Fechar aba" from the menu — run this
     /// same code, so they can no longer drift apart (the menu path
     /// used to leave history, generation, search buttons, the page
     /// spin, the title and the page total behind). Workers are NOT

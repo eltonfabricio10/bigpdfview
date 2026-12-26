@@ -117,20 +117,32 @@ msgstr "该文档已经打开。"
 msgid "Could not start the print service: {error}"
 msgstr "无法启动打印服务：{error}"
 
-msgid "Bookmark removed from page {page}."
-msgstr "已移除第 {page} 页的书签。"
+msgid "Could not save the favorite page for this document."
+msgstr "无法保存此文档的收藏页。"
 
-msgid "Page {page} marked."
-msgstr "已标记第 {page} 页。"
+msgid "Favorite removed from page {page}."
+msgstr "已取消收藏第 {page} 页。"
 
-msgid "Could not save the bookmark for this document."
-msgstr "无法保存此文档的书签。"
+msgid "Page {page} favorited."
+msgstr "第 {page} 页已收藏。"
 
-msgid "No bookmark in this document yet."
-msgstr "此文档尚无书签。"
+msgid "Back to favorite page {page}."
+msgstr "已回到收藏页 {page}。"
 
-msgid "Back to marked page {page}."
-msgstr "已返回标记的第 {page} 页。"
+msgid "No favorite page in this document yet."
+msgstr "此文档还没有收藏页。"
+
+msgid "Favorite or unfavorite this page"
+msgstr "收藏或取消收藏此页"
+
+msgid "No favorite pages yet"
+msgstr "还没有收藏页"
+
+msgid "Page {page}"
+msgstr "第 {page} 页"
+
+msgid "Remove from favorites"
+msgstr "从收藏中移除"
 
 msgid "Copy selected text"
 msgstr "复制所选文本"
@@ -333,11 +345,8 @@ msgstr "适合页面"
 msgid "List of tabs"
 msgstr "标签页列表"
 
-msgid "Mark or unmark this page"
-msgstr "标记或取消标记此页"
-
-msgid "Go to marked page"
-msgstr "转到标记页"
+msgid "Go to favorite page"
+msgstr "转到收藏页"
 
 msgid "Mark selected text"
 msgstr "标记所选文本"
@@ -737,6 +746,12 @@ msgstr "标记文本"
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
 msgstr "单击工具栏中的画笔，从打开的圆圈中选择颜色（或选择彩虹圆圈自定义颜色），然后在文本上拖动，像荧光笔一样涂抹。按住右键拖动可擦除；Esc 退出画笔模式。选中一段文字并按 Ctrl+H（或右键菜单中的“标记文本”）也可以标记，再次标记已标记的段落会取消标记。标记只存在于程序中，绝不写入 PDF：重新打开文档会再次显示，打印和复制则不带标记。画笔旁边的橡皮擦按钮会在询问后删除文档中的所有标记。"
 
+msgid "Favorite pages"
+msgstr "收藏页"
+
+msgid "Press B (or use the Favorites menu) to favorite the current page; press it again on the same page to unfavorite. Each document keeps its own list of favorite pages. The Favorites menu shows the list: click a page to jump to it, or the x beside it to remove it. Shift+B jumps to the next favorite after the current page."
+msgstr "按 B（或使用“收藏”菜单）收藏当前页；在同一页再按一次取消收藏。每个文档都有自己的收藏页列表。“收藏”菜单显示该列表：单击某页即可跳转，单击旁边的 x 可将其移除。Shift+B 跳转到当前页之后的下一个收藏页。"
+
 msgid "Printing"
 msgstr "打印"
 
@@ -770,17 +785,20 @@ msgstr "最近"
 msgid "Search in document"
 msgstr "在文档中搜索"
 
-msgid "Go to page..."
-msgstr "转到页面..."
-
 msgid "Select all on page"
 msgstr "选择页面上的全部内容"
 
-msgid "Recognize page text (OCR)"
-msgstr "识别页面文本 (OCR)"
-
 msgid "Settings"
 msgstr "设置"
+
+msgid "Go to page..."
+msgstr "转到页面..."
+
+msgid "Layout"
+msgstr "布局"
+
+msgid "Recognize page text (OCR)"
+msgstr "识别页面文本 (OCR)"
 
 msgid "Fit to width"
 msgstr "适合宽度"
@@ -796,9 +814,6 @@ msgstr "切换缩略图"
 
 msgid "Toggle outline and details"
 msgstr "切换目录和详情"
-
-msgid "Close document"
-msgstr "关闭文档"
 
 msgid "Close all tabs"
 msgstr "关闭所有标签页"
@@ -1920,9 +1935,6 @@ msgstr "正在加载第 {page} 页，共 {total} 页…"
 msgid "Page {page} of {total}"
 msgstr "第 {page} 页，共 {total} 页"
 
-msgid "Page {page}"
-msgstr "第 {page} 页"
-
 msgid "The page is taking longer than expected to load. If it does not appear, close and reopen the app."
 msgstr "页面加载时间比预期长。如果它不出现，请关闭并重新打开应用。"
 
@@ -2505,6 +2517,9 @@ msgstr "✓ {label}"
 
 msgid "Edit"
 msgstr "编辑"
+
+msgid "Favorites"
+msgstr "收藏"
 
 msgid "View"
 msgstr "查看"

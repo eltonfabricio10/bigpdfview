@@ -114,19 +114,31 @@ msgstr ""
 msgid "Could not start the print service: {error}"
 msgstr ""
 
-msgid "Bookmark removed from page {page}."
+msgid "Could not save the favorite page for this document."
 msgstr ""
 
-msgid "Page {page} marked."
+msgid "Favorite removed from page {page}."
 msgstr ""
 
-msgid "Could not save the bookmark for this document."
+msgid "Page {page} favorited."
 msgstr ""
 
-msgid "No bookmark in this document yet."
+msgid "Back to favorite page {page}."
 msgstr ""
 
-msgid "Back to marked page {page}."
+msgid "No favorite page in this document yet."
+msgstr ""
+
+msgid "Favorite or unfavorite this page"
+msgstr ""
+
+msgid "No favorite pages yet"
+msgstr ""
+
+msgid "Page {page}"
+msgstr ""
+
+msgid "Remove from favorites"
 msgstr ""
 
 msgid "Copy selected text"
@@ -330,10 +342,7 @@ msgstr ""
 msgid "List of tabs"
 msgstr ""
 
-msgid "Mark or unmark this page"
-msgstr ""
-
-msgid "Go to marked page"
+msgid "Go to favorite page"
 msgstr ""
 
 msgid "Mark selected text"
@@ -736,6 +745,12 @@ msgstr ""
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
 msgstr ""
 
+msgid "Favorite pages"
+msgstr ""
+
+msgid "Press B (or use the Favorites menu) to favorite the current page; press it again on the same page to unfavorite. Each document keeps its own list of favorite pages. The Favorites menu shows the list: click a page to jump to it, or the x beside it to remove it. Shift+B jumps to the next favorite after the current page."
+msgstr ""
+
 msgid "Printing"
 msgstr ""
 
@@ -769,16 +784,19 @@ msgstr ""
 msgid "Search in document"
 msgstr ""
 
-msgid "Go to page..."
-msgstr ""
-
 msgid "Select all on page"
 msgstr ""
 
-msgid "Recognize page text (OCR)"
+msgid "Settings"
 msgstr ""
 
-msgid "Settings"
+msgid "Go to page..."
+msgstr ""
+
+msgid "Layout"
+msgstr ""
+
+msgid "Recognize page text (OCR)"
 msgstr ""
 
 msgid "Fit to width"
@@ -794,9 +812,6 @@ msgid "Toggle thumbnails"
 msgstr ""
 
 msgid "Toggle outline and details"
-msgstr ""
-
-msgid "Close document"
 msgstr ""
 
 msgid "Close all tabs"
@@ -1923,9 +1938,6 @@ msgstr ""
 msgid "Page {page} of {total}"
 msgstr ""
 
-msgid "Page {page}"
-msgstr ""
-
 msgid "The page is taking longer than expected to load. If it does not appear, close and reopen the app."
 msgstr ""
 
@@ -2508,6 +2520,9 @@ msgid "✓ {label}"
 msgstr ""
 
 msgid "Edit"
+msgstr ""
+
+msgid "Favorites"
 msgstr ""
 
 msgid "View"

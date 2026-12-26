@@ -117,20 +117,32 @@ msgstr "Документ уже открыт."
 msgid "Could not start the print service: {error}"
 msgstr "Не удалось запустить службу печати: {error}"
 
-msgid "Bookmark removed from page {page}."
-msgstr "Закладка убрана со страницы {page}."
+msgid "Could not save the favorite page for this document."
+msgstr "Не удалось сохранить избранную страницу этого документа."
 
-msgid "Page {page} marked."
-msgstr "Страница {page} отмечена."
+msgid "Favorite removed from page {page}."
+msgstr "Избранное убрано со страницы {page}."
 
-msgid "Could not save the bookmark for this document."
-msgstr "Не удалось сохранить закладку этого документа."
+msgid "Page {page} favorited."
+msgstr "Страница {page} добавлена в избранное."
 
-msgid "No bookmark in this document yet."
-msgstr "В этом документе ещё нет закладки."
+msgid "Back to favorite page {page}."
+msgstr "Возврат к избранной странице {page}."
 
-msgid "Back to marked page {page}."
-msgstr "Возврат к отмеченной странице {page}."
+msgid "No favorite page in this document yet."
+msgstr "В этом документе пока нет избранной страницы."
+
+msgid "Favorite or unfavorite this page"
+msgstr "Добавить или убрать эту страницу из избранного"
+
+msgid "No favorite pages yet"
+msgstr "Пока нет избранных страниц"
+
+msgid "Page {page}"
+msgstr "Страница {page}"
+
+msgid "Remove from favorites"
+msgstr "Убрать из избранного"
 
 msgid "Copy selected text"
 msgstr "Копировать выделенный текст"
@@ -333,11 +345,8 @@ msgstr "По размеру страницы"
 msgid "List of tabs"
 msgstr "Список вкладок"
 
-msgid "Mark or unmark this page"
-msgstr "Отметить или убрать отметку с этой страницы"
-
-msgid "Go to marked page"
-msgstr "Перейти к отмеченной странице"
+msgid "Go to favorite page"
+msgstr "Перейти к избранной странице"
 
 msgid "Mark selected text"
 msgstr "Отметить выделенный текст"
@@ -741,6 +750,12 @@ msgstr "Отметка текста"
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
 msgstr "Нажмите кисть на панели и выберите цвет из открывшихся кружков (или радужный кружок для своего цвета), затем проведите по тексту, чтобы закрасить его как маркером. Перетаскивание правой кнопкой стирает; Esc выходит из режима кисти. Выделение фрагмента и нажатие Ctrl+H (или «Отметить текст» в меню правой кнопки) тоже отмечает его, а повторная отметка отмеченного фрагмента снимает отметку. Отметки живут только в программе, никогда в PDF: при повторном открытии документа они видны снова, печать и копирование выходят без них. Кнопка ластика рядом с кистью удаляет все отметки из документа после подтверждения."
 
+msgid "Favorite pages"
+msgstr "Избранные страницы"
+
+msgid "Press B (or use the Favorites menu) to favorite the current page; press it again on the same page to unfavorite. Each document keeps its own list of favorite pages. The Favorites menu shows the list: click a page to jump to it, or the x beside it to remove it. Shift+B jumps to the next favorite after the current page."
+msgstr "Нажмите B (или используйте меню «Избранное»), чтобы добавить текущую страницу в избранное; нажмите ещё раз на той же странице, чтобы убрать. У каждого документа свой список избранных страниц. Меню «Избранное» показывает список: нажмите на страницу, чтобы перейти к ней, или на x рядом, чтобы убрать. Shift+B переходит к следующей избранной после текущей страницы."
+
 msgid "Printing"
 msgstr "Печать"
 
@@ -774,17 +789,20 @@ msgstr "Недавние"
 msgid "Search in document"
 msgstr "Поиск в документе"
 
-msgid "Go to page..."
-msgstr "Перейти к странице..."
-
 msgid "Select all on page"
 msgstr "Выделить всё на странице"
 
-msgid "Recognize page text (OCR)"
-msgstr "Распознать текст страницы (OCR)"
-
 msgid "Settings"
 msgstr "Настройки"
+
+msgid "Go to page..."
+msgstr "Перейти к странице..."
+
+msgid "Layout"
+msgstr "Макет"
+
+msgid "Recognize page text (OCR)"
+msgstr "Распознать текст страницы (OCR)"
 
 msgid "Fit to width"
 msgstr "По ширине"
@@ -800,9 +818,6 @@ msgstr "Показать/скрыть миниатюры"
 
 msgid "Toggle outline and details"
 msgstr "Показать/скрыть оглавление и сведения"
-
-msgid "Close document"
-msgstr "Закрыть документ"
 
 msgid "Close all tabs"
 msgstr "Закрыть все вкладки"
@@ -1932,9 +1947,6 @@ msgstr "Загрузка страницы {page} из {total}…"
 msgid "Page {page} of {total}"
 msgstr "Страница {page} из {total}"
 
-msgid "Page {page}"
-msgstr "Страница {page}"
-
 msgid "The page is taking longer than expected to load. If it does not appear, close and reopen the app."
 msgstr "Страница загружается дольше ожидаемого. Если она не появится, закройте и снова откройте приложение."
 
@@ -2519,6 +2531,9 @@ msgstr "✓ {label}"
 
 msgid "Edit"
 msgstr "Правка"
+
+msgid "Favorites"
+msgstr "Избранное"
 
 msgid "View"
 msgstr "Вид"

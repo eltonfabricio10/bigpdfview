@@ -622,9 +622,11 @@ pub struct PersistedDocumentView {
     /// 0 = nunca arrastada neste documento (arquivo de sessão
     /// antigo ou documento novo): vale o padrão (última usada).
     pub sidebar_width: i32,
-    /// Marcador rápido deste documento (página). -1 = nenhum;
-    /// arquivo antigo sem a coluna também é nenhum.
-    pub bookmark_page: i32,
+    /// Páginas favoritadas deste documento, em ordem crescente
+    /// e sem repetição. Arquivo antigo guardava uma página só
+    /// na coluna (ou -1 = nenhuma): a leitura migra para a
+    /// lista sem perder o favorito guardado.
+    pub favorite_pages: Vec<i32>,
     /// Vista espelhada na horizontal neste documento. Arquivo
     /// antigo sem a coluna = não espelhado.
     pub mirrored: bool,
@@ -1053,11 +1055,7 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
         // P/M/G (formato anterior, migrado na leitura); arquivo
         // antigo sem a coluna e valor inválido caem no padrão.
         let sidebar_width = parse_sidebar_width(parts.next().unwrap_or(""));
-        let bookmark_page = parts
-            .next()
-            .and_then(|value| value.parse::<i32>().ok())
-            .map(|page| page.clamp(-1, 1_000_000))
-            .unwrap_or(-1);
+        let favorite_pages = parse_favorite_pages(parts.next().unwrap_or(""));
         let mirrored = parts.next() == Some("1");
         states.insert(
             path_key.to_string(),
@@ -1071,7 +1069,7 @@ fn read_document_states(home: &Path) -> HashMap<String, PersistedDocumentView> {
                 layout_mode: layout_mode.to_string(),
                 zoom_mode: zoom_mode.to_string(),
                 sidebar_width,
-                bookmark_page,
+                favorite_pages,
                 mirrored,
             },
         );
@@ -1105,7 +1103,7 @@ fn write_document_states(
             } else {
                 String::new()
             },
-            state.bookmark_page,
+            format_favorite_pages(&state.favorite_pages),
             if state.mirrored { 1 } else { 0 }
         ));
     }
@@ -1139,11 +1137,11 @@ pub fn try_remember_document_view_for_home(
             .map(|state| state.sidebar_width)
             .unwrap_or(0)
     };
-    // Salvar a vista não apaga o marcador rápido do documento.
-    let bookmark_page = states
+    // Salvar a vista não apaga as páginas favoritadas.
+    let favorite_pages = states
         .get(&document_state_key(path))
-        .map(|state| state.bookmark_page)
-        .unwrap_or(-1);
+        .map(|state| state.favorite_pages.clone())
+        .unwrap_or_default();
     states.insert(
         document_state_key(path),
         PersistedDocumentView {
@@ -1153,36 +1151,66 @@ pub fn try_remember_document_view_for_home(
             layout_mode: layout_mode.to_string(),
             zoom_mode: zoom_mode.to_string(),
             sidebar_width,
-            bookmark_page,
+            favorite_pages,
             mirrored,
         },
     );
     write_document_states(home, &states)
 }
 
-/// Grava o marcador rápido do documento sem tocar na vista
-/// guardada. Documento ainda sem vista salva ganha uma linha
-/// mínima (página marcada, escala 1) só para guardar o marcador.
-pub fn try_set_bookmark_for_home(
+/// Lê a coluna de favoritos: lista separada por vírgula
+/// ("4,9,12"), página única do formato antigo ("9") ou
+/// "-1"/vazio = nenhuma. Inválidos e repetidos caem fora;
+/// ordem crescente sempre.
+fn parse_favorite_pages(value: &str) -> Vec<i32> {
+    let mut pages: Vec<i32> = value
+        .split(',')
+        .filter_map(|part| part.trim().parse::<i32>().ok())
+        .filter(|page| (0..=1_000_000).contains(page))
+        .collect();
+    pages.sort_unstable();
+    pages.dedup();
+    pages
+}
+
+fn format_favorite_pages(pages: &[i32]) -> String {
+    if pages.is_empty() {
+        "-1".to_string()
+    } else {
+        pages
+            .iter()
+            .map(i32::to_string)
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+}
+
+/// Grava as páginas favoritadas do documento sem tocar na
+/// vista guardada. Documento ainda sem vista salva ganha uma
+/// linha mínima só para guardar os favoritos.
+pub fn try_set_favorites_for_home(
     home: &Path,
     path: &Path,
-    bookmark_page: i32,
+    favorite_pages: &[i32],
 ) -> Result<(), String> {
+    let mut favorite_pages = favorite_pages.to_vec();
+    favorite_pages.sort_unstable();
+    favorite_pages.dedup();
     let mut states = read_document_states(home);
     let key = document_state_key(path);
     match states.get_mut(&key) {
-        Some(state) => state.bookmark_page = bookmark_page,
+        Some(state) => state.favorite_pages = favorite_pages,
         None => {
             states.insert(
                 key,
                 PersistedDocumentView {
-                    page_index: bookmark_page.max(0),
+                    page_index: favorite_pages.first().copied().unwrap_or(0),
                     scale: 1.0,
                     rotation: 0,
                     layout_mode: "single".to_string(),
                     zoom_mode: "fit-page".to_string(),
                     sidebar_width: 0,
-                    bookmark_page,
+                    favorite_pages,
                     mirrored: false,
                 },
             );
@@ -1191,9 +1219,9 @@ pub fn try_set_bookmark_for_home(
     write_document_states(home, &states)
 }
 
-pub fn try_set_bookmark(path: &Path, bookmark_page: i32) -> Result<(), String> {
+pub fn try_set_favorites(path: &Path, favorite_pages: &[i32]) -> Result<(), String> {
     let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    try_set_bookmark_for_home(Path::new(&home), path, bookmark_page)
+    try_set_favorites_for_home(Path::new(&home), path, favorite_pages)
 }
 
 #[cfg(test)]
@@ -1923,9 +1951,9 @@ mod tests {
     }
 
     #[test]
-    fn bookmark_survives_view_saves_and_old_files_have_none() {
+    fn favorites_survive_view_saves_and_old_single_migrates() {
         let base = std::env::temp_dir().join(format!(
-            "bigpdfview-bookmark-{}-{}",
+            "bigpdfview-favorites-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1938,34 +1966,30 @@ mod tests {
         let doc = docs.join("book.pdf");
         let _ = fs::write(&doc, b"pdf");
 
-        // Marcar antes de qualquer vista salva, depois salvar a
-        // vista navegando: o marcador continua.
-        try_set_bookmark_for_home(&home, &doc, 42).unwrap();
+        // Favoritar antes de qualquer vista salva, depois salvar
+        // a vista navegando: os favoritos continuam.
+        try_set_favorites_for_home(&home, &doc, &[42, 9, 9]).unwrap();
         assert_eq!(
-            load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
-            Some(42)
+            load_document_view_for_home(&home, &doc).map(|view| view.favorite_pages),
+            Some(vec![9, 42])
         );
         remember_document_view_for_home(&home, &doc, 7, 1.0, 0, "single", "fit-page", 0, false);
         let view = load_document_view_for_home(&home, &doc).unwrap();
         assert_eq!(view.page_index, 7);
-        assert_eq!(view.bookmark_page, 42);
-        // Marcar de novo troca a página.
-        try_set_bookmark_for_home(&home, &doc, 9).unwrap();
-        assert_eq!(
-            load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
-            Some(9)
-        );
-        // Desmarcar (-1) limpa a coluna e sobrevive a salvar a vista.
-        try_set_bookmark_for_home(&home, &doc, -1).unwrap();
-        assert_eq!(
-            load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
-            Some(-1)
-        );
+        assert_eq!(view.favorite_pages, vec![9, 42]);
+        // Lista vazia limpa e sobrevive a salvar a vista.
+        try_set_favorites_for_home(&home, &doc, &[]).unwrap();
         remember_document_view_for_home(&home, &doc, 3, 1.0, 0, "single", "fit-page", 0, false);
         assert_eq!(
-            load_document_view_for_home(&home, &doc).map(|view| view.bookmark_page),
-            Some(-1)
+            load_document_view_for_home(&home, &doc).map(|view| view.favorite_pages),
+            Some(Vec::new())
         );
+
+        // Formato antigo (página única ou -1) migra sem perder.
+        assert_eq!(parse_favorite_pages("9"), vec![9]);
+        assert_eq!(parse_favorite_pages("-1"), Vec::<i32>::new());
+        assert_eq!(parse_favorite_pages(""), Vec::<i32>::new());
+        assert_eq!(parse_favorite_pages("12,4,4,lixo,-3"), vec![4, 12]);
         let _ = fs::remove_dir_all(&base);
     }
 

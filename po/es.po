@@ -117,20 +117,32 @@ msgstr "El documento ya está abierto."
 msgid "Could not start the print service: {error}"
 msgstr "No se pudo iniciar el servicio de impresión: {error}"
 
-msgid "Bookmark removed from page {page}."
-msgstr "Marcador quitado de la página {page}."
+msgid "Could not save the favorite page for this document."
+msgstr "No se pudo guardar la página favorita de este documento."
 
-msgid "Page {page} marked."
-msgstr "Página {page} marcada."
+msgid "Favorite removed from page {page}."
+msgstr "Favorito eliminado de la página {page}."
 
-msgid "Could not save the bookmark for this document."
-msgstr "No se pudo guardar el marcador de este documento."
+msgid "Page {page} favorited."
+msgstr "Página {page} marcada como favorita."
 
-msgid "No bookmark in this document yet."
-msgstr "Aún no hay marcador en este documento."
+msgid "Back to favorite page {page}."
+msgstr "De vuelta a la página favorita {page}."
 
-msgid "Back to marked page {page}."
-msgstr "Volvió a la página marcada {page}."
+msgid "No favorite page in this document yet."
+msgstr "Aún no hay página favorita en este documento."
+
+msgid "Favorite or unfavorite this page"
+msgstr "Marcar o desmarcar esta página como favorita"
+
+msgid "No favorite pages yet"
+msgstr "Aún no hay páginas favoritas"
+
+msgid "Page {page}"
+msgstr "Página {page}"
+
+msgid "Remove from favorites"
+msgstr "Quitar de favoritos"
 
 msgid "Copy selected text"
 msgstr "Copiar el texto seleccionado"
@@ -333,11 +345,8 @@ msgstr "Ajustar a la página"
 msgid "List of tabs"
 msgstr "Lista de pestañas"
 
-msgid "Mark or unmark this page"
-msgstr "Marcar o desmarcar esta página"
-
-msgid "Go to marked page"
-msgstr "Ir a la página marcada"
+msgid "Go to favorite page"
+msgstr "Ir a la página favorita"
 
 msgid "Mark selected text"
 msgstr "Marcar texto seleccionado"
@@ -739,6 +748,12 @@ msgstr "Marcar texto"
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."
 msgstr "Haz clic en el pincel de la barra y elige un color en los círculos que se abren (o el círculo arcoíris para un color personalizado), luego arrastra sobre el texto para pintarlo como un resaltador. Arrastrar con el botón derecho borra; Esc sale del modo pincel. Seleccionar un fragmento y pulsar Ctrl+H (o Marcar texto en el menú del botón derecho) también lo marca, y marcar un fragmento marcado lo desmarca. Las marcas viven solo en el programa, nunca en el PDF: al reabrir el documento se ven de nuevo, imprimir y copiar salen sin ellas. El botón de goma junto al pincel elimina todas las marcas del documento, después de preguntar."
 
+msgid "Favorite pages"
+msgstr "Páginas favoritas"
+
+msgid "Press B (or use the Favorites menu) to favorite the current page; press it again on the same page to unfavorite. Each document keeps its own list of favorite pages. The Favorites menu shows the list: click a page to jump to it, or the x beside it to remove it. Shift+B jumps to the next favorite after the current page."
+msgstr "Pulsa B (o usa el menú Favoritos) para marcar la página actual como favorita; púlsala de nuevo en la misma página para desmarcarla. Cada documento guarda su lista de páginas favoritas. El menú Favoritos muestra la lista: haz clic en una página para ir a ella, o en la x de al lado para quitarla. Shift+B va a la siguiente favorita después de la página actual."
+
 msgid "Printing"
 msgstr "Impresión"
 
@@ -772,17 +787,20 @@ msgstr "Recientes"
 msgid "Search in document"
 msgstr "Buscar en el documento"
 
-msgid "Go to page..."
-msgstr "Ir a la página..."
-
 msgid "Select all on page"
 msgstr "Seleccionar todo en la página"
 
-msgid "Recognize page text (OCR)"
-msgstr "Reconocer el texto de la página (OCR)"
-
 msgid "Settings"
 msgstr "Ajustes"
+
+msgid "Go to page..."
+msgstr "Ir a la página..."
+
+msgid "Layout"
+msgstr "Diseño"
+
+msgid "Recognize page text (OCR)"
+msgstr "Reconocer el texto de la página (OCR)"
 
 msgid "Fit to width"
 msgstr "Ajustar al ancho"
@@ -798,9 +816,6 @@ msgstr "Mostrar u ocultar miniaturas"
 
 msgid "Toggle outline and details"
 msgstr "Mostrar u ocultar índice y detalles"
-
-msgid "Close document"
-msgstr "Cerrar documento"
 
 msgid "Close all tabs"
 msgstr "Cerrar todas las pestañas"
@@ -1926,9 +1941,6 @@ msgstr "Cargando la página {page} de {total}…"
 msgid "Page {page} of {total}"
 msgstr "Página {page} de {total}"
 
-msgid "Page {page}"
-msgstr "Página {page}"
-
 msgid "The page is taking longer than expected to load. If it does not appear, close and reopen the app."
 msgstr "La página tarda más de lo esperado en cargar. Si no aparece, cierra y vuelve a abrir la aplicación."
 
@@ -2512,6 +2524,9 @@ msgstr "✓ {label}"
 
 msgid "Edit"
 msgstr "Editar"
+
+msgid "Favorites"
+msgstr "Favoritos"
 
 msgid "View"
 msgstr "Ver"

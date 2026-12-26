@@ -1,5 +1,5 @@
-//! Grupos do menu principal: Arquivo, Editar, Exibir e
-//! Ajuda/Sair. Os itens são os mesmos nas duas apresentações.
+//! Grupos do menu principal: Arquivo, Editar, Página,
+//! Favoritos (em `bookmark`), Exibir e Ajuda/Sair. Os itens são os mesmos nas duas apresentações.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -17,8 +17,8 @@ use crate::ui_commands::{dispatch_ui_command, UiCommand};
 use crate::window::active_controller;
 
 use crate::main_menu::{
-    append_menu_item_full, append_menu_item_with_icon, append_menu_separator, menu_popover,
-    toggle_sidebar_visibility, MenuContext,
+    append_menu_item_full, append_menu_item_with_icon, append_menu_separator, append_submenu_item,
+    menu_popover, toggle_sidebar_visibility, MenuContext,
 };
 
 /// Grupo Arquivo: abrir, imprimir logo abaixo e recentes
@@ -293,9 +293,9 @@ pub(crate) fn build_arquivo_group(
     )
 }
 
-/// Grupo Editar: buscar, ir para página e uso diário (copiar,
-/// selecionar, OCR e exportações). Devolve também os itens que só
-/// fazem sentido com documento aberto.
+/// Grupo Editar: só texto e seleção (buscar, copiar, imprimir
+/// e ler a seleção, selecionar tudo) e Configurações. Itens de
+/// página moram no grupo Página, não aqui.
 pub(crate) fn build_editar_group(
     ctx: &MenuContext,
     menu_shortcuts: &HashMap<String, String>,
@@ -313,44 +313,6 @@ pub(crate) fn build_editar_group(
             }
         },
     );
-    let jump_page_manager = ctx.tab_manager.clone();
-    let jump_page_item = append_menu_item_with_icon(
-        &editar_box,
-        "bigpdfview-corner-up-right-symbolic",
-        &tr("Go to page..."),
-        move || {
-            if let Some(controller) = active_controller(&jump_page_manager) {
-                dispatch_ui_command(controller, UiCommand::JumpToPage);
-            }
-        },
-    );
-    // Primeira/última página logo depois do "Ir para página":
-    // mesmo destino do Home/End, com a tecla configurada ao lado.
-    let first_page_manager = ctx.tab_manager.clone();
-    let first_page_item = append_menu_item_full(
-        &editar_box,
-        Some("bigpdfview-arrow-bar-to-left-symbolic"),
-        &tr("First page"),
-        menu_shortcuts.get("first_page").map(String::as_str),
-        move || {
-            if let Some(controller) = active_controller(&first_page_manager) {
-                controller.handle_key_action(crate::keyboard::KeyAction::FirstPage);
-            }
-        },
-    );
-    let last_page_manager = ctx.tab_manager.clone();
-    let last_page_item = append_menu_item_full(
-        &editar_box,
-        Some("bigpdfview-arrow-bar-to-right-symbolic"),
-        &tr("Last page"),
-        menu_shortcuts.get("last_page").map(String::as_str),
-        move || {
-            if let Some(controller) = active_controller(&last_page_manager) {
-                controller.handle_key_action(crate::keyboard::KeyAction::LastPage);
-            }
-        },
-    );
-    // Uso diário: copiar, selecionar, OCR e exportações.
     let copy_manager = ctx.tab_manager.clone();
     let copy_item = append_menu_item_full(
         &editar_box,
@@ -397,51 +359,6 @@ pub(crate) fn build_editar_group(
             }
         },
     );
-    let ocr_manager = ctx.tab_manager.clone();
-    let ocr_item = append_menu_item_with_icon(
-        &editar_box,
-        "bigpdfview-scan-text-symbolic",
-        &tr("Recognize page text (OCR)"),
-        move || {
-            if let Some(controller) = active_controller(&ocr_manager) {
-                crate::ocr_ui::start_ocr(&controller);
-            }
-        },
-    );
-    let extract_manager = ctx.tab_manager.clone();
-    let extract_item = append_menu_item_with_icon(
-        &editar_box,
-        "bigpdfview-file-export-symbolic",
-        &tr("Extract pages..."),
-        move || {
-            if let Some(controller) = active_controller(&extract_manager) {
-                crate::export_ui::show_extract_dialog(&controller);
-            }
-        },
-    );
-    let image_manager = ctx.tab_manager.clone();
-    let image_item = append_menu_item_with_icon(
-        &editar_box,
-        "bigpdfview-photo-symbolic",
-        &tr("Save page as image..."),
-        move || {
-            if let Some(controller) = active_controller(&image_manager) {
-                crate::export_ui::show_page_image_dialog(&controller);
-            }
-        },
-    );
-    let copy_image_manager = ctx.tab_manager.clone();
-    let copy_image_item = append_menu_item_full(
-        &editar_box,
-        Some("bigpdfview-copy-symbolic"),
-        &tr("Copy page as image"),
-        menu_shortcuts.get("copy_page_image").map(String::as_str),
-        move || {
-            if let Some(controller) = active_controller(&copy_image_manager) {
-                crate::export_ui::copy_page_image(&controller);
-            }
-        },
-    );
     append_menu_separator(&editar_box);
     let menu_settings_manager = ctx.tab_manager.clone();
     let settings_window = ctx.window.clone();
@@ -465,17 +382,10 @@ pub(crate) fn build_editar_group(
     );
     let doc_sensitive_items = vec![
         edit_focus_item.clone(),
-        jump_page_item.clone(),
-        first_page_item,
-        last_page_item,
         copy_item,
         print_selection_item,
         speak_item,
         select_all_item,
-        ocr_item,
-        extract_item,
-        image_item,
-        copy_image_item,
     ];
     (
         editar_box,
@@ -485,23 +395,66 @@ pub(crate) fn build_editar_group(
     )
 }
 
-/// Grupo Exibir: layout, ajustar, zoom e painéis.
-#[allow(clippy::type_complexity)]
-pub(crate) fn build_exibir_group(
+/// Grupo Página: navegação (ir para, primeira/última), girar e
+/// espelhar, marcador rápido e o que sai da página (OCR,
+/// extrair, salvar/copiar como imagem). Devolve também o item
+/// de espelhar, cujo ✓ o estado do menu atualiza.
+pub(crate) fn build_pagina_group(
     ctx: &MenuContext,
     menu_shortcuts: &HashMap<String, String>,
     doc_sensitive_items: &mut Vec<gtk::Button>,
 ) -> (
     gtk::Box,
+    gtk::Button,
     Vec<(gtk::Button, String, crate::viewer_state::LayoutMode)>,
-    gtk::Button,
-    gtk::Button,
-    Vec<(gtk::Button, f64)>,
-    gtk::Button,
-    gtk::Button,
-    gtk::Button,
 ) {
-    let exibir_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let pagina_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let jump_page_manager = ctx.tab_manager.clone();
+    let jump_page_item = append_menu_item_with_icon(
+        &pagina_box,
+        "bigpdfview-corner-up-right-symbolic",
+        &tr("Go to page..."),
+        move || {
+            if let Some(controller) = active_controller(&jump_page_manager) {
+                dispatch_ui_command(controller, UiCommand::JumpToPage);
+            }
+        },
+    );
+    // Primeira/última página logo depois do "Ir para página":
+    // mesmo destino do Home/End, com a tecla configurada ao lado.
+    let first_page_manager = ctx.tab_manager.clone();
+    let first_page_item = append_menu_item_full(
+        &pagina_box,
+        Some("bigpdfview-arrow-bar-to-left-symbolic"),
+        &tr("First page"),
+        menu_shortcuts.get("first_page").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&first_page_manager) {
+                controller.handle_key_action(crate::keyboard::KeyAction::FirstPage);
+            }
+        },
+    );
+    let last_page_manager = ctx.tab_manager.clone();
+    let last_page_item = append_menu_item_full(
+        &pagina_box,
+        Some("bigpdfview-arrow-bar-to-right-symbolic"),
+        &tr("Last page"),
+        menu_shortcuts.get("last_page").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&last_page_manager) {
+                controller.handle_key_action(crate::keyboard::KeyAction::LastPage);
+            }
+        },
+    );
+    append_menu_separator(&pagina_box);
+    // Layout (disposição das páginas) em submenu: página
+    // única, contínuo e duas páginas, com ✓ no modo ativo
+    // atualizado a cada abertura do menu.
+    let (_layout_button, layout_box) = append_submenu_item(
+        &pagina_box,
+        "bigpdfview-layout-rows-symbolic",
+        &tr("Layout"),
+    );
     let mut layout_items: Vec<(gtk::Button, String, crate::viewer_state::LayoutMode)> = Vec::new();
     for (icon, label, mode) in [
         (
@@ -521,7 +474,7 @@ pub(crate) fn build_exibir_group(
         ),
     ] {
         let manager = ctx.tab_manager.clone();
-        let item = append_menu_item_with_icon(&exibir_box, icon, &label, move || {
+        let item = append_menu_item_with_icon(&layout_box, icon, &label, move || {
             if let Some(controller) = active_controller(&manager) {
                 controller.set_layout_mode(mode);
             }
@@ -529,6 +482,120 @@ pub(crate) fn build_exibir_group(
         layout_items.push((item.clone(), label, mode));
         doc_sensitive_items.push(item);
     }
+    append_menu_separator(&pagina_box);
+    let rotate_left_manager = ctx.tab_manager.clone();
+    let rotate_left_item = append_menu_item_full(
+        &pagina_box,
+        Some("bigpdfview-rotate-counterclockwise-symbolic"),
+        &tr("Rotate left"),
+        menu_shortcuts.get("rotate_left").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&rotate_left_manager) {
+                controller.handle_key_action(crate::keyboard::KeyAction::RotateLeft);
+            }
+        },
+    );
+    let rotate_right_manager = ctx.tab_manager.clone();
+    let rotate_right_item = append_menu_item_full(
+        &pagina_box,
+        Some("bigpdfview-rotate-clockwise-symbolic"),
+        &tr("Rotate right"),
+        menu_shortcuts.get("rotate_right").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&rotate_right_manager) {
+                controller.handle_key_action(crate::keyboard::KeyAction::RotateRight);
+            }
+        },
+    );
+    let mirror_manager = ctx.tab_manager.clone();
+    let mirror_item = append_menu_item_full(
+        &pagina_box,
+        Some("bigpdfview-flip-horizontal-symbolic"),
+        &tr("Mirror page horizontally"),
+        menu_shortcuts.get("mirror_page").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&mirror_manager) {
+                controller.handle_key_action(crate::keyboard::KeyAction::ToggleMirror);
+            }
+        },
+    );
+    append_menu_separator(&pagina_box);
+    let ocr_manager = ctx.tab_manager.clone();
+    let ocr_item = append_menu_item_with_icon(
+        &pagina_box,
+        "bigpdfview-scan-text-symbolic",
+        &tr("Recognize page text (OCR)"),
+        move || {
+            if let Some(controller) = active_controller(&ocr_manager) {
+                crate::ocr_ui::start_ocr(&controller);
+            }
+        },
+    );
+    let extract_manager = ctx.tab_manager.clone();
+    let extract_item = append_menu_item_with_icon(
+        &pagina_box,
+        "bigpdfview-file-export-symbolic",
+        &tr("Extract pages..."),
+        move || {
+            if let Some(controller) = active_controller(&extract_manager) {
+                crate::export_ui::show_extract_dialog(&controller);
+            }
+        },
+    );
+    let image_manager = ctx.tab_manager.clone();
+    let image_item = append_menu_item_with_icon(
+        &pagina_box,
+        "bigpdfview-photo-symbolic",
+        &tr("Save page as image..."),
+        move || {
+            if let Some(controller) = active_controller(&image_manager) {
+                crate::export_ui::show_page_image_dialog(&controller);
+            }
+        },
+    );
+    let copy_image_manager = ctx.tab_manager.clone();
+    let copy_image_item = append_menu_item_full(
+        &pagina_box,
+        Some("bigpdfview-copy-symbolic"),
+        &tr("Copy page as image"),
+        menu_shortcuts.get("copy_page_image").map(String::as_str),
+        move || {
+            if let Some(controller) = active_controller(&copy_image_manager) {
+                crate::export_ui::copy_page_image(&controller);
+            }
+        },
+    );
+    doc_sensitive_items.extend([
+        jump_page_item,
+        first_page_item,
+        last_page_item,
+        rotate_left_item,
+        rotate_right_item,
+        mirror_item.clone(),
+        ocr_item,
+        extract_item,
+        image_item,
+        copy_image_item,
+    ]);
+    (pagina_box, mirror_item, layout_items)
+}
+
+/// Grupo Exibir: ajustar, zoom e painéis. O layout mora
+/// no submenu Layout do grupo Página.
+#[allow(clippy::type_complexity)]
+pub(crate) fn build_exibir_group(
+    ctx: &MenuContext,
+    menu_shortcuts: &HashMap<String, String>,
+    doc_sensitive_items: &mut Vec<gtk::Button>,
+) -> (
+    gtk::Box,
+    gtk::Button,
+    gtk::Button,
+    Vec<(gtk::Button, f64)>,
+    gtk::Button,
+    gtk::Button,
+) {
+    let exibir_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let fit_w_manager = ctx.tab_manager.clone();
     let fit_width_item = append_menu_item_full(
         &exibir_box,
@@ -555,19 +622,6 @@ pub(crate) fn build_exibir_group(
         },
     );
     doc_sensitive_items.push(fit_page_item.clone());
-    let mirror_manager = ctx.tab_manager.clone();
-    let mirror_item = append_menu_item_full(
-        &exibir_box,
-        Some("bigpdfview-flip-horizontal-symbolic"),
-        &tr("Mirror page horizontally"),
-        menu_shortcuts.get("mirror_page").map(String::as_str),
-        move || {
-            if let Some(controller) = active_controller(&mirror_manager) {
-                controller.handle_key_action(crate::keyboard::KeyAction::ToggleMirror);
-            }
-        },
-    );
-    doc_sensitive_items.push(mirror_item.clone());
     // Zoom numa linha só de botões pequenos, sem submenu.
     let zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     zoom_row.set_margin_start(10);
@@ -611,33 +665,6 @@ pub(crate) fn build_exibir_group(
     }
     exibir_box.append(&zoom_row);
     append_menu_separator(&exibir_box);
-    let set_bookmark_manager = ctx.tab_manager.clone();
-    let set_bookmark_item = append_menu_item_full(
-        &exibir_box,
-        Some("bookmark-new-symbolic"),
-        &tr("Mark or unmark this page"),
-        menu_shortcuts.get("set_bookmark").map(String::as_str),
-        move || {
-            if let Some(controller) = active_controller(&set_bookmark_manager) {
-                crate::bookmark::set_bookmark(&controller);
-            }
-        },
-    );
-    doc_sensitive_items.push(set_bookmark_item);
-    let go_bookmark_manager = ctx.tab_manager.clone();
-    let go_bookmark_item = append_menu_item_full(
-        &exibir_box,
-        Some("bookmark-new-symbolic"),
-        &tr("Go to marked page"),
-        menu_shortcuts.get("go_to_bookmark").map(String::as_str),
-        move || {
-            if let Some(controller) = active_controller(&go_bookmark_manager) {
-                crate::bookmark::go_to_bookmark(&controller);
-            }
-        },
-    );
-    doc_sensitive_items.push(go_bookmark_item);
-    append_menu_separator(&exibir_box);
     let menu_sidebar = ctx.sidebar.clone();
     let view_sidebar_item = append_menu_item_with_icon(
         &exibir_box,
@@ -676,13 +703,11 @@ pub(crate) fn build_exibir_group(
     doc_sensitive_items.push(properties_item);
     (
         exibir_box,
-        layout_items,
         fit_width_item,
         fit_page_item,
         zoom_preset_items,
         view_sidebar_item,
         view_auxiliary_sidebar_item,
-        mirror_item,
     )
 }
 
@@ -698,7 +723,7 @@ pub(crate) fn build_ajuda_sair_groups(
     let file_close_item = append_menu_item_with_icon(
         &sair_box,
         "bigpdfview-file-x-symbolic",
-        &tr("Close document"),
+        &tr("Close tab"),
         move || {
             if let Some(controller) = active_controller(&file_close_manager) {
                 dispatch_ui_command(controller, UiCommand::CloseActiveDocument);

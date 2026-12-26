@@ -128,11 +128,11 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
     navigation.append(&shortcut_row(&tr("Scroll down"), "↓"));
     navigation.append(&shortcut_row(&tr("Scroll up"), "↑"));
     navigation.append(&shortcut_row(
-        &tr("Mark or unmark this page"),
+        &tr("Favorite or unfavorite this page"),
         &configured("set_bookmark"),
     ));
     navigation.append(&shortcut_row(
-        &tr("Go to marked page"),
+        &tr("Go to favorite page"),
         &configured("go_to_bookmark"),
     ));
     content.append(&navigation);
@@ -205,7 +205,7 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
     content.set_margin_start(18);
     content.set_margin_end(18);
 
-    let sections: [(String, String); 9] = [
+    let sections: [(String, String); 10] = [
         (
             tr("Opening documents"),
             tr("Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."),
@@ -229,6 +229,10 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
         (
             tr("Marking text"),
             tr("Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, printing and copying come out without them. The eraser button beside the brush removes every mark from the document, after asking."),
+        ),
+        (
+            tr("Favorite pages"),
+            tr("Press B (or use the Favorites menu) to favorite the current page; press it again on the same page to unfavorite. Each document keeps its own list of favorite pages. The Favorites menu shows the list: click a page to jump to it, or the x beside it to remove it. Shift+B jumps to the next favorite after the current page."),
         ),
         (
             tr("Printing"),

@@ -18,10 +18,13 @@ use crate::window::active_controller;
 pub(crate) struct MenuState {
     pub(crate) arquivo_box: gtk::Box,
     pub(crate) editar_box: gtk::Box,
+    pub(crate) pagina_box: gtk::Box,
+    pub(crate) favoritos_box: gtk::Box,
     pub(crate) exibir_box: gtk::Box,
     pub(crate) ajuda_box: gtk::Box,
     pub(crate) sair_box: gtk::Box,
     pub(crate) refresh_recents: Rc<dyn Fn()>,
+    pub(crate) refresh_favorites: Rc<dyn Fn()>,
     pub(crate) refresh_menu_state: Rc<dyn Fn()>,
 }
 
@@ -41,6 +44,8 @@ pub(crate) fn wire_menu_state(
     let crate::main_menu::MainMenu {
         arquivo_box,
         editar_box,
+        pagina_box,
+        favoritos_box,
         exibir_box,
         ajuda_box,
         sair_box,
@@ -59,6 +64,7 @@ pub(crate) fn wire_menu_state(
         quit_item,
         doc_sensitive_items,
         refresh_recents,
+        refresh_favorites,
     } = menu;
     let mut shortcut_label_map = HashMap::new();
     for (action, item) in [
@@ -119,10 +125,13 @@ pub(crate) fn wire_menu_state(
     MenuState {
         arquivo_box,
         editar_box,
+        pagina_box,
+        favoritos_box,
         exibir_box,
         ajuda_box,
         sair_box,
         refresh_recents,
+        refresh_favorites,
         refresh_menu_state,
     }
 }
@@ -341,19 +350,26 @@ pub(crate) fn install_menu_presentation(
     menu_box: &gtk::Box,
     arquivo_box: &gtk::Box,
     editar_box: &gtk::Box,
+    pagina_box: &gtk::Box,
+    favoritos_box: &gtk::Box,
     exibir_box: &gtk::Box,
     ajuda_box: &gtk::Box,
     sair_box: &gtk::Box,
     refresh_recents: &Rc<dyn Fn()>,
+    refresh_favorites: &Rc<dyn Fn()>,
     refresh_menu_state: &Rc<dyn Fn()>,
 ) {
-    // Barra de menu clássica (Arquivo/Editar/Exibir/Ajuda) e
+    // Barra de menu clássica (Arquivo/Editar/Página/Favoritos/Exibir/Ajuda) e
     // hambúrguer: duas apresentações dos mesmos grupos. A troca é
     // imediata ao salvar as Configurações, sem reiniciar.
     let (arquivo_button, arquivo_pop_box, arquivo_popover) =
         crate::main_menu::create_menu_button(&tr("File"));
     let (editar_button, editar_pop_box, editar_popover) =
         crate::main_menu::create_menu_button(&tr("Edit"));
+    let (pagina_button, pagina_pop_box, pagina_popover) =
+        crate::main_menu::create_menu_button(&tr("Page"));
+    let (favoritos_button, favoritos_pop_box, favoritos_popover) =
+        crate::main_menu::create_menu_button(&tr("Favorites"));
     let (exibir_button, exibir_pop_box, exibir_popover) =
         crate::main_menu::create_menu_button(&tr("View"));
     let (ajuda_button, ajuda_pop_box, ajuda_popover) =
@@ -362,6 +378,8 @@ pub(crate) fn install_menu_presentation(
     menu_bar.set_margin_start(6);
     menu_bar.append(&arquivo_button);
     menu_bar.append(&editar_button);
+    menu_bar.append(&pagina_button);
+    menu_bar.append(&favoritos_button);
     menu_bar.append(&exibir_button);
     menu_bar.append(&ajuda_button);
     // Barra de menu logo abaixo da barra de título (header),
@@ -370,19 +388,25 @@ pub(crate) fn install_menu_presentation(
     for popover in [
         &arquivo_popover,
         &editar_popover,
+        &pagina_popover,
+        &favoritos_popover,
         &exibir_popover,
         &ajuda_popover,
     ] {
         let refresh_recents = refresh_recents.clone();
+        let refresh_favorites = refresh_favorites.clone();
         let refresh_menu_state = refresh_menu_state.clone();
         popover.connect_show(move |_| {
             refresh_recents();
+            refresh_favorites();
             refresh_menu_state();
         });
     }
     let menu_bar_popovers = vec![
         arquivo_popover.clone(),
         editar_popover.clone(),
+        pagina_popover.clone(),
+        favoritos_popover.clone(),
         exibir_popover.clone(),
         ajuda_popover.clone(),
     ];
@@ -392,12 +416,14 @@ pub(crate) fn install_menu_presentation(
         &[
             arquivo_button.clone(),
             editar_button.clone(),
+            pagina_button.clone(),
+            favoritos_button.clone(),
             exibir_button.clone(),
             ajuda_button.clone(),
         ],
         &menu_bar_popovers,
     );
-    let group_separators: Vec<gtk::Separator> = (0..4)
+    let group_separators: Vec<gtk::Separator> = (0..6)
         .map(|_| {
             let sep = gtk::Separator::new(gtk::Orientation::Horizontal);
             sep.set_margin_start(6);
@@ -410,6 +436,8 @@ pub(crate) fn install_menu_presentation(
     let apply_menu_style: Rc<dyn Fn(&str)> = Rc::new({
         let arquivo_box = arquivo_box.clone();
         let editar_box = editar_box.clone();
+        let pagina_box = pagina_box.clone();
+        let favoritos_box = favoritos_box.clone();
         let exibir_box = exibir_box.clone();
         let ajuda_box = ajuda_box.clone();
         let sair_box = sair_box.clone();
@@ -427,14 +455,24 @@ pub(crate) fn install_menu_presentation(
                 crate::main_menu::move_menu_group(&arquivo_box, &arquivo_pop_box);
                 crate::main_menu::move_menu_group(&sair_box, &arquivo_pop_box);
                 crate::main_menu::move_menu_group(&editar_box, &editar_pop_box);
+                crate::main_menu::move_menu_group(&pagina_box, &pagina_pop_box);
+                crate::main_menu::move_menu_group(&favoritos_box, &favoritos_pop_box);
                 crate::main_menu::move_menu_group(&exibir_box, &exibir_pop_box);
                 crate::main_menu::move_menu_group(&ajuda_box, &ajuda_pop_box);
                 menu_bar.set_visible(true);
                 hamburger_button.set_visible(false);
             } else {
-                // Ordem do hambúrguer: Arquivo, Editar, Exibir,
-                // Ajuda e Sair por último, separados por linhas.
-                let groups = [&arquivo_box, &editar_box, &exibir_box, &ajuda_box];
+                // Ordem do hambúrguer: Arquivo, Editar, Página,
+                // Favoritos, Exibir, Ajuda e Sair por último,
+                // separados.
+                let groups = [
+                    &arquivo_box,
+                    &editar_box,
+                    &pagina_box,
+                    &favoritos_box,
+                    &exibir_box,
+                    &ajuda_box,
+                ];
                 for (index, group) in groups.iter().enumerate() {
                     crate::main_menu::move_menu_group(group, &menu_box);
                     let sep = &group_separators[index];
