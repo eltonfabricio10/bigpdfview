@@ -219,17 +219,90 @@ fn outline_resolves_named_destinations_to_the_right_pages() {
         .recv_timeout(Duration::from_secs(15))
         .expect("outline reply")
         .expect("outline");
-    assert!(!entries.is_empty());
+    assert!(!entries.entries.is_empty());
+    assert!(!entries.truncated);
     let page_of = |title: &str| {
         entries
+            .entries
             .iter()
             .find(|entry| entry.title == title)
-            .map(|entry| entry.page_index + 1)
+            .and_then(|entry| entry.page_index)
+            .map(|page_index| page_index + 1)
     };
     assert_eq!(page_of("Introduction"), Some(7));
     assert_eq!(page_of("News"), Some(11));
     assert_eq!(page_of("Ghostscript Release Dates"), Some(13));
     service.shutdown();
+}
+
+#[test]
+fn outline_keeps_headings_without_a_valid_page() {
+    // PDF montado à mão: destino válido, destino fora do
+    // intervalo, URI com filho válido e destino nomeado
+    // ausente. Nada some nem vira "página 1" falsa: sem página
+    // válida, a entrada fica como título não clicável e o
+    // filho continua indentado sob o pai.
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R /Outlines 3 0 R >>",
+        "<< /Type /Pages /Kids [4 0 R 5 0 R 6 0 R] /Count 3 >>",
+        "<< /Type /Outlines /First 7 0 R /Last 11 0 R /Count 5 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>",
+        "<< /Title (Valid) /Parent 3 0 R /Next 8 0 R /Dest [5 0 R /XYZ 0 792 0] >>",
+        "<< /Title (Out of range) /Parent 3 0 R /Prev 7 0 R /Next 9 0 R /Dest [999 /XYZ 0 792 0] >>",
+        "<< /Title (External) /Parent 3 0 R /Prev 8 0 R /Next 11 0 R /First 10 0 R /Last 10 0 R /Count 1 /A << /S /URI /URI (https://example.invalid) >> >>",
+        "<< /Title (Child) /Parent 9 0 R /Dest [6 0 R /Fit] >>",
+        "<< /Title (Missing named) /Parent 3 0 R /Prev 9 0 R /Dest (missing) >>",
+    ];
+    let mut pdf = String::from("%PDF-1.7\n");
+    let mut offsets = Vec::new();
+    for (index, object) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", index + 1));
+    }
+    let xref = pdf.len();
+    pdf.push_str(&format!("xref\n0 {}\n", objects.len() + 1));
+    pdf.push_str("0000000000 65535 f \n");
+    for offset in offsets {
+        pdf.push_str(&format!("{offset:010} 00000 n \n"));
+    }
+    pdf.push_str(&format!(
+        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+        objects.len() + 1
+    ));
+    let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "bigpdfview-outline-test-{}-{id}.pdf",
+        std::process::id()
+    ));
+    fs::write(&path, pdf).expect("write outline fixture");
+
+    let service = service_with_owner(1);
+    let receiver = service.outline(1, 1, path.clone(), std::sync::Arc::new(|| {}));
+    let outline = receiver
+        .recv_timeout(Duration::from_secs(15))
+        .expect("outline reply")
+        .expect("outline");
+    service.shutdown();
+    let _ = fs::remove_file(&path);
+
+    assert!(!outline.truncated);
+    let seen: Vec<(&str, Option<i32>, u32)> = outline
+        .entries
+        .iter()
+        .map(|entry| (entry.title.as_str(), entry.page_index, entry.depth))
+        .collect();
+    assert_eq!(
+        seen,
+        vec![
+            ("Valid", Some(1), 0),
+            ("Out of range", None, 0),
+            ("External", None, 0),
+            ("Child", Some(2), 1),
+            ("Missing named", None, 0),
+        ]
+    );
 }
 
 #[test]

@@ -133,7 +133,6 @@ pub(crate) struct SheetControls {
     pub(crate) color_combo: gtk::ComboBoxText,
     pub(crate) margin_spin: gtk::SpinButton,
     pub(crate) duplex_combo: gtk::ComboBoxText,
-    pub(crate) duplex_note: gtk::Label,
     pub(crate) rotation_combo: gtk::ComboBoxText,
 }
 
@@ -661,7 +660,7 @@ impl PrintDialog {
     /// impressora anuncia (ou quando não deu para confirmar, com
     /// aviso). Se a escolha atual some da lista, cai para o manual
     /// com aviso visível — nunca para um lado só em silêncio.
-    pub(crate) fn rebuild_duplex_items(&self, supported: Option<&Vec<Duplex>>, is_file: bool) {
+    pub(crate) fn rebuild_duplex_items(&self, supported: Option<&Vec<Duplex>>) {
         let current = self
             .controls
             .sheet
@@ -713,22 +712,6 @@ impl PrintDialog {
             ));
         }
         self.state.flags.applying.set(false);
-        if is_file {
-            self.controls.sheet.duplex_note.set_text(&tr("Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."));
-            self.controls.sheet.duplex_note.set_visible(true);
-        } else {
-            match supported {
-                Some(list) if list.iter().all(|option| *option == Duplex::OneSided) => {
-                    self.controls.sheet.duplex_note.set_text(&tr("This printer does not announce automatic two-sided. Manual works on any printer."));
-                    self.controls.sheet.duplex_note.set_visible(true);
-                }
-                None => {
-                    self.controls.sheet.duplex_note.set_text(&tr("Could not confirm automatic two-sided. If it comes out one side only, use manual."));
-                    self.controls.sheet.duplex_note.set_visible(true);
-                }
-                Some(_) => self.controls.sheet.duplex_note.set_visible(false),
-            }
-        }
     }
 
     /// Aplica as opções lembradas de uma impressora, se houver.
@@ -813,23 +796,23 @@ impl PrintDialog {
     /// thread da interface, com cache por impressora. Enquanto não
     /// volta, o estado é "não confirmado" (automático oferecido com
     /// aviso; o manual sempre funciona).
-    pub(crate) fn update_duplex(&self, printer: Option<String>, is_file: bool) {
+    pub(crate) fn update_duplex(&self, printer: Option<String>) {
         let Some(printer) = printer else {
             *self.state.duplex.supported.borrow_mut() = None;
-            self.rebuild_duplex_items(None, is_file);
+            self.rebuild_duplex_items(None);
             self.state.preview.dirty.set(true);
             self.refresh_summary();
             return;
         };
         if let Some(supported) = self.state.duplex.cache.borrow().get(&printer).cloned() {
             *self.state.duplex.supported.borrow_mut() = supported.clone();
-            self.rebuild_duplex_items(supported.as_ref(), is_file);
+            self.rebuild_duplex_items(supported.as_ref());
             self.state.preview.dirty.set(true);
             self.refresh_summary();
             return;
         }
         *self.state.duplex.supported.borrow_mut() = None;
-        self.rebuild_duplex_items(None, is_file);
+        self.rebuild_duplex_items(None);
         self.state.preview.dirty.set(true);
         self.refresh_summary();
         if !self

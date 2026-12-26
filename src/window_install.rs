@@ -15,16 +15,14 @@ use crate::document_actions::{show_open_dialog, OpenDocumentContext};
 use crate::document_tabs::DocumentTabManager;
 use crate::i18n::{tr, trf};
 use crate::session::{remember_last_document, remember_window_geometry, remember_window_state};
-use crate::ui_commands::{dispatch_ui_command, UiCommand};
 use crate::window::active_controller;
 
 use crate::window_menu_state::{install_menu_presentation, wire_menu_state, MenuState};
 
-/// Botões do header (propriedades/abrir) e fechamento da janela
+/// Botão de abrir do header e fechamento da janela
 /// com confirmação quando há impressão/OCR em andamento.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn wire_header_and_close(
-    properties_button: &gtk::Button,
     open_button: &gtk::Button,
     window: &adw::ApplicationWindow,
     tab_manager: &Rc<RefCell<DocumentTabManager>>,
@@ -33,12 +31,6 @@ pub(crate) fn wire_header_and_close(
     poppler: &std::sync::Arc<crate::poppler_service::PopplerService>,
     printer: &Rc<crate::printing::PrintService>,
 ) {
-    let properties_manager = tab_manager.clone();
-    properties_button.connect_clicked(move |_| {
-        if let Some(controller) = active_controller(&properties_manager) {
-            dispatch_ui_command(controller, UiCommand::ShowDocumentProperties);
-        }
-    });
     open_button.connect_clicked({
         let open_context = base_open_context.clone();
         let open_tab_manager = tab_manager.clone();
@@ -191,7 +183,6 @@ pub(crate) fn install_main_menu(ctx: &MenuInstall) {
         last_directory: ctx.last_directory.clone(),
         sidebar: ctx.sidebar.clone(),
         auxiliary_sidebar: ctx.auxiliary_sidebar.clone(),
-        document_paned: ctx.document_paned.clone(),
         window: ctx.window.clone(),
         update_empty_state: ctx.update_empty_state.clone(),
         menu_popover: ctx.menu_popover.clone(),

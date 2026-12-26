@@ -27,7 +27,6 @@ pub(crate) struct MenuContext {
     pub(crate) last_directory: Option<PathBuf>,
     pub(crate) sidebar: gtk::Box,
     pub(crate) auxiliary_sidebar: gtk::Box,
-    pub(crate) document_paned: gtk::Paned,
     pub(crate) window: adw::ApplicationWindow,
     pub(crate) update_empty_state: Rc<dyn Fn()>,
     pub(crate) menu_popover: gtk::Popover,

@@ -1436,11 +1436,14 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
     });
 }
 
-/// Moves only the outline selection to the current page, without
-/// re-reading (and re-parsing) the document. Used on navigation when the
-/// document itself did not change (B8).
+/// Move só a seleção do sumário para o capítulo da página
+/// atual, sem reler o documento. Capítulo é a última entrada
+/// carregada cuja página é a atual ou anterior — lendo o meio
+/// de um capítulo, a seleção marca o capítulo, não apaga.
+/// Usado na navegação quando o documento não mudou (B8).
 #[allow(deprecated)]
 fn refresh_outline_current(list: &gtk4::ListBox, current_page: i32) {
+    let mut candidate: Option<gtk4::ListBoxRow> = None;
     let mut child = list.first_child();
     while let Some(row) = child {
         child = row.next_sibling();
@@ -1450,23 +1453,79 @@ fn refresh_outline_current(list: &gtk4::ListBox, current_page: i32) {
         let page = row
             .widget_name()
             .strip_prefix("outline-page-")
-            .and_then(|page| page.parse::<i32>().ok())
-            .unwrap_or(-1);
-        if page == current_page {
-            list.select_row(Some(&row));
-            return;
+            .and_then(|page| page.parse::<i32>().ok());
+        if let Some(page) = page {
+            if page <= current_page {
+                candidate = Some(row);
+            }
         }
     }
-    // No outline entry covers this page (e.g. a chapter boundary):
-    // clear the stale selection instead of leaving it pointing at
-    // the previous chapter.
-    list.unselect_all();
+    match candidate {
+        Some(row) => {
+            list.select_row(Some(&row));
+            scroll_outline_row_into_view(list, &row);
+        }
+        None => list.unselect_all(),
+    }
+}
+
+/// Rola a lista do sumário até a linha selecionada ficar
+/// visível (navegar longe mudava a seleção fora da vista).
+/// Linha já visível não mexe na rolagem.
+fn scroll_outline_row_into_view(list: &gtk4::ListBox, row: &gtk4::ListBoxRow) {
+    if !list.is_visible() || row.height() <= 0 {
+        return;
+    }
+    let Some(scrolled) = list
+        .ancestor(gtk4::ScrolledWindow::static_type())
+        .and_then(|widget| widget.downcast::<gtk4::ScrolledWindow>().ok())
+    else {
+        return;
+    };
+    let adjustment = scrolled.vadjustment();
+    let viewport = adjustment.page_size();
+    if viewport <= 0.0 {
+        return;
+    }
+    // Posição da linha dentro da área visível; fora dela, rola
+    // para a linha ficar no meio da vista.
+    let Some(point) = row.compute_point(&scrolled, &gtk4::graphene::Point::new(0.0, 0.0)) else {
+        return;
+    };
+    let row_y = f64::from(point.y());
+    let row_height = f64::from(row.height());
+    if row_y >= 0.0 && row_y + row_height <= viewport {
+        return;
+    }
+    let content_y = adjustment.value() + row_y;
+    let target = (content_y - (viewport - row_height) / 2.0).clamp(
+        adjustment.lower(),
+        (adjustment.upper() - viewport).max(adjustment.lower()),
+    );
+    adjustment.set_value(target);
+}
+
+/// Linha do sumário entra antes do aviso de corte, se houver:
+/// o aviso fica sempre no fim, mesmo expandindo blocos.
+fn append_outline_row(list: &gtk4::ListBox, row: &gtk4::ListBoxRow) {
+    let mut child = list.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        if widget.widget_name() == "outline-truncated" {
+            if let Ok(warning) = widget.downcast::<gtk4::ListBoxRow>() {
+                list.insert(row, warning.index());
+                return;
+            }
+        }
+    }
+    list.append(row);
 }
 
 fn populate_outline_list(
     list: &gtk4::ListBox,
     controller: Rc<ViewerController>,
     generation: Arc<AtomicU64>,
+    panel: &AuxiliaryPanel,
 ) {
     let request_id = generation.fetch_add(1, Ordering::Relaxed) + 1;
     while let Some(child) = list.first_child() {
@@ -1478,6 +1537,9 @@ fn populate_outline_list(
     }
 
     let Some(path) = controller.runtime.state.borrow().path.clone() else {
+        // Sem documento não há sumário: o painel mostra só
+        // Detalhes, sem aba de sumário vazia ocupando largura.
+        panel.set_outline_available(false);
         append_sidebar_message(list, &tr("Open a document to load the outline."), 4);
         return;
     };
@@ -1485,11 +1547,12 @@ fn populate_outline_list(
     append_sidebar_message(list, &tr("Loading the document structure…"), 4);
     // Sumário pelo serviço (cacheado no documento aberto); resposta
     // por evento, geração velha descartada na fila.
-    let receiver: crate::ui_dispatch::ReplyReceiver<Vec<crate::engine::OutlineEntry>> =
+    let receiver: crate::ui_dispatch::ReplyReceiver<crate::engine::DocumentOutline> =
         Rc::new(RefCell::new(None));
     let receiver_slot = receiver.clone();
     let weak_list = list.downgrade();
     let controller_for_dispatch = controller.clone();
+    let panel_for_dispatch = panel.clone();
     let dispatch = crate::ui_dispatch::register(Rc::new(move || {
         if generation.load(Ordering::Relaxed) != request_id {
             return false;
@@ -1501,7 +1564,12 @@ fn populate_outline_list(
                     while let Some(child) = list.first_child() {
                         list.remove(&child);
                     }
-                    populate_outline_result(&list, &controller_for_dispatch, result);
+                    populate_outline_result(
+                        &list,
+                        &controller_for_dispatch,
+                        &panel_for_dispatch,
+                        result,
+                    );
                 }
                 false
             }
@@ -1510,6 +1578,9 @@ fn populate_outline_list(
                     while let Some(child) = list.first_child() {
                         list.remove(&child);
                     }
+                    // Falha ao ler o sumário não vira erro feio:
+                    // o painel cai para Detalhes.
+                    panel_for_dispatch.set_outline_available(false);
                     append_sidebar_message(
                         &list,
                         &tr("Reading the outline was interrupted before it finished."),
@@ -1540,27 +1611,42 @@ const OUTLINE_CHUNK: usize = 400;
 fn populate_outline_result(
     list: &gtk4::ListBox,
     controller: &ViewerController,
-    result: Result<Vec<crate::engine::OutlineEntry>, String>,
+    panel: &AuxiliaryPanel,
+    result: Result<crate::engine::DocumentOutline, String>,
 ) {
     match result {
-        Ok(entries) if entries.is_empty() => {
+        Ok(outline) if outline.entries.is_empty() => {
+            // PDF sem sumário: só Detalhes no painel.
+            panel.set_outline_available(false);
             append_sidebar_message(list, &tr("This PDF has no navigable outline."), 4);
         }
-        Ok(entries) => {
+        Ok(outline) => {
+            panel.set_outline_available(true);
             let current_page = controller.runtime.state.borrow().page_index;
             let manager = controller.services.tab_manager.clone();
-            let total = entries.len();
-            let entries = Rc::new(entries);
+            let truncated = outline.truncated;
+            let entries = Rc::new(outline.entries);
             append_outline_chunk(list, &entries, 0, current_page, &manager);
-            if total >= 10_000 {
-                append_sidebar_message(
-                    list,
-                    &tr("Outline is very large: showing up to 10,000 items."),
-                    4,
-                );
+            if truncated {
+                // Corte real (teto atingido), não tamanho redondo:
+                // aviso no fim da lista, depois do "mostrar mais".
+                let row = gtk4::ListBoxRow::new();
+                row.set_widget_name("outline-truncated");
+                let label = gtk4::Label::new(Some(&tr("Part of the outline is not shown.")));
+                label.set_xalign(0.0);
+                label.set_wrap(true);
+                label.set_margin_start(8);
+                label.set_margin_end(8);
+                label.set_margin_top(4);
+                label.set_margin_bottom(4);
+                row.set_child(Some(&label));
+                list.append(&row);
             }
         }
         Err(error) => {
+            // Falha ao carregar o sumário: cai para Detalhes,
+            // sem mensagem de erro ocupando o painel.
+            panel.set_outline_available(false);
             append_sidebar_message(
                 list,
                 &trf(
@@ -1585,7 +1671,12 @@ fn append_outline_chunk(
     let end = (start + OUTLINE_CHUNK).min(entries.len());
     for entry in &entries[start..end] {
         let row = gtk4::ListBoxRow::new();
-        row.set_widget_name(&format!("outline-page-{}", entry.page_index));
+        // Sem página válida a linha é só título: nome próprio
+        // para a seleção do capítulo ignorar, sem número falso.
+        match entry.page_index {
+            Some(page_index) => row.set_widget_name(&format!("outline-page-{page_index}")),
+            None => row.set_widget_name("outline-heading"),
+        }
         let button = gtk4::Button::new();
         button.set_halign(gtk4::Align::Fill);
         button.set_hexpand(true);
@@ -1601,29 +1692,34 @@ fn append_outline_chunk(
         title.set_tooltip_text(Some(&entry.title));
         title.set_margin_start((entry.depth.min(8) * 12) as i32);
         row_box.append(&title);
-        let page = gtk4::Label::new(Some(&format!("{}", entry.page_index + 1)));
+        let page_text = entry
+            .page_index
+            .map(|page_index| format!("{}", page_index + 1))
+            .unwrap_or_default();
+        let page = gtk4::Label::new(Some(&page_text));
         page.set_xalign(1.0);
         row_box.append(&page);
         button.set_child(Some(&row_box));
-        button.set_tooltip_text(Some(&trf(
-            "Go to page {page}",
-            &[("page", (entry.page_index + 1).to_string())],
-        )));
-        let page_index = entry.page_index;
-        let outline_manager = manager.clone();
-        button.connect_clicked(move |_| {
-            if let Some(controller) = outline_manager
-                .upgrade()
-                .and_then(|manager| manager.borrow().active_controller())
-            {
-                controller.navigate_to(page_index);
+        match entry.page_index {
+            Some(page_index) => {
+                button.set_tooltip_text(Some(&trf(
+                    "Go to page {page}",
+                    &[("page", (page_index + 1).to_string())],
+                )));
+                let outline_manager = manager.clone();
+                button.connect_clicked(move |_| {
+                    if let Some(controller) = outline_manager
+                        .upgrade()
+                        .and_then(|manager| manager.borrow().active_controller())
+                    {
+                        controller.navigate_to(page_index);
+                    }
+                });
             }
-        });
-        row.set_child(Some(&button));
-        list.append(&row);
-        if entry.page_index == current_page {
-            list.select_row(Some(&row));
+            None => button.set_sensitive(false),
         }
+        row.set_child(Some(&button));
+        append_outline_row(list, &row);
     }
     if end < entries.len() {
         let row = gtk4::ListBoxRow::new();
@@ -1636,7 +1732,7 @@ fn append_outline_chunk(
         button.set_halign(gtk4::Align::Fill);
         button.set_hexpand(true);
         row.set_child(Some(&button));
-        list.append(&row);
+        append_outline_row(list, &row);
         let list_weak = list.downgrade();
         let row_weak = row.downgrade();
         let entries = entries.clone();
@@ -1644,14 +1740,25 @@ fn append_outline_chunk(
         button.connect_clicked(move |_| {
             if let Some(list) = list_weak.upgrade() {
                 // O botão sai e o próximo bloco entra no lugar dele
-                // (a nota de sumário enorme, se houver, fica depois).
+                // (o aviso de corte, se houver, fica no fim).
                 if let Some(row) = row_weak.upgrade() {
                     list.remove(&row);
                 }
+                // Página atual de agora, não a do carregamento:
+                // expandir depois de navegar seleciona o
+                // capítulo certo.
+                let current_page = manager
+                    .upgrade()
+                    .and_then(|manager| manager.borrow().active_controller())
+                    .map(|controller| controller.runtime.state.borrow().page_index)
+                    .unwrap_or(current_page);
                 append_outline_chunk(&list, &entries, end, current_page, &manager);
             }
         });
     }
+    // Seleção do capítulo atual sobre tudo que já nasceu,
+    // incluindo bloco recém-expandido.
+    refresh_outline_current(list, current_page);
 }
 
 fn populate_properties_result(list: &gtk4::ListBox, result: Result<Vec<(String, String)>, String>) {
@@ -1786,15 +1893,10 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     SIDEBAR_WIDTH.with(|state| {
         *state.thumbnail.borrow_mut() = Some(thumbnail_context.clone());
     });
-    let (auxiliary_sidebar, auxiliary_stack) = build_auxiliary_shell();
+    let (auxiliary_sidebar, auxiliary_panel) = build_auxiliary_shell();
     populate_thumbnails(&controller, &thumbnail_context);
     let (outline_list, properties_list, outline_generation, properties_generation) =
-        build_auxiliary_sections(
-            &controller,
-            &tab_manager,
-            &auxiliary_sidebar,
-            &auxiliary_stack,
-        );
+        build_auxiliary_sections(&controller, &tab_manager, &auxiliary_panel);
     subscribe_sidebar_updates(
         &tab_manager,
         &thumbnail_context,
@@ -1802,6 +1904,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
         &properties_list,
         &outline_generation,
         &properties_generation,
+        &auxiliary_panel,
     );
     (sidebar_root, auxiliary_sidebar)
 }
@@ -1851,21 +1954,88 @@ fn build_thumbnail_panel(
     (sidebar_root, thumbnail_context)
 }
 
+/// Largura do painel auxiliar (sumário/detalhes): padrão
+/// estreito para não comer o documento, arrastar o divisor
+/// continua possível entre o mínimo legível e o teto.
+pub(crate) const AUXILIARY_PANEL_WIDTH_DEFAULT: i32 = 200;
+pub(crate) const AUXILIARY_PANEL_WIDTH_MIN: i32 = 180;
+pub(crate) const AUXILIARY_PANEL_WIDTH_MAX: i32 = 360;
+
+/// Largura do painel presa nos limites, ao arrastar o divisor.
+pub(crate) fn auxiliary_panel_width(width: i32) -> i32 {
+    width.clamp(AUXILIARY_PANEL_WIDTH_MIN, AUXILIARY_PANEL_WIDTH_MAX)
+}
+
+/// Posição do divisor para o painel ficar com a largura
+/// desejada, qualquer que seja a largura total disponível —
+/// a largura é do painel, não sobra da janela.
+pub(crate) fn auxiliary_paned_position(total_width: i32, panel_width: i32) -> i32 {
+    (total_width - auxiliary_panel_width(panel_width)).max(0)
+}
+
+/// Estado do painel auxiliar: o sumário só existe quando o
+/// documento tem um (e ele carregou). Sem sumário — PDF sem
+/// outline, falha de leitura ou nenhum documento — o painel
+/// mostra só Detalhes: a aba Sumário e o seletor somem, em vez
+/// de uma página vazia ocupando largura. A escolha da pessoa
+/// (sumário ou detalhes) é lembrada e volta quando um documento
+/// com sumário aparece.
+#[derive(Clone)]
+struct AuxiliaryPanel {
+    stack: gtk4::Stack,
+    switcher: gtk4::StackSwitcher,
+    title: gtk4::Label,
+    outline_section: Rc<RefCell<Option<gtk4::Box>>>,
+    outline_available: Rc<Cell<bool>>,
+    outline_desired: Rc<Cell<bool>>,
+    applying: Rc<Cell<bool>>,
+}
+
+impl AuxiliaryPanel {
+    fn set_outline_available(&self, available: bool) {
+        self.outline_available.set(available);
+        self.applying.set(true);
+        if let Some(section) = self.outline_section.borrow().as_ref() {
+            self.stack.page(section).set_visible(available);
+        }
+        // Seletor com uma aba só não serve para nada: some junto.
+        self.switcher.set_visible(available);
+        let show_outline = available && self.outline_desired.get();
+        self.stack.set_visible_child_name(if show_outline {
+            "outline"
+        } else {
+            "properties"
+        });
+        self.title
+            .set_text(&tr(if show_outline { "Outline" } else { "Details" }));
+        self.applying.set(false);
+    }
+
+    fn register_outline_section(&self, section: &gtk4::Box) {
+        *self.outline_section.borrow_mut() = Some(section.clone());
+        // As páginas acabaram de nascer: sincroniza aba, seletor
+        // e página visível com o que já se sabe do documento.
+        self.set_outline_available(self.outline_available.get());
+    }
+}
+
 /// Casca do painel auxiliar (sumário/detalhes).
-fn build_auxiliary_shell() -> (gtk4::Box, gtk4::Stack) {
+fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     let auxiliary_sidebar = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-    // Largura mínima legível do sumário/detalhes: títulos e valores
-    // não ficam cortados ao arrastar o divisor.
-    auxiliary_sidebar.set_size_request(220, -1);
+    // Largura mínima legível do sumário/detalhes: títulos e
+    // valores quebram/elipsam em vez de cortar ao arrastar.
+    auxiliary_sidebar.set_size_request(AUXILIARY_PANEL_WIDTH_MIN, -1);
     auxiliary_sidebar.add_css_class("sidebar");
     let auxiliary_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 4);
-    auxiliary_header.set_margin_start(12);
-    auxiliary_header.set_margin_end(8);
+    auxiliary_header.set_margin_start(10);
+    auxiliary_header.set_margin_end(6);
     auxiliary_header.set_margin_top(5);
     auxiliary_header.set_margin_bottom(5);
-    let auxiliary_title = gtk4::Label::new(Some(&tr("Outline")));
+    // Até saber se o documento tem sumário, o painel é Detalhes.
+    let auxiliary_title = gtk4::Label::new(Some(&tr("Details")));
     auxiliary_title.set_xalign(0.0);
     auxiliary_title.set_hexpand(true);
+    auxiliary_title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     auxiliary_header.append(&auxiliary_title);
     let auxiliary_close = crate::ui_helpers::small_close_button(&tr("Hide side panel"));
     auxiliary_header.append(&auxiliary_close);
@@ -1879,27 +2049,54 @@ fn build_auxiliary_shell() -> (gtk4::Box, gtk4::Stack) {
     let auxiliary_stack = gtk4::Stack::new();
     auxiliary_stack.set_hexpand(true);
     auxiliary_stack.set_vexpand(true);
-    let auxiliary_title_for_stack = auxiliary_title.clone();
-    auxiliary_stack.connect_visible_child_notify(move |stack| {
-        let title = match stack.visible_child_name().as_deref() {
-            Some("properties") => tr("Details"),
-            _ => tr("Outline"),
-        };
-        auxiliary_title_for_stack.set_text(&title);
-    });
     auxiliary_scrolled.set_child(Some(&auxiliary_stack));
     auxiliary_sidebar.append(&auxiliary_scrolled);
+    let auxiliary_switcher = gtk4::StackSwitcher::new();
+    auxiliary_switcher.set_stack(Some(&auxiliary_stack));
+    auxiliary_switcher.set_halign(gtk4::Align::Center);
+    auxiliary_switcher.set_margin_start(8);
+    auxiliary_switcher.set_margin_end(8);
+    auxiliary_switcher.set_margin_top(6);
+    auxiliary_switcher.set_margin_bottom(10);
+    auxiliary_switcher.set_visible(false);
+    auxiliary_sidebar.append(&auxiliary_switcher);
 
-    (auxiliary_sidebar, auxiliary_stack)
+    let panel = AuxiliaryPanel {
+        stack: auxiliary_stack.clone(),
+        switcher: auxiliary_switcher,
+        title: auxiliary_title.clone(),
+        outline_section: Rc::new(RefCell::new(None)),
+        outline_available: Rc::new(Cell::new(false)),
+        outline_desired: Rc::new(Cell::new(true)),
+        applying: Rc::new(Cell::new(false)),
+    };
+    // Troca feita pela pessoa no seletor vira a escolha lembrada;
+    // troca programática (sumário sumiu/apareceu) não apaga a
+    // escolha. O título acompanha a página visível.
+    let title_for_stack = auxiliary_title.downgrade();
+    let available_for_stack = panel.outline_available.clone();
+    let desired_for_stack = panel.outline_desired.clone();
+    let applying_for_stack = panel.applying.clone();
+    auxiliary_stack.connect_visible_child_notify(move |stack| {
+        let show_outline = stack.visible_child_name().as_deref() == Some("outline");
+        if !applying_for_stack.get() && available_for_stack.get() {
+            desired_for_stack.set(show_outline);
+        }
+        if let Some(title) = title_for_stack.upgrade() {
+            title.set_text(&tr(if show_outline { "Outline" } else { "Details" }));
+        }
+    });
+
+    (auxiliary_sidebar, panel)
 }
 
 /// Seções Sumário e Detalhes dentro do painel auxiliar.
 fn build_auxiliary_sections(
     controller: &Rc<ViewerController>,
     tab_manager: &Rc<RefCell<DocumentTabManager>>,
-    auxiliary_sidebar: &gtk4::Box,
-    auxiliary_stack: &gtk4::Stack,
+    panel: &AuxiliaryPanel,
 ) -> (gtk4::ListBox, gtk4::ListBox, Arc<AtomicU64>, Arc<AtomicU64>) {
+    let auxiliary_stack = &panel.stack;
     let outline_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
     outline_header.set_halign(gtk4::Align::Fill);
     outline_header.set_hexpand(true);
@@ -1907,6 +2104,9 @@ fn build_auxiliary_sections(
     outline_label.set_halign(gtk4::Align::Start);
     outline_label.set_hexpand(true);
     outline_label.set_markup(&format!("<b>{}</b>", tr("PDF outline")));
+    // Painel estreito: o título elipsa em vez de empurrar o
+    // botão Atualizar para fora.
+    outline_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     outline_header.append(&outline_label);
     let refresh_outline = gtk4::Button::with_label(&tr("Refresh"));
     outline_header.append(&refresh_outline);
@@ -1919,10 +2119,12 @@ fn build_auxiliary_sections(
         &outline_list,
         controller.clone(),
         outline_generation.clone(),
+        panel,
     );
     let outline_manager = Rc::downgrade(tab_manager);
     let outline_list_for_refresh = outline_list.clone();
     let outline_generation_for_refresh = outline_generation.clone();
+    let panel_for_refresh = panel.clone();
     refresh_outline.connect_clicked(move |_| {
         if let Some(manager) = outline_manager.upgrade() {
             if let Some(controller) = manager.borrow().active_controller() {
@@ -1930,6 +2132,7 @@ fn build_auxiliary_sections(
                     &outline_list_for_refresh,
                     controller,
                     outline_generation_for_refresh.clone(),
+                    &panel_for_refresh,
                 );
             }
         }
@@ -1937,8 +2140,8 @@ fn build_auxiliary_sections(
     let outline_section = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
     // Respiro das bordas do painel: texto e lista não colam na
     // lateral (apontamento do Elton).
-    outline_section.set_margin_start(12);
-    outline_section.set_margin_end(12);
+    outline_section.set_margin_start(8);
+    outline_section.set_margin_end(8);
     outline_section.set_margin_top(10);
     outline_section.set_margin_bottom(12);
     outline_section.append(&outline_header);
@@ -1951,24 +2154,18 @@ fn build_auxiliary_sections(
     let properties_generation = Arc::new(AtomicU64::new(0));
     populate_properties_list(&properties_list, controller, properties_generation.clone());
     let properties_section = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
-    properties_section.set_margin_start(12);
-    properties_section.set_margin_end(12);
+    properties_section.set_margin_start(8);
+    properties_section.set_margin_end(8);
     properties_section.set_margin_top(10);
     properties_section.set_margin_bottom(12);
     let properties_title = gtk4::Label::new(Some(&format!("<b>{}</b>", tr("Document details"))));
     properties_title.set_use_markup(true);
     properties_title.set_xalign(0.0);
+    properties_title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     properties_section.append(&properties_title);
     properties_section.append(&properties_list);
     auxiliary_stack.add_titled(&properties_section, Some("properties"), &tr("Details"));
-    let auxiliary_switcher = gtk4::StackSwitcher::new();
-    auxiliary_switcher.set_stack(Some(auxiliary_stack));
-    auxiliary_switcher.set_halign(gtk4::Align::Center);
-    auxiliary_switcher.set_margin_start(12);
-    auxiliary_switcher.set_margin_end(12);
-    auxiliary_switcher.set_margin_top(6);
-    auxiliary_switcher.set_margin_bottom(10);
-    auxiliary_sidebar.append(&auxiliary_switcher);
+    panel.register_outline_section(&outline_section);
 
     (
         outline_list,
@@ -1987,7 +2184,9 @@ fn subscribe_sidebar_updates(
     properties_list: &gtk4::ListBox,
     outline_generation: &Arc<AtomicU64>,
     properties_generation: &Arc<AtomicU64>,
+    panel: &AuxiliaryPanel,
 ) {
+    let panel = panel.clone();
     let thumbnail_context = thumbnail_context.clone();
     let outline_list = outline_list.clone();
     let properties_list = properties_list.clone();
@@ -1997,6 +2196,7 @@ fn subscribe_sidebar_updates(
     let active_properties = properties_list.clone();
     let active_properties_generation = properties_generation.clone();
     let active_thumbnail = thumbnail_context.clone();
+    let active_panel = panel.clone();
     let observed_controllers = Rc::new(RefCell::new(std::collections::HashSet::<u64>::new()));
     let weak_tab_manager = Rc::downgrade(tab_manager);
     tab_manager
@@ -2007,6 +2207,7 @@ fn subscribe_sidebar_updates(
                 &active_outline,
                 active_controller.clone(),
                 outline_generation.clone(),
+                &active_panel,
             );
             populate_properties_list(
                 &active_properties,
@@ -2027,6 +2228,7 @@ fn subscribe_sidebar_updates(
             let properties_generation = active_properties_generation.clone();
             let outline_generation = outline_generation.clone();
             let thumbnail = active_thumbnail.clone();
+            let panel = active_panel.clone();
             let manager = weak_tab_manager.clone();
             // What the auxiliary panel last showed, so a plain
             // navigation does not re-parse the document (B8): the
@@ -2061,7 +2263,12 @@ fn subscribe_sidebar_updates(
                 // window only moves the highlight.
                 populate_thumbnails(&controller, &thumbnail);
                 if first_page_released {
-                    populate_outline_list(&outline, controller.clone(), outline_generation.clone());
+                    populate_outline_list(
+                        &outline,
+                        controller.clone(),
+                        outline_generation.clone(),
+                        &panel,
+                    );
                     populate_properties_list(
                         &properties,
                         &controller,
@@ -2074,7 +2281,12 @@ fn subscribe_sidebar_updates(
                 };
                 if *observed_path.borrow() != current_path {
                     *observed_path.borrow_mut() = current_path.clone();
-                    populate_outline_list(&outline, controller.clone(), outline_generation.clone());
+                    populate_outline_list(
+                        &outline,
+                        controller.clone(),
+                        outline_generation.clone(),
+                        &panel,
+                    );
                     populate_properties_list(
                         &properties,
                         &controller,
@@ -2090,10 +2302,27 @@ fn subscribe_sidebar_updates(
 #[cfg(test)]
 mod tests {
     use super::{
-        effective_thumbnail_item_height, sidebar_drag_width, thumbnail_is_current,
-        thumbnail_page_visible, thumbnail_request_range, thumbnail_retry_counts,
-        thumbnail_retry_delay, thumbnail_retry_shows_reason, thumbnail_sizing_for_width,
+        auxiliary_paned_position, auxiliary_panel_width, effective_thumbnail_item_height,
+        sidebar_drag_width, thumbnail_is_current, thumbnail_page_visible, thumbnail_request_range,
+        thumbnail_retry_counts, thumbnail_retry_delay, thumbnail_retry_shows_reason,
+        thumbnail_sizing_for_width,
     };
+
+    #[test]
+    fn auxiliary_panel_width_is_narrow_and_clamped() {
+        // Padrão estreito (200) qualquer que seja a janela: a
+        // posição do divisor deriva da largura do painel, não o
+        // contrário — janela larga não estica o sumário.
+        assert_eq!(super::AUXILIARY_PANEL_WIDTH_DEFAULT, 200);
+        assert_eq!(auxiliary_paned_position(1280, 200), 1080);
+        assert_eq!(auxiliary_paned_position(900, 200), 700);
+        // Arrastar continua possível, preso nos limites.
+        assert_eq!(auxiliary_panel_width(100), 180);
+        assert_eq!(auxiliary_panel_width(260), 260);
+        assert_eq!(auxiliary_panel_width(999), 360);
+        assert_eq!(auxiliary_paned_position(1280, 999), 920);
+        assert_eq!(auxiliary_paned_position(150, 200), 0);
+    }
 
     #[test]
     fn dragging_past_the_minimum_stops_at_the_minimum() {

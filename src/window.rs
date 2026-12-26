@@ -56,7 +56,6 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         title,
         sidebar_button,
         open_button,
-        properties_button,
         print_button,
         toolbar_host,
         search_host,
@@ -112,7 +111,6 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         &toolbar_host,
         &search_host,
         &print_button,
-        &properties_button,
         &title,
         &last_directory,
         &toast_overlay,
@@ -151,7 +149,6 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     });
 
     crate::window_parts::wire_header_and_close(
-        &properties_button,
         &open_button,
         &window,
         &tab_manager,

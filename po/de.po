@@ -321,6 +321,9 @@ msgstr "Diese Seite markieren oder Markierung entfernen"
 msgid "Go to marked page"
 msgstr "Zur markierten Seite"
 
+msgid "Mark selected text"
+msgstr "Ausgewählten Text markieren"
+
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "Klicken Sie auf eine Tastenkombination und drücken Sie die neue Kombination. Esc bricht ab."
 
@@ -715,6 +718,12 @@ msgstr "Vorlesen"
 msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr "Wählen Sie den Text aus und wählen Sie Auswahl vorlesen im Menü Bearbeiten. Beim ersten Mal bittet das Programm darum, eine natürliche Stimme (Piper, etwa 140 MB mit der Engine) von den offiziellen Quellen herunterzuladen; ohne Ihr Ja wird nichts heruntergeladen, und es gibt keine Roboterstimme. Die Sprache der Stimme folgt der Oberfläche und kann in den Einstellungen im Abschnitt Vorlesen geändert oder entfernt werden. Drücken Sie Esc oder verwenden Sie das Menü erneut, um zu stoppen."
 
+msgid "Marking text"
+msgstr "Text markieren"
+
+msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Wählen Sie ein Stück Text aus und drücken Sie Strg+H (oder verwenden Sie Text markieren im Menü Bearbeiten), um es wie mit einem Textmarker zu färben, in Gelb, Grün, Rosa oder Blau. Die Markierung lebt nur im Programm, nie in der PDF-Datei: Beim erneuten Öffnen des Dokuments erscheint sie wieder, Drucken und Kopieren erfolgen ohne sie, und erneutes Markieren der markierten Stelle entfernt sie. Alle Markierungen löschen im Menü Bearbeiten entfernt jede Markierung aus dem Dokument."
+
 msgid "Printing"
 msgstr "Drucken"
 
@@ -756,6 +765,21 @@ msgstr "Auswahl drucken"
 
 msgid "Read selection aloud"
 msgstr "Auswahl vorlesen"
+
+msgid "Mark text (yellow)"
+msgstr "Text markieren (gelb)"
+
+msgid "Mark text (green)"
+msgstr "Text markieren (grün)"
+
+msgid "Mark text (pink)"
+msgstr "Text markieren (rosa)"
+
+msgid "Mark text (blue)"
+msgstr "Text markieren (blau)"
+
+msgid "Clear all marks in this document"
+msgstr "Alle Markierungen in diesem Dokument löschen"
 
 msgid "Select all on page"
 msgstr "Alles auf der Seite auswählen"
@@ -1071,6 +1095,9 @@ msgstr "Kein Text in dieser Auswahl zum Drucken."
 msgid "No text in that selection to read aloud."
 msgstr "Kein Text in dieser Auswahl zum Vorlesen."
 
+msgid "No text in that selection to mark."
+msgstr "Kein Text in dieser Auswahl zum Markieren."
+
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "Kein Text in dieser Auswahl. Wenn die Seite eingescannt ist, verwenden Sie die Texterkennung (OCR)."
 
@@ -1235,15 +1262,6 @@ msgstr "Vorderseite drucken"
 
 msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
 msgstr "Kein automatischer Duplex an diesem Drucker: auf manuell umgestellt (Sie wenden den Stapel)."
-
-msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "Duplex gilt nicht für „Als PDF speichern“: „Nur eine Seite“ lassen oder Drucker wählen."
-
-msgid "This printer does not announce automatic two-sided. Manual works on any printer."
-msgstr "Dieser Drucker meldet keinen automatischen Duplex. Manuell geht an jedem Drucker."
-
-msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
-msgstr "Automatischer Duplex konnte nicht bestätigt werden. Kommt es einseitig heraus, manuell verwenden."
 
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "Die gespeicherten Optionen verlangten automatischen Duplex, den dieser Drucker nicht meldet: auf manuell umgestellt."
@@ -2073,8 +2091,8 @@ msgstr "Das Lesen des Inhaltsverzeichnisses wurde unterbrochen, bevor es abgesch
 msgid "This PDF has no navigable outline."
 msgstr "Dieses PDF hat kein navigierbares Inhaltsverzeichnis."
 
-msgid "Outline is very large: showing up to 10,000 items."
-msgstr "Inhaltsverzeichnis ist sehr groß: Es werden bis zu 10.000 Einträge angezeigt."
+msgid "Part of the outline is not shown."
+msgstr "Ein Teil des Inhaltsverzeichnisses wird nicht angezeigt."
 
 msgid "Could not load the outline: {error}"
 msgstr "Das Inhaltsverzeichnis konnte nicht geladen werden: {error}"
@@ -2099,20 +2117,20 @@ msgstr "Das Lesen wurde unterbrochen, bevor es abgeschlossen war."
 msgid "Hide panel"
 msgstr "Leiste ausblenden"
 
-msgid "Outline"
-msgstr "Inhaltsverzeichnis"
+msgid "Details"
+msgstr "Details"
 
 msgid "Hide side panel"
 msgstr "Seitenleiste ausblenden"
-
-msgid "Details"
-msgstr "Details"
 
 msgid "PDF outline"
 msgstr "PDF-Inhaltsverzeichnis"
 
 msgid "Refresh"
 msgstr "Aktualisieren"
+
+msgid "Outline"
+msgstr "Inhaltsverzeichnis"
 
 msgid "Document details"
 msgstr "Dokumentdetails"
@@ -2233,6 +2251,21 @@ msgstr "eine temporäre Datei konnte nicht reserviert werden"
 
 msgid "could not reserve a temporary folder"
 msgstr "ein temporärer Ordner konnte nicht reserviert werden"
+
+msgid "The mark is on screen, but could not be saved for this document."
+msgstr "Die Markierung ist auf dem Bildschirm, konnte aber für dieses Dokument nicht gespeichert werden."
+
+msgid "Text marked. The mark stays in the program, never in the PDF."
+msgstr "Text markiert. Die Markierung bleibt im Programm, nie in der PDF-Datei."
+
+msgid "Mark removed."
+msgstr "Markierung entfernt."
+
+msgid "All marks removed from this document."
+msgstr "Alle Markierungen aus diesem Dokument entfernt."
+
+msgid "No marks in this document."
+msgstr "Keine Markierungen in diesem Dokument."
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "Dieses Dokument ist passwortgeschützt, seine Seiten können daher nicht herausgezogen werden. Verwenden Sie Seiten extrahieren, das vor dem Schutz warnt."

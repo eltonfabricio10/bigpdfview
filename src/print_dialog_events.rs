@@ -102,7 +102,7 @@ impl PrintDialog {
                     .and_then(|id| id.strip_prefix("printer:").map(str::to_string));
                 if selected.as_deref() == Some(printer.as_str()) {
                     *self.state.duplex.supported.borrow_mut() = supported.clone();
-                    self.rebuild_duplex_items(supported.as_ref(), false);
+                    self.rebuild_duplex_items(supported.as_ref());
                     self.state.preview.dirty.set(true);
                     self.refresh_summary();
                 }

@@ -321,6 +321,9 @@ msgstr "Marcar ou desmarcar esta página"
 msgid "Go to marked page"
 msgstr "Ir para a página marcada"
 
+msgid "Mark selected text"
+msgstr "Marcar texto selecionado"
+
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "Clique num atalho e prima a nova combinação de teclas. Esc cancela."
 
@@ -715,6 +718,12 @@ msgstr "Leitura em voz alta"
 msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr "Selecione o texto e escolha Ler seleção em voz alta no menu Editar. Na primeira vez, o programa pede para baixar uma voz natural (Piper, cerca de 140 MB com o motor) das fontes oficiais; nada é baixado sem o seu sim, e não há voz robótica. O idioma da voz segue a interface e pode ser trocado ou apagado nas Definições, na seção Leitura em voz alta. Prima Esc ou use o menu de novo para parar."
 
+msgid "Marking text"
+msgstr "Marcando texto"
+
+msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Selecione um trecho de texto e prima Ctrl+H (ou use Marcar texto no menu Editar) para pintar como marcador, em amarelo, verde, rosa ou azul. A marca vive só no programa, nunca no PDF: reabrir o documento mostra outra vez, imprimir e copiar saem sem ela, e selecionar o trecho marcado e marcar outra vez remove. Limpar todas as marcas, no menu Editar, tira todas as marcas do documento."
+
 msgid "Printing"
 msgstr "Impressão"
 
@@ -756,6 +765,21 @@ msgstr "Imprimir seleção"
 
 msgid "Read selection aloud"
 msgstr "Ler seleção em voz alta"
+
+msgid "Mark text (yellow)"
+msgstr "Marcar texto (amarelo)"
+
+msgid "Mark text (green)"
+msgstr "Marcar texto (verde)"
+
+msgid "Mark text (pink)"
+msgstr "Marcar texto (rosa)"
+
+msgid "Mark text (blue)"
+msgstr "Marcar texto (azul)"
+
+msgid "Clear all marks in this document"
+msgstr "Limpar todas as marcas deste documento"
 
 msgid "Select all on page"
 msgstr "Selecionar tudo na página"
@@ -1071,6 +1095,9 @@ msgstr "Não há texto nessa seleção para imprimir."
 msgid "No text in that selection to read aloud."
 msgstr "Não há texto nessa seleção para ler em voz alta."
 
+msgid "No text in that selection to mark."
+msgstr "Não há texto nessa seleção para marcar."
+
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "Não há texto nessa seleção. Se a página estiver digitalizada, utilize o reconhecimento de texto (OCR)."
 
@@ -1235,15 +1262,6 @@ msgstr "Imprimir a frente"
 
 msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
 msgstr "Sem frente e verso automático nesta impressora: mudou para manual (você vira a pilha)."
-
-msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "Frente e verso não vale para guardar PDF: deixe “Um só lado” ou escolha uma impressora."
-
-msgid "This printer does not announce automatic two-sided. Manual works on any printer."
-msgstr "Esta impressora não anuncia frente e verso automático. O manual funciona em qualquer uma."
-
-msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
-msgstr "Não foi possível confirmar o frente e verso automático. Se sair de um só lado, use o manual."
 
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "As opções lembradas pediam frente e verso automático, que esta impressora não anuncia: mudou para manual."
@@ -2073,8 +2091,8 @@ msgstr "A leitura do índice foi interrompida antes de terminar."
 msgid "This PDF has no navigable outline."
 msgstr "Este PDF não tem um índice navegável."
 
-msgid "Outline is very large: showing up to 10,000 items."
-msgstr "Índice muito grande: a apresentar até 10 000 itens."
+msgid "Part of the outline is not shown."
+msgstr "Parte do sumário não é mostrada."
 
 msgid "Could not load the outline: {error}"
 msgstr "Não foi possível carregar o índice: {error}"
@@ -2099,20 +2117,20 @@ msgstr "A leitura foi interrompida antes de terminar."
 msgid "Hide panel"
 msgstr "Ocultar painel"
 
-msgid "Outline"
-msgstr "Índice"
+msgid "Details"
+msgstr "Detalhes"
 
 msgid "Hide side panel"
 msgstr "Ocultar painel lateral"
-
-msgid "Details"
-msgstr "Detalhes"
 
 msgid "PDF outline"
 msgstr "Índice do PDF"
 
 msgid "Refresh"
 msgstr "Atualizar"
+
+msgid "Outline"
+msgstr "Índice"
 
 msgid "Document details"
 msgstr "Detalhes do documento"
@@ -2233,6 +2251,21 @@ msgstr "não foi possível reservar um ficheiro temporário"
 
 msgid "could not reserve a temporary folder"
 msgstr "não foi possível reservar uma pasta temporária"
+
+msgid "The mark is on screen, but could not be saved for this document."
+msgstr "A marca está no ecrã, mas não deu para guardar neste documento."
+
+msgid "Text marked. The mark stays in the program, never in the PDF."
+msgstr "Texto marcado. A marca fica no programa, nunca no PDF."
+
+msgid "Mark removed."
+msgstr "Marca removida."
+
+msgid "All marks removed from this document."
+msgstr "Todas as marcas removidas deste documento."
+
+msgid "No marks in this document."
+msgstr "Nenhuma marca neste documento."
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "Este documento tem palavra-passe, por isso as páginas dele não podem ser arrastadas para fora. Use Extrair páginas, que avisa sobre a proteção."

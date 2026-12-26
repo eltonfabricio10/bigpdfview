@@ -22,6 +22,8 @@ pub(crate) enum KeyAction {
     CopyPageImage,
     SetBookmark,
     GoToBookmark,
+    /// Marcar/desmarcar o texto selecionado na tela (Ctrl+H).
+    MarkText,
     SelectAll,
     CloseTab,
     NextTab,
@@ -259,6 +261,7 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         KeyAction::CopyPageImage => "copy_page_image",
         KeyAction::SetBookmark => "set_bookmark",
         KeyAction::GoToBookmark => "go_to_bookmark",
+        KeyAction::MarkText => "mark_text",
         KeyAction::SelectAll => "select_all",
         KeyAction::CloseTab => "close_tab",
         KeyAction::NextTab => "next_tab",
@@ -300,6 +303,7 @@ pub(crate) fn resolve_key_action_with_settings(
         ("copy_page_image", KeyAction::CopyPageImage),
         ("set_bookmark", KeyAction::SetBookmark),
         ("go_to_bookmark", KeyAction::GoToBookmark),
+        ("mark_text", KeyAction::MarkText),
     ];
 
     // Ctrl+C/Ctrl+A são fixos do sistema: uma configuração antiga

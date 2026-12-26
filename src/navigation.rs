@@ -89,6 +89,14 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
         }
         KeyAction::SetBookmark => crate::bookmark::set_bookmark(controller),
         KeyAction::GoToBookmark => crate::bookmark::go_to_bookmark(controller),
+        KeyAction::MarkText => {
+            if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
+                crate::text_highlight::toggle_selection(
+                    &controller,
+                    crate::text_highlight::HighlightColor::Yellow,
+                );
+            }
+        }
         KeyAction::SelectAll => {
             if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
                 crate::page_interaction::select_all(&controller);

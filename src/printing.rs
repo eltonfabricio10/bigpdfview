@@ -786,61 +786,55 @@ pub fn printer_duplex_options(backend: &PrintBackend, printer: &str) -> Option<V
 
 /// Valores de frente e verso anunciados na saída do `lpoptions -l`.
 ///
-/// Filas IPP anunciam a opção `sides`; filas PPD clássicas anunciam
-/// `Duplex` com valores `None`/`DuplexNoTumble` (borda longa)/
-/// `DuplexTumble` (borda curta). Ler só `sides` deixava a fila PPD
-/// sem detecção. `None` = nenhuma das duas opções anunciada (não foi
-/// possível descobrir; a interface habilita e avisa que a impressora
-/// pode não ter frente e verso — opção não suportada costuma ser
-/// ignorada pelo filtro, não recusada com erro).
-pub fn parse_duplex_options(lpoptions_output: &str) -> Option<Vec<Duplex>> {
-    if let Some(values) = parse_lpoptions_values(lpoptions_output, "sides") {
-        let mut duplex = vec![Duplex::OneSided];
-        for value in values {
-            match value.as_str() {
-                "two-sided-long-edge" => duplex.push(Duplex::LongEdge),
-                "two-sided-short-edge" => duplex.push(Duplex::ShortEdge),
-                _ => {}
-            }
-        }
-        return Some(duplex);
-    }
-    let values = parse_lpoptions_values(lpoptions_output, "Duplex")?;
-    let mut duplex = vec![Duplex::OneSided];
-    for value in values {
-        match value.as_str() {
-            "DuplexNoTumble" => duplex.push(Duplex::LongEdge),
-            "DuplexTumble" => duplex.push(Duplex::ShortEdge),
-            _ => {}
-        }
-    }
-    Some(duplex)
-}
-
-/// Valores de uma opção na saída de `lpoptions -l`.
+/// A detecção varre TODAS as opções e junta o que qualquer uma
+/// anunciar, porque o nome da opção varia por fabricante:
+/// filas IPP anunciam `sides` com `two-sided-long-edge`/
+/// `two-sided-short-edge`; PPD clássico anuncia `Duplex` com
+/// `DuplexNoTumble` (borda longa)/`DuplexTumble` (borda curta);
+/// Brother anuncia o mesmo em `BRDuplex`, Konica em `KM-Duplex`.
+/// Ler só `sides` (ou só o nome exato `Duplex`) dizia "não
+/// anuncia" para impressora que tem frente e verso.
 ///
-/// Cada linha tem o formato `nome/descrição: valor1 *valor2 valor3`
-/// (o `*` marca o valor padrão).
-pub fn parse_lpoptions_values(output: &str, option: &str) -> Option<Vec<String>> {
-    for line in output.lines() {
+/// Listagem com opções e nenhuma de frente e verso é resposta,
+/// não dúvida: a fila não anuncia, então só um lado (o manual
+/// continua oferecido pela interface). `None` só para saída
+/// vazia/sem opção nenhuma — aí não deu para descobrir e a
+/// interface oferece o automático sem afirmar suporte.
+pub fn parse_duplex_options(lpoptions_output: &str) -> Option<Vec<Duplex>> {
+    let mut duplex = vec![Duplex::OneSided];
+    let mut saw_option = false;
+    for line in lpoptions_output.lines() {
         let Some((name, rest)) = line.split_once('/') else {
             continue;
         };
-        if name.trim() != option {
-            continue;
-        }
         let Some((_, values)) = rest.split_once(':') else {
             continue;
         };
-        return Some(
-            values
-                .split_whitespace()
-                .map(|value| value.trim_start_matches('*').to_string())
-                .filter(|value| !value.is_empty())
-                .collect(),
-        );
+        saw_option = true;
+        let name = name.trim().to_ascii_lowercase();
+        for value in values.split_whitespace() {
+            let value = value.trim_start_matches('*');
+            let mode = match value {
+                "two-sided-long-edge" | "DuplexNoTumble" => Some(Duplex::LongEdge),
+                "two-sided-short-edge" | "DuplexTumble" => Some(Duplex::ShortEdge),
+                // Opção de frente e verso com valores por borda
+                // (nome contém "duplex" ou é o `sides` do IPP).
+                "LongEdge" | "long-edge" if name.contains("duplex") || name == "sides" => {
+                    Some(Duplex::LongEdge)
+                }
+                "ShortEdge" | "short-edge" if name.contains("duplex") || name == "sides" => {
+                    Some(Duplex::ShortEdge)
+                }
+                _ => None,
+            };
+            if let Some(mode) = mode {
+                if !duplex.contains(&mode) {
+                    duplex.push(mode);
+                }
+            }
+        }
     }
-    None
+    saw_option.then_some(duplex)
 }
 
 /// Verdadeiro quando salvar como PDF é só copiar o PDF original —
@@ -2874,13 +2868,12 @@ pub(crate) fn preview_sheet(
 mod tests {
     use super::{
         expand_print_pages, is_same_file, list_printers, lp_arguments, merge_printer_names,
-        needs_raster, orientation_requested_value, parse_lpoptions_values, parse_lpstat_names,
-        parse_lpstat_printers, print_to_file, print_to_file_is_plain_copy, render_for_printing,
-        render_print_preview, run_command_with_timeout, sheet_grid, DiscoveryError, Duplex,
-        ManualPassKind, PageSet, PaperSize, PrintBackend, PrintColor, PrintOptions,
-        PrintOrientation, PrintPathKind, PrintScale, PrintService, PrinterDiscoveryCache,
-        PrinterInfo, TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS,
-        PRINTER_CACHE_TTL,
+        needs_raster, orientation_requested_value, parse_lpstat_names, parse_lpstat_printers,
+        print_to_file, print_to_file_is_plain_copy, render_for_printing, render_print_preview,
+        run_command_with_timeout, sheet_grid, DiscoveryError, Duplex, ManualPassKind, PageSet,
+        PaperSize, PrintBackend, PrintColor, PrintOptions, PrintOrientation, PrintPathKind,
+        PrintScale, PrintService, PrinterDiscoveryCache, PrinterInfo, TemporaryPdf,
+        DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS, PRINTER_CACHE_TTL,
     };
     use cairo::{Context, PdfSurface};
     use std::path::{Path, PathBuf};
@@ -3676,22 +3669,6 @@ mod tests {
     }
 
     #[test]
-    fn lpoptions_sides_values_are_parsed() {
-        let output = "PageSize/Media Size: A4 *Letter Legal\n\
-                      sides/Two-Sided: one-sided *two-sided-long-edge two-sided-short-edge\n\
-                      ColorModel/Color Model: *RGB Gray\n";
-        assert_eq!(
-            parse_lpoptions_values(output, "sides"),
-            Some(vec![
-                "one-sided".to_string(),
-                "two-sided-long-edge".to_string(),
-                "two-sided-short-edge".to_string(),
-            ])
-        );
-        assert_eq!(parse_lpoptions_values(output, "missing"), None);
-    }
-
-    #[test]
     fn preview_renders_the_first_sheet_as_pixels() {
         let source = PdfFixture::create();
         let image = render_print_preview(&source.0 .0, &PrintOptions::default(), 400)
@@ -3707,6 +3684,55 @@ mod tests {
             .0
             .iter()
             .any(|pixel| *pixel != [255, 255, 255, 255]));
+    }
+
+    #[test]
+    fn preview_sheet_turns_with_orientation_and_booklet() {
+        // A folha da prévia acompanha a orientação: retrato em
+        // pé, paisagem e livreto deitados, automática segue a
+        // página (a fixture é retrato).
+        let source = PdfFixture::create();
+        let portrait = render_print_preview(
+            &source.0 .0,
+            &PrintOptions {
+                orientation: PrintOrientation::Portrait,
+                ..PrintOptions::default()
+            },
+            400,
+        )
+        .expect("portrait preview");
+        assert!(portrait.height > portrait.width);
+        let landscape = render_print_preview(
+            &source.0 .0,
+            &PrintOptions {
+                orientation: PrintOrientation::Landscape,
+                ..PrintOptions::default()
+            },
+            400,
+        )
+        .expect("landscape preview");
+        assert!(landscape.width > landscape.height);
+        let booklet = render_print_preview(
+            &source.0 .0,
+            &PrintOptions {
+                booklet: true,
+                scale: PrintScale::FitToPage,
+                ..PrintOptions::default()
+            },
+            400,
+        )
+        .expect("booklet preview");
+        assert!(booklet.width > booklet.height);
+        let auto = render_print_preview(
+            &source.0 .0,
+            &PrintOptions {
+                orientation: PrintOrientation::Auto,
+                ..PrintOptions::default()
+            },
+            400,
+        )
+        .expect("auto preview");
+        assert!(auto.height > auto.width);
     }
 
     #[test]
@@ -4346,18 +4372,90 @@ mod tests {
 
     #[test]
     fn duplex_options_are_read_from_sides_and_ppd() {
-        let sides = "sides/Two-Sided: one-sided *two-sided-long-edge\n";
+        // Saídas fiéis do `lpoptions -p <fila> -l` real.
+        // Fila IPP (driverless): opção `sides`.
+        let ipp = "PageSize/Media Size: *A4 Letter\n\
+                   sides/Two-Sided Printing: *one-sided two-sided-long-edge two-sided-short-edge\n";
         assert_eq!(
-            super::parse_duplex_options(sides),
-            Some(vec![Duplex::OneSided, Duplex::LongEdge])
+            super::parse_duplex_options(ipp),
+            Some(vec![Duplex::OneSided, Duplex::LongEdge, Duplex::ShortEdge])
         );
         // Fila PPD clássica: Duplex None/DuplexNoTumble/DuplexTumble.
-        let ppd = "Duplex/Double-Sided Printing: *None DuplexNoTumble DuplexTumble\n";
+        let ppd = "PageSize/Media Size: *A4 Letter\n\
+                   Duplex/2-Sided Printing: *None DuplexNoTumble DuplexTumble\n";
         assert_eq!(
             super::parse_duplex_options(ppd),
             Some(vec![Duplex::OneSided, Duplex::LongEdge, Duplex::ShortEdge])
         );
-        assert_eq!(super::parse_duplex_options("PageSize/Media: A4\n"), None);
+        // Brother: o mesmo anúncio com nome do fabricante
+        // (BRDuplex) — ler só o nome exato dizia "não anuncia"
+        // para impressora que tem frente e verso.
+        let brother = "PageSize/Media Size: *A4 Letter Legal\n\
+                       BRDuplex/Two-Sided: DuplexTumble *DuplexNoTumble None\n\
+                       BRInputSlot/Paper Source: AutoSelect *Tray1 Manual\n";
+        assert_eq!(
+            super::parse_duplex_options(brother),
+            Some(vec![Duplex::OneSided, Duplex::ShortEdge, Duplex::LongEdge])
+        );
+        // `sides` só com um lado, mas PPD anunciando duplex:
+        // junta os dois anúncios, não descarta o segundo.
+        let mixed = "sides/Two-Sided Printing: *one-sided\n\
+                     Duplex/Double-Sided Printing: *None DuplexNoTumble\n";
+        assert_eq!(
+            super::parse_duplex_options(mixed),
+            Some(vec![Duplex::OneSided, Duplex::LongEdge])
+        );
+        // Sem frente e verso: IPP só um lado, e PPD sem opção
+        // nenhuma de duplex — resposta é só um lado (manual
+        // continua oferecido), não dúvida.
+        let ipp_one = "sides/Two-Sided Printing: *one-sided\n";
+        assert_eq!(
+            super::parse_duplex_options(ipp_one),
+            Some(vec![Duplex::OneSided])
+        );
+        let ppd_none = "PageSize/Media Size: *A4 Letter\n\
+                        InputSlot/Media Source: *Tray1 Manual\n\
+                        ColorModel/Color Mode: Gray *RGB\n";
+        assert_eq!(
+            super::parse_duplex_options(ppd_none),
+            Some(vec![Duplex::OneSided])
+        );
+        // Saída vazia: não deu para descobrir.
+        assert_eq!(super::parse_duplex_options(""), None);
+    }
+
+    #[test]
+    fn duplex_detection_runs_lpoptions_for_the_printer() {
+        // Dublê fiel do comando: recebe `-p <fila> -l` e
+        // responde como o CUPS de uma fila com duplex e de
+        // outra sem.
+        let directory = temp_work_dir("lpoptions-duplex");
+        let lpoptions = write_mock_lp(
+            &directory,
+            "lpoptions",
+            "case \"$*\" in\n\
+             *ComDuplex*) printf 'PageSize/Media Size: *A4\\nBRDuplex/Two-Sided: *None DuplexNoTumble DuplexTumble\\n' ;;\n\
+             *SemDuplex*) printf 'PageSize/Media Size: *A4\\nsides/Two-Sided Printing: *one-sided\\n' ;;\n\
+             *) exit 1 ;;\n\
+             esac",
+        );
+        let backend = PrintBackend {
+            lp: None,
+            lpstat: None,
+            lpoptions: Some(lpoptions),
+            cancel: None,
+        };
+        assert_eq!(
+            super::printer_duplex_options(&backend, "ComDuplex"),
+            Some(vec![Duplex::OneSided, Duplex::LongEdge, Duplex::ShortEdge])
+        );
+        assert_eq!(
+            super::printer_duplex_options(&backend, "SemDuplex"),
+            Some(vec![Duplex::OneSided])
+        );
+        // Fila que o CUPS não conhece: comando falha, dúvida.
+        assert_eq!(super::printer_duplex_options(&backend, "Sumiu"), None);
+        let _ = std::fs::remove_dir_all(&directory);
     }
 
     #[test]

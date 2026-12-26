@@ -400,6 +400,7 @@ pub fn default_shortcuts() -> HashMap<String, String> {
         ("copy_page_image".to_string(), "Ctrl+Shift+C".to_string()),
         ("set_bookmark".to_string(), "B".to_string()),
         ("go_to_bookmark".to_string(), "Shift+B".to_string()),
+        ("mark_text".to_string(), "Ctrl+H".to_string()),
     ])
 }
 

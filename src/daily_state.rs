@@ -63,6 +63,11 @@ pub struct DailyState {
     /// Vista anterior ao zoom na região, para Esc/Ctrl+clique
     /// voltar. Some ao trocar de documento.
     pub zoom_return: Option<crate::zoom_region::ZoomReturn>,
+    /// Marcas de texto só na tela deste documento (nunca no
+    /// PDF), carregadas da pasta do programa.
+    pub highlights: Vec<crate::text_highlight::TextHighlight>,
+    /// Documento das marcas carregadas.
+    pub highlights_path: Option<PathBuf>,
     /// Leitura em voz alta em andamento nesta aba.
     pub speech: Option<crate::speech::SpeechHandle>,
 }
@@ -75,6 +80,8 @@ impl DailyState {
         self.info_requested.clear();
         self.links.clear();
         self.hover_link = None;
+        self.highlights.clear();
+        self.highlights_path = None;
         self.region_drag = None;
         self.zoom_return = None;
         if let Some(speech) = self.speech.take() {

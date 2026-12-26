@@ -585,7 +585,7 @@ struct SettingsSave {
     settings: AppSettings,
     shortcut_buttons: Vec<gtk::Button>,
     shortcut_values: Rc<RefCell<Vec<String>>>,
-    shortcut_actions: [(&'static str, String); 18],
+    shortcut_actions: [(&'static str, String); 19],
     layout_combo: gtk::DropDown,
     layout_ids: [&'static str; 3],
     zoom_mode_combo: gtk::DropDown,
@@ -946,7 +946,7 @@ struct ShortcutsSection {
     section: gtk::Frame,
     buttons: Vec<gtk::Button>,
     values: Rc<RefCell<Vec<String>>>,
-    actions: [(&'static str, String); 18],
+    actions: [(&'static str, String); 19],
 }
 
 /// Combinação apertada virando o texto gravado ("Ctrl+Shift+L").
@@ -1043,6 +1043,7 @@ fn build_shortcuts_section(settings: &AppSettings, show_toast: &SettingsToast) -
         ("copy_page_image", tr("Copy page as image")),
         ("set_bookmark", tr("Mark or unmark this page")),
         ("go_to_bookmark", tr("Go to marked page")),
+        ("mark_text", tr("Mark selected text")),
     ];
     let hint = gtk::Label::new(Some(&tr(
         "Click a shortcut and press the new key combination. Esc cancels.",

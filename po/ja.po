@@ -321,6 +321,9 @@ msgstr "このページにしおりを付ける／外す"
 msgid "Go to marked page"
 msgstr "マークしたページへ"
 
+msgid "Mark selected text"
+msgstr "選択したテキストにマーク"
+
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "ショートカットをクリックして、新しいキーの組み合わせを押してください。Escでキャンセルします。"
 
@@ -713,6 +716,12 @@ msgstr "読み上げ"
 msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr "テキストを選択し、「編集」メニューで「選択範囲を読み上げ」を選びます。初回は、プログラムが公式ソースから自然な音声（Piper、エンジン込みで約 140 MB）をダウンロードするよう求めます。あなたの同意なしに何もダウンロードされず、ロボットのような音声もありません。音声の言語はインターフェースに従い、設定の「読み上げ」セクションで変更または削除できます。Esc を押すか、メニューを再度使って停止します。"
 
+msgid "Marking text"
+msgstr "テキストにマーク"
+
+msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "テキストの一部を選択して Ctrl+H を押す（または「編集」メニューの「テキストにマーク」を使う）と、蛍光ペンのように黄色、緑、ピンク、青で塗れます。マークはプログラムの中だけにあり、PDF には決して入りません。文書を開き直すと再び表示され、印刷やコピーには含まれず、マークした箇所を選択してもう一度マークすると消えます。「編集」メニューの「すべてのマークを消去」で文書内のマークをすべて消せます。"
+
 msgid "Printing"
 msgstr "印刷"
 
@@ -754,6 +763,21 @@ msgstr "選択範囲を印刷"
 
 msgid "Read selection aloud"
 msgstr "選択範囲を読み上げ"
+
+msgid "Mark text (yellow)"
+msgstr "テキストにマーク（黄色）"
+
+msgid "Mark text (green)"
+msgstr "テキストにマーク（緑）"
+
+msgid "Mark text (pink)"
+msgstr "テキストにマーク（ピンク）"
+
+msgid "Mark text (blue)"
+msgstr "テキストにマーク（青）"
+
+msgid "Clear all marks in this document"
+msgstr "この文書のすべてのマークを消去"
 
 msgid "Select all on page"
 msgstr "ページ上をすべて選択"
@@ -1068,6 +1092,9 @@ msgstr "その選択範囲には印刷するテキストがありません。"
 msgid "No text in that selection to read aloud."
 msgstr "その選択範囲には読み上げるテキストがありません。"
 
+msgid "No text in that selection to mark."
+msgstr "その選択範囲にマークできるテキストがありません。"
+
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "選択範囲にテキストがありません。スキャンされたページであれば、文字認識 (OCR) を使ってください。"
 
@@ -1232,15 +1259,6 @@ msgstr "表を印刷"
 
 msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
 msgstr "このプリンターは自動両面に未対応です。手動に変更しました（束を裏返してください）。"
-
-msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "両面はPDF保存には使えません。「片面のみ」のままにするか、プリンターを選んでください。"
-
-msgid "This printer does not announce automatic two-sided. Manual works on any printer."
-msgstr "このプリンターは自動両面を通知していません。手動はどのプリンターでも使えます。"
-
-msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
-msgstr "自動両面を確認できませんでした。片面だけ出たら手動を使ってください。"
 
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "保存された設定は自動両面でしたが、このプリンターは通知していません。手動に変更しました。"
@@ -2067,8 +2085,8 @@ msgstr "目次の読み取りが完了前に中断されました。"
 msgid "This PDF has no navigable outline."
 msgstr "この PDF には移動可能な目次がありません。"
 
-msgid "Outline is very large: showing up to 10,000 items."
-msgstr "目次が非常に大きいため、最大 10,000 件を表示しています。"
+msgid "Part of the outline is not shown."
+msgstr "目次の一部は表示されていません。"
 
 msgid "Could not load the outline: {error}"
 msgstr "目次を読み込めませんでした: {error}"
@@ -2092,20 +2110,20 @@ msgstr "読み取りが完了前に中断されました。"
 msgid "Hide panel"
 msgstr "パネルを隠す"
 
-msgid "Outline"
-msgstr "目次"
+msgid "Details"
+msgstr "詳細"
 
 msgid "Hide side panel"
 msgstr "サイドパネルを隠す"
-
-msgid "Details"
-msgstr "詳細"
 
 msgid "PDF outline"
 msgstr "PDF の目次"
 
 msgid "Refresh"
 msgstr "更新"
+
+msgid "Outline"
+msgstr "目次"
 
 msgid "Document details"
 msgstr "文書の詳細"
@@ -2226,6 +2244,21 @@ msgstr "一時ファイルを確保できませんでした"
 
 msgid "could not reserve a temporary folder"
 msgstr "一時フォルダーを確保できませんでした"
+
+msgid "The mark is on screen, but could not be saved for this document."
+msgstr "マークは画面にありますが、この文書用に保存できませんでした。"
+
+msgid "Text marked. The mark stays in the program, never in the PDF."
+msgstr "テキストにマークしました。マークはプログラムの中だけにあり、PDF には入りません。"
+
+msgid "Mark removed."
+msgstr "マークを消しました。"
+
+msgid "All marks removed from this document."
+msgstr "この文書のすべてのマークを消しました。"
+
+msgid "No marks in this document."
+msgstr "この文書にマークはありません。"
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "この文書はパスワードで保護されているため、ページを外へドラッグできません。保護について警告する「ページを抽出」を使ってください。"

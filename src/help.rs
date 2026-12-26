@@ -177,6 +177,10 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
     ));
     search.append(&shortcut_row(&tr("Copy selected text"), "Ctrl + C"));
     search.append(&shortcut_row(
+        &tr("Mark selected text"),
+        &configured("mark_text"),
+    ));
+    search.append(&shortcut_row(
         &tr("Copy page as image"),
         &configured("copy_page_image"),
     ));
@@ -201,7 +205,7 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
     content.set_margin_start(18);
     content.set_margin_end(18);
 
-    let sections: [(String, String); 8] = [
+    let sections: [(String, String); 9] = [
         (
             tr("Opening documents"),
             tr("Open a PDF with the Open button, by dragging the file into the window, or from the recent documents on the empty screen. Each document opens in its own tab, and the program remembers the page, zoom and thumbnail bar width of each one."),
@@ -221,6 +225,10 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
         (
             tr("Read aloud"),
             tr("Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."),
+        ),
+        (
+            tr("Marking text"),
+            tr("Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."),
         ),
         (
             tr("Printing"),

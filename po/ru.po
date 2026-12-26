@@ -321,6 +321,9 @@ msgstr "Отметить или убрать отметку с этой стра
 msgid "Go to marked page"
 msgstr "Перейти к отмеченной странице"
 
+msgid "Mark selected text"
+msgstr "Отметить выделенный текст"
+
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "Нажмите на сочетание и введите новую комбинацию клавиш. Esc отменяет."
 
@@ -717,6 +720,12 @@ msgstr "Чтение вслух"
 msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr "Выделите текст и выберите «Читать выделение вслух» в меню «Правка». В первый раз программа попросит скачать естественный голос (Piper, около 140 МБ вместе с движком) из официальных источников; без вашего «да» ничего не скачивается, и роботизированного голоса нет. Язык голоса следует за интерфейсом и может быть изменён или удалён в Настройках, в разделе «Чтение вслух». Нажмите Esc или снова используйте меню, чтобы остановить."
 
+msgid "Marking text"
+msgstr "Отметка текста"
+
+msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Выделите кусок текста и нажмите Ctrl+H (или используйте «Отметить текст» в меню «Правка»), чтобы закрасить его как маркером — жёлтым, зелёным, розовым или синим. Отметка живёт только в программе, никогда в PDF: при повторном открытии документа она снова видна, печать и копирование — без неё, а повторная отметка того же места убирает её. «Убрать все отметки» в меню «Правка» удаляет все отметки из документа."
+
 msgid "Printing"
 msgstr "Печать"
 
@@ -758,6 +767,21 @@ msgstr "Печать выделения"
 
 msgid "Read selection aloud"
 msgstr "Читать выделение вслух"
+
+msgid "Mark text (yellow)"
+msgstr "Отметить текст (жёлтый)"
+
+msgid "Mark text (green)"
+msgstr "Отметить текст (зелёный)"
+
+msgid "Mark text (pink)"
+msgstr "Отметить текст (розовый)"
+
+msgid "Mark text (blue)"
+msgstr "Отметить текст (синий)"
+
+msgid "Clear all marks in this document"
+msgstr "Убрать все отметки в этом документе"
 
 msgid "Select all on page"
 msgstr "Выделить всё на странице"
@@ -1074,6 +1098,9 @@ msgstr "В этом выделении нет текста для печати."
 msgid "No text in that selection to read aloud."
 msgstr "В этом выделении нет текста для чтения вслух."
 
+msgid "No text in that selection to mark."
+msgstr "В этом выделении нет текста для отметки."
+
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "В этом выделении нет текста. Если страница отсканирована, используйте распознавание текста (OCR)."
 
@@ -1238,15 +1265,6 @@ msgstr "Напечатать лицевую сторону"
 
 msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
 msgstr "На этом принтере нет автоматической двусторонней печати: изменено на ручную (стопку переворачиваете вы)."
-
-msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "Двусторонняя печать не действует при сохранении в PDF: оставьте «Только одна сторона» или выберите принтер."
-
-msgid "This printer does not announce automatic two-sided. Manual works on any printer."
-msgstr "Этот принтер не заявляет автоматическую двустороннюю печать. Ручная работает на любом."
-
-msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
-msgstr "Не удалось подтвердить автоматическую двустороннюю печать. Если выйдет с одной стороны, используйте ручную."
 
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "Сохранённые параметры требовали автоматической двусторонней печати, которую этот принтер не заявляет: изменено на ручную."
@@ -2079,8 +2097,8 @@ msgstr "Чтение оглавления было прервано до зав�
 msgid "This PDF has no navigable outline."
 msgstr "В этом PDF нет оглавления для навигации."
 
-msgid "Outline is very large: showing up to 10,000 items."
-msgstr "Оглавление очень большое: показано до 10 000 элементов."
+msgid "Part of the outline is not shown."
+msgstr "Часть оглавления не показана."
 
 msgid "Could not load the outline: {error}"
 msgstr "Не удалось загрузить оглавление: {error}"
@@ -2106,20 +2124,20 @@ msgstr "Чтение было прервано до завершения."
 msgid "Hide panel"
 msgstr "Скрыть панель"
 
-msgid "Outline"
-msgstr "Оглавление"
+msgid "Details"
+msgstr "Сведения"
 
 msgid "Hide side panel"
 msgstr "Скрыть боковую панель"
-
-msgid "Details"
-msgstr "Сведения"
 
 msgid "PDF outline"
 msgstr "Оглавление PDF"
 
 msgid "Refresh"
 msgstr "Обновить"
+
+msgid "Outline"
+msgstr "Оглавление"
 
 msgid "Document details"
 msgstr "Сведения о документе"
@@ -2240,6 +2258,21 @@ msgstr "не удалось зарезервировать временный ф
 
 msgid "could not reserve a temporary folder"
 msgstr "не удалось зарезервировать временную папку"
+
+msgid "The mark is on screen, but could not be saved for this document."
+msgstr "Отметка на экране, но сохранить её для этого документа не удалось."
+
+msgid "Text marked. The mark stays in the program, never in the PDF."
+msgstr "Текст отмечен. Отметка остаётся в программе, никогда в PDF."
+
+msgid "Mark removed."
+msgstr "Отметка убрана."
+
+msgid "All marks removed from this document."
+msgstr "Все отметки убраны из этого документа."
+
+msgid "No marks in this document."
+msgstr "В этом документе нет отметок."
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "Этот документ защищён паролем, поэтому его страницы нельзя перетаскивать наружу. Используйте «Извлечь страницы» — там есть предупреждение о защите."

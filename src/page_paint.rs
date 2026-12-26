@@ -216,6 +216,18 @@ fn selection_and_link(
         );
     };
     let daily = controller.runtime.daily.borrow();
+    // Marcas de texto só na tela, sob a seleção: acompanham
+    // zoom/rotação/espelho/modo pela mesma transformação.
+    if daily.highlights_path.as_deref() == Some(path) {
+        for mark in daily
+            .highlights
+            .iter()
+            .filter(|mark| mark.page_index == page_index)
+        {
+            let (r, g, b, a) = mark.color.rgba();
+            paint_rect(mark.rect, gdk::RGBA::new(r, g, b, a));
+        }
+    }
     if daily.selection_path.as_deref() == Some(path) {
         if let Some(selection) = &daily.selection {
             let color = gdk::RGBA::new(0.20, 0.45, 0.95, 0.35);

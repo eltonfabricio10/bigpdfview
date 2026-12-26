@@ -321,6 +321,9 @@ msgstr "标记或取消标记此页"
 msgid "Go to marked page"
 msgstr "转到标记页"
 
+msgid "Mark selected text"
+msgstr "标记所选文本"
+
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "单击一个快捷键，然后按下新的组合键。Esc 取消。"
 
@@ -713,6 +716,12 @@ msgstr "朗读"
 msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr "选中文本，在“编辑”菜单中选择“朗读所选内容”。第一次时，程序会请求从官方来源下载自然语音（Piper，连同引擎约 140 MB）；没有你的同意不会下载任何东西，也没有机器人语音。语音语言跟随界面，可以在设置的“朗读”部分更改或删除。按 Esc 或再次使用菜单停止。"
 
+msgid "Marking text"
+msgstr "标记文本"
+
+msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "选择一段文本并按 Ctrl+H（或使用“编辑”菜单中的“标记文本”），像荧光笔一样涂上黄色、绿色、粉色或蓝色。标记只存在于程序中，绝不写入 PDF：重新打开文档会再次显示，打印和复制不带标记，再次选择已标记段落并标记即可移除。“编辑”菜单中的“清除所有标记”会删除文档中的全部标记。"
+
 msgid "Printing"
 msgstr "打印"
 
@@ -754,6 +763,21 @@ msgstr "打印所选内容"
 
 msgid "Read selection aloud"
 msgstr "朗读所选内容"
+
+msgid "Mark text (yellow)"
+msgstr "标记文本（黄色）"
+
+msgid "Mark text (green)"
+msgstr "标记文本（绿色）"
+
+msgid "Mark text (pink)"
+msgstr "标记文本（粉色）"
+
+msgid "Mark text (blue)"
+msgstr "标记文本（蓝色）"
+
+msgid "Clear all marks in this document"
+msgstr "清除本文档中的所有标记"
 
 msgid "Select all on page"
 msgstr "选择页面上的全部内容"
@@ -1068,6 +1092,9 @@ msgstr "所选内容中没有可打印的文本。"
 msgid "No text in that selection to read aloud."
 msgstr "该选区中没有可朗读的文本。"
 
+msgid "No text in that selection to mark."
+msgstr "所选内容中没有可标记的文本。"
+
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "所选内容中没有文本。如果该页是扫描件，请使用文字识别 (OCR)。"
 
@@ -1232,15 +1259,6 @@ msgstr "打印正面"
 
 msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
 msgstr "此打印机不支持自动双面：已改为手动（由您翻纸堆）。"
-
-msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "双面不适用于另存为 PDF：请保留“仅单面”或选择打印机。"
-
-msgid "This printer does not announce automatic two-sided. Manual works on any printer."
-msgstr "此打印机未声明支持自动双面。手动方式适用于任何打印机。"
-
-msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
-msgstr "无法确认自动双面。如果只打印一面，请使用手动方式。"
 
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "记住的选项要求自动双面，但此打印机未声明支持：已改为手动。"
@@ -2067,8 +2085,8 @@ msgstr "目录读取在完成前被中断。"
 msgid "This PDF has no navigable outline."
 msgstr "此 PDF 没有可导航的目录。"
 
-msgid "Outline is very large: showing up to 10,000 items."
-msgstr "目录非常大：最多显示 10,000 项。"
+msgid "Part of the outline is not shown."
+msgstr "部分目录未显示。"
 
 msgid "Could not load the outline: {error}"
 msgstr "无法加载目录：{error}"
@@ -2092,20 +2110,20 @@ msgstr "读取在完成前被中断。"
 msgid "Hide panel"
 msgstr "隐藏面板"
 
-msgid "Outline"
-msgstr "目录"
+msgid "Details"
+msgstr "详情"
 
 msgid "Hide side panel"
 msgstr "隐藏侧边栏"
-
-msgid "Details"
-msgstr "详情"
 
 msgid "PDF outline"
 msgstr "PDF 目录"
 
 msgid "Refresh"
 msgstr "刷新"
+
+msgid "Outline"
+msgstr "目录"
 
 msgid "Document details"
 msgstr "文档详情"
@@ -2226,6 +2244,21 @@ msgstr "无法预留临时文件"
 
 msgid "could not reserve a temporary folder"
 msgstr "无法预留临时文件夹"
+
+msgid "The mark is on screen, but could not be saved for this document."
+msgstr "标记已显示在屏幕上，但无法为本文档保存。"
+
+msgid "Text marked. The mark stays in the program, never in the PDF."
+msgstr "文本已标记。标记留在程序中，绝不写入 PDF。"
+
+msgid "Mark removed."
+msgstr "标记已移除。"
+
+msgid "All marks removed from this document."
+msgstr "本文档中的所有标记已移除。"
+
+msgid "No marks in this document."
+msgstr "本文档中没有标记。"
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "此文档受密码保护，因此其页面不能拖出。请使用“提取页面”，它会提示保护警告。"

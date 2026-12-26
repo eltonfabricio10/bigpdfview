@@ -62,6 +62,7 @@ src/tab_session.rs
 src/tab_toolbar.rs
 src/tab_wire.rs
 src/temp_file.rs
+src/text_highlight.rs
 src/thumbnail_drag.rs
 src/thumbnail_pool.rs
 src/ui_commands.rs

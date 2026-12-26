@@ -321,6 +321,9 @@ msgstr "Marcar o desmarcar esta página"
 msgid "Go to marked page"
 msgstr "Ir a la página marcada"
 
+msgid "Mark selected text"
+msgstr "Marcar texto seleccionado"
+
 msgid "Click a shortcut and press the new key combination. Esc cancels."
 msgstr "Haz clic en un atajo y pulsa la nueva combinación de teclas. Esc cancela."
 
@@ -715,6 +718,12 @@ msgstr "Lectura en voz alta"
 msgid "Select text and choose Read selection aloud in the Edit menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr "Selecciona el texto y elige Leer selección en voz alta en el menú Editar. La primera vez, el programa pide descargar una voz natural (Piper, unos 140 MB con el motor) de las fuentes oficiales; no se descarga nada sin tu sí, y no hay voz robótica. El idioma de la voz sigue la interfaz y puede cambiarse o eliminarse en Ajustes, en la sección Lectura en voz alta. Pulsa Esc o usa el menú otra vez para detener."
 
+msgid "Marking text"
+msgstr "Marcar texto"
+
+msgid "Select a piece of text and press Ctrl+H (or use Mark text in the Edit menu) to paint it like a highlighter, in yellow, green, pink or blue. The mark lives only in the program, never in the PDF: reopening the document shows it again, printing and copying come out without it, and selecting the marked passage and marking again removes it. Clear all marks in the Edit menu removes every mark from the document."
+msgstr "Selecciona un trozo de texto y pulsa Ctrl+H (o usa Marcar texto en el menú Editar) para pintarlo como un resaltador, en amarillo, verde, rosa o azul. La marca vive solo en el programa, nunca en el PDF: al reabrir el documento vuelve a verse, imprimir y copiar salen sin ella, y seleccionar el pasaje marcado y marcar otra vez la quita. Borrar todas las marcas, en el menú Editar, quita todas las marcas del documento."
+
 msgid "Printing"
 msgstr "Impresión"
 
@@ -756,6 +765,21 @@ msgstr "Imprimir selección"
 
 msgid "Read selection aloud"
 msgstr "Leer selección en voz alta"
+
+msgid "Mark text (yellow)"
+msgstr "Marcar texto (amarillo)"
+
+msgid "Mark text (green)"
+msgstr "Marcar texto (verde)"
+
+msgid "Mark text (pink)"
+msgstr "Marcar texto (rosa)"
+
+msgid "Mark text (blue)"
+msgstr "Marcar texto (azul)"
+
+msgid "Clear all marks in this document"
+msgstr "Borrar todas las marcas de este documento"
 
 msgid "Select all on page"
 msgstr "Seleccionar todo en la página"
@@ -1071,6 +1095,9 @@ msgstr "No hay texto en esa selección para imprimir."
 msgid "No text in that selection to read aloud."
 msgstr "No hay texto en esa selección para leer en voz alta."
 
+msgid "No text in that selection to mark."
+msgstr "No hay texto en esa selección para marcar."
+
 msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
 msgstr "No hay texto en esa selección. Si la página está escaneada, usa el reconocimiento de texto (OCR)."
 
@@ -1235,15 +1262,6 @@ msgstr "Imprimir el anverso"
 
 msgid "No automatic two-sided on this printer: changed to manual (you flip the stack)."
 msgstr "Sin doble cara automática en esta impresora: se cambió a manual (usted voltea la pila)."
-
-msgid "Two-sided does not apply to saving as PDF: leave “One side only” or choose a printer."
-msgstr "La doble cara no vale para guardar como PDF: deje «Un solo lado» o elija una impresora."
-
-msgid "This printer does not announce automatic two-sided. Manual works on any printer."
-msgstr "Esta impresora no anuncia doble cara automática. El manual funciona en cualquiera."
-
-msgid "Could not confirm automatic two-sided. If it comes out one side only, use manual."
-msgstr "No se pudo confirmar la doble cara automática. Si sale de un solo lado, use el manual."
 
 msgid "Remembered options asked for automatic two-sided, which this printer does not announce: changed to manual."
 msgstr "Las opciones recordadas pedían doble cara automática, que esta impresora no anuncia: se cambió a manual."
@@ -2073,8 +2091,8 @@ msgstr "La lectura del índice se interrumpió antes de terminar."
 msgid "This PDF has no navigable outline."
 msgstr "Este PDF no tiene un índice navegable."
 
-msgid "Outline is very large: showing up to 10,000 items."
-msgstr "Índice muy grande: mostrando hasta 10.000 elementos."
+msgid "Part of the outline is not shown."
+msgstr "Parte del índice no se muestra."
 
 msgid "Could not load the outline: {error}"
 msgstr "No se pudo cargar el índice: {error}"
@@ -2099,20 +2117,20 @@ msgstr "La lectura se interrumpió antes de terminar."
 msgid "Hide panel"
 msgstr "Ocultar panel"
 
-msgid "Outline"
-msgstr "Índice"
+msgid "Details"
+msgstr "Detalles"
 
 msgid "Hide side panel"
 msgstr "Ocultar panel lateral"
-
-msgid "Details"
-msgstr "Detalles"
 
 msgid "PDF outline"
 msgstr "Índice del PDF"
 
 msgid "Refresh"
 msgstr "Actualizar"
+
+msgid "Outline"
+msgstr "Índice"
 
 msgid "Document details"
 msgstr "Detalles del documento"
@@ -2233,6 +2251,21 @@ msgstr "no se pudo reservar un archivo temporal"
 
 msgid "could not reserve a temporary folder"
 msgstr "no se pudo reservar una carpeta temporal"
+
+msgid "The mark is on screen, but could not be saved for this document."
+msgstr "La marca está en pantalla, pero no se pudo guardar en este documento."
+
+msgid "Text marked. The mark stays in the program, never in the PDF."
+msgstr "Texto marcado. La marca queda en el programa, nunca en el PDF."
+
+msgid "Mark removed."
+msgstr "Marca eliminada."
+
+msgid "All marks removed from this document."
+msgstr "Todas las marcas eliminadas de este documento."
+
+msgid "No marks in this document."
+msgstr "No hay marcas en este documento."
 
 msgid "This document is password-protected, so its pages cannot be dragged out. Use Extract pages, which warns about the protection."
 msgstr "Este documento tiene contraseña, así que sus páginas no se pueden arrastrar fuera. Usa Extraer páginas, que avisa sobre la protección."

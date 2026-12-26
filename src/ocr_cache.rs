@@ -88,7 +88,7 @@ pub(crate) fn cache_exists(document_path: &Path) -> bool {
 /// execuções e versões, sem depender de crate nova. Colisão de
 /// nome não mistura documentos, porque caminho/tamanho/data são
 /// conferidos dentro do arquivo.
-fn path_digest(path: &Path) -> String {
+pub(crate) fn path_digest(path: &Path) -> String {
     #[cfg(unix)]
     let bytes = {
         use std::os::unix::ffi::OsStrExt;

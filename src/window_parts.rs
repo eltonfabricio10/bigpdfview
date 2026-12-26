@@ -38,7 +38,6 @@ pub(crate) struct WindowChromeParts {
     pub(crate) title: gtk::Label,
     pub(crate) sidebar_button: gtk::Button,
     pub(crate) open_button: gtk::Button,
-    pub(crate) properties_button: gtk::Button,
     pub(crate) print_button: gtk::Button,
     pub(crate) toolbar_host: gtk::Box,
     pub(crate) search_host: gtk::Box,
@@ -110,10 +109,10 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
         &tr("Open a PDF document"),
     );
     header.pack_start(&open_button);
-    let properties_button =
-        action_button("bigpdfview-file-info-symbolic", &tr("Document properties"));
+    // Sem botão de detalhes no header (pedido do Elton): o
+    // painel de sumário/detalhes fica no menu Exibir, com o
+    // ícone das miniaturas espelhado para o lado direito.
     header.pack_end(&hamburger_button);
-    header.pack_end(&properties_button);
     let print_button = action_button(
         "bigpdfview-printer-symbolic",
         &tr("Send the current PDF to the default printer"),
@@ -156,7 +155,6 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
         title,
         sidebar_button,
         open_button,
-        properties_button,
         print_button,
         toolbar_host,
         search_host,
@@ -273,9 +271,65 @@ pub(crate) fn build_layout(
     document_paned.set_resize_end_child(false);
     document_paned.set_shrink_start_child(false);
     // O painel auxiliar não encolhe abaixo da largura mínima
-    // legível dele (220 px) ao arrastar o divisor.
+    // legível dele ao arrastar o divisor.
     document_paned.set_shrink_end_child(false);
-    document_paned.set_position(820);
+    // A largura é do painel (padrão estreito), não sobra da
+    // janela: a posição inicial fixa fazia o sumário esticar
+    // junto com a janela. O tick ancora o divisor na largura
+    // desejada — abertura, redimensionar e reabrir o painel —
+    // e arrastar o divisor muda a desejada, presa nos limites.
+    document_paned.set_position(i32::MAX);
+    let auxiliary_width = Rc::new(Cell::new(crate::sidebar::AUXILIARY_PANEL_WIDTH_DEFAULT));
+    let auxiliary_adjusting = Rc::new(Cell::new(false));
+    let auxiliary_initialized = Rc::new(Cell::new(false));
+    let auxiliary_for_position = auxiliary_sidebar.clone();
+    let width_for_position = auxiliary_width.clone();
+    let adjusting_for_position = auxiliary_adjusting.clone();
+    let initialized_for_position = auxiliary_initialized.clone();
+    document_paned.connect_position_notify(move |paned| {
+        if adjusting_for_position.get()
+            || !initialized_for_position.get()
+            || !auxiliary_for_position.is_visible()
+        {
+            return;
+        }
+        let total = paned.width();
+        if total <= 0 {
+            return;
+        }
+        let panel_width = total - paned.position();
+        let clamped = crate::sidebar::auxiliary_panel_width(panel_width);
+        width_for_position.set(clamped);
+        if clamped != panel_width {
+            adjusting_for_position.set(true);
+            paned.set_position(crate::sidebar::auxiliary_paned_position(total, clamped));
+            adjusting_for_position.set(false);
+        }
+    });
+    let auxiliary_for_tick = auxiliary_sidebar.clone();
+    let width_for_tick = auxiliary_width.clone();
+    let adjusting_for_tick = auxiliary_adjusting.clone();
+    let initialized_for_tick = auxiliary_initialized.clone();
+    document_paned.add_tick_callback(move |paned, _clock| {
+        if auxiliary_for_tick.is_visible() {
+            let total = paned.width();
+            if total > 0 {
+                let target = crate::sidebar::auxiliary_paned_position(total, width_for_tick.get());
+                // Janela estreita demais: o GTK prende o painel
+                // no mínimo e a posição fica aquém do alvo — não
+                // brigar com o clamp a cada quadro.
+                let clamped_by_window = target < paned.position()
+                    && total - paned.position() <= crate::sidebar::AUXILIARY_PANEL_WIDTH_MIN;
+                if paned.position() != target && !clamped_by_window {
+                    adjusting_for_tick.set(true);
+                    paned.set_position(target);
+                    adjusting_for_tick.set(false);
+                }
+                initialized_for_tick.set(true);
+            }
+        }
+        gtk::glib::ControlFlow::Continue
+    });
     // Painel auxiliar também respeita a escolha: mostrar/ocultar
     // pelo menu ou pelo × fica gravado para a próxima abertura.
     auxiliary_sidebar.connect_visible_notify(|panel| {
@@ -356,7 +410,6 @@ pub(crate) fn build_empty_state(
     toolbar_host: &gtk::Box,
     search_host: &gtk::Box,
     print_button: &gtk::Button,
-    properties_button: &gtk::Button,
     title: &gtk::Label,
     last_directory: &Option<PathBuf>,
     toast_overlay: &adw::ToastOverlay,
@@ -429,7 +482,6 @@ pub(crate) fn build_empty_state(
         let toolbar_host = toolbar_host.clone();
         let search_host = search_host.clone();
         let print_button = print_button.clone();
-        let properties_button = properties_button.clone();
         let title = title.clone();
         let empty_state = empty_state.clone();
         move || {
@@ -444,7 +496,6 @@ pub(crate) fn build_empty_state(
             }
             toolbar_host.set_visible(has_document);
             toolbar_host.set_sensitive(has_document);
-            properties_button.set_sensitive(has_document);
             if !has_document {
                 print_button.set_sensitive(false);
             }

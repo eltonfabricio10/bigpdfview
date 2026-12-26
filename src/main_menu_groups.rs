@@ -385,6 +385,56 @@ pub(crate) fn build_editar_group(
             }
         },
     );
+    // Marca-texto só na tela: amarelo no atalho, cores no
+    // menu, limpar todas ao lado. Nunca grava no PDF.
+    let mut mark_items = Vec::new();
+    for (color, label) in [
+        (
+            crate::text_highlight::HighlightColor::Yellow,
+            tr("Mark text (yellow)"),
+        ),
+        (
+            crate::text_highlight::HighlightColor::Green,
+            tr("Mark text (green)"),
+        ),
+        (
+            crate::text_highlight::HighlightColor::Pink,
+            tr("Mark text (pink)"),
+        ),
+        (
+            crate::text_highlight::HighlightColor::Blue,
+            tr("Mark text (blue)"),
+        ),
+    ] {
+        let mark_manager = ctx.tab_manager.clone();
+        let shortcut = if color == crate::text_highlight::HighlightColor::Yellow {
+            menu_shortcuts.get("mark_text").map(String::as_str)
+        } else {
+            None
+        };
+        mark_items.push(append_menu_item_full(
+            &editar_box,
+            Some("bigpdfview-text-select-symbolic"),
+            &label,
+            shortcut,
+            move || {
+                if let Some(controller) = active_controller(&mark_manager) {
+                    crate::text_highlight::toggle_selection(&controller, color);
+                }
+            },
+        ));
+    }
+    let clear_marks_manager = ctx.tab_manager.clone();
+    let clear_marks_item = append_menu_item_with_icon(
+        &editar_box,
+        "bigpdfview-copy-x-symbolic",
+        &tr("Clear all marks in this document"),
+        move || {
+            if let Some(controller) = active_controller(&clear_marks_manager) {
+                crate::text_highlight::clear_all(&controller);
+            }
+        },
+    );
     let select_all_manager = ctx.tab_manager.clone();
     let select_all_item = append_menu_item_full(
         &editar_box,
@@ -463,7 +513,7 @@ pub(crate) fn build_editar_group(
             dialog.present();
         },
     );
-    let doc_sensitive_items = vec![
+    let mut doc_sensitive_items = vec![
         edit_focus_item.clone(),
         jump_page_item.clone(),
         first_page_item,
@@ -476,7 +526,9 @@ pub(crate) fn build_editar_group(
         extract_item,
         image_item,
         copy_image_item,
+        clear_marks_item,
     ];
+    doc_sensitive_items.extend(mark_items);
     (
         editar_box,
         edit_focus_item,
@@ -648,22 +700,32 @@ pub(crate) fn build_exibir_group(
         },
     );
     let auxiliary_sidebar = ctx.auxiliary_sidebar.clone();
-    let auxiliary_paned = ctx.document_paned.clone();
     let view_auxiliary_sidebar_item = append_menu_item_with_icon(
         &exibir_box,
-        "bigpdfview-file-info-symbolic",
+        "bigpdfview-layout-sidebar-right-symbolic",
         &tr("Toggle outline and details"),
         move || {
+            // Reabre na largura desejada do painel (padrão
+            // estreito ou a arrastada nesta sessão): o layout
+            // ancora o divisor, aqui só alterna a visibilidade.
             let visible = !auxiliary_sidebar.is_visible();
             auxiliary_sidebar.set_visible(visible);
-            if visible {
-                let width = auxiliary_paned.width();
-                if width > 260 {
-                    auxiliary_paned.set_position(width - 240);
-                }
+        },
+    );
+    // Propriedades saíram do header (pedido do Elton): ficam
+    // aqui no menu, ao lado dos painéis.
+    let properties_manager = ctx.tab_manager.clone();
+    let properties_item = append_menu_item_with_icon(
+        &exibir_box,
+        "bigpdfview-file-info-symbolic",
+        &tr("Document properties"),
+        move || {
+            if let Some(controller) = active_controller(&properties_manager) {
+                dispatch_ui_command(controller, UiCommand::ShowDocumentProperties);
             }
         },
     );
+    doc_sensitive_items.push(properties_item);
     (
         exibir_box,
         layout_items,

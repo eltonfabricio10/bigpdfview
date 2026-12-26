@@ -192,7 +192,7 @@ impl PrintDialog {
         let printer = destination
             .strip_prefix("printer:")
             .map(|name| name.to_string());
-        self.update_duplex(printer.clone(), is_file);
+        self.update_duplex(printer.clone());
         // Memória por impressora: na troca feita pela pessoa,
         // aplica sempre; na chegada da descoberta, só se ela
         // ainda não mexeu nas opções.
@@ -477,7 +477,7 @@ impl PrintDialog {
         } else {
             // Sem CUPS, o destino já é arquivo: nota do frente e
             // verso e resumo coerentes desde a abertura.
-            self.rebuild_duplex_items(None, true);
+            self.rebuild_duplex_items(None);
         }
     }
 

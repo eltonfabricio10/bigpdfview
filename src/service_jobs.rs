@@ -5,7 +5,7 @@
 //! pedido dela (`ThumbnailJob`) mora aqui junto dos outros.
 
 use crate::engine::{
-    DocumentTextMatch, OpenError, OutlineEntry, RenderRequest, ThumbnailImage, ThumbnailResult,
+    DocumentOutline, DocumentTextMatch, OpenError, RenderRequest, ThumbnailImage, ThumbnailResult,
 };
 use crate::page_ops::{PageTextInfo, SelectedText};
 use crate::service_queue::Priority;
@@ -110,7 +110,7 @@ impl Job {
         owner: OwnerKey,
         generation: u64,
         path: PathBuf,
-        reply: mpsc::Sender<Result<Vec<OutlineEntry>, String>>,
+        reply: mpsc::Sender<Result<DocumentOutline, String>>,
         wake: WakeFn,
     ) -> Self {
         Self::new(
@@ -169,7 +169,7 @@ impl Job {
 pub(crate) enum JobKind {
     Render(RenderRequest),
     Search(SearchJob),
-    Outline(MetadataJob<Vec<OutlineEntry>>),
+    Outline(MetadataJob<DocumentOutline>),
     Properties(MetadataJob<Vec<(String, String)>>),
     PageSizes(PageSizesJob),
     Open {

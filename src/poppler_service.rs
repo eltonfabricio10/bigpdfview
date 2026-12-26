@@ -41,7 +41,7 @@
 
 use crate::document_store::DocumentStore;
 use crate::engine::{
-    normalize_rotation, sanitize_request_scale, OpenError, OutlineEntry, RenderRequest,
+    normalize_rotation, sanitize_request_scale, DocumentOutline, OpenError, RenderRequest,
     ThumbnailImage,
 };
 use crate::service_jobs::{Job, JobKind, OwnerKey, ThumbnailJob, WorkKind};
@@ -563,7 +563,7 @@ impl PopplerService {
         generation: u64,
         path: PathBuf,
         wake: WakeFn,
-    ) -> mpsc::Receiver<Result<Vec<OutlineEntry>, String>> {
+    ) -> mpsc::Receiver<Result<DocumentOutline, String>> {
         let (sender, receiver) = mpsc::channel();
         let key = self.owner_key(owner);
         let mut queue = self.shared.lock_queue();

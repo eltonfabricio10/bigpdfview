@@ -59,6 +59,7 @@ mod tab_session;
 mod tab_toolbar;
 mod tab_wire;
 mod temp_file;
+mod text_highlight;
 mod thumbnail_drag;
 mod thumbnail_pool;
 mod ui_commands;

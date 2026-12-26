@@ -476,6 +476,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
     };
     crate::ocr_ui::refresh_banner(controller);
     crate::ocr_ui::maybe_load_ocr_cache(controller);
+    crate::text_highlight::ensure_loaded(controller);
     for page_index in visible_pages(controller) {
         let already = {
             let daily = controller.runtime.daily.borrow();
@@ -521,6 +522,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
                         }
                         crate::ocr_ui::refresh_banner(&controller);
                         crate::ocr_ui::maybe_load_ocr_cache(&controller);
+                        crate::text_highlight::ensure_loaded(&controller);
                         controller.widgets.area.queue_draw();
                     }
                     false
@@ -773,6 +775,8 @@ pub(crate) enum SelectionPurpose {
     Copy,
     Print,
     Speak,
+    /// Marcar/desmarcar o trecho na tela (marca-texto local).
+    Mark(crate::text_highlight::HighlightColor),
 }
 
 pub(crate) fn fetch_selection_text(controller: &Rc<ViewerController>, purpose: SelectionPurpose) {
@@ -950,6 +954,8 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
             controller.show_toast(&tr("No text in that selection to print."));
         } else if purpose == SelectionPurpose::Speak {
             controller.show_toast(&tr("No text in that selection to read aloud."));
+        } else if matches!(purpose, SelectionPurpose::Mark(_)) {
+            controller.show_toast(&tr("No text in that selection to mark."));
         } else {
             controller.show_status(&tr(
                 "No text in that selection. If the page is scanned, use text recognition (OCR).",
@@ -957,7 +963,13 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
         }
         return;
     }
-    store_selection_text(controller, &path, &selection, text.clone(), page_rects);
+    store_selection_text(
+        controller,
+        &path,
+        &selection,
+        text.clone(),
+        page_rects.clone(),
+    );
     match purpose {
         SelectionPurpose::Copy => copy_selection(controller),
         SelectionPurpose::Print => {
@@ -965,6 +977,9 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
         }
         SelectionPurpose::Speak => {
             crate::speech::speak(controller, &text);
+        }
+        SelectionPurpose::Mark(color) => {
+            crate::text_highlight::apply_toggle(controller, &path, &page_rects, color);
         }
         SelectionPurpose::Highlight => {}
     }

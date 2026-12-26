@@ -126,8 +126,22 @@ pub type ThumbnailResult = Result<ThumbnailImage, ThumbnailError>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutlineEntry {
     pub title: String,
-    pub page_index: i32,
+    /// Página de destino, quando a entrada navega para uma
+    /// página válida do documento. Entrada sem destino interno
+    /// (URI, ação remota, destino nomeado não resolvido, página
+    /// fora do intervalo) continua visível como título, para a
+    /// estrutura do sumário não sumir nem deixar filho órfão —
+    /// só não é clicável.
+    pub page_index: Option<i32>,
     pub depth: u32,
+}
+
+/// Sumário lido, com aviso honesto de corte: teto de entradas,
+/// de nós visitados ou de profundidade atingido.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DocumentOutline {
+    pub entries: Vec<OutlineEntry>,
+    pub truncated: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -268,18 +282,24 @@ pub(crate) fn validate_pdf_path(path: &Path) -> Result<(), String> {
 }
 
 /// Sumário do documento aberto (destinos nomeados resolvidos).
-pub(crate) fn document_outline(document: &Document) -> Vec<OutlineEntry> {
-    let mut entries = Vec::new();
+pub(crate) fn document_outline(document: &Document) -> DocumentOutline {
+    let mut state = OutlineCollect::default();
     unsafe {
         let document_ptr = document.to_glib_none().0;
         let root = poppler::ffi::poppler_index_iter_new(document_ptr);
         if root.is_null() {
-            return entries;
+            return DocumentOutline {
+                entries: state.entries,
+                truncated: state.truncated,
+            };
         }
-        collect_outline_entries(document_ptr, root, 0, &mut entries);
+        collect_outline_entries(document_ptr, root, 0, document.n_pages(), &mut state);
         poppler::ffi::poppler_index_iter_free(root);
     }
-    entries
+    DocumentOutline {
+        entries: state.entries,
+        truncated: state.truncated,
+    }
 }
 
 /// Miniatura de uma página do documento aberto, em pixels.
@@ -402,26 +422,43 @@ pub(crate) fn sanitize_request_scale(scale: f64) -> f64 {
 /// A pathological outline (deep nesting or tens of thousands of
 /// entries) must not recurse forever or grow the sidebar without bound
 /// (B31). Real documents nest a handful of levels; 64 is generous.
+/// O teto de nós visitados conta também entrada descartada/
+/// sem destino: sem ele, milhões de itens inválidos travariam
+/// a thread única do serviço, com a renderização esperando atrás.
 const MAX_OUTLINE_DEPTH: u32 = 64;
 const MAX_OUTLINE_ENTRIES: usize = 10_000;
+const MAX_OUTLINE_VISITED: usize = 50_000;
+
+#[derive(Default)]
+struct OutlineCollect {
+    entries: Vec<OutlineEntry>,
+    visited: usize,
+    truncated: bool,
+}
 
 unsafe fn collect_outline_entries(
     document: *mut poppler::ffi::PopplerDocument,
     iter: *mut poppler::ffi::PopplerIndexIter,
     depth: u32,
-    entries: &mut Vec<OutlineEntry>,
+    page_count: i32,
+    state: &mut OutlineCollect,
 ) {
     loop {
-        if depth > MAX_OUTLINE_DEPTH || entries.len() >= MAX_OUTLINE_ENTRIES {
+        if depth > MAX_OUTLINE_DEPTH
+            || state.entries.len() >= MAX_OUTLINE_ENTRIES
+            || state.visited >= MAX_OUTLINE_VISITED
+        {
+            state.truncated = true;
             break;
         }
-        if let Some(entry) = outline_entry_from_iter(document, iter, depth) {
-            entries.push(entry);
+        state.visited += 1;
+        if let Some(entry) = outline_entry_from_iter(document, iter, depth, page_count) {
+            state.entries.push(entry);
         }
 
         let child = poppler::ffi::poppler_index_iter_get_child(iter);
         if !child.is_null() {
-            collect_outline_entries(document, child, depth + 1, entries);
+            collect_outline_entries(document, child, depth + 1, page_count, state);
             poppler::ffi::poppler_index_iter_free(child);
         }
 
@@ -431,10 +468,18 @@ unsafe fn collect_outline_entries(
     }
 }
 
+/// Página de destino válida: o Poppler devolve 0/negativo ou
+/// além do fim para destino quebrado — isso não vira "página 1"
+/// falsa, a entrada fica só como título.
+fn outline_page_index(page_num: i32, page_count: i32) -> Option<i32> {
+    (1..=page_count).contains(&page_num).then_some(page_num - 1)
+}
+
 unsafe fn outline_entry_from_iter(
     document: *mut poppler::ffi::PopplerDocument,
     iter: *mut poppler::ffi::PopplerIndexIter,
     depth: u32,
+    page_count: i32,
 ) -> Option<OutlineEntry> {
     let action = poppler::ffi::poppler_index_iter_get_action(iter);
     if action.is_null() {
@@ -480,14 +525,14 @@ unsafe fn outline_entry_from_iter(
             } else {
                 Some(dest.page_num)
             };
-            page_num.map(|page_num| (page_num - 1).max(0))
+            page_num.and_then(|page_num| outline_page_index(page_num, page_count))
         }
     } else {
         None
     };
 
     poppler::ffi::poppler_action_free(action);
-    page_index.map(|page_index| OutlineEntry {
+    Some(OutlineEntry {
         title,
         page_index,
         depth,

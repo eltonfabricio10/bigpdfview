@@ -20,43 +20,30 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-/// Geometria externa fixa da prévia: quadro, folha e painel
-/// sempre do mesmo tamanho e no mesmo lugar, qualquer que seja
-/// escala, orientação, papel, N-up, livreto ou folha mostrada.
-/// Só o desenho dentro da folha muda.
+/// Geometria externa fixa da prévia: quadro e painel sempre do
+/// mesmo tamanho e no mesmo lugar, qualquer que seja escala,
+/// orientação, papel, N-up, livreto ou folha mostrada. Dentro
+/// do quadro, a folha acompanha a orientação escolhida:
+/// retrato em pé, paisagem deitada, automática segue a página
+/// (a proporção vem da folha composta da prévia).
 pub(crate) const PREVIEW_WIDTH: i32 = 262;
 pub(crate) const PREVIEW_HEIGHT: i32 = 300;
-const SHEET_WIDTH: f64 = 242.0;
-const SHEET_HEIGHT: f64 = 280.0;
+const SHEET_MAX_WIDTH: f64 = 242.0;
+const SHEET_MAX_HEIGHT: f64 = 280.0;
 
-/// Retângulo fixo da folha dentro do quadro, centrado. Só
+/// Retângulo da folha dentro do quadro fixo, centrado, com a
+/// proporção da folha real (largura × altura em qualquer
+/// unidade): deitada fica deitada, em pé fica em pé, sem
+/// esticar o quadro nem empurrar o resto do diálogo. Só
 /// encolhe se o quadro for alocado menor que o pedido (janela
-/// muito estreita), mantendo o centro.
-fn sheet_rect(width: i32, height: i32) -> (f64, f64, f64, f64) {
-    let sheet_w = SHEET_WIDTH.min((width - 20).max(1) as f64);
-    let sheet_h = SHEET_HEIGHT.min((height - 20).max(1) as f64);
-    (
-        (width as f64 - sheet_w) / 2.0,
-        (height as f64 - sheet_h) / 2.0,
-        sheet_w,
-        sheet_h,
-    )
-}
-
-/// Retângulo do desenho da folha composta dentro da folha
-/// fixa: proporção da folha real preservada (deitada fica
-/// deitada dentro da folha), centrado, sem tocar nas bordas
-/// quando a proporção difere.
-fn contain_rect(sheet: (f64, f64, f64, f64), image_w: f64, image_h: f64) -> (f64, f64, f64, f64) {
-    let scale = (sheet.2 / image_w).min(sheet.3 / image_h);
-    let w = image_w * scale;
-    let h = image_h * scale;
-    (
-        sheet.0 + (sheet.2 - w) / 2.0,
-        sheet.1 + (sheet.3 - h) / 2.0,
-        w,
-        h,
-    )
+/// muito estreita), mantendo o centro e a proporção.
+fn sheet_rect(width: i32, height: i32, sheet_w: f64, sheet_h: f64) -> (f64, f64, f64, f64) {
+    let box_w = SHEET_MAX_WIDTH.min((width - 20).max(1) as f64);
+    let box_h = SHEET_MAX_HEIGHT.min((height - 20).max(1) as f64);
+    let scale = (box_w / sheet_w.max(1.0)).min(box_h / sheet_h.max(1.0));
+    let w = sheet_w.max(1.0) * scale;
+    let h = sheet_h.max(1.0) * scale;
+    ((width as f64 - w) / 2.0, (height as f64 - h) / 2.0, w, h)
 }
 
 /// Combo com texto longo (nome de impressora, opção comprida)
@@ -120,14 +107,15 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     preview_title.add_css_class("heading");
     preview_title.set_xalign(0.0);
     preview_panel.append(&preview_title);
-    // Quadro e folha de tamanho FIXO de verdade: área de
-    // desenho 262×300 desenhando a folha sempre no mesmo
-    // retângulo (242×280 centrado). O `gtk::Picture` anterior
-    // pedia o tamanho natural da textura (até 480px conforme
-    // orientação/papel), então quadro, folha, grade e diálogo
-    // sambavam a cada troca de opção — o `set_size_request`
-    // era só mínimo. Agora trocar escala, orientação, papel,
-    // N-up, livreto ou folha muda só o desenho interno.
+    // Quadro de tamanho FIXO de verdade: área de desenho
+    // 262×300, com a folha centrada dentro dela na proporção
+    // da orientação escolhida (retrato em pé, paisagem/livreto
+    // deitada). O `gtk::Picture` anterior pedia o tamanho
+    // natural da textura (até 480px conforme orientação/papel),
+    // então quadro, grade e diálogo sambavam a cada troca de
+    // opção — o `set_size_request` era só mínimo. Agora trocar
+    // escala, orientação, papel, N-up, livreto ou folha muda
+    // só a folha dentro do quadro, sem mexer no resto.
     let preview_surface: Rc<RefCell<Option<gtk::cairo::ImageSurface>>> =
         Rc::new(RefCell::new(None));
     let preview_picture = gtk::DrawingArea::new();
@@ -139,22 +127,28 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     {
         let surface = preview_surface.clone();
         preview_picture.set_draw_func(move |_, context, width, height| {
-            let sheet = sheet_rect(width, height);
-            // Folha branca fixa com borda, mesmo sem prévia ainda.
+            let surface = surface.borrow();
+            // Proporção da folha composta; sem prévia ainda,
+            // folha A4 em pé como ponto de partida.
+            let (image_w, image_h) = match surface.as_ref() {
+                Some(image) => (f64::from(image.width()), f64::from(image.height())),
+                None => (210.0, 297.0),
+            };
+            let sheet = sheet_rect(width, height, image_w, image_h);
+            // Folha branca com borda na orientação escolhida,
+            // mesmo sem prévia ainda.
             context.set_source_rgb(1.0, 1.0, 1.0);
             context.rectangle(sheet.0, sheet.1, sheet.2, sheet.3);
             let _ = context.fill_preserve();
             context.set_source_rgba(0.0, 0.0, 0.0, 0.35);
             context.set_line_width(1.0);
             let _ = context.stroke();
-            if let Some(image) = surface.borrow().as_ref() {
-                let (x, y, w, h) =
-                    contain_rect(sheet, f64::from(image.width()), f64::from(image.height()));
+            if let Some(image) = surface.as_ref() {
                 let _ = context.save();
                 context.rectangle(sheet.0, sheet.1, sheet.2, sheet.3);
                 context.clip();
-                context.translate(x, y);
-                context.scale(w / f64::from(image.width()), h / f64::from(image.height()));
+                context.translate(sheet.0, sheet.1);
+                context.scale(sheet.2 / image_w, sheet.3 / image_h);
                 if context.set_source_surface(image, 0.0, 0.0).is_ok() {
                     context.source().set_filter(gtk::cairo::Filter::Good);
                     let _ = context.paint();
@@ -691,13 +685,8 @@ fn build_sheet_controls(
     grid.attach(&duplex_combo, 1, row, 1, 1);
     row += 1;
 
-    let duplex_note = wrap_label(None);
-    duplex_note.set_max_width_chars(52);
-    duplex_note.add_css_class("dim-label");
-    duplex_note.add_css_class("caption");
-    duplex_note.set_visible(false);
-    grid.attach(&duplex_note, 0, row, 2, 1);
-    row += 1;
+    // Sem nota sob o frente e verso (pedido do Elton): o
+    // manual continua sempre na lista, sem frase embaixo.
 
     *next_row = row;
     SheetControls {
@@ -707,44 +696,45 @@ fn build_sheet_controls(
         color_combo,
         margin_spin,
         duplex_combo,
-        duplex_note,
         rotation_combo,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{contain_rect, sheet_rect, PREVIEW_HEIGHT, PREVIEW_WIDTH};
+    use super::{sheet_rect, PREVIEW_HEIGHT, PREVIEW_WIDTH};
 
     #[test]
-    fn sheet_rectangle_never_moves() {
-        // Quadro no tamanho pedido: folha sempre no mesmo lugar,
-        // qualquer que seja a folha composta desenhada dentro.
-        assert_eq!(
-            sheet_rect(PREVIEW_WIDTH, PREVIEW_HEIGHT),
-            (10.0, 10.0, 242.0, 280.0)
-        );
-        // Quadro maior (janela larga) centra a mesma folha.
-        assert_eq!(sheet_rect(400, 400), (79.0, 60.0, 242.0, 280.0));
-    }
-
-    #[test]
-    fn composed_sheet_fits_inside_the_fixed_sheet() {
-        let sheet = sheet_rect(PREVIEW_WIDTH, PREVIEW_HEIGHT);
-        // Retrato A4 (339×480) e deitada (480×339): desenho
-        // centrado dentro da folha fixa, sem passar dela.
-        let portrait = contain_rect(sheet, 339.0, 480.0);
-        assert!(portrait.0 >= sheet.0 && portrait.1 >= sheet.1);
-        assert!(portrait.0 + portrait.2 <= sheet.0 + sheet.2 + 0.001);
-        assert!((portrait.3 - sheet.3).abs() < 0.001);
-        let landscape = contain_rect(sheet, 480.0, 339.0);
-        assert!((landscape.2 - sheet.2).abs() < 0.001);
-        assert!(landscape.1 > sheet.1);
-        assert!(landscape.1 + landscape.3 <= sheet.1 + sheet.3 + 0.001);
-        // Centro do desenho é o centro da folha nos dois casos.
+    fn sheet_turns_with_the_chosen_orientation_inside_the_fixed_frame() {
+        // Retrato A4: folha em pé, altura cheia do quadro,
+        // centrada — quadro e diálogo não mudam de tamanho.
+        let portrait = sheet_rect(PREVIEW_WIDTH, PREVIEW_HEIGHT, 339.0, 480.0);
+        assert!((portrait.3 - 280.0).abs() < 0.001);
+        assert!(portrait.2 < portrait.3);
+        // Paisagem/livreto: folha deitada, largura cheia.
+        let landscape = sheet_rect(PREVIEW_WIDTH, PREVIEW_HEIGHT, 480.0, 339.0);
+        assert!((landscape.2 - 242.0).abs() < 0.001);
+        assert!(landscape.3 < landscape.2);
+        // Automática segue a página: página deitada dá folha
+        // deitada, página em pé dá folha em pé (mesma conta).
+        // Centro da folha é o centro do quadro nos dois casos,
+        // e nada passa do quadro.
         for rect in [portrait, landscape] {
-            assert!((rect.0 + rect.2 / 2.0 - (sheet.0 + sheet.2 / 2.0)).abs() < 0.001);
-            assert!((rect.1 + rect.3 / 2.0 - (sheet.1 + sheet.3 / 2.0)).abs() < 0.001);
+            assert!((rect.0 + rect.2 / 2.0 - f64::from(PREVIEW_WIDTH) / 2.0).abs() < 0.001);
+            assert!((rect.1 + rect.3 / 2.0 - f64::from(PREVIEW_HEIGHT) / 2.0).abs() < 0.001);
+            assert!(rect.0 >= 10.0 && rect.1 >= 10.0);
+            assert!(rect.0 + rect.2 <= f64::from(PREVIEW_WIDTH) - 10.0 + 0.001);
+            assert!(rect.1 + rect.3 <= f64::from(PREVIEW_HEIGHT) - 10.0 + 0.001);
         }
+        // Quadro maior (janela larga) centra a mesma folha.
+        assert_eq!(
+            sheet_rect(400, 400, 480.0, 339.0),
+            (
+                79.0,
+                (400.0 - 242.0 * 339.0 / 480.0) / 2.0,
+                242.0,
+                242.0 * 339.0 / 480.0
+            )
+        );
     }
 }

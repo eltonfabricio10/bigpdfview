@@ -6,7 +6,7 @@
 //! threads, cada uma abre a sua cópia — as senhas é que são
 //! compartilhadas, pelo `Shared`.
 
-use crate::engine::{OpenError, OutlineEntry};
+use crate::engine::{DocumentOutline, OpenError};
 use crate::service_queue::Shared;
 use poppler::Document;
 use std::collections::VecDeque;
@@ -26,7 +26,7 @@ pub(crate) struct OpenDocument {
     /// nenhuma não é detectável pelo Poppler — limitação conhecida.)
     pub(crate) encrypted: bool,
     pub(crate) sizes: Option<Vec<(f64, f64)>>,
-    pub(crate) outline: Option<Vec<OutlineEntry>>,
+    pub(crate) outline: Option<DocumentOutline>,
     pub(crate) properties: Option<Vec<(String, String)>>,
 }
 

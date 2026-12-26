@@ -193,7 +193,7 @@ fn execute_outline(
     shared: &Shared,
     store: &mut DocumentStore,
     owner: Option<OwnerKey>,
-    job: MetadataJob<Vec<crate::engine::OutlineEntry>>,
+    job: MetadataJob<crate::engine::DocumentOutline>,
 ) {
     let owner = owner.expect("outline has owner");
     let result = if is_current(shared, owner, WorkKind::Outline, job.generation) {
