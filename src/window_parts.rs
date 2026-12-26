@@ -103,27 +103,31 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     let header = gtk::HeaderBar::new();
     let title = gtk::Label::new(Some("BigPDFView"));
     header.set_title_widget(Some(&title));
-    // Ícone oficial pequeno na lateral esquerda da barra de
-    // título (pedido do Elton), discreto: 18px, sem botão,
-    // antes dos botões.
-    let title_icon = gtk::Image::from_icon_name("io.bigpdfview.BigPDFView");
-    title_icon.set_pixel_size(18);
-    title_icon.set_margin_start(4);
-    header.pack_start(&title_icon);
+    // Ordem da barra de título (decisão do Elton): hambúrguer
+    // no início, colado nas ações, sem ícone oficial na barra
+    // (o ícone da janela segue no set_icon_name acima, para
+    // barra de tarefas/alt-tab), e imprimir separado dos
+    // controles da janela —
+    // ☰ abrir, miniaturas ··· imprimir | janela.
+    // No modo de menu clássico o hambúrguer some e a barra
+    // começa pelo abrir, sem buraco.
+    header.pack_start(&hamburger_button);
 
-    let sidebar_button = action_button("bigpdfview-layout-sidebar-symbolic", &tr("Thumbnails"));
-    header.pack_start(&sidebar_button);
     let open_button = action_button("bigpdfview-folder-open-symbolic", &tr("Open PDF"));
     header.pack_start(&open_button);
+    let sidebar_button = action_button("bigpdfview-layout-sidebar-symbolic", &tr("Thumbnails"));
+    header.pack_start(&sidebar_button);
     // Sem botão de detalhes no header (pedido do Elton): o
     // painel de sumário/detalhes fica no menu Exibir, com o
     // ícone das miniaturas espelhado para o lado direito.
-    header.pack_end(&hamburger_button);
     let print_button = action_button(
         "bigpdfview-printer-symbolic",
         &tr("Send the current PDF to the default printer"),
     );
     print_button.set_sensitive(false);
+    // Respiro antes de minimizar/maximizar/fechar: imprimir é
+    // ação do documento, não controle da janela.
+    print_button.set_margin_end(8);
     header.pack_end(&print_button);
 
     let toolbar_host = gtk::Box::new(gtk::Orientation::Horizontal, 0);
