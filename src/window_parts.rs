@@ -82,6 +82,11 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
         .default_width(1080)
         .default_height(760)
         .build();
+    // Ícone da janela: no X11 vira o _NET_WM_ICON (barra de
+    // tarefas/alt-tab); no Wayland o compositor usa o app id
+    // para achar o .desktop, e o nome aqui não atrapalha. O
+    // ícone oficial está no GResource e no tema instalado.
+    window.set_icon_name(Some("io.bigpdfview.BigPDFView"));
     if let Some((width, height)) = last_window_geometry_for_home_path() {
         window.set_default_size(width, height);
         remember_window_geometry(width, height);
@@ -98,6 +103,13 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     let header = gtk::HeaderBar::new();
     let title = gtk::Label::new(Some("BigPDFView"));
     header.set_title_widget(Some(&title));
+    // Ícone oficial pequeno na lateral esquerda da barra de
+    // título (pedido do Elton), discreto: 18px, sem botão,
+    // antes dos botões.
+    let title_icon = gtk::Image::from_icon_name("io.bigpdfview.BigPDFView");
+    title_icon.set_pixel_size(18);
+    title_icon.set_margin_start(4);
+    header.pack_start(&title_icon);
 
     let sidebar_button = action_button("bigpdfview-layout-sidebar-symbolic", &tr("Thumbnails"));
     header.pack_start(&sidebar_button);
