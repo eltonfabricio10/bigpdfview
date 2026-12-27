@@ -24,11 +24,11 @@ msgstr "正在将手动双面打印的正面发送到打印机 {printer}…点�
 msgid "Sending the back side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel."
 msgstr "正在将手动双面打印的背面发送到打印机 {printer}…点击打印机按钮可取消。"
 
-msgid "Preparing the pages (local rendering) and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
-msgstr "正在准备页面（本地渲染）并发送到打印机 {printer}…文档较大时可能需要一段时间。点击打印机按钮可取消。"
+msgid "Preparing the pages and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
+msgstr "正在准备页面并发送到 {printer} 打印机…大文档可能需要一段时间。点击打印机按钮可取消。"
 
-msgid "Sending the PDF directly to the {printer} printer, without rendering… Click the printer button to cancel."
-msgstr "正在将 PDF 直接发送到打印机 {printer}，不进行渲染…点击打印机按钮可取消。"
+msgid "Sending the PDF to the {printer} printer… Click the printer button to cancel."
+msgstr "正在将 PDF 发送到 {printer} 打印机…点击打印机按钮可取消。"
 
 msgid "Document closed"
 msgstr "文档已关闭"
@@ -54,8 +54,8 @@ msgstr "双页"
 msgid "Cancel printing"
 msgstr "取消打印"
 
-msgid "Print this document (another tab is printing; it will queue)"
-msgstr "打印此文档（另一个标签页正在打印，将加入队列）"
+msgid "Print this document (another tab is printing; this one waits its turn)"
+msgstr "打印此文档（另一个标签页正在打印；这个标签页在等候）"
 
 msgid "PDF document"
 msgstr "PDF 文档"
@@ -114,8 +114,8 @@ msgstr "仅接受 PDF 文件：{path}"
 msgid "The document is already open."
 msgstr "该文档已经打开。"
 
-msgid "Could not start the print service: {error}"
-msgstr "无法启动打印服务：{error}"
+msgid "Printing could not start. Restart the program and try again."
+msgstr "打印无法开始。请重新启动程序，然后重试。"
 
 msgid "Could not save the favorite page for this document."
 msgstr "无法保存此文档的收藏页。"
@@ -179,9 +179,6 @@ msgstr "打印"
 
 msgid "Got it"
 msgstr "知道了"
-
-msgid "System detail: {detail}"
-msgstr "系统详情：{detail}"
 
 msgid "PDF: Poppler"
 msgstr "PDF：Poppler"
@@ -441,8 +438,8 @@ msgstr "此 PDF 受密码保护。"
 msgid "The password provided does not open this PDF. Check it and try again."
 msgstr "所提供的密码无法打开此 PDF。请检查后重试。"
 
-msgid "The file is not a valid PDF or is corrupted: {message}"
-msgstr "该文件不是有效的 PDF 或已损坏：{message}"
+msgid "This file is not a PDF the program can open, or it is damaged."
+msgstr "此文件不是程序可以打开的 PDF，或者它已损坏。"
 
 msgid "Could not read the PDF: {error}"
 msgstr "无法读取 PDF：{error}"
@@ -471,8 +468,8 @@ msgstr "PDF 超过了 {limit} MiB 的运行限制。"
 msgid "Page {page} does not exist."
 msgstr "第 {page} 页不存在。"
 
-msgid "The PDF page has invalid dimensions."
-msgstr "PDF 页面的尺寸无效。"
+msgid "This page has a size the program cannot use."
+msgstr "此页面的大小是程序无法使用的。"
 
 msgid "Section"
 msgstr "章节"
@@ -529,14 +526,11 @@ msgstr "{size} MB"
 msgid "The page dimensions exceed the supported limits."
 msgstr "页面尺寸超过了支持的限制。"
 
-msgid "The page is too large to render safely (limit of {limit} MiB)."
-msgstr "该页太大，无法安全渲染（限制为 {limit} MiB）。"
+msgid "The page is too large to show safely."
+msgstr "页面太大，无法安全显示。"
 
 msgid "Prefetch skipped: page too large."
 msgstr "已跳过预取：页面太大。"
-
-msgid "The page is too large to render safely."
-msgstr "该页太大，无法安全渲染。"
 
 msgid "Open a PDF before extracting pages."
 msgstr "请先打开 PDF，再提取页面。"
@@ -635,20 +629,14 @@ msgstr "将页面保存为图片"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "将第 {page} 页保存为 PNG 图片。原 PDF 不会被修改。"
 
-msgid "Small (96 dpi)"
-msgstr "小 (96 dpi)"
-
-msgid "Normal (150 dpi)"
-msgstr "正常 (150 dpi)"
-
-msgid "Large (300 dpi)"
-msgstr "大 (300 dpi)"
+msgid "Normal"
+msgstr "正常"
 
 msgid "{stem}-page-{page}.png"
 msgstr "{stem}-page-{page}.png"
 
-msgid "The destination file is the document itself. Choose another name so you do not lose the original."
-msgstr "目标文件就是文档本身。请选择其他名称，以免丢失原文件。"
+msgid "That is the document itself. Choose another name so you do not lose the original."
+msgstr "这就是文档本身。请选择其他名称，以免丢失原件。"
 
 msgid "Image saved ({width} × {height} pixels): {path}"
 msgstr "图片已保存（{width} × {height} 像素）：{path}"
@@ -671,11 +659,11 @@ msgstr "已存在同名文件：\n\n{path}\n\n要用新文件替换当前文件�
 msgid "Replace file"
 msgstr "替换文件"
 
-msgid "The destination folder does not exist: {path}."
-msgstr "目标文件夹不存在：{path}。"
+msgid "The chosen folder does not exist: {path}."
+msgstr "所选文件夹不存在：{path}。"
 
-msgid "Could not write the image to the destination folder: {error}"
-msgstr "无法将图片写入目标文件夹：{error}"
+msgid "Could not write the image in the chosen folder. Check that you can write there and try again."
+msgstr "无法将图像写入所选文件夹。请检查您可以在那里写入，然后重试。"
 
 msgid "Could not finish writing the image: {error}"
 msgstr "无法完成图片写入：{error}"
@@ -746,20 +734,20 @@ msgstr "缩略图"
 msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice. You can also drag a thumbnail out of the window to drop a PDF with only that page."
 msgstr "缩略图栏跟随文档，单击缩略图可跳到该页。拖动分隔线可放大或缩小缩略图，也可以随时隐藏或显示该栏：程序尊重您的选择。您还可以将缩略图拖出窗口，投放一个只包含该页的 PDF。"
 
-msgid "Search, copy and OCR"
-msgstr "搜索、复制和 OCR"
+msgid "Search, copy and text recognition"
+msgstr "搜索、复制和文字识别"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "按 Ctrl+F 搜索文本。要复制，用鼠标选中文本并按 Ctrl+C；要只打印选中的部分，在“选择”菜单中使用“打印所选内容”；要听它，在同一菜单中使用“朗读所选内容”（Esc 停止）。如果 PDF 是没有文本的扫描图像，程序会提供 OCR 来识别文本，以便搜索和复制。识别的文本会保存在缓存中（设置，OCR 部分），重新打开文档时无需再次运行 OCR。"
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers to recognize the text so you can search and copy it. Recognized text is remembered (Settings, Text recognition section), so reopening the document does not need to recognize it again."
+msgstr "按 Ctrl+F 搜索文字。要复制，请用鼠标选中文字并按 Ctrl+C；要只打印选中的部分，请使用“选择”菜单中的“打印所选内容”；要听它，请使用同一菜单中的“朗读所选内容”（Esc 可停止）。如果 PDF 是没有文字的扫描图像，程序会提议识别文字，以便您可以搜索和复制它。识别出的文字会被记住（设置，“文字识别”部分），因此重新打开文档时不需要再次识别。"
 
-msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
-msgstr "选中文本，在“选择”菜单中选择“朗读所选内容”。第一次时，程序会请求从官方来源下载自然语音（Piper，连同引擎约 140 MB）；没有你的同意不会下载任何东西，也没有机器人语音。语音语言跟随界面，可以在设置的“朗读”部分更改或删除。按 Esc 或再次使用菜单停止。"
+msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (about 140 MB); nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "选中文字，并在“选择”菜单中选择“朗读所选内容”。第一次时，程序会要求下载自然语音（约 140 MB）；没有您的同意不会下载任何内容，也没有机器人语音。语音语言跟随界面，可以在设置中的“朗读”部分更改或删除。按 Esc 或再次使用菜单可停止。"
 
 msgid "Marking text"
 msgstr "标记文本"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
-msgstr "单击工具栏中的画笔，从打开的圆圈中选择颜色（或选择彩虹圆圈自定义颜色），然后在文本上拖动，像荧光笔一样涂抹。按住右键拖动可擦除；Esc 退出画笔模式。选中一段文字并按 Ctrl+H（或右键菜单中的“标记文本”）也可以标记，再次标记已标记的段落会取消标记。标记只存在于程序中，绝不写入 PDF：重新打开文档会再次显示，打印不带标记，除非在打印对话框中打开“打印标记”（默认关闭，仅限该次打印）；复制不带标记。画笔旁边的橡皮擦按钮会在询问后删除文档中的所有标记。 Ctrl+Z 撤销上一次标记操作。"
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that printing); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "点击工具栏中的画笔，从打开的圆圈中选择一种颜色（或彩虹圆圈用于自定义颜色），然后在文字上拖动，像荧光笔一样涂抹。用画笔右键拖动可擦除；Esc 可退出画笔模式。选中一段并按 Ctrl+H（或右键菜单中的“标记文字”）也会标记它，标记已标记的段落会取消标记。标记只存在于程序中，从不在 PDF 中：重新打开文档会再次显示它们，打印时不会出现，除非您在打印对话框中打开“打印标记”（默认关闭，仅用于那次打印）；复制时也不会出现。画笔旁边的橡皮擦按钮会在询问后删除文档中的所有标记。Ctrl+Z 可撤销上一次标记操作。"
 
 msgid "Favorite pages"
 msgstr "收藏页"
@@ -803,8 +791,8 @@ msgstr "转到页面..."
 msgid "Layout"
 msgstr "布局"
 
-msgid "Recognize text (OCR)"
-msgstr "识别文本 (OCR)"
+msgid "Recognize text"
+msgstr "识别文字"
 
 msgid "Extract pages..."
 msgstr "提取页面..."
@@ -836,29 +824,23 @@ msgstr "镜像视图（仅屏幕显示——打印使用原页）。"
 msgid "Mirroring off."
 msgstr "镜像已关闭。"
 
-msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
-msgstr "文字识别 (OCR) 使用 Tesseract 程序，而此计算机上尚未安装。要在 Ubuntu/Debian 上安装，请在终端运行：sudo apt install tesseract-ocr tesseract-ocr-chi-sim — 然后回到这里重试。文档将照常保持打开。"
+msgid "Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual."
+msgstr "此计算机上未安装文字识别。请从系统的软件商店安装适用于您的语言的文字识别，然后回到这里重试。文档会照常保持打开。"
 
-msgid "Could not prepare OCR: {error}"
-msgstr "无法准备 OCR：{error}"
+msgid "Could not prepare the page for text recognition. Try again."
+msgstr "无法为文字识别准备页面。请重试。"
 
-msgid "Could not start Tesseract: {error}. {missing}"
-msgstr "无法启动 Tesseract：{error}。{missing}"
+msgid "Recognition cancelled."
+msgstr "识别已取消。"
 
-msgid "OCR cancelled."
-msgstr "OCR 已取消。"
+msgid "Text recognition took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
+msgstr "文字识别花费的时间太长，已被中断。请重试；如果一直发生，页面可能太重。"
 
-msgid "OCR took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
-msgstr "OCR 耗时过长，已被中断。请重试；如果仍如此，该页可能太大了。"
+msgid "Text recognition was interrupted. Try again."
+msgstr "文字识别已被中断。请重试。"
 
-msgid "OCR was interrupted: {error}"
-msgstr "OCR 已中断：{error}"
-
-msgid "no detail"
-msgstr "无详细信息"
-
-msgid "Tesseract could not recognize the text on this page: {detail}"
-msgstr "Tesseract 无法识别此页上的文本：{detail}"
+msgid "Text recognition could not read the text on this page. Check that the page is legible and try again."
+msgstr "文字识别无法读取此页上的文字。请检查页面是否清晰可读，然后重试。"
 
 msgid "Portuguese"
 msgstr "葡萄牙语"
@@ -887,11 +869,11 @@ msgstr "中文（简体）"
 msgid "Japanese"
 msgstr "日语"
 
-msgid "Tesseract is installed, but with no recognition language. Install a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then try again."
-msgstr "Tesseract 已安装，但没有任何识别语言。请安装语言包（例如 Arch 上的 tesseract-data-por，或 Ubuntu/Debian 上的 tesseract-ocr-por），然后重试。"
+msgid "Text recognition is installed, but with no language. Install a recognition language from your system's software store, then try again."
+msgstr "文字识别已安装，但没有语言。请从系统的软件商店安装识别语言，然后重试。"
 
-msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
-msgstr "{language} 的 OCR 语言包未安装。在 Arch 上请安装 {arch_package}；在 Ubuntu/Debian 上请安装 {apt_package}。然后重试，或在偏好设置中选择其他语言。"
+msgid "Text recognition for {language} is not installed. Install it from your system's software store, then try again, or choose another language in Preferences."
+msgstr "未安装 {language} 的文字识别。请从系统的软件商店安装它，然后重试，或在首选项中选择其他语言。"
 
 msgid "Automatic (interface)"
 msgstr "自动（界面）"
@@ -902,74 +884,71 @@ msgstr "{language}（未安装）"
 msgid "{language} + English"
 msgstr "{language} + 英语"
 
-msgid "Tesseract is not installed on this computer, so OCR is unavailable. Install tesseract and a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then reopen Preferences."
-msgstr "此计算机未安装 Tesseract，因此 OCR 不可用。请安装 tesseract 和语言包（例如 Arch 上的 tesseract-data-por，或 Ubuntu/Debian 上的 tesseract-ocr-por），然后重新打开偏好设置。"
+msgid "Text recognition is not installed on this computer. Install it from your system's software store, then reopen Preferences."
+msgstr "此计算机上未安装文字识别。请从系统的软件商店安装它，然后重新打开首选项。"
 
-msgid "The {language} package is not installed, so OCR will use {fallback} for now. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}."
-msgstr "{language} 语言包未安装，因此 OCR 将暂时使用 {fallback}。在 Arch 上请安装 {arch_package}；在 Ubuntu/Debian 上请安装 {apt_package}。"
+msgid "Text recognition for {language} is not installed, so {fallback} will be used for now. You can install it from your system's software store."
+msgstr "未安装 {language} 的文字识别，因此暂时将使用 {fallback}。您可以从系统的软件商店安装它。"
 
-msgid "Text recognition (OCR)"
-msgstr "文字识别 (OCR)"
+msgid "Text recognition"
+msgstr "文字识别"
 
-msgid "OCR language:"
-msgstr "OCR 语言："
+msgid "Recognition language:"
+msgstr "识别语言："
 
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "用于识别扫描文档文本的语言。仅列出此计算机上已安装的语言；与英语组合有助于处理混合两种语言的文档。"
 
-msgid "Save OCR in cache:"
-msgstr "将 OCR 保存在缓存中："
+msgid "Remember recognized text:"
+msgstr "记住识别出的文字："
 
-msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
-msgstr "识别的文本保存在程序文件夹中，重新打开扫描文档时无需再次运行 OCR。受密码保护的文档和禁止复制的文档永远不会被缓存。"
+msgid "Recognized text is remembered in the program folder, so reopening a scanned document does not need to recognize it again. Password-protected documents and documents that forbid copying are never remembered."
+msgstr "识别出的文字会记住在程序文件夹中，因此重新打开扫描的文档时不需要再次识别。受密码保护的文档和禁止复制的文档永远不会被记住。"
 
-msgid "OCR cache: {size}"
-msgstr "OCR 缓存：{size}"
+msgid "Remembered text: {size}"
+msgstr "已记住的文字：{size}"
 
-msgid "Clear OCR cache"
-msgstr "清除 OCR 缓存"
+msgid "Clear remembered text"
+msgstr "清除已记住的文字"
 
-msgid "OCR cache cleared."
-msgstr "OCR 缓存已清除。"
+msgid "Remembered text cleared."
+msgstr "已记住的文字已清除。"
 
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr "正在识别第 {page} 页上的文本…您可以继续阅读；完成时我会通知您。"
 
-msgid "Cancel OCR"
-msgstr "取消 OCR"
+msgid "Cancel recognition"
+msgstr "取消识别"
 
-msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
-msgstr "此文档看起来是扫描件：几乎没有可复制或搜索的文本。OCR 可在不修改文件的情况下识别文本。"
+msgid "This document looks scanned: practically none of it has text to copy or search. Text recognition reads the text without changing the file."
+msgstr "此文档看起来是扫描的：几乎没有可以复制或搜索的文字。文字识别会读取文字，不会更改文件。"
 
-msgid "Canceling OCR…"
-msgstr "正在取消 OCR…"
+msgid "Cancelling recognition…"
+msgstr "正在取消识别…"
 
-msgid "All right. OCR remains in the menu whenever you want it."
-msgstr "好的。OCR 仍在菜单中，随时可用。"
+msgid "All right. Text recognition remains in the menu whenever you want it."
+msgstr "好的。文字识别会保留在菜单中，您需要时可以使用。"
 
-msgid "Open a PDF before recognizing text (OCR)."
-msgstr "请先打开 PDF，再识别文本 (OCR)。"
+msgid "Open a PDF before recognizing text."
+msgstr "在识别文字之前请打开 PDF。"
 
-msgid "OCR is already running. Wait for it to finish or cancel it in the notice."
-msgstr "OCR 已在运行。请等待其完成，或在通知中取消它。"
+msgid "Text recognition is already running. Wait for it to finish or cancel it in the notice."
+msgstr "文字识别已经在运行。请等待它完成，或在通知中取消它。"
 
 msgid "This page has already been recognized. Select the text to copy it or search in the document."
 msgstr "此页已被识别。请选择文本进行复制，或在文档中搜索。"
 
-msgid "Text recognition (OCR) unavailable"
-msgstr "文字识别 (OCR) 不可用"
+msgid "Text recognition unavailable"
+msgstr "文字识别不可用"
 
-msgid "Preparing page {page} for OCR…"
-msgstr "正在为 OCR 准备第 {page} 页…"
+msgid "Preparing page {page} for text recognition…"
+msgstr "正在为文字识别准备第 {page} 页…"
 
-msgid "Could not prepare the page for OCR: {error}"
-msgstr "无法为 OCR 准备该页：{error}"
+msgid "Text recognition was interrupted before it started."
+msgstr "文字识别在开始前已被中断。"
 
-msgid "OCR was interrupted before it started."
-msgstr "OCR 在开始前被中断。"
-
-msgid "OCR was interrupted."
-msgstr "OCR 已中断。"
+msgid "Text recognition was interrupted."
+msgstr "文字识别已被中断。"
 
 msgid "Could not start text recognition on this computer. Close heavy programs and try again."
 msgstr "无法在此计算机上开始文字识别。请关闭占用资源较多的程序后重试。"
@@ -977,14 +956,14 @@ msgstr "无法在此计算机上开始文字识别。请关闭占用资源较多
 msgid "No text recognized"
 msgstr "未识别到文本"
 
-msgid "OCR finished, but did not recognize any text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
-msgstr "OCR 已完成，但未在此页上识别到任何文本。如果是照片或图画，这是正常的。如果是扫描文档，请检查页面是否清晰可读，然后从菜单重试。"
+msgid "Text recognition finished, but found no text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
+msgstr "文字识别已完成，但在此页上未找到文字。如果是照片或图画，这是正常的。如果是扫描的文档，请检查页面是否清晰可读，并从菜单重试。"
 
-msgid "OCR finished without recognizing text on this page."
-msgstr "OCR 已完成，未在此页上识别到文本。"
+msgid "Text recognition finished without finding text on this page."
+msgstr "文字识别已完成，未在此页上找到文字。"
 
-msgid "Text on page {page} recognized with {language}, because the {wanted} package is not installed ({arch_package} on Arch, {apt_package} on Ubuntu/Debian). Select to copy or search in the document."
-msgstr "第 {page} 页的文本已用 {language} 识别，因为 {wanted} 语言包未安装（Arch 上为 {arch_package}，Ubuntu/Debian 上为 {apt_package}）。可选择复制或在文档中搜索。"
+msgid "Text on page {page} recognized with {language}, because text recognition for {wanted} is not installed. Select to copy or search in the document."
+msgstr "第 {page} 页上的文字已用 {language} 识别，因为未安装 {wanted} 的文字识别。选中即可复制或在文档中搜索。"
 
 msgid "Text on page {page} recognized. Select to copy or search in the document."
 msgstr "第 {page} 页的文本已识别。请选择以复制，或在文档中搜索。"
@@ -995,15 +974,15 @@ msgstr "第 {page} 页的文本已识别（使用语言：{language}）。可选
 msgid "Text recognized. Now you can copy and search on this page."
 msgstr "文本已识别。现在可以在此页上复制和搜索了。"
 
-msgid "OCR cancelled. The page remains as it was."
-msgstr "OCR 已取消。该页保持原样。"
+msgid "Recognition cancelled. The page remains as it was."
+msgstr "识别已取消。页面保持原样。"
 
-msgid "OCR was not completed."
-msgstr "OCR 未完成。"
+msgid "Text recognition was not completed."
+msgstr "文字识别未完成。"
 
-msgid "Recognized text for 1 page loaded from cache. You can copy and search without running OCR again."
-msgid_plural "Recognized text for {count} pages loaded from cache. You can copy and search without running OCR again."
-msgstr[0] "已从缓存加载 {count} 页的识别文本。可以复制和搜索，无需再次运行 OCR。"
+msgid "Remembered text for 1 page loaded. You can copy and search without recognizing it again."
+msgid_plural "Remembered text for {count} pages loaded. You can copy and search without recognizing it again."
+msgstr[0] "已加载 {count} 页的已记住文字。您可以复制和搜索，无需再次识别。"
 
 msgid "Opening {filename}…"
 msgstr "正在打开 {filename}…"
@@ -1029,8 +1008,8 @@ msgstr "链接地址已复制。"
 msgid "Open address: {uri}"
 msgstr "打开地址：{uri}"
 
-msgid "Internal link: page {page}."
-msgstr "内部链接：第 {page} 页。"
+msgid "Link to page {page}."
+msgstr "链接到第 {page} 页。"
 
 msgid "Open request recorded: {uri}"
 msgstr "已记录打开请求：{uri}"
@@ -1098,11 +1077,11 @@ msgstr "该选区中没有可朗读的文本。"
 msgid "No text in that selection to mark."
 msgstr "所选内容中没有可标记的文本。"
 
-msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
-msgstr "所选内容中没有文本。如果该页是扫描件，请使用文字识别 (OCR)。"
+msgid "No text in that selection. If the page is scanned, use text recognition."
+msgstr "该选择中没有文字。如果该页是扫描的，请使用文字识别。"
 
-msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
-msgstr "此文档已被作者保护，禁止复制。因此，BigPDFView 不会复制文本、不会用 OCR 识别、不会提取页面，也不会将页面保存为图片。您仍可照常阅读和打印该文档。"
+msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize its text, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgstr "此文档已被其作者保护，防止复制。这就是 BigPDFView 不复制文字、不识别其文字、不提取页面、不将页面保存为图像的原因。您仍然可以照常阅读和打印文档。"
 
 msgid "The page is too large to generate the image."
 msgstr "该页太大，无法生成图片。"
@@ -1140,23 +1119,20 @@ msgstr "document.pdf"
 msgid "Enter the PDF password to open the document."
 msgstr "请输入 PDF 密码以打开文档。"
 
-msgid "the Poppler service has shut down"
-msgstr "Poppler 服务已关闭"
+msgid "the program stopped reading documents"
+msgstr "程序已停止读取文档"
 
-msgid "Could not restart the PDF service: {error}"
-msgstr "无法重新启动 PDF 服务：{error}"
+msgid "The program stopped reading documents. Restart the program and try again."
+msgstr "程序已停止读取文档。请重启程序并重试。"
 
-msgid "The PDF service has shut down."
-msgstr "PDF 服务已关闭。"
+msgid "Reading this document is taking too long. Try again; if it continues, close and reopen the program."
+msgstr "读取此文档花费的时间太长。请重试；如果仍然如此，请关闭并重新打开程序。"
 
-msgid "The PDF service is taking too long to respond (document too heavy or stuck). Try again; if it continues, close and reopen the app."
-msgstr "PDF 服务响应时间过长（文档太重或已卡住）。请重试；如果仍如此，请关闭并重新打开应用。"
+msgid "Reading was interrupted. Try again."
+msgstr "读取已中断。请重试。"
 
-msgid "The PDF service was interrupted. Try again."
-msgstr "PDF 服务已中断。请重试。"
-
-msgid "Rendering for printing was interrupted."
-msgstr "用于打印的渲染已中断。"
+msgid "Preparing the pages for printing was interrupted. Try again."
+msgstr "为打印准备页面已被中断。请重试。"
 
 msgid "The printer \"{printer}\" does not exist or is no longer available. Open the print dialog, choose another printer and try again."
 msgstr "打印机“{printer}”不存在或已不可用。请打开打印对话框，选择另一台打印机后重试。"
@@ -1167,23 +1143,20 @@ msgstr "默认打印机不存在或已不可用。请打开打印对话框，选
 msgid "There is no default printer set in the system. Open the print dialog and choose a printer by name."
 msgstr "系统中未设置默认打印机。请打开打印对话框，按名称选择一台打印机。"
 
-msgid "Could not talk to the printing service (CUPS). Check that it is running and try again; you can still save as PDF."
-msgstr "无法与打印服务 (CUPS) 通信。请检查它是否正在运行，然后重试；您仍可保存为 PDF。"
+msgid "The printer did not answer. Check that it is on and connected, then try again; you can still save as PDF."
+msgstr "打印机没有响应。请检查它是否已打开并连接，然后重试；您仍然可以保存为 PDF。"
 
-msgid "The printer \"{printer}\" is not accepting jobs right now (it may be paused). Check the printer and try again."
-msgstr "打印机“{printer}”目前不接受作业（可能已暂停）。请检查打印机后重试。"
+msgid "The printer \"{printer}\" is not printing right now (it may be paused). Check the printer and try again."
+msgstr "打印机“{printer}”现在没有打印（可能已暂停）。请检查打印机并重试。"
 
-msgid "The default printer is not accepting jobs right now (it may be paused). Check the printer and try again."
-msgstr "默认打印机目前不接受作业（可能已暂停）。请检查打印机后重试。"
+msgid "The default printer is not printing right now (it may be paused). Check the printer and try again."
+msgstr "默认打印机现在没有打印（可能已暂停）。请检查打印机并重试。"
 
 msgid "The printer \"{printer}\" is paused or disabled. Re-enable the printer and try again."
 msgstr "打印机“{printer}”已暂停或被禁用。请重新启用打印机后重试。"
 
 msgid "The default printer is paused or disabled. Re-enable the printer and try again."
 msgstr "默认打印机已暂停或被禁用。请重新启用打印机后重试。"
-
-msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
-msgstr "发送到打印机失败，系统未给出说明。请检查打印机是否已开启，然后重试。"
 
 msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again."
 msgstr "无法发送到打印机。请检查它是否已开启、有纸且无错误，然后重试。"
@@ -1200,11 +1173,11 @@ msgstr "双面（像便笺本一样）"
 msgid "Manual two-sided (flip the stack)"
 msgstr "手动双面（翻转纸叠）"
 
-msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
-msgstr "页面范围无效：第一页 ({from}) 大于最后一页 ({to})。请修正范围后再打印。"
+msgid "The first page ({from}) is after the last ({to}). Fix the pages to print."
+msgstr "第一页（{from}）在最后一页（{to}）之后。请修正要打印的页面。"
 
-msgid "Choose the destination file to save the PDF."
-msgstr "请选择保存 PDF 的目标文件。"
+msgid "Choose where to save the PDF."
+msgstr "选择保存 PDF 的位置。"
 
 msgid "{copies} copies and two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
 msgstr "{copies} 份和双面打印不适用于保存为 PDF。请改回仅单面和 1 份，或选择一台打印机。"
@@ -1221,8 +1194,8 @@ msgstr "此打印机未表明支持自动双面打印：如果这样发送，可
 msgid "{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time."
 msgstr "手动双面打印 {copies} 份：正面纸堆将有 {total_front} 张，各份混在一起；之后请分开并检查顺序。纸堆较大时，一次打印 1 份更稳妥。"
 
-msgid "Single sheet: no back to flip, prints in one pass."
-msgstr "单张纸：没有背面要翻，一次打印完成。"
+msgid "Single sheet: no back to flip."
+msgstr "单张：没有背面需要翻转。"
 
 msgid "Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."
 msgstr "小册子单面打印会成为散页。要折叠并按顺序阅读，请使用双面打印。"
@@ -1239,8 +1212,8 @@ msgstr "正面"
 msgid "back"
 msgstr "背面"
 
-msgid "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works."
-msgstr "没有打印机：未找到 lp (CUPS)。请安装 cups-client；仍可保存为 PDF。"
+msgid "Printing is not available on this computer; saving as PDF still works."
+msgstr "此计算机上无法打印；保存为 PDF 仍然有效。"
 
 msgid "You cannot print like this: {error}"
 msgstr "无法以这种方式打印：{error}"
@@ -1398,8 +1371,8 @@ msgstr "文本标记"
 msgid "Print marks"
 msgstr "打印标记"
 
-msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
-msgstr "将文本标记绘制在打印的页面上，仅限本次打印。PDF 不会被修改。"
+msgid "Paints the text marks over the printed pages, only in this printing. The PDF is not changed."
+msgstr "在打印的页面上绘制文字标记，仅用于本次打印。PDF 不会被更改。"
 
 msgid "No marks in this document."
 msgstr "本文档中没有标记。"
@@ -1410,8 +1383,8 @@ msgstr "双面"
 msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr "手动：先打印正面，您翻转纸堆，程序再打印背面。"
 
-msgid "Could not search for printers. Check that CUPS is running."
-msgstr "无法搜索打印机。请检查 CUPS 是否正在运行。"
+msgid "Could not search for printers. Try again in a moment."
+msgstr "无法搜索打印机。请稍后再试。"
 
 msgid "Could not generate the preview: {error}"
 msgstr "无法生成预览：{error}"
@@ -1446,8 +1419,8 @@ msgstr "打印失败：{error}"
 msgid "Still searching for printers. You can already choose “Save as PDF…”."
 msgstr "仍在查找打印机。您已经可以选择“另存为 PDF…”。"
 
-msgid "Printing unavailable: lp command not found. Save as PDF instead."
-msgstr "无法打印：找不到 lp 命令。请另存为 PDF。"
+msgid "Printing is not available on this computer. Save as PDF instead."
+msgstr "此计算机上无法打印。请改为保存为 PDF。"
 
 msgid "Print several copies in manual two-sided printing?"
 msgstr "要在手动双面打印中打印多份吗？"
@@ -1458,23 +1431,20 @@ msgstr "返回"
 msgid "Print anyway"
 msgstr "仍然打印"
 
-msgid "Could not create the file in the destination folder: {error}."
-msgstr "无法在目标文件夹中创建文件：{error}。"
+msgid "Could not create the file in the chosen folder. Check that you can write there and try again."
+msgstr "无法在所选文件夹中创建文件。请检查您可以在那里写入，然后重试。"
 
-msgid "Could not reserve a temporary file in the destination folder."
-msgstr "无法在目标文件夹中预留临时文件。"
+msgid "Could not prepare a file in the chosen folder. Check that you can write there and try again."
+msgstr "无法在所选文件夹中准备文件。请检查您可以在那里写入，然后重试。"
 
 msgid "Could not finish writing the PDF file: {error}."
 msgstr "无法完成 PDF 文件写入：{error}。"
 
-msgid "The destination file is the document itself (or a shortcut to it). Choose another name so you do not lose the original."
-msgstr "目标文件就是文档本身（或指向它的快捷方式）。请选择其他名称，以免丢失原文件。"
-
 msgid "Copies and two-sided printing do not apply to saving as PDF. Turn those options off or choose a printer."
 msgstr "份数和双面打印不适用于保存为 PDF。请关闭这些选项，或选择一台打印机。"
 
-msgid "The destination is a folder, not a file: {path}."
-msgstr "目标是文件夹，不是文件：{path}。"
+msgid "That is a folder, not a file: {path}."
+msgstr "那是文件夹，不是文件：{path}。"
 
 msgid "A file with that name already exists: {path}. Confirm to replace it or choose another name."
 msgstr "已存在同名文件：{path}。请确认替换，或选择其他名称。"
@@ -1500,17 +1470,17 @@ msgstr " 警告：生成的文件没有原文件的密码/保护。"
 msgid "Printing failed"
 msgstr "打印失败"
 
-msgid "The printing service was interrupted. Restart the application to try again. If a manual two-sided job was in progress, check the stack at the printer: the pass that had already been sent may have printed."
-msgstr "打印服务已中断。请重新启动应用后重试。如果当时有手动双面作业正在进行，请检查打印机处的纸叠：已发送的那一面可能已经打印。"
+msgid "Printing stopped. Restart the program and try again. If you were printing front and back by hand, check the stack at the printer: the side already sent may have printed."
+msgstr "打印已停止。请重启程序并重试。如果您是手动打印正面和背面，请检查打印机处的纸堆：已发送的那一面可能已经打印。"
 
-msgid "Printing failed: service interrupted."
-msgstr "打印失败：服务已中断。"
+msgid "Printing failed."
+msgstr "打印失败。"
 
 msgid "Could not print: {error}"
 msgstr "无法打印：{error}"
 
-msgid "Save as PDF cancelled; the destination file was not changed."
-msgstr "保存为 PDF 已取消；目标文件未被修改。"
+msgid "Save as PDF cancelled; the chosen file was not changed."
+msgstr "另存为 PDF 已取消；所选文件未被更改。"
 
 msgid "Save as PDF cancelled."
 msgstr "保存为 PDF 已取消。"
@@ -1533,20 +1503,20 @@ msgstr "只有一张纸，没有背面可翻。"
 msgid "Manual two-sided printing interrupted"
 msgstr "手动双面打印已中断"
 
-msgid "Failure in the front of the manual two-sided job"
-msgstr "手动双面作业正面打印失败"
+msgid "The front did not print"
+msgstr "正面没有打印"
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
 msgstr "{error}\n\n背面未发送，无需翻转。重试前请检查打印机处的纸叠，以免重复打印已输出的纸张。"
 
-msgid "Manual two-sided printing finished: both passes were sent."
-msgstr "手动双面打印完成：两面均已发送。"
+msgid "Manual two-sided printing finished: front and back were sent."
+msgstr "手动双面打印完成：正面和背面已发送。"
 
 msgid "Back cancelled"
 msgstr "背面已取消"
 
-msgid "Failure in the back of the manual two-sided job"
-msgstr "手动双面作业背面打印失败"
+msgid "The back did not print"
+msgstr "背面没有打印"
 
 msgid "{error}\n\nThe front has already printed and the stack is still flipped in the tray. You can try printing the back again, without reprinting the front."
 msgstr "{error}\n\n正面已打印，纸叠仍翻转着放在纸盒中。您可以再次尝试打印背面，无需重新打印正面。"
@@ -1554,14 +1524,11 @@ msgstr "{error}\n\n正面已打印，纸叠仍翻转着放在纸盒中。您可�
 msgid "Try printing the back again"
 msgstr "再次尝试打印背面"
 
-msgid "Cancel in the queue"
-msgstr "在队列中取消"
+msgid "\n\nThe sheets were prepared here before sending, as the preview showed."
+msgstr "\n\n纸张在发送前已在这里准备好，如预览所示。"
 
-msgid "\n\nThe sheets were composed here before sending, as the preview showed."
-msgstr "\n\n纸张是在发送前在此处排版的，如预览所示。"
-
-msgid "\n\nThe PDF was sent directly, without rendering."
-msgstr "\n\nPDF 已直接发送，未进行渲染。"
+msgid "\n\nThe PDF was sent to the printer as it is."
+msgstr "\n\nPDF 已原样发送到打印机。"
 
 msgid "Manual two-sided printing"
 msgstr "手动双面打印"
@@ -1569,11 +1536,8 @@ msgstr "手动双面打印"
 msgid "{heading}\n\n{message}{path_note}"
 msgstr "{heading}\n\n{message}{path_note}"
 
-msgid "Could not start cancelling the job in the queue."
-msgstr "无法开始取消队列中的作业。"
-
-msgid "Cancelling the job in the printer queue…"
-msgstr "正在取消打印机队列中的作业…"
+msgid "Could not start cancelling printing."
+msgstr "无法开始取消打印。"
 
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "已存在名为“{file_name}”的文件：\n{path}\n\n替换它将删除其当前内容。如果您愿意，可以保留当前文件并以其他名称保存。"
@@ -1599,17 +1563,14 @@ msgstr "无法发送正面：{error}"
 msgid "Flip the stack to print the back"
 msgstr "翻转纸叠以打印背面"
 
-msgid " (job {job_id})"
-msgstr "（作业 {job_id}）"
-
 msgid ", {copies} copies"
 msgstr "，共 {copies} 份"
 
-msgid "The front was sent to printer {printer}{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "正面已发送到打印机 {printer}{job}：每份 {front_sheets} 张{copies_text}。请等打印机打印完正面后再翻转。"
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr "正面已发送到打印机 {printer}：每份 {front_sheets} 张{copies_text}。在翻转之前，请等待打印机完成打印正面。"
 
-msgid "The front was sent to the default printer{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "正面已发送到默认打印机{job}：每份 {front_sheets} 张{copies_text}。请等打印机打印完正面后再翻转。"
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr "正面已发送到默认打印机：每份 {front_sheets} 张{copies_text}。在翻转之前，请等待打印机完成打印正面。"
 
 msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
 msgstr "\n\n1. 取出输出的整叠纸，不要打乱，也不要改变纸张顺序。\n2. 将整叠纸一次翻转（不要逐张翻），放回进纸盒，让空白面朝向打印机打印的那一面。\n3. 点击“我已翻转，打印背面”：背面（每份 {back_sheets} 张）将以相反顺序输出，以与翻转后的纸叠对齐。"
@@ -1632,17 +1593,17 @@ msgstr "取消（仅发送了正面）"
 msgid "I flipped it, print the back"
 msgstr "我已翻转，打印背面"
 
-msgid "Manual two-sided printing cancelled between passes: only the front was sent, the back was not printed."
-msgstr "手动双面打印在两面之间已取消：仅发送了正面，背面未打印。"
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgstr "手动双面打印在中途取消：只发送了正面，背面没有打印。"
 
 msgid "Back not printed"
 msgstr "背面未打印"
 
-msgid "You cancelled between passes: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
-msgstr "您在两面之间取消了：仅正面已发送到打印机，背面未打印。纸叠上只有正面。"
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr "您在中途取消：只将正面发送到打印机，背面没有打印。纸堆只保留正面。"
 
-msgid "Invalid page range: {start}–{end} for a document with {total} pages."
-msgstr "页面范围无效：{start}–{end}，文档共 {total} 页。"
+msgid "Pages {start}–{end} do not fit a document with {total} pages."
+msgstr "第 {start}–{end} 页不适合共有 {total} 页的文档。"
 
 msgid "The selected range contains no pages to print."
 msgstr "所选范围不包含要打印的页面。"
@@ -1668,8 +1629,8 @@ msgstr[0] "末尾 {count} 页空白"
 msgid "front {front} · back {back}"
 msgstr "正面 {front} · 背面 {back}"
 
-msgid "Print this pass: it is a single sheet, with no back to flip."
-msgstr "打印这一面：只有一张纸，没有背面可翻。"
+msgid "Print this side: it is a single sheet, with no back to flip."
+msgstr "打印这一面：它是单张，没有背面需要翻转。"
 
 msgid "Print the front of every sheet. Then flip the whole stack (without shuffling it) and put it back in the tray to print the back."
 msgstr "打印每张纸的正面。然后翻转整叠纸（不要打乱），放回纸盒以打印背面。"
@@ -1719,17 +1680,17 @@ msgstr "与文档不同的选项"
 msgid "Generates a new PDF: {reasons}."
 msgstr "生成新的 PDF：{reasons}。"
 
-msgid "Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."
-msgstr "带密码的文档：在此处已打开状态下排版；加密文件绝不会发送。大文档可能稍慢。"
+msgid "Document with password: prepared here already opened, so the password is not needed again. A large document may take a little longer."
+msgstr "带密码的文档：已在这里打开准备好，因此不再需要密码。大文档可能需要稍长一点时间。"
 
 msgid "The scale is applied here to come out at the exact percentage. A large document may take a little longer."
 msgstr "缩放将在此处应用，以精确按百分比输出。大文档可能稍慢。"
 
-msgid "Original straight to the printer, without rendering."
-msgstr "原件直达打印机，无需渲染。"
+msgid "Original sent to the printer as it is."
+msgstr "原件已原样发送到打印机。"
 
-msgid "Renders here before sending: {reasons}."
-msgstr "发送前在此渲染：{reasons}。"
+msgid "Prepared here before sending: {reasons}."
+msgstr "发送前在此准备：{reasons}。"
 
 msgid "Preparing the selected text to print…"
 msgstr "正在准备要打印的所选文本…"
@@ -1743,26 +1704,23 @@ msgstr "无法准备要打印的所选文本：{error}"
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "现在无法准备要打印的所选文本。请稍后再试。"
 
-msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
-msgstr "打印不可用：未找到 lp (CUPS) 命令。请安装 cups-client 软件包以打印到打印机。您仍可将文档保存为 PDF 文件。"
+msgid "Printing is not available on this computer. You can still save the document as a PDF file."
+msgstr "此计算机上无法打印。您仍然可以将文档保存为 PDF 文件。"
 
-msgid "Printer search failed: lpstat (CUPS) not found. Install cups-client."
-msgstr "打印机搜索失败：未找到 lpstat (CUPS)。请安装 cups-client。"
+msgid "Printer search took too long. Try again in a moment."
+msgstr "打印机搜索花费的时间太长。请稍后再试。"
 
-msgid "Printer search timed out ({seconds}s). Check CUPS and try again."
-msgstr "打印机搜索超时（{seconds} 秒）。请检查 CUPS 后重试。"
+msgid "Pages per sheet must be 1, 2, 4, 6, 9 or 16 (not {count})."
+msgstr "每张纸的页数必须是 1、2、4、6、9 或 16（不是 {count}）。"
 
-msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
-msgstr "每张页数无效：{count}。请使用 1、2、4、6、9 或 16。"
+msgid "Scale must be between 10% and 400% (not {percent}%)."
+msgstr "缩放比例必须在 10% 到 400% 之间（不是 {percent}%）。"
 
-msgid "Invalid scale: {percent}%. Use 10% to 400%."
-msgstr "缩放比例无效：{percent}%。请使用 10% 到 400%。"
+msgid "Margin must be between 0 and 50 mm."
+msgstr "边距必须在 0 到 50 毫米之间。"
 
-msgid "Invalid margin: use 0 to 50 mm."
-msgstr "边距无效：请使用 0 到 50 mm。"
-
-msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
-msgstr "旋转无效：{degrees}°。请使用 0°、90°、180° 或 270°。"
+msgid "Rotation must be 0°, 90°, 180° or 270° (not {degrees}°)."
+msgstr "旋转必须是 0°、90°、180° 或 270°（不是 {degrees}°）。"
 
 msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
 msgstr "小册子模式不能与保留每页尺寸（提取页面）结合：小册子将两页拼在对折纸张的每一面。"
@@ -1782,8 +1740,8 @@ msgstr "PDF 受密码保护，尚未用密码打开。请打开文档，输入�
 msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
 msgstr "保存的密码无法打开此 PDF。请打开文档，输入正确的密码后再次尝试打印。"
 
-msgid "Could not open the PDF for printing. It may be corrupted."
-msgstr "无法打开 PDF 进行打印。它可能已损坏。"
+msgid "Could not open the PDF for printing. The file may be damaged."
+msgstr "无法打开 PDF 进行打印。文件可能已损坏。"
 
 msgid "the file or folder was not found"
 msgstr "未找到文件或文件夹"
@@ -1800,11 +1758,11 @@ msgstr "磁盘上没有可用空间"
 msgid "the disk or folder is read-only"
 msgstr "磁盘或文件夹为只读"
 
-msgid "file system failure ({detail})"
-msgstr "文件系统故障（{detail}）"
+msgid "the file could not be accessed"
+msgstr "无法访问该文件"
 
-msgid "failed to generate the print file ({detail})"
-msgstr "生成打印文件失败（{detail}）"
+msgid "the print file could not be made"
+msgstr "无法准备打印文件"
 
 msgid "Operation cancelled by the user."
 msgstr "操作已被用户取消。"
@@ -1818,47 +1776,38 @@ msgstr "无法启动打印命令：{error}。"
 msgid "Failed to wait for the print command: {error}."
 msgstr "等待打印命令失败：{error}。"
 
-msgid "Failed to print the front of the manual two-sided job: {error}"
-msgstr "打印手动双面作业的正面失败：{error}"
+msgid "The front did not print: {error}"
+msgstr "正面未打印：{error}"
 
-msgid "Failed to print the back of the manual two-sided job: {error}"
-msgstr "打印手动双面作业的背面失败：{error}"
+msgid "The back did not print: {error}"
+msgstr "背面未打印：{error}"
 
 msgid "Preview cancelled."
 msgstr "预览已取消。"
 
-msgid "There is no print job in the queue to cancel."
-msgstr "队列中没有可取消的打印作业。"
+msgid "There is no printing waiting to cancel."
+msgstr "没有等待取消的打印。"
 
-msgid "The printing service is shutting down."
-msgstr "打印服务正在关闭。"
+msgid "Printing stopped. Restart the program and try again."
+msgstr "打印已停止。请重启程序并重试。"
 
-msgid "There are too many print jobs in the queue. Wait for one to finish before sending another."
-msgstr "队列中的打印作业太多。请等待一个完成后再发送另一个。"
+msgid "Too much printing is already waiting. Wait for one to finish before sending another."
+msgstr "已经有太多打印在等待。请等待一个完成后再发送另一个。"
 
-msgid "The printing service is unavailable."
-msgstr "打印服务不可用。"
+msgid "This printing could not be cancelled here. Cancel it in the system's printer settings."
+msgstr "无法在这里取消此打印。请在系统的打印机设置中取消它。"
 
-msgid "Invalid job identifier; it could not be cancelled."
-msgstr "作业标识符无效；无法取消。"
+msgid "Could not cancel here. Cancel it in the system's printer settings."
+msgstr "无法在这里取消。请在系统的打印机设置中取消。"
 
-msgid "Could not cancel: the cancel (CUPS) command was not found. Cancel from the system's print queue."
-msgstr "无法取消：未找到 cancel (CUPS) 命令。请从系统的打印队列中取消。"
+msgid "Printing cancelled."
+msgstr "打印已取消。"
 
-msgid "Could not cancel job {job_id}: {error}"
-msgstr "无法取消作业 {job_id}：{error}"
+msgid "This printing is no longer waiting: it has already printed or had already been cancelled."
+msgstr "此打印不再等待：它已经打印或已经取消。"
 
-msgid "Job {job_id} cancelled in the printer queue."
-msgstr "作业 {job_id} 已在打印机队列中取消。"
-
-msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
-msgstr "作业 {job_id} 已不在队列中：它已经打印，或此前已被取消。"
-
-msgid "Could not cancel job {job_id}. Cancel from the system's print queue."
-msgstr "无法取消作业 {job_id}。请从系统的打印队列中取消。"
-
-msgid "Failed to create the temporary file for printing: {error}."
-msgstr "创建打印临时文件失败：{error}。"
+msgid "Could not prepare the printing. Try again."
+msgstr "无法准备打印。请重试。"
 
 msgid "Failed to generate the print version: {error}"
 msgstr "生成打印版本失败：{error}"
@@ -1869,11 +1818,11 @@ msgstr "发送处理后的版本失败：{error}"
 msgid "Processed pages ({count} sheet(s)) sent to the printer."
 msgstr "处理后的页面（{count} 张）已发送到打印机。"
 
-msgid "PDF sent directly to the printer, without rendering."
-msgstr "PDF 已直接发送到打印机，未进行渲染。"
+msgid "The PDF was sent to the printer as it is."
+msgstr "PDF 已原样发送到打印机。"
 
-msgid "This job has no back pass: it is a single sheet. Print the front and you are done, without flipping the stack."
-msgstr "此作业没有背面打印：只有一张纸。打印正面即可完成，无需翻转纸叠。"
+msgid "This printing has no back: it is a single sheet. Print the front and you are done, without flipping the stack."
+msgstr "此打印没有背面：它是单张。打印正面就完成了，无需翻转纸堆。"
 
 msgid " When it finishes printing, flip the whole stack (without shuffling it), put it back in the tray and send the back pass."
 msgstr " 打印完成后，翻转整叠纸（不要打乱），放回纸盒并发送背面打印。"
@@ -1890,17 +1839,14 @@ msgstr "正面打印已发送。"
 msgid "Back pass sent."
 msgstr "背面打印已发送。"
 
-msgid "{prefix} It is in the queue of printer {printer}{job}. Sent does not mean printed: check the paper at the printer."
-msgstr "{prefix} 它在打印机 {printer} 的队列中{job}。已发送不等于已打印：请检查打印机处的纸张。"
+msgid "{prefix} It is waiting to print on printer {printer}. Sent does not mean printed: check the paper at the printer."
+msgstr "{prefix} 它正在等待在打印机 {printer} 上打印。已发送不意味着已打印：请检查打印机处的纸张。"
 
-msgid "{prefix} It is in the queue of the default printer{job}. Sent does not mean printed: check the paper at the printer."
-msgstr "{prefix} 它在默认打印机的队列中{job}。已发送不等于已打印：请检查打印机处的纸张。"
+msgid "{prefix} It is waiting to print on the default printer. Sent does not mean printed: check the paper at the printer."
+msgstr "{prefix} 它正在等待在默认打印机上打印。已发送不意味着已打印：请检查打印机处的纸张。"
 
-msgid "{error} The job may already have entered the printer queue; check the queue before printing again so it does not come out twice."
-msgstr "{error} 该作业可能已经进入打印机队列；再次打印前请检查队列，以免打印两遍。"
-
-msgid "Could not send to the printer: {error}"
-msgstr "无法发送到打印机：{error}"
+msgid "Printing took too long to answer. It may still print; check the printer before printing again so it does not come out twice."
+msgstr "打印响应时间太长。它仍可能打印；在再次打印之前请检查打印机，以免打印两次。"
 
 msgid "Could not load page {page}."
 msgstr "无法加载第 {page} 页。"
@@ -1911,11 +1857,11 @@ msgstr "无法初始化打印表面。"
 msgid "Sheet with too many pages for the chosen grid."
 msgstr "纸张上的页面太多，超出了所选网格。"
 
-msgid "Page {page} has invalid dimensions."
-msgstr "第 {page} 页的尺寸无效。"
+msgid "Page {page} has a size the program cannot use."
+msgstr "第 {page} 页的大小程序无法使用。"
 
-msgid "Sheet {sheet} does not exist in this job of {total} sheet(s)."
-msgstr "此作业共 {total} 张，其中不存在第 {sheet} 张。"
+msgid "Sheet {sheet} does not exist in this printing of {total} sheet(s)."
+msgstr "此打印共有 {total} 张纸，其中不存在第 {sheet} 张。"
 
 msgid "Could not load the first page of the sheet."
 msgstr "无法加载纸张的第一页。"
@@ -1923,8 +1869,8 @@ msgstr "无法加载纸张的第一页。"
 msgid "Clear recent?"
 msgstr "清除最近文件？"
 
-msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
-msgstr "这只会移除最近文档列表。您的 PDF 文件、打开的标签页、文档位置和 OCR 缓存不会改变。"
+msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and remembered text will not be changed."
+msgstr "这只会删除最近文档列表。您的 PDF 文件、打开的标签页、文档位置和已记住的文字不会被更改。"
 
 msgid "Recent documents cleared."
 msgstr "最近文档列表已清除。"
@@ -1950,11 +1896,11 @@ msgstr "无法显示该页"
 msgid "Could not display the page: {error}"
 msgstr "无法显示该页：{error}"
 
-msgid "The PDF service was interrupted and restarted. Loading the page again…"
-msgstr "PDF 服务已中断并重新启动。正在重新加载页面…"
+msgid "Reading was interrupted and started again. Loading the page again…"
+msgstr "读取已中断并重新开始。正在再次加载页面…"
 
-msgid "The PDF service was interrupted and could not be restarted: {error}"
-msgstr "PDF 服务已中断，无法重新启动：{error}"
+msgid "Reading stopped. Restart the program and try again."
+msgstr "读取已停止。请重新启动程序，然后重试。"
 
 msgid "Searching page {current_page} of {total_pages}…"
 msgstr "正在搜索第 {current_page} 页，共 {total_pages} 页…"
@@ -2004,44 +1950,41 @@ msgstr "复制已取消。"
 msgid "Image generation cancelled."
 msgstr "图片生成已取消。"
 
-msgid "The page could not be displayed (internal failure while reading the PDF). Try again; if it continues, close and reopen the document."
-msgstr "无法显示该页（读取 PDF 时内部故障）。请重试；如果仍如此，请关闭并重新打开文档。"
+msgid "The page could not be shown. Try again; if it continues, close and reopen the document."
+msgstr "页面无法显示。请重试；如果持续，请关闭并重新打开文档。"
 
-msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
-msgstr "搜索因读取 PDF 时的内部故障而中断。请重试。"
+msgid "The search was interrupted. Try again."
+msgstr "搜索已被中断。请重试。"
 
-msgid "The outline could not be read (internal failure while reading the PDF)."
-msgstr "无法读取目录（读取 PDF 时内部故障）。"
+msgid "The outline could not be read. Try again in a moment."
+msgstr "无法读取大纲。请稍后再试。"
 
-msgid "The properties could not be read (internal failure while reading the PDF)."
-msgstr "无法读取属性（读取 PDF 时内部故障）。"
+msgid "The properties could not be read. Try again in a moment."
+msgstr "无法读取属性。请稍后再试。"
 
-msgid "The page sizes could not be read (internal failure while reading the PDF)."
-msgstr "无法读取页面大小（读取 PDF 时内部故障）。"
+msgid "The page sizes could not be read. Try again in a moment."
+msgstr "无法读取页面大小。请稍后再试。"
 
-msgid "The document could not be opened (internal failure while reading the PDF). Try again."
-msgstr "无法打开文档（读取 PDF 时内部故障）。请重试。"
+msgid "The document could not be opened. Try again."
+msgstr "无法打开文档。请重试。"
 
-msgid "The document could not be inspected for printing (internal failure while reading the PDF)."
-msgstr "无法检查文档以进行打印（读取 PDF 时内部故障）。"
+msgid "The document could not be checked for printing. Try again."
+msgstr "无法检查文档以便打印。请重试。"
 
-msgid "Rendering for printing was interrupted by an internal failure while reading the PDF."
-msgstr "用于打印的渲染因读取 PDF 时的内部故障而中断。"
+msgid "The preview could not be made. Try again."
+msgstr "无法制作预览。请重试。"
 
-msgid "The preview could not be generated (internal failure while reading the PDF)."
-msgstr "无法生成预览（读取 PDF 时内部故障）。"
+msgid "The document could not be read. Try again."
+msgstr "无法读取文档。请重试。"
 
-msgid "The document could not be read (internal failure while reading the PDF)."
-msgstr "无法读取文档（读取 PDF 时内部故障）。"
+msgid "The page could not be read. Try again."
+msgstr "无法读取页面。请重试。"
 
-msgid "The page could not be read (internal failure while reading the PDF)."
-msgstr "无法读取页面（读取 PDF 时内部故障）。"
+msgid "The text could not be copied. Try again."
+msgstr "无法复制文字。请重试。"
 
-msgid "The text could not be copied (internal failure while reading the PDF)."
-msgstr "无法复制文本（读取 PDF 时内部故障）。"
-
-msgid "The page image could not be generated (internal failure while reading the PDF)."
-msgstr "无法生成页面图片（读取 PDF 时内部故障）。"
+msgid "The page image could not be made. Try again."
+msgstr "无法制作页面图像。请重试。"
 
 msgid "Printing time limit exceeded."
 msgstr "已超过打印时间限制。"
@@ -2049,14 +1992,14 @@ msgstr "已超过打印时间限制。"
 msgid "Could not save the session file {path}: {error}"
 msgstr "无法保存会话文件 {path}：{error}"
 
-msgid "Could not determine the home folder (HOME) to save the settings."
-msgstr "无法确定用于保存设置的主文件夹 (HOME)。"
+msgid "Could not find your user folder to save the settings."
+msgstr "无法找到您的用户文件夹来保存设置。"
 
-msgid "home folder not found"
-msgstr "未找到主文件夹"
+msgid "your user folder was not found"
+msgstr "未找到您的用户文件夹"
 
-msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
-msgstr "无法生成缩略图（读取 PDF 时内部故障）。"
+msgid "The thumbnail could not be made. Try again in a moment."
+msgstr "无法创建缩略图。请稍后重试。"
 
 msgid "The thumbnail did not respond."
 msgstr "缩略图无响应。"
@@ -2140,38 +2083,38 @@ msgstr "朗读已停止。"
 msgid "The natural voice is not available yet for Japanese or Chinese. You can choose another voice language in Settings, in the Read aloud section."
 msgstr "自然语音尚不支持日语或中文。你可以在设置的“朗读”部分选择其他语音语言。"
 
-msgid "The natural voice could not be saved because the user folder (HOME) was not found."
-msgstr "由于找不到用户文件夹（HOME），自然语音无法保存。"
+msgid "The natural voice could not be saved because your user folder was not found."
+msgstr "自然语音无法保存，因为未找到您的用户文件夹。"
 
 msgid "Reading aloud was not started because the natural voice was not downloaded."
 msgstr "由于自然语音尚未下载，朗读没有开始。"
 
-msgid "No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."
-msgstr "找不到播放语音的程序。请安装 pipewire（pw-play）、alsa-utils（aplay）或 ffmpeg（ffplay），然后重试。"
+msgid "No sound player was found on this computer. Install one from your system's software store, then try again."
+msgstr "在此计算机上未找到声音播放器。请从系统的软件商店安装一个，然后重试。"
 
 msgid "Reading the selection aloud. Press Esc or use the menu to stop."
 msgstr "正在朗读所选内容。按 Esc 或使用菜单停止。"
 
-msgid "The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."
-msgstr "自然语音无法朗读所选内容。如果 Python 已更新，请在设置的“朗读”部分重新下载语音引擎。"
+msgid "The natural voice could not read the selection. Download the voice again in Settings, in the Read aloud section."
+msgstr "自然语音无法朗读所选内容。请在设置的“朗读”部分重新下载语音。"
 
 msgid "Reading finished."
 msgstr "朗读完成。"
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr "打印和文字识别 (OCR) 正在进行。"
+msgid "Printing and text recognition are in progress."
+msgstr "打印和文字识别正在进行中。"
 
 msgid "Printing is in progress."
 msgstr "打印正在进行。"
 
-msgid "Text recognition (OCR) is in progress."
-msgstr "文字识别 (OCR) 正在进行。"
+msgid "Text recognition is in progress."
+msgstr "文字识别正在进行中。"
 
 msgid "Close all tabs?"
 msgstr "关闭所有标签页？"
 
-msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
-msgstr "{what} 现在关闭所有标签页会取消该作业；它可能尚未到达打印机。"
+msgid "{what} Closing all tabs now cancels that printing; it may not have reached the printer yet."
+msgstr "{what} 现在关闭所有标签页会取消该打印；它可能尚未到达打印机。"
 
 msgid "Keep tabs open"
 msgstr "保持标签页打开"
@@ -2236,11 +2179,11 @@ msgstr "清除所有标记"
 msgid "Close search (Esc)"
 msgstr "关闭搜索 (Esc)"
 
-msgid "could not reserve a temporary file"
-msgstr "无法预留临时文件"
+msgid "could not prepare a file"
+msgstr "无法准备文件"
 
-msgid "could not reserve a temporary folder"
-msgstr "无法预留临时文件夹"
+msgid "could not prepare a folder"
+msgstr "无法准备文件夹"
 
 msgid "yellow"
 msgstr "黄色"
@@ -2362,26 +2305,23 @@ msgstr "意大利语（意大利）"
 msgid "Russian (Russia)"
 msgstr "俄语（俄罗斯）"
 
-msgid "The natural voice is only available on x86_64 computers for now."
-msgstr "自然语音目前仅在 x86_64 计算机上可用。"
+msgid "The natural voice is not available for this computer yet."
+msgstr "自然语音尚不适用于此计算机。"
 
-msgid "The natural voice needs Python 3.11 to 3.14 installed (python3), which was not found on this computer."
-msgstr "自然语音需要安装 Python 3.11 至 3.14（python3），在此计算机上找不到。"
+msgid "The natural voice needs Python, which is not installed on this computer. Install Python from your system's software store, then try again."
+msgstr "自然语音需要 Python，而此计算机上未安装 Python。请从系统的软件商店安装 Python，然后重试。"
 
-msgid "The natural voice needs Python 3.11 to 3.14 installed (python3); the one on this computer does not match, so nothing was downloaded."
-msgstr "自然语音需要安装 Python 3.11 至 3.14（python3）；此计算机上的版本不合适，因此没有下载任何东西。"
-
-msgid "voice engine + {voice} voice"
-msgstr "语音引擎 + {voice}语音"
-
-msgid "voice engine"
-msgstr "语音引擎"
+msgid "The Python on this computer is not the version the natural voice needs, so nothing was downloaded. Update Python and try again."
+msgstr "此计算机上的 Python 不是自然语音需要的版本，因此没有下载任何内容。请更新 Python 并重试。"
 
 msgid "{voice} voice"
 msgstr "{voice}语音"
 
-msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
-msgstr "下载自然语音需要安装 curl，在此计算机上找不到。"
+msgid "voice"
+msgstr "语音"
+
+msgid "Downloading the natural voice needs a piece that is not installed on this computer."
+msgstr "下载自然语音需要一个未安装在此计算机上的部件。"
 
 msgid "Download voice"
 msgstr "下载语音"
@@ -2389,8 +2329,8 @@ msgstr "下载语音"
 msgid "Another voice download is already running. Wait for it to finish."
 msgstr "另一个语音下载已在进行中。请等它完成。"
 
-msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
-msgstr "朗读使用尚未下载的自然语音（Piper）。\n\n下载大小：约 {size}（{what}）。\n来源：PyPI 上的官方 piper-tts 包和 Hugging Face 上的官方 rhasspy/piper-voices 语音。\n许可证：引擎是自由软件（GPL-3.0-or-later），语音数据是 CC0/CC-BY；语音的许可证卡会保留在语音旁边。\n\n它只保存在你的用户文件夹中，可以在设置中删除。现在下载吗？"
+msgid "Reading aloud uses a natural voice that is not downloaded yet.\n\nDownload size: about {size} ({what}). It is free software, saved only in your user folder, and can be removed in Settings. Download now?"
+msgstr "朗读使用尚未下载的自然语音。\n\n下载大小：约 {size}（{what}）。它是自由软件，仅保存在您的用户文件夹中，可以在设置中删除。现在下载吗？"
 
 msgid "Download voice?"
 msgstr "下载语音？"
@@ -2416,8 +2356,8 @@ msgstr "没有安装任何东西。你可以重试。\n\n{message}"
 msgid "Try again"
 msgstr "重试"
 
-msgid "Installing the voice engine…"
-msgstr "正在安装语音引擎…"
+msgid "Preparing the voice…"
+msgstr "正在准备语音…"
 
 msgid "The natural voice could not be saved in your user folder."
 msgstr "自然语音无法保存到你的用户文件夹。"
@@ -2428,17 +2368,17 @@ msgstr "下载无法开始。"
 msgid "Downloading {item} failed. Check the internet connection and try again."
 msgstr "下载 {item} 失败。请检查互联网连接并重试。"
 
-msgid "The downloaded {item} did not match the expected size and check, so it was discarded. Try again."
-msgstr "下载的 {item} 与预期的大小和校验不匹配，因此已被丢弃。请重试。"
+msgid "The downloaded {item} did not arrive complete, so it was discarded. Try again."
+msgstr "下载的 {item} 没有完整到达，因此已被丢弃。请重试。"
 
-msgid "The voice engine could not be unpacked."
-msgstr "语音引擎无法解压。"
+msgid "The voice could not be prepared. Try downloading it again."
+msgstr "无法准备语音。请尝试重新下载。"
 
 msgid "Voice language:"
 msgstr "语音语言："
 
-msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
-msgstr "自然语音（Piper），仅在你要求时下载并保存在你的用户文件夹中。自动跟随界面语言。日语和中文尚无自然语音。"
+msgid "Natural voice, downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
+msgstr "自然语音，仅在您要求时下载并保存在您的用户文件夹中。自动跟随界面语言。日语和中文尚没有自然语音。"
 
 msgid "Remove voice"
 msgstr "删除语音"
@@ -2446,14 +2386,14 @@ msgstr "删除语音"
 msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
 msgstr "自然语音尚不支持日语或中文。请在上方选择其他语音语言。"
 
-msgid "Voice engine and {voice} voice downloaded ({size} on disk)."
-msgstr "语音引擎和{voice}语音已下载（磁盘上 {size}）。"
+msgid "The {voice} voice is downloaded ({size} on disk)."
+msgstr "{voice} 语音已下载（磁盘上 {size}）。"
 
-msgid "Voice engine downloaded ({size} on disk); the {voice} voice is not downloaded yet."
-msgstr "语音引擎已下载（磁盘上 {size}）；{voice}语音尚未下载。"
+msgid "The {voice} voice is not downloaded yet ({size} on disk)."
+msgstr "{voice} 语音尚未下载（磁盘上 {size}）。"
 
-msgid "The {voice} voice is downloaded ({size} on disk); the voice engine is not downloaded yet."
-msgstr "{voice}语音已下载（磁盘上 {size}）；语音引擎尚未下载。"
+msgid "The {voice} voice is downloaded ({size} on disk), but a piece is still missing."
+msgstr "{voice} 语音已下载（磁盘上 {size}），但仍缺少一个部件。"
 
 msgid "Nothing downloaded yet. The first reading asks before downloading."
 msgstr "尚未下载任何东西。第一次朗读会在下载前询问。"
@@ -2464,8 +2404,8 @@ msgstr "自然语音已就绪。"
 msgid "Remove the downloaded voice?"
 msgstr "删除已下载的语音？"
 
-msgid "The voice engine and the downloaded voices ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
-msgstr "语音引擎和已下载的语音（{size}）将从你的用户文件夹中删除。朗读会再次请求下载。"
+msgid "The downloaded voice ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
+msgstr "下载的语音（{size}）将从您的用户文件夹中删除。朗读将要求重新下载。"
 
 msgid "Remove"
 msgstr "删除"
@@ -2473,20 +2413,14 @@ msgstr "删除"
 msgid "Downloaded voice removed."
 msgstr "已下载的语音已删除。"
 
-msgid "Download engine and voice"
-msgstr "下载引擎和语音"
-
-msgid "Download voice engine"
-msgstr "下载语音引擎"
-
 msgid "Downloaded"
 msgstr "已下载"
 
 msgid "Close BigPDFView?"
 msgstr "关闭 BigPDFView 吗？"
 
-msgid "{what} Closing now cancels that job; it may not have reached the printer yet."
-msgstr "{what} 现在关闭将取消该作业；它可能尚未到达打印机。"
+msgid "{what} Closing now cancels that printing; it may not have reached the printer yet."
+msgstr "{what} 现在关闭会取消该打印；它可能尚未到达打印机。"
 
 msgid "Keep using the program"
 msgstr "继续使用程序"

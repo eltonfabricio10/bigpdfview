@@ -24,11 +24,11 @@ msgstr "Enviando a frente do frente e verso manual para a impressora {printer}�
 msgid "Sending the back side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel."
 msgstr "Enviando o verso do frente e verso manual para a impressora {printer}… Clique no botão da impressora para cancelar."
 
-msgid "Preparing the pages (local rendering) and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
-msgstr "Preparando as páginas (renderização local) e enviando para a impressora {printer}… Em documento grande pode demorar. Clique no botão da impressora para cancelar."
+msgid "Preparing the pages and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
+msgstr "Preparando as páginas e enviando para a impressora {printer}… Um documento grande pode demorar um pouco. Clique no botão da impressora para cancelar."
 
-msgid "Sending the PDF directly to the {printer} printer, without rendering… Click the printer button to cancel."
-msgstr "Enviando o PDF direto para a impressora {printer}, sem renderizar… Clique no botão da impressora para cancelar."
+msgid "Sending the PDF to the {printer} printer… Click the printer button to cancel."
+msgstr "Enviando o PDF para a impressora {printer}… Clique no botão da impressora para cancelar."
 
 msgid "Document closed"
 msgstr "Documento fechado"
@@ -54,8 +54,8 @@ msgstr "Duas páginas"
 msgid "Cancel printing"
 msgstr "Cancelar impressão"
 
-msgid "Print this document (another tab is printing; it will queue)"
-msgstr "Imprimir este documento (outra aba está imprimindo; entra na fila)"
+msgid "Print this document (another tab is printing; this one waits its turn)"
+msgstr "Imprimir este documento (outra aba está imprimindo; esta aguarda a vez)"
 
 msgid "PDF document"
 msgstr "Documento PDF"
@@ -114,8 +114,8 @@ msgstr "Somente arquivos PDF são aceitos: {path}"
 msgid "The document is already open."
 msgstr "O documento já está aberto."
 
-msgid "Could not start the print service: {error}"
-msgstr "Não foi possível iniciar o serviço de impressão: {error}"
+msgid "Printing could not start. Restart the program and try again."
+msgstr "A impressão não pôde começar. Reinicie o programa e tente de novo."
 
 msgid "Could not save the favorite page for this document."
 msgstr "Não foi possível salvar a página favorita deste documento."
@@ -179,9 +179,6 @@ msgstr "Imprimir"
 
 msgid "Got it"
 msgstr "Entendi"
-
-msgid "System detail: {detail}"
-msgstr "Detalhe do sistema: {detail}"
 
 msgid "PDF: Poppler"
 msgstr "PDF: Poppler"
@@ -441,8 +438,8 @@ msgstr "Este PDF está protegido por senha."
 msgid "The password provided does not open this PDF. Check it and try again."
 msgstr "A senha informada não abre este PDF. Confira e tente de novo."
 
-msgid "The file is not a valid PDF or is corrupted: {message}"
-msgstr "O arquivo não é um PDF válido ou está corrompido: {message}"
+msgid "This file is not a PDF the program can open, or it is damaged."
+msgstr "Este arquivo não é um PDF que o programa consiga abrir, ou está danificado."
 
 msgid "Could not read the PDF: {error}"
 msgstr "Não foi possível ler o PDF: {error}"
@@ -471,8 +468,8 @@ msgstr "O PDF excede o limite operacional de {limit} MiB."
 msgid "Page {page} does not exist."
 msgstr "A página {page} não existe."
 
-msgid "The PDF page has invalid dimensions."
-msgstr "A página do PDF tem dimensões inválidas."
+msgid "This page has a size the program cannot use."
+msgstr "Esta página tem um tamanho que o programa não consegue usar."
 
 msgid "Section"
 msgstr "Section"
@@ -530,14 +527,11 @@ msgstr "{size} MB"
 msgid "The page dimensions exceed the supported limits."
 msgstr "As dimensões da página excedem os limites suportados."
 
-msgid "The page is too large to render safely (limit of {limit} MiB)."
-msgstr "A página é grande demais para renderizar com segurança (limite de {limit} MiB)."
+msgid "The page is too large to show safely."
+msgstr "A página é grande demais para ser mostrada com segurança."
 
 msgid "Prefetch skipped: page too large."
 msgstr "Pré-busca pulada: página grande demais."
-
-msgid "The page is too large to render safely."
-msgstr "A página é grande demais para renderizar com segurança."
 
 msgid "Open a PDF before extracting pages."
 msgstr "Abra um PDF antes de extrair páginas."
@@ -637,20 +631,14 @@ msgstr "Salvar página como imagem"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "Salvar a página {page} como imagem PNG. O PDF original não é alterado."
 
-msgid "Small (96 dpi)"
-msgstr "Pequeno (96 dpi)"
-
-msgid "Normal (150 dpi)"
-msgstr "Normal (150 dpi)"
-
-msgid "Large (300 dpi)"
-msgstr "Grande (300 dpi)"
+msgid "Normal"
+msgstr "Normal"
 
 msgid "{stem}-page-{page}.png"
 msgstr "{stem}-pagina-{page}.png"
 
-msgid "The destination file is the document itself. Choose another name so you do not lose the original."
-msgstr "O arquivo de destino é o próprio documento. Escolha outro nome para não perder o original."
+msgid "That is the document itself. Choose another name so you do not lose the original."
+msgstr "Esse é o próprio documento. Escolha outro nome para não perder o original."
 
 msgid "Image saved ({width} × {height} pixels): {path}"
 msgstr "Imagem salva ({width} × {height} pixels): {path}"
@@ -673,11 +661,11 @@ msgstr "Já existe um arquivo com esse nome:\n\n{path}\n\nSubstituir o arquivo a
 msgid "Replace file"
 msgstr "Substituir arquivo"
 
-msgid "The destination folder does not exist: {path}."
-msgstr "A pasta de destino não existe: {path}."
+msgid "The chosen folder does not exist: {path}."
+msgstr "A pasta escolhida não existe: {path}."
 
-msgid "Could not write the image to the destination folder: {error}"
-msgstr "Não foi possível gravar a imagem na pasta de destino: {error}"
+msgid "Could not write the image in the chosen folder. Check that you can write there and try again."
+msgstr "Não foi possível gravar a imagem na pasta escolhida. Confira se você pode gravar nela e tente de novo."
 
 msgid "Could not finish writing the image: {error}"
 msgstr "Não foi possível concluir a gravação da imagem: {error}"
@@ -748,20 +736,20 @@ msgstr "Miniaturas"
 msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice. You can also drag a thumbnail out of the window to drop a PDF with only that page."
 msgstr "A barra de miniaturas acompanha o documento e clicar numa miniatura pula para aquela página. Arraste o divisor para deixar as miniaturas maiores ou menores, e oculte ou mostre a barra quando quiser: o programa respeita a sua escolha. Você também pode arrastar uma miniatura para fora da janela e soltar um PDF só com aquela página."
 
-msgid "Search, copy and OCR"
-msgstr "Busca, cópia e OCR"
+msgid "Search, copy and text recognition"
+msgstr "Buscar, copiar e reconhecimento de texto"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "Aperte Ctrl+F para buscar o texto. Para copiar, selecione o texto com o mouse e aperte Ctrl+C; para imprimir só o pedaço selecionado, use Imprimir seleção no menu Seleção; para ouvir, use Ler seleção em voz alta no mesmo menu (Esc para). Se o PDF for imagem escaneada sem texto, o programa oferece OCR para reconhecer o texto e você poder buscar e copiar. O texto reconhecido fica em cache (Configurações, seção OCR), para reabrir o documento sem rodar o OCR de novo."
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers to recognize the text so you can search and copy it. Recognized text is remembered (Settings, Text recognition section), so reopening the document does not need to recognize it again."
+msgstr "Pressione Ctrl+F para buscar no texto. Para copiar, selecione o texto com o mouse e pressione Ctrl+C; para imprimir só o trecho selecionado, use Imprimir seleção no menu Seleção; para ouvir, use Ler seleção em voz alta no mesmo menu (Esc para). Se o PDF for uma imagem digitalizada sem texto, o programa oferece reconhecer o texto para você poder buscar e copiar. O texto reconhecido fica guardado (Configurações, seção Reconhecimento de texto), então reabrir o documento não precisa reconhecer de novo."
 
-msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
-msgstr "Selecione o texto e escolha Ler seleção em voz alta no menu Seleção. Na primeira vez, o programa pede para baixar uma voz natural (Piper, cerca de 140 MB com o motor) das fontes oficiais; nada é baixado sem o seu sim, e não há voz robótica. O idioma da voz segue a interface e pode ser trocado ou apagado nas Configurações, na seção Leitura em voz alta. Aperte Esc ou use o menu de novo para parar."
+msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (about 140 MB); nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "Selecione o texto e escolha Ler seleção em voz alta no menu Seleção. Na primeira vez, o programa pede para baixar uma voz natural (cerca de 140 MB); nada é baixado sem o seu sim, e não há voz robótica. O idioma da voz segue a interface e pode ser mudado ou removido em Configurações, na seção Ler em voz alta. Pressione Esc ou use o menu de novo para parar."
 
 msgid "Marking text"
 msgstr "Marcando texto"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
-msgstr "Clique no pincel na barra e escolha uma cor nos círculos que abrem (ou o círculo arco-íris para uma cor personalizada), depois arraste sobre o texto para pintar como marca-texto. Arrastar com o botão direito apaga; Esc sai do modo pincel. Selecionar um trecho e apertar Ctrl+H (ou Marcar texto no menu do botão direito) também marca, e marcar um trecho marcado desmarca. As marcas vivem só no programa, nunca no PDF: reabrir o documento mostra de novo, imprimir sai sem elas, salvo ligar Imprimir marcas no diálogo de impressão (desligado por padrão, só naquele trabalho); copiar sai sem elas. O botão de borracha ao lado do pincel remove todas as marcas do documento, depois de perguntar. Ctrl+Z desfaz a última ação de marcação."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that printing); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "Clique no pincel na barra de ferramentas e escolha uma cor nos círculos que abrem (ou o círculo arco-íris para uma cor personalizada), depois arraste sobre o texto para pintá-lo como marca-texto. Arrastar com o botão direito com o pincel apaga; Esc sai do modo pincel. Selecionar um trecho e pressionar Ctrl+H (ou Marcar texto no menu do botão direito) também marca, e marcar um trecho já marcado remove a marca. As marcas ficam só no programa, nunca no PDF: reabrir o documento mostra as marcas de novo, e a impressão sai sem elas, a menos que você ligue Imprimir marcas na janela de impressão (desligado por padrão, só para aquela impressão); a cópia sai sem elas. O botão da borracha ao lado do pincel remove todas as marcas do documento, depois de perguntar. Ctrl+Z desfaz a última marcação."
 
 msgid "Favorite pages"
 msgstr "Páginas favoritas"
@@ -805,8 +793,8 @@ msgstr "Ir para página..."
 msgid "Layout"
 msgstr "Layout"
 
-msgid "Recognize text (OCR)"
-msgstr "Reconhecer texto (OCR)"
+msgid "Recognize text"
+msgstr "Reconhecer texto"
 
 msgid "Extract pages..."
 msgstr "Extrair páginas..."
@@ -838,29 +826,23 @@ msgstr "Vista espelhada (só na tela — a impressão usa o original)."
 msgid "Mirroring off."
 msgstr "Espelhamento desligado."
 
-msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
-msgstr "O reconhecimento de texto (OCR) usa o programa Tesseract, que não está instalado neste computador. Para instalar no Ubuntu/Debian, rode no terminal: sudo apt install tesseract-ocr tesseract-ocr-por — depois volte aqui e tente de novo. O documento continua aberto normalmente."
+msgid "Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual."
+msgstr "O reconhecimento de texto não está instalado neste computador. Instale o reconhecimento de texto para o seu idioma na loja de programas do sistema, depois volte aqui e tente de novo. O documento continua aberto como de costume."
 
-msgid "Could not prepare OCR: {error}"
-msgstr "Não foi possível preparar o OCR: {error}"
+msgid "Could not prepare the page for text recognition. Try again."
+msgstr "Não foi possível preparar a página para o reconhecimento de texto. Tente de novo."
 
-msgid "Could not start Tesseract: {error}. {missing}"
-msgstr "Não foi possível iniciar o Tesseract: {error}. {missing}"
+msgid "Recognition cancelled."
+msgstr "Reconhecimento cancelado."
 
-msgid "OCR cancelled."
-msgstr "OCR cancelado."
+msgid "Text recognition took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
+msgstr "O reconhecimento de texto demorou demais e foi interrompido. Tente de novo; se continuar acontecendo, a página pode ser pesada demais."
 
-msgid "OCR took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
-msgstr "O OCR demorou demais e foi interrompido. Tente de novo; se continuar, a página pode estar pesada demais."
+msgid "Text recognition was interrupted. Try again."
+msgstr "O reconhecimento de texto foi interrompido. Tente de novo."
 
-msgid "OCR was interrupted: {error}"
-msgstr "O OCR foi interrompido: {error}"
-
-msgid "no detail"
-msgstr "sem detalhe"
-
-msgid "Tesseract could not recognize the text on this page: {detail}"
-msgstr "O Tesseract não conseguiu reconhecer o texto desta página: {detail}"
+msgid "Text recognition could not read the text on this page. Check that the page is legible and try again."
+msgstr "O reconhecimento de texto não conseguiu ler o texto desta página. Confira se a página está legível e tente de novo."
 
 msgid "Portuguese"
 msgstr "Português"
@@ -889,11 +871,11 @@ msgstr "Chinês (simplificado)"
 msgid "Japanese"
 msgstr "Japonês"
 
-msgid "Tesseract is installed, but with no recognition language. Install a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then try again."
-msgstr "O Tesseract está instalado, mas sem nenhum idioma de reconhecimento. Instale um pacote de idioma (por exemplo tesseract-data-por no Arch, ou tesseract-ocr-por no Ubuntu/Debian) e tente de novo."
+msgid "Text recognition is installed, but with no language. Install a recognition language from your system's software store, then try again."
+msgstr "O reconhecimento de texto está instalado, mas sem nenhum idioma. Instale um idioma de reconhecimento na loja de programas do sistema e tente de novo."
 
-msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
-msgstr "O pacote de idioma do OCR para {language} não está instalado. No Arch, instale {arch_package}; no Ubuntu/Debian, instale {apt_package}. Depois tente de novo, ou escolha outro idioma nas Preferências."
+msgid "Text recognition for {language} is not installed. Install it from your system's software store, then try again, or choose another language in Preferences."
+msgstr "O reconhecimento de texto para {language} não está instalado. Instale-o na loja de programas do sistema e tente de novo, ou escolha outro idioma em Preferências."
 
 msgid "Automatic (interface)"
 msgstr "Automático (interface)"
@@ -904,74 +886,71 @@ msgstr "{language} (não instalado)"
 msgid "{language} + English"
 msgstr "{language} + inglês"
 
-msgid "Tesseract is not installed on this computer, so OCR is unavailable. Install tesseract and a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then reopen Preferences."
-msgstr "O Tesseract não está instalado neste computador, então o OCR está indisponível. Instale o tesseract e um pacote de idioma (por exemplo tesseract-data-por no Arch, ou tesseract-ocr-por no Ubuntu/Debian) e reabra as Preferências."
+msgid "Text recognition is not installed on this computer. Install it from your system's software store, then reopen Preferences."
+msgstr "O reconhecimento de texto não está instalado neste computador. Instale-o na loja de programas do sistema e depois reabra as Preferências."
 
-msgid "The {language} package is not installed, so OCR will use {fallback} for now. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}."
-msgstr "O pacote de {language} não está instalado, então o OCR usará {fallback} por enquanto. No Arch, instale {arch_package}; no Ubuntu/Debian, instale {apt_package}."
+msgid "Text recognition for {language} is not installed, so {fallback} will be used for now. You can install it from your system's software store."
+msgstr "O reconhecimento de texto para {language} não está instalado, então {fallback} será usado por enquanto. Você pode instalá-lo na loja de programas do sistema."
 
-msgid "Text recognition (OCR)"
-msgstr "Reconhecimento de texto (OCR)"
+msgid "Text recognition"
+msgstr "Reconhecimento de texto"
 
-msgid "OCR language:"
-msgstr "Idioma do OCR:"
+msgid "Recognition language:"
+msgstr "Idioma do reconhecimento:"
 
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "Idioma usado para reconhecer o texto de documentos escaneados. Só aparecem os idiomas instalados neste computador; combinações com inglês ajudam em documentos que misturam os dois."
 
-msgid "Save OCR in cache:"
-msgstr "Guardar OCR em cache:"
+msgid "Remember recognized text:"
+msgstr "Lembrar o texto reconhecido:"
 
-msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
-msgstr "O texto reconhecido fica guardado na pasta do programa para reabrir um documento escaneado sem rodar o OCR de novo. Documentos com senha e documentos que proíbem copiar nunca entram no cache."
+msgid "Recognized text is remembered in the program folder, so reopening a scanned document does not need to recognize it again. Password-protected documents and documents that forbid copying are never remembered."
+msgstr "O texto reconhecido fica guardado na pasta do programa, então reabrir um documento digitalizado não precisa reconhecer de novo. Documentos protegidos por senha e documentos que proíbem copiar nunca são guardados."
 
-msgid "OCR cache: {size}"
-msgstr "Cache de OCR: {size}"
+msgid "Remembered text: {size}"
+msgstr "Texto guardado: {size}"
 
-msgid "Clear OCR cache"
-msgstr "Limpar cache de OCR"
+msgid "Clear remembered text"
+msgstr "Limpar o texto guardado"
 
-msgid "OCR cache cleared."
-msgstr "Cache de OCR limpo."
+msgid "Remembered text cleared."
+msgstr "Texto guardado limpo."
 
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr "Reconhecendo o texto da página {page}… Você pode continuar lendo; aviso quando terminar."
 
-msgid "Cancel OCR"
-msgstr "Cancelar OCR"
+msgid "Cancel recognition"
+msgstr "Cancelar o reconhecimento"
 
-msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
-msgstr "Este documento parece escaneado: praticamente nada dele tem texto para copiar ou buscar. O OCR reconhece o texto sem alterar o arquivo."
+msgid "This document looks scanned: practically none of it has text to copy or search. Text recognition reads the text without changing the file."
+msgstr "Este documento parece digitalizado: praticamente nada dele tem texto para copiar ou pesquisar. O reconhecimento de texto lê o texto sem mudar o arquivo."
 
-msgid "Canceling OCR…"
-msgstr "Cancelando o OCR…"
+msgid "Cancelling recognition…"
+msgstr "Cancelando o reconhecimento…"
 
-msgid "All right. OCR remains in the menu whenever you want it."
-msgstr "Tudo bem. O OCR continua no menu, quando quiser."
+msgid "All right. Text recognition remains in the menu whenever you want it."
+msgstr "Tudo bem. O reconhecimento de texto continua no menu, quando você quiser."
 
-msgid "Open a PDF before recognizing text (OCR)."
-msgstr "Abra um PDF antes de reconhecer texto (OCR)."
+msgid "Open a PDF before recognizing text."
+msgstr "Abra um PDF antes de reconhecer o texto."
 
-msgid "OCR is already running. Wait for it to finish or cancel it in the notice."
-msgstr "Já há um OCR em andamento. Aguarde terminar ou cancele no aviso."
+msgid "Text recognition is already running. Wait for it to finish or cancel it in the notice."
+msgstr "O reconhecimento de texto já está em andamento. Espere terminar ou cancele no aviso."
 
 msgid "This page has already been recognized. Select the text to copy it or search in the document."
 msgstr "Esta página já foi reconhecida. Selecione o texto para copiar ou busque no documento."
 
-msgid "Text recognition (OCR) unavailable"
-msgstr "Reconhecimento de texto (OCR) indisponível"
+msgid "Text recognition unavailable"
+msgstr "Reconhecimento de texto indisponível"
 
-msgid "Preparing page {page} for OCR…"
-msgstr "Preparando a página {page} para o OCR…"
+msgid "Preparing page {page} for text recognition…"
+msgstr "Preparando a página {page} para o reconhecimento de texto…"
 
-msgid "Could not prepare the page for OCR: {error}"
-msgstr "Não foi possível preparar a página para o OCR: {error}"
+msgid "Text recognition was interrupted before it started."
+msgstr "O reconhecimento de texto foi interrompido antes de começar."
 
-msgid "OCR was interrupted before it started."
-msgstr "O OCR foi interrompido antes de começar."
-
-msgid "OCR was interrupted."
-msgstr "O OCR foi interrompido."
+msgid "Text recognition was interrupted."
+msgstr "O reconhecimento de texto foi interrompido."
 
 msgid "Could not start text recognition on this computer. Close heavy programs and try again."
 msgstr "Não foi possível iniciar o reconhecimento de texto neste computador. Feche programas pesados e tente de novo."
@@ -979,14 +958,14 @@ msgstr "Não foi possível iniciar o reconhecimento de texto neste computador. F
 msgid "No text recognized"
 msgstr "Nenhum texto reconhecido"
 
-msgid "OCR finished, but did not recognize any text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
-msgstr "O OCR terminou, mas não reconheceu texto nesta página. Se ela é uma foto ou desenho, isso é esperado. Se é documento escaneado, confira se a página está legível e tente de novo pelo menu."
+msgid "Text recognition finished, but found no text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
+msgstr "O reconhecimento de texto terminou, mas não encontrou texto nesta página. Se for uma foto ou desenho, isso é esperado. Se for um documento digitalizado, confira se a página está legível e tente de novo pelo menu."
 
-msgid "OCR finished without recognizing text on this page."
-msgstr "OCR terminou sem reconhecer texto nesta página."
+msgid "Text recognition finished without finding text on this page."
+msgstr "O reconhecimento de texto terminou sem encontrar texto nesta página."
 
-msgid "Text on page {page} recognized with {language}, because the {wanted} package is not installed ({arch_package} on Arch, {apt_package} on Ubuntu/Debian). Select to copy or search in the document."
-msgstr "Texto da página {page} reconhecido com {language}, porque o pacote de {wanted} não está instalado ({arch_package} no Arch, {apt_package} no Ubuntu/Debian). Selecione para copiar ou busque no documento."
+msgid "Text on page {page} recognized with {language}, because text recognition for {wanted} is not installed. Select to copy or search in the document."
+msgstr "Texto da página {page} reconhecido com {language}, porque o reconhecimento de texto para {wanted} não está instalado. Selecione para copiar ou buscar no documento."
 
 msgid "Text on page {page} recognized. Select to copy or search in the document."
 msgstr "Texto da página {page} reconhecido. Selecione para copiar ou busque no documento."
@@ -997,16 +976,16 @@ msgstr "Texto da página {page} reconhecido (idioma usado: {language}). Selecion
 msgid "Text recognized. Now you can copy and search on this page."
 msgstr "Texto reconhecido. Agora dá para copiar e buscar nesta página."
 
-msgid "OCR cancelled. The page remains as it was."
-msgstr "OCR cancelado. A página continua como estava."
+msgid "Recognition cancelled. The page remains as it was."
+msgstr "Reconhecimento cancelado. A página continua como estava."
 
-msgid "OCR was not completed."
-msgstr "O OCR não foi concluído."
+msgid "Text recognition was not completed."
+msgstr "O reconhecimento de texto não foi concluído."
 
-msgid "Recognized text for 1 page loaded from cache. You can copy and search without running OCR again."
-msgid_plural "Recognized text for {count} pages loaded from cache. You can copy and search without running OCR again."
-msgstr[0] "Texto reconhecido de {count} página carregado do cache. Dá para copiar e buscar sem rodar o OCR de novo."
-msgstr[1] "Texto reconhecido de {count} páginas carregado do cache. Dá para copiar e buscar sem rodar o OCR de novo."
+msgid "Remembered text for 1 page loaded. You can copy and search without recognizing it again."
+msgid_plural "Remembered text for {count} pages loaded. You can copy and search without recognizing it again."
+msgstr[0] "Texto lembrado de {count} página carregado. Você pode copiar e pesquisar sem reconhecê-lo de novo."
+msgstr[1] "Texto lembrado de {count} páginas carregado. Você pode copiar e pesquisar sem reconhecê-lo de novo."
 
 msgid "Opening {filename}…"
 msgstr "Abrindo {filename}…"
@@ -1032,8 +1011,8 @@ msgstr "Endereço do link copiado."
 msgid "Open address: {uri}"
 msgstr "Abrir endereço: {uri}"
 
-msgid "Internal link: page {page}."
-msgstr "Link interno: página {page}."
+msgid "Link to page {page}."
+msgstr "Link para a página {page}."
 
 msgid "Open request recorded: {uri}"
 msgstr "Pedido de abertura registrado: {uri}"
@@ -1101,11 +1080,11 @@ msgstr "Não há texto nessa seleção para ler em voz alta."
 msgid "No text in that selection to mark."
 msgstr "Não há texto nessa seleção para marcar."
 
-msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
-msgstr "Nenhum texto nesse trecho. Se a página é escaneada, use o reconhecimento de texto (OCR)."
+msgid "No text in that selection. If the page is scanned, use text recognition."
+msgstr "Não há texto nessa seleção. Se a página for digitalizada, use o reconhecimento de texto."
 
-msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
-msgstr "Este documento foi protegido pelo autor contra cópia. Por isso o BigPDFView não copia o texto, não reconhece com OCR, não extrai páginas nem salva a página como imagem. Você continua podendo ler e imprimir o documento normalmente."
+msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize its text, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgstr "Este documento foi protegido pelo autor contra cópia. É por isso que o BigPDFView não copia o texto, não reconhece o texto dele, não extrai páginas e não salva a página como imagem. Você ainda pode ler e imprimir o documento como de costume."
 
 msgid "The page is too large to generate the image."
 msgstr "A página é grande demais para gerar a imagem."
@@ -1143,23 +1122,20 @@ msgstr "documento.pdf"
 msgid "Enter the PDF password to open the document."
 msgstr "Digite a senha do PDF para abrir o documento."
 
-msgid "the Poppler service has shut down"
-msgstr "o serviço Poppler foi encerrado"
+msgid "the program stopped reading documents"
+msgstr "o programa parou de ler documentos"
 
-msgid "Could not restart the PDF service: {error}"
-msgstr "Não foi possível reiniciar o serviço de PDF: {error}"
+msgid "The program stopped reading documents. Restart the program and try again."
+msgstr "O programa parou de ler documentos. Reinicie o programa e tente de novo."
 
-msgid "The PDF service has shut down."
-msgstr "O serviço de PDF foi encerrado."
+msgid "Reading this document is taking too long. Try again; if it continues, close and reopen the program."
+msgstr "A leitura deste documento está demorando demais. Tente de novo; se continuar, feche e reabra o programa."
 
-msgid "The PDF service is taking too long to respond (document too heavy or stuck). Try again; if it continues, close and reopen the app."
-msgstr "O serviço de PDF está demorando demais para responder (documento muito pesado ou travado). Tente de novo; se continuar, feche e reabra o aplicativo."
+msgid "Reading was interrupted. Try again."
+msgstr "A leitura foi interrompida. Tente de novo."
 
-msgid "The PDF service was interrupted. Try again."
-msgstr "O serviço de PDF foi interrompido. Tente de novo."
-
-msgid "Rendering for printing was interrupted."
-msgstr "A renderização para impressão foi interrompida."
+msgid "Preparing the pages for printing was interrupted. Try again."
+msgstr "A preparação das páginas para impressão foi interrompida. Tente de novo."
 
 msgid "The printer \"{printer}\" does not exist or is no longer available. Open the print dialog, choose another printer and try again."
 msgstr "A impressora \"{printer}\" não existe ou não está mais disponível. Abra o diálogo de impressão, escolha outra impressora e tente de novo."
@@ -1170,23 +1146,20 @@ msgstr "A impressora \"padrão\" não existe ou não está mais disponível. Abr
 msgid "There is no default printer set in the system. Open the print dialog and choose a printer by name."
 msgstr "Não há impressora padrão definida no sistema. Abra o diálogo de impressão e escolha uma impressora pelo nome."
 
-msgid "Could not talk to the printing service (CUPS). Check that it is running and try again; you can still save as PDF."
-msgstr "Não foi possível falar com o serviço de impressão (CUPS). Verifique se ele está ativo e tente de novo; você ainda pode salvar como PDF."
+msgid "The printer did not answer. Check that it is on and connected, then try again; you can still save as PDF."
+msgstr "A impressora não respondeu. Confira se ela está ligada e conectada e tente de novo; você ainda pode salvar como PDF."
 
-msgid "The printer \"{printer}\" is not accepting jobs right now (it may be paused). Check the printer and try again."
-msgstr "A impressora \"{printer}\" não está aceitando trabalhos agora (pode estar pausada). Verifique a impressora e tente de novo."
+msgid "The printer \"{printer}\" is not printing right now (it may be paused). Check the printer and try again."
+msgstr "A impressora \"{printer}\" não está imprimindo agora (pode estar pausada). Confira a impressora e tente de novo."
 
-msgid "The default printer is not accepting jobs right now (it may be paused). Check the printer and try again."
-msgstr "A impressora \"padrão\" não está aceitando trabalhos agora (pode estar pausada). Verifique a impressora e tente de novo."
+msgid "The default printer is not printing right now (it may be paused). Check the printer and try again."
+msgstr "A impressora padrão não está imprimindo agora (pode estar pausada). Confira a impressora e tente de novo."
 
 msgid "The printer \"{printer}\" is paused or disabled. Re-enable the printer and try again."
 msgstr "A impressora \"{printer}\" está pausada ou desativada. Reative a impressora e tente de novo."
 
 msgid "The default printer is paused or disabled. Re-enable the printer and try again."
 msgstr "A impressora \"padrão\" está pausada ou desativada. Reative a impressora e tente de novo."
-
-msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
-msgstr "O envio para a impressora falhou sem explicação do sistema. Verifique se a impressora está ligada e tente de novo."
 
 msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again."
 msgstr "Não foi possível enviar para a impressora. Verifique se ela está ligada, com papel e sem erro, e tente de novo."
@@ -1203,11 +1176,11 @@ msgstr "Frente e verso (como bloco)"
 msgid "Manual two-sided (flip the stack)"
 msgstr "Frente e verso manual (virar a pilha)"
 
-msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
-msgstr "Intervalo de páginas inválido: a página inicial ({from}) é maior que a final ({to}). Corrija o intervalo para imprimir."
+msgid "The first page ({from}) is after the last ({to}). Fix the pages to print."
+msgstr "A primeira página ({from}) vem depois da última ({to}). Corrija as páginas para imprimir."
 
-msgid "Choose the destination file to save the PDF."
-msgstr "Escolha o arquivo de destino para salvar o PDF."
+msgid "Choose where to save the PDF."
+msgstr "Escolha onde salvar o PDF."
 
 msgid "{copies} copies and two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
 msgstr "{copies} cópias e frente e verso não se aplica a salvar como PDF. Volte para um lado só e 1 cópia, ou escolha uma impressora."
@@ -1224,8 +1197,8 @@ msgstr "Esta impressora não anuncia frente e verso automático: se enviar assim
 msgid "{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time."
 msgstr "{copies} cópias no frente e verso manual: a pilha da frente terá {total_front} folhas com as cópias juntas; depois separe e confira a ordem. Pilha grande é mais segura 1 cópia por vez."
 
-msgid "Single sheet: no back to flip, prints in one pass."
-msgstr "Folha única: sem verso para virar, imprime numa passada só."
+msgid "Single sheet: no back to flip."
+msgstr "Folha única: sem verso para virar."
 
 msgid "Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."
 msgstr "Livreto de um lado só sai em folhas separadas. Para dobrar e ler em ordem, use frente e verso."
@@ -1242,8 +1215,8 @@ msgstr "frente"
 msgid "back"
 msgstr "verso"
 
-msgid "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works."
-msgstr "Sem impressora: lp (CUPS) não encontrado. Instale o cups-client; salvar como PDF continua funcionando."
+msgid "Printing is not available on this computer; saving as PDF still works."
+msgstr "Imprimir não está disponível neste computador; salvar como PDF continua funcionando."
 
 msgid "You cannot print like this: {error}"
 msgstr "Não dá para imprimir assim: {error}"
@@ -1401,8 +1374,8 @@ msgstr "Marcas de texto"
 msgid "Print marks"
 msgstr "Imprimir marcas"
 
-msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
-msgstr "Pinta as marcas de texto sobre as páginas impressas, só neste trabalho. O PDF não é alterado."
+msgid "Paints the text marks over the printed pages, only in this printing. The PDF is not changed."
+msgstr "Desenha as marcas de texto sobre as páginas impressas, só nesta impressão. O PDF não é alterado."
 
 msgid "No marks in this document."
 msgstr "Nenhuma marca neste documento."
@@ -1413,8 +1386,8 @@ msgstr "Frente e verso"
 msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr "Manual: imprime a frente, você vira a pilha e o programa imprime o verso."
 
-msgid "Could not search for printers. Check that CUPS is running."
-msgstr "Não foi possível procurar impressoras. Verifique se o CUPS está rodando."
+msgid "Could not search for printers. Try again in a moment."
+msgstr "Não foi possível buscar impressoras. Tente de novo daqui a pouco."
 
 msgid "Could not generate the preview: {error}"
 msgstr "Não foi possível gerar a prévia: {error}"
@@ -1449,8 +1422,8 @@ msgstr "Falha na impressão: {error}"
 msgid "Still searching for printers. You can already choose “Save as PDF…”."
 msgstr "Ainda procurando impressoras. Você já pode escolher “Salvar como PDF…”."
 
-msgid "Printing unavailable: lp command not found. Save as PDF instead."
-msgstr "Impressão indisponível: comando lp não encontrado. Salve como PDF."
+msgid "Printing is not available on this computer. Save as PDF instead."
+msgstr "Imprimir não está disponível neste computador. Salve como PDF."
 
 msgid "Print several copies in manual two-sided printing?"
 msgstr "Imprimir várias cópias no frente e verso manual?"
@@ -1461,23 +1434,20 @@ msgstr "Voltar"
 msgid "Print anyway"
 msgstr "Imprimir assim mesmo"
 
-msgid "Could not create the file in the destination folder: {error}."
-msgstr "Não foi possível criar o arquivo na pasta de destino: {error}."
+msgid "Could not create the file in the chosen folder. Check that you can write there and try again."
+msgstr "Não foi possível criar o arquivo na pasta escolhida. Confira se você pode gravar nela e tente de novo."
 
-msgid "Could not reserve a temporary file in the destination folder."
-msgstr "Não foi possível reservar um arquivo temporário na pasta de destino."
+msgid "Could not prepare a file in the chosen folder. Check that you can write there and try again."
+msgstr "Não foi possível preparar um arquivo na pasta escolhida. Confira se você pode gravar nela e tente de novo."
 
 msgid "Could not finish writing the PDF file: {error}."
 msgstr "Não foi possível concluir a gravação do arquivo PDF: {error}."
 
-msgid "The destination file is the document itself (or a shortcut to it). Choose another name so you do not lose the original."
-msgstr "O arquivo de destino é o próprio documento (ou um atalho para ele). Escolha outro nome para não perder o original."
-
 msgid "Copies and two-sided printing do not apply to saving as PDF. Turn those options off or choose a printer."
 msgstr "Cópias e frente e verso não se aplicam a salvar como PDF. Desligue essas opções ou escolha uma impressora."
 
-msgid "The destination is a folder, not a file: {path}."
-msgstr "O destino é uma pasta, não um arquivo: {path}."
+msgid "That is a folder, not a file: {path}."
+msgstr "Isso é uma pasta, não um arquivo: {path}."
 
 msgid "A file with that name already exists: {path}. Confirm to replace it or choose another name."
 msgstr "Já existe um arquivo com esse nome: {path}. Confirme para substituir ou escolha outro nome."
@@ -1503,17 +1473,17 @@ msgstr " Atenção: o arquivo gerado não tem a senha/proteção do original."
 msgid "Printing failed"
 msgstr "Falha na impressão"
 
-msgid "The printing service was interrupted. Restart the application to try again. If a manual two-sided job was in progress, check the stack at the printer: the pass that had already been sent may have printed."
-msgstr "O serviço de impressão foi interrompido. Reinicie o aplicativo para tentar novamente. Se havia um frente e verso manual em andamento, confira a pilha na impressora: a passada que já tinha sido enviada pode ter impresso."
+msgid "Printing stopped. Restart the program and try again. If you were printing front and back by hand, check the stack at the printer: the side already sent may have printed."
+msgstr "A impressão parou. Reinicie o programa e tente de novo. Se você estava imprimindo frente e verso à mão, confira a pilha na impressora: o lado já enviado pode ter imprimido."
 
-msgid "Printing failed: service interrupted."
-msgstr "Falha na impressão: serviço interrompido."
+msgid "Printing failed."
+msgstr "A impressão falhou."
 
 msgid "Could not print: {error}"
 msgstr "Não foi possível imprimir: {error}"
 
-msgid "Save as PDF cancelled; the destination file was not changed."
-msgstr "Salvar como PDF cancelado; o arquivo de destino não foi alterado."
+msgid "Save as PDF cancelled; the chosen file was not changed."
+msgstr "Salvar como PDF cancelado; o arquivo escolhido não foi alterado."
 
 msgid "Save as PDF cancelled."
 msgstr "Salvar como PDF cancelado."
@@ -1536,20 +1506,20 @@ msgstr "É uma folha só, sem verso para virar."
 msgid "Manual two-sided printing interrupted"
 msgstr "Frente e verso manual interrompido"
 
-msgid "Failure in the front of the manual two-sided job"
-msgstr "Falha na frente do frente e verso manual"
+msgid "The front did not print"
+msgstr "A frente não imprimiu"
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
 msgstr "{error}\n\nO verso não foi enviado e nenhuma virada é necessária. Confira a pilha na impressora antes de tentar de novo, para não duplicar folhas que já tenham saído."
 
-msgid "Manual two-sided printing finished: both passes were sent."
-msgstr "Frente e verso manual concluído: as duas passadas foram enviadas."
+msgid "Manual two-sided printing finished: front and back were sent."
+msgstr "Impressão frente e verso manual concluída: frente e verso foram enviados."
 
 msgid "Back cancelled"
 msgstr "Verso cancelado"
 
-msgid "Failure in the back of the manual two-sided job"
-msgstr "Falha no verso do frente e verso manual"
+msgid "The back did not print"
+msgstr "O verso não imprimiu"
 
 msgid "{error}\n\nThe front has already printed and the stack is still flipped in the tray. You can try printing the back again, without reprinting the front."
 msgstr "{error}\n\nA frente já foi impressa e a pilha continua virada na bandeja. Você pode tentar imprimir o verso de novo, sem reimprimir a frente."
@@ -1557,14 +1527,11 @@ msgstr "{error}\n\nA frente já foi impressa e a pilha continua virada na bandej
 msgid "Try printing the back again"
 msgstr "Tentar imprimir o verso de novo"
 
-msgid "Cancel in the queue"
-msgstr "Cancelar na fila"
+msgid "\n\nThe sheets were prepared here before sending, as the preview showed."
+msgstr "\n\nAs folhas foram preparadas aqui antes do envio, como a prévia mostrou."
 
-msgid "\n\nThe sheets were composed here before sending, as the preview showed."
-msgstr "\n\nAs folhas foram compostas aqui antes de enviar, como a prévia mostrou."
-
-msgid "\n\nThe PDF was sent directly, without rendering."
-msgstr "\n\nO PDF foi enviado direto, sem renderizar."
+msgid "\n\nThe PDF was sent to the printer as it is."
+msgstr "\n\nO PDF foi enviado para a impressora como está."
 
 msgid "Manual two-sided printing"
 msgstr "Frente e verso manual"
@@ -1572,11 +1539,8 @@ msgstr "Frente e verso manual"
 msgid "{heading}\n\n{message}{path_note}"
 msgstr "{heading}\n\n{message}{path_note}"
 
-msgid "Could not start cancelling the job in the queue."
-msgstr "Não foi possível iniciar o cancelamento do trabalho na fila."
-
-msgid "Cancelling the job in the printer queue…"
-msgstr "Cancelando o trabalho na fila da impressora…"
+msgid "Could not start cancelling printing."
+msgstr "Não foi possível começar a cancelar a impressão."
 
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "Já existe um arquivo chamado “{file_name}”:\n{path}\n\nSubstituir apaga o conteúdo atual dele. Se preferir, mantenha o arquivo atual e salve com outro nome."
@@ -1602,17 +1566,14 @@ msgstr "Não foi possível enviar a frente: {error}"
 msgid "Flip the stack to print the back"
 msgstr "Vire a pilha para imprimir o verso"
 
-msgid " (job {job_id})"
-msgstr " (trabalho {job_id})"
-
 msgid ", {copies} copies"
 msgstr ", {copies} cópias"
 
-msgid "The front was sent to printer {printer}{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "A frente foi enviada para a impressora {printer}{job}: {front_sheets} folha(s) por cópia{copies_text}. Espere a impressora terminar de imprimir a frente antes de virar."
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr "A frente foi enviada para a impressora {printer}: {front_sheets} folha(s) por cópia{copies_text}. Espere a impressora terminar de imprimir a frente antes de virar a pilha."
 
-msgid "The front was sent to the default printer{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "A frente foi enviada para a impressora padrão{job}: {front_sheets} folha(s) por cópia{copies_text}. Espere a impressora terminar de imprimir a frente antes de virar."
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr "A frente foi enviada para a impressora padrão: {front_sheets} folha(s) por cópia{copies_text}. Espere a impressora terminar de imprimir a frente antes de virar a pilha."
 
 msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
 msgstr "\n\n1. Pegue a pilha inteira que saiu, sem embaralhar e sem mudar a ordem das folhas.\n2. Vire a pilha inteira de uma vez (não folha por folha) e coloque de volta na bandeja de entrada, com o lado em branco voltado para onde a sua impressora imprime.\n3. Toque em “Já virei, imprimir o verso”: o verso ({back_sheets} folha(s) por cópia) sai em ordem reversa, para casar com a pilha virada."
@@ -1635,17 +1596,17 @@ msgstr "Cancelar (só a frente foi enviada)"
 msgid "I flipped it, print the back"
 msgstr "Já virei, imprimir o verso"
 
-msgid "Manual two-sided printing cancelled between passes: only the front was sent, the back was not printed."
-msgstr "Frente e verso manual cancelado entre as passadas: só a frente foi enviada, o verso não foi impresso."
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgstr "Impressão frente e verso manual cancelada no meio: só a frente foi enviada, o verso não foi impresso."
 
 msgid "Back not printed"
 msgstr "Verso não impresso"
 
-msgid "You cancelled between passes: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
-msgstr "Você cancelou entre as passadas: só a frente foi enviada para a impressora e o verso não foi impresso. A pilha fica só com a frente."
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr "Você cancelou no meio: só a frente foi enviada para a impressora e o verso não foi impresso. A pilha fica só com a frente."
 
-msgid "Invalid page range: {start}–{end} for a document with {total} pages."
-msgstr "Intervalo de páginas inválido: {start}–{end} para um documento de {total} páginas."
+msgid "Pages {start}–{end} do not fit a document with {total} pages."
+msgstr "As páginas {start}–{end} não cabem em um documento com {total} páginas."
 
 msgid "The selected range contains no pages to print."
 msgstr "O intervalo selecionado não contém páginas para imprimir."
@@ -1674,8 +1635,8 @@ msgstr[1] "{count} páginas em branco no fim"
 msgid "front {front} · back {back}"
 msgstr "frente {front} · verso {back}"
 
-msgid "Print this pass: it is a single sheet, with no back to flip."
-msgstr "Imprima esta passada: é uma folha só, sem verso para virar."
+msgid "Print this side: it is a single sheet, with no back to flip."
+msgstr "Imprima este lado: é uma folha única, sem verso para virar."
 
 msgid "Print the front of every sheet. Then flip the whole stack (without shuffling it) and put it back in the tray to print the back."
 msgstr "Imprima a frente de todas as folhas. Depois, vire a pilha inteira (sem embaralhar) e coloque de volta na bandeja para imprimir o verso."
@@ -1725,17 +1686,17 @@ msgstr "opções diferentes do documento"
 msgid "Generates a new PDF: {reasons}."
 msgstr "Gera um PDF novo: {reasons}."
 
-msgid "Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."
-msgstr "Documento com senha: compõe aqui já aberto; o arquivo cifrado nunca é enviado. Documento grande pode demorar um pouco mais."
+msgid "Document with password: prepared here already opened, so the password is not needed again. A large document may take a little longer."
+msgstr "Documento com senha: preparado aqui já aberto, então a senha não é necessária de novo. Um documento grande pode demorar um pouco mais."
 
 msgid "The scale is applied here to come out at the exact percentage. A large document may take a little longer."
 msgstr "A escala é aplicada aqui para sair no percentual exato. Documento grande pode demorar um pouco mais."
 
-msgid "Original straight to the printer, without rendering."
-msgstr "Original direto para a impressora, sem renderizar."
+msgid "Original sent to the printer as it is."
+msgstr "Original enviado para a impressora como está."
 
-msgid "Renders here before sending: {reasons}."
-msgstr "Renderiza aqui antes de enviar: {reasons}."
+msgid "Prepared here before sending: {reasons}."
+msgstr "Preparado aqui antes de enviar: {reasons}."
 
 msgid "Preparing the selected text to print…"
 msgstr "Preparando o texto selecionado para imprimir…"
@@ -1749,26 +1710,23 @@ msgstr "Não foi possível preparar o texto selecionado para imprimir: {error}"
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "Não foi possível preparar o texto selecionado para imprimir agora. Tente de novo em instantes."
 
-msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
-msgstr "Impressão indisponível: o comando lp (CUPS) não foi encontrado. Instale o pacote cups-client para imprimir em impressora. Ainda é possível salvar o documento como arquivo PDF."
+msgid "Printing is not available on this computer. You can still save the document as a PDF file."
+msgstr "Imprimir não está disponível neste computador. Você ainda pode salvar o documento como arquivo PDF."
 
-msgid "Printer search failed: lpstat (CUPS) not found. Install cups-client."
-msgstr "A procura de impressoras falhou: lpstat (CUPS) não encontrado. Instale o cups-client."
+msgid "Printer search took too long. Try again in a moment."
+msgstr "A busca de impressoras demorou demais. Tente de novo daqui a pouco."
 
-msgid "Printer search timed out ({seconds}s). Check CUPS and try again."
-msgstr "A procura de impressoras demorou demais ({seconds}s). Verifique o CUPS e tente de novo."
+msgid "Pages per sheet must be 1, 2, 4, 6, 9 or 16 (not {count})."
+msgstr "As páginas por folha devem ser 1, 2, 4, 6, 9 ou 16 (não {count})."
 
-msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
-msgstr "Páginas por folha inválido: {count}. Use 1, 2, 4, 6, 9 ou 16."
+msgid "Scale must be between 10% and 400% (not {percent}%)."
+msgstr "A escala deve ficar entre 10% e 400% (não {percent}%)."
 
-msgid "Invalid scale: {percent}%. Use 10% to 400%."
-msgstr "Escala inválida: {percent}%. Use de 10% a 400%."
+msgid "Margin must be between 0 and 50 mm."
+msgstr "A margem deve ficar entre 0 e 50 mm."
 
-msgid "Invalid margin: use 0 to 50 mm."
-msgstr "Margem inválida: use de 0 a 50 mm."
-
-msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
-msgstr "Rotação inválida: {degrees}°. Use 0°, 90°, 180° ou 270°."
+msgid "Rotation must be 0°, 90°, 180° or 270° (not {degrees}°)."
+msgstr "A rotação deve ser 0°, 90°, 180° ou 270° (não {degrees}°)."
 
 msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
 msgstr "O modo livreto não combina com preservar o tamanho de cada página (extrair páginas): o livreto impõe duas páginas em cada lado da folha dobrada."
@@ -1788,8 +1746,8 @@ msgstr "O PDF está protegido por senha e ainda não foi aberto com ela. Abra o 
 msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
 msgstr "A senha guardada não abre este PDF. Abra o documento, informe a senha certa e tente imprimir de novo."
 
-msgid "Could not open the PDF for printing. It may be corrupted."
-msgstr "Não foi possível abrir o PDF para impressão. Ele pode estar corrompido."
+msgid "Could not open the PDF for printing. The file may be damaged."
+msgstr "Não foi possível abrir o PDF para imprimir. O arquivo pode estar danificado."
 
 msgid "the file or folder was not found"
 msgstr "o arquivo ou a pasta não foi encontrado"
@@ -1806,11 +1764,11 @@ msgstr "não há espaço livre no disco"
 msgid "the disk or folder is read-only"
 msgstr "o disco ou a pasta é somente leitura"
 
-msgid "file system failure ({detail})"
-msgstr "falha do sistema de arquivos ({detail})"
+msgid "the file could not be accessed"
+msgstr "não foi possível acessar o arquivo"
 
-msgid "failed to generate the print file ({detail})"
-msgstr "falha ao gerar o arquivo de impressão ({detail})"
+msgid "the print file could not be made"
+msgstr "não foi possível preparar o arquivo de impressão"
 
 msgid "Operation cancelled by the user."
 msgstr "Operação cancelada pelo usuário."
@@ -1824,47 +1782,38 @@ msgstr "Não foi possível iniciar o comando de impressão: {error}."
 msgid "Failed to wait for the print command: {error}."
 msgstr "Falha ao aguardar o comando de impressão: {error}."
 
-msgid "Failed to print the front of the manual two-sided job: {error}"
-msgstr "Falha ao imprimir a frente do frente e verso manual: {error}"
+msgid "The front did not print: {error}"
+msgstr "A frente não imprimiu: {error}"
 
-msgid "Failed to print the back of the manual two-sided job: {error}"
-msgstr "Falha ao imprimir o verso do frente e verso manual: {error}"
+msgid "The back did not print: {error}"
+msgstr "O verso não imprimiu: {error}"
 
 msgid "Preview cancelled."
 msgstr "Prévia cancelada."
 
-msgid "There is no print job in the queue to cancel."
-msgstr "Não há trabalho de impressão na fila para cancelar."
+msgid "There is no printing waiting to cancel."
+msgstr "Não há nenhuma impressão à espera de cancelamento."
 
-msgid "The printing service is shutting down."
-msgstr "O serviço de impressão está sendo encerrado."
+msgid "Printing stopped. Restart the program and try again."
+msgstr "A impressão parou. Reinicie o programa e tente de novo."
 
-msgid "There are too many print jobs in the queue. Wait for one to finish before sending another."
-msgstr "Há muitos trabalhos de impressão na fila. Aguarde um terminar antes de enviar outro."
+msgid "Too much printing is already waiting. Wait for one to finish before sending another."
+msgstr "Já há impressão demais aguardando. Espere uma terminar antes de enviar outra."
 
-msgid "The printing service is unavailable."
-msgstr "O serviço de impressão está indisponível."
+msgid "This printing could not be cancelled here. Cancel it in the system's printer settings."
+msgstr "Esta impressão não pôde ser cancelada aqui. Cancele nas configurações de impressora do sistema."
 
-msgid "Invalid job identifier; it could not be cancelled."
-msgstr "Identificador de trabalho inválido; não foi possível cancelar."
+msgid "Could not cancel here. Cancel it in the system's printer settings."
+msgstr "Não foi possível cancelar aqui. Cancele nas configurações de impressora do sistema."
 
-msgid "Could not cancel: the cancel (CUPS) command was not found. Cancel from the system's print queue."
-msgstr "Não foi possível cancelar: o comando cancel (CUPS) não foi encontrado. Cancele pela fila de impressão do sistema."
+msgid "Printing cancelled."
+msgstr "Impressão cancelada."
 
-msgid "Could not cancel job {job_id}: {error}"
-msgstr "Não foi possível cancelar o trabalho {job_id}: {error}"
+msgid "This printing is no longer waiting: it has already printed or had already been cancelled."
+msgstr "Esta impressão não está mais aguardando: já imprimiu ou já tinha sido cancelada."
 
-msgid "Job {job_id} cancelled in the printer queue."
-msgstr "Trabalho {job_id} cancelado na fila da impressora."
-
-msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
-msgstr "O trabalho {job_id} não está mais na fila: ele já imprimiu ou já tinha sido cancelado."
-
-msgid "Could not cancel job {job_id}. Cancel from the system's print queue."
-msgstr "Não foi possível cancelar o trabalho {job_id}. Cancele pela fila de impressão do sistema."
-
-msgid "Failed to create the temporary file for printing: {error}."
-msgstr "Falha na criação do temporário para impressão: {error}."
+msgid "Could not prepare the printing. Try again."
+msgstr "Não foi possível preparar a impressão. Tente de novo."
 
 msgid "Failed to generate the print version: {error}"
 msgstr "Falha na geração da versão para impressão: {error}"
@@ -1875,11 +1824,11 @@ msgstr "Falha no envio da versão processada: {error}"
 msgid "Processed pages ({count} sheet(s)) sent to the printer."
 msgstr "Páginas processadas ({count} folha(s)) e enviadas à impressora."
 
-msgid "PDF sent directly to the printer, without rendering."
-msgstr "PDF enviado direto à impressora, sem renderizar."
+msgid "The PDF was sent to the printer as it is."
+msgstr "O PDF foi enviado para a impressora como está."
 
-msgid "This job has no back pass: it is a single sheet. Print the front and you are done, without flipping the stack."
-msgstr "Este trabalho não tem passada do verso: é uma folha só. Imprima a frente e pronto, sem virar a pilha."
+msgid "This printing has no back: it is a single sheet. Print the front and you are done, without flipping the stack."
+msgstr "Esta impressão não tem verso: é uma folha única. Imprima a frente e pronto, sem virar a pilha."
 
 msgid " When it finishes printing, flip the whole stack (without shuffling it), put it back in the tray and send the back pass."
 msgstr " Quando terminar de imprimir, vire a pilha inteira (sem embaralhar), coloque de volta na bandeja e envie a passada do verso."
@@ -1896,17 +1845,14 @@ msgstr "Passada do frente enviada."
 msgid "Back pass sent."
 msgstr "Passada do verso enviada."
 
-msgid "{prefix} It is in the queue of printer {printer}{job}. Sent does not mean printed: check the paper at the printer."
-msgstr "{prefix} Está na fila da impressora {printer}{job}. Enviado não quer dizer impresso: confira o papel na impressora."
+msgid "{prefix} It is waiting to print on printer {printer}. Sent does not mean printed: check the paper at the printer."
+msgstr "{prefix} Está aguardando impressão na impressora {printer}. Enviado não quer dizer impresso: confira o papel na impressora."
 
-msgid "{prefix} It is in the queue of the default printer{job}. Sent does not mean printed: check the paper at the printer."
-msgstr "{prefix} Está na fila da impressora padrão{job}. Enviado não quer dizer impresso: confira o papel na impressora."
+msgid "{prefix} It is waiting to print on the default printer. Sent does not mean printed: check the paper at the printer."
+msgstr "{prefix} Está aguardando impressão na impressora padrão. Enviado não quer dizer impresso: confira o papel na impressora."
 
-msgid "{error} The job may already have entered the printer queue; check the queue before printing again so it does not come out twice."
-msgstr "{error} O trabalho pode já ter entrado na fila da impressora; confira a fila antes de imprimir de novo para não sair em dobro."
-
-msgid "Could not send to the printer: {error}"
-msgstr "Não foi possível enviar para a impressora: {error}"
+msgid "Printing took too long to answer. It may still print; check the printer before printing again so it does not come out twice."
+msgstr "A impressão demorou demais para responder. Ela ainda pode imprimir; confira a impressora antes de imprimir de novo para não sair duas vezes."
 
 msgid "Could not load page {page}."
 msgstr "Não foi possível carregar a página {page}."
@@ -1917,11 +1863,11 @@ msgstr "Não foi possível inicializar a superfície de impressão."
 msgid "Sheet with too many pages for the chosen grid."
 msgstr "Folha com páginas demais para a grade escolhida."
 
-msgid "Page {page} has invalid dimensions."
-msgstr "A página {page} tem dimensões inválidas."
+msgid "Page {page} has a size the program cannot use."
+msgstr "A página {page} tem um tamanho que o programa não consegue usar."
 
-msgid "Sheet {sheet} does not exist in this job of {total} sheet(s)."
-msgstr "A folha {sheet} não existe neste trabalho de {total} folha(s)."
+msgid "Sheet {sheet} does not exist in this printing of {total} sheet(s)."
+msgstr "A folha {sheet} não existe nesta impressão de {total} folha(s)."
 
 msgid "Could not load the first page of the sheet."
 msgstr "Não foi possível carregar a primeira página da folha."
@@ -1929,8 +1875,8 @@ msgstr "Não foi possível carregar a primeira página da folha."
 msgid "Clear recent?"
 msgstr "Limpar recentes?"
 
-msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
-msgstr "Isso remove só a lista de documentos recentes. Seus arquivos PDF, abas abertas, posições dos documentos e cache de OCR não serão alterados."
+msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and remembered text will not be changed."
+msgstr "Isso remove só a lista de documentos recentes. Seus arquivos PDF, abas abertas, posições nos documentos e textos lembrados não serão alterados."
 
 msgid "Recent documents cleared."
 msgstr "Lista de documentos recentes limpa."
@@ -1956,11 +1902,11 @@ msgstr "Não foi possível exibir a página"
 msgid "Could not display the page: {error}"
 msgstr "Não foi possível exibir a página: {error}"
 
-msgid "The PDF service was interrupted and restarted. Loading the page again…"
-msgstr "O serviço de PDF foi interrompido e reiniciado. Carregando a página novamente…"
+msgid "Reading was interrupted and started again. Loading the page again…"
+msgstr "A leitura foi interrompida e começou de novo. Carregando a página outra vez…"
 
-msgid "The PDF service was interrupted and could not be restarted: {error}"
-msgstr "O serviço de PDF foi interrompido e não pôde ser reiniciado: {error}"
+msgid "Reading stopped. Restart the program and try again."
+msgstr "A leitura parou. Reinicie o programa e tente de novo."
 
 msgid "Searching page {current_page} of {total_pages}…"
 msgstr "Buscando página {current_page} de {total_pages}…"
@@ -2010,44 +1956,41 @@ msgstr "Cópia cancelada."
 msgid "Image generation cancelled."
 msgstr "Geração da imagem cancelada."
 
-msgid "The page could not be displayed (internal failure while reading the PDF). Try again; if it continues, close and reopen the document."
-msgstr "A página não pôde ser exibida (falha interna ao ler o PDF). Tente de novo; se continuar, feche e reabra o documento."
+msgid "The page could not be shown. Try again; if it continues, close and reopen the document."
+msgstr "Não foi possível mostrar a página. Tente de novo; se continuar, feche e reabra o documento."
 
-msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
-msgstr "A busca foi interrompida por uma falha interna ao ler o PDF. Tente de novo."
+msgid "The search was interrupted. Try again."
+msgstr "A busca foi interrompida. Tente de novo."
 
-msgid "The outline could not be read (internal failure while reading the PDF)."
-msgstr "O sumário não pôde ser lido (falha interna ao ler o PDF)."
+msgid "The outline could not be read. Try again in a moment."
+msgstr "Não foi possível ler o sumário. Tente de novo daqui a pouco."
 
-msgid "The properties could not be read (internal failure while reading the PDF)."
-msgstr "As propriedades não puderam ser lidas (falha interna ao ler o PDF)."
+msgid "The properties could not be read. Try again in a moment."
+msgstr "Não foi possível ler as propriedades. Tente de novo daqui a pouco."
 
-msgid "The page sizes could not be read (internal failure while reading the PDF)."
-msgstr "Os tamanhos das páginas não puderam ser lidos (falha interna ao ler o PDF)."
+msgid "The page sizes could not be read. Try again in a moment."
+msgstr "Não foi possível ler os tamanhos das páginas. Tente de novo daqui a pouco."
 
-msgid "The document could not be opened (internal failure while reading the PDF). Try again."
-msgstr "O documento não pôde ser aberto (falha interna ao ler o PDF). Tente de novo."
+msgid "The document could not be opened. Try again."
+msgstr "Não foi possível abrir o documento. Tente de novo."
 
-msgid "The document could not be inspected for printing (internal failure while reading the PDF)."
-msgstr "O documento não pôde ser inspecionado para impressão (falha interna ao ler o PDF)."
+msgid "The document could not be checked for printing. Try again."
+msgstr "Não foi possível conferir o documento para imprimir. Tente de novo."
 
-msgid "Rendering for printing was interrupted by an internal failure while reading the PDF."
-msgstr "A renderização para impressão foi interrompida por uma falha interna ao ler o PDF."
+msgid "The preview could not be made. Try again."
+msgstr "Não foi possível fazer a prévia. Tente de novo."
 
-msgid "The preview could not be generated (internal failure while reading the PDF)."
-msgstr "A prévia não pôde ser gerada (falha interna ao ler o PDF)."
+msgid "The document could not be read. Try again."
+msgstr "Não foi possível ler o documento. Tente de novo."
 
-msgid "The document could not be read (internal failure while reading the PDF)."
-msgstr "O documento não pôde ser lido (falha interna ao ler o PDF)."
+msgid "The page could not be read. Try again."
+msgstr "Não foi possível ler a página. Tente de novo."
 
-msgid "The page could not be read (internal failure while reading the PDF)."
-msgstr "A página não pôde ser lida (falha interna ao ler o PDF)."
+msgid "The text could not be copied. Try again."
+msgstr "Não foi possível copiar o texto. Tente de novo."
 
-msgid "The text could not be copied (internal failure while reading the PDF)."
-msgstr "O texto não pôde ser copiado (falha interna ao ler o PDF)."
-
-msgid "The page image could not be generated (internal failure while reading the PDF)."
-msgstr "A imagem da página não pôde ser gerada (falha interna ao ler o PDF)."
+msgid "The page image could not be made. Try again."
+msgstr "Não foi possível criar a imagem da página. Tente de novo."
 
 msgid "Printing time limit exceeded."
 msgstr "Tempo limite da impressão excedido."
@@ -2055,14 +1998,14 @@ msgstr "Tempo limite da impressão excedido."
 msgid "Could not save the session file {path}: {error}"
 msgstr "Não foi possível salvar o arquivo de sessão {path}: {error}"
 
-msgid "Could not determine the home folder (HOME) to save the settings."
-msgstr "Não foi possível determinar a pasta de início (HOME) para salvar as configurações."
+msgid "Could not find your user folder to save the settings."
+msgstr "Não foi possível encontrar sua pasta de usuário para salvar as configurações."
 
-msgid "home folder not found"
-msgstr "pasta pessoal não encontrada"
+msgid "your user folder was not found"
+msgstr "sua pasta de usuário não foi encontrada"
 
-msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
-msgstr "A miniatura não pôde ser gerada (falha interna ao ler o PDF)."
+msgid "The thumbnail could not be made. Try again in a moment."
+msgstr "Não foi possível fazer a miniatura. Tente de novo daqui a pouco."
 
 msgid "The thumbnail did not respond."
 msgstr "A miniatura não respondeu."
@@ -2147,38 +2090,38 @@ msgstr "Leitura parada."
 msgid "The natural voice is not available yet for Japanese or Chinese. You can choose another voice language in Settings, in the Read aloud section."
 msgstr "A voz natural ainda não está disponível para japonês ou chinês. Você pode escolher outro idioma de voz nas Configurações, na seção Leitura em voz alta."
 
-msgid "The natural voice could not be saved because the user folder (HOME) was not found."
-msgstr "A voz natural não pôde ser salva porque a pasta do usuário (HOME) não foi encontrada."
+msgid "The natural voice could not be saved because your user folder was not found."
+msgstr "A voz natural não pôde ser salva porque sua pasta de usuário não foi encontrada."
 
 msgid "Reading aloud was not started because the natural voice was not downloaded."
 msgstr "A leitura em voz alta não começou porque a voz natural não foi baixada."
 
-msgid "No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."
-msgstr "Nenhum programa para tocar a voz foi encontrado. Instale pipewire (pw-play), alsa-utils (aplay) ou ffmpeg (ffplay) e tente de novo."
+msgid "No sound player was found on this computer. Install one from your system's software store, then try again."
+msgstr "Nenhum tocador de som foi encontrado neste computador. Instale um na loja de programas do sistema e tente de novo."
 
 msgid "Reading the selection aloud. Press Esc or use the menu to stop."
 msgstr "Lendo a seleção em voz alta. Aperte Esc ou use o menu para parar."
 
-msgid "The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."
-msgstr "A voz natural não conseguiu ler a seleção. Se o Python foi atualizado, baixe o motor da voz de novo nas Configurações, na seção Leitura em voz alta."
+msgid "The natural voice could not read the selection. Download the voice again in Settings, in the Read aloud section."
+msgstr "A voz natural não conseguiu ler a seleção. Baixe a voz de novo em Configurações, na seção Ler em voz alta."
 
 msgid "Reading finished."
 msgstr "Leitura terminada."
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr "Há uma impressão e um reconhecimento de texto (OCR) em andamento."
+msgid "Printing and text recognition are in progress."
+msgstr "Impressão e reconhecimento de texto em andamento."
 
 msgid "Printing is in progress."
 msgstr "Há uma impressão em andamento."
 
-msgid "Text recognition (OCR) is in progress."
-msgstr "Há um reconhecimento de texto (OCR) em andamento."
+msgid "Text recognition is in progress."
+msgstr "Reconhecimento de texto em andamento."
 
 msgid "Close all tabs?"
 msgstr "Fechar todas as abas?"
 
-msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
-msgstr "{what} Fechar todas as abas agora cancela esse trabalho; ele pode ainda não ter chegado à impressora."
+msgid "{what} Closing all tabs now cancels that printing; it may not have reached the printer yet."
+msgstr "{what} Fechar todas as abas agora cancela essa impressão; ela pode ainda não ter chegado à impressora."
 
 msgid "Keep tabs open"
 msgstr "Manter as abas abertas"
@@ -2243,11 +2186,11 @@ msgstr "Limpar todas as marcas"
 msgid "Close search (Esc)"
 msgstr "Fechar busca (Esc)"
 
-msgid "could not reserve a temporary file"
-msgstr "não foi possível reservar um arquivo temporário"
+msgid "could not prepare a file"
+msgstr "não foi possível preparar um arquivo"
 
-msgid "could not reserve a temporary folder"
-msgstr "não foi possível reservar uma pasta temporária"
+msgid "could not prepare a folder"
+msgstr "não foi possível preparar uma pasta"
 
 msgid "yellow"
 msgstr "amarelo"
@@ -2369,26 +2312,23 @@ msgstr "Italiano (Itália)"
 msgid "Russian (Russia)"
 msgstr "Russo (Rússia)"
 
-msgid "The natural voice is only available on x86_64 computers for now."
-msgstr "A voz natural por enquanto só está disponível em computadores x86_64."
+msgid "The natural voice is not available for this computer yet."
+msgstr "A voz natural ainda não está disponível para este computador."
 
-msgid "The natural voice needs Python 3.11 to 3.14 installed (python3), which was not found on this computer."
-msgstr "A voz natural precisa do Python 3.11 a 3.14 instalado (python3), que não foi encontrado neste computador."
+msgid "The natural voice needs Python, which is not installed on this computer. Install Python from your system's software store, then try again."
+msgstr "A voz natural precisa do Python, que não está instalado neste computador. Instale o Python na loja de programas do sistema e tente de novo."
 
-msgid "The natural voice needs Python 3.11 to 3.14 installed (python3); the one on this computer does not match, so nothing was downloaded."
-msgstr "A voz natural precisa do Python 3.11 a 3.14 instalado (python3); o deste computador não serve, então nada foi baixado."
-
-msgid "voice engine + {voice} voice"
-msgstr "motor da voz + voz {voice}"
-
-msgid "voice engine"
-msgstr "motor da voz"
+msgid "The Python on this computer is not the version the natural voice needs, so nothing was downloaded. Update Python and try again."
+msgstr "O Python deste computador não é a versão de que a voz natural precisa, então nada foi baixado. Atualize o Python e tente de novo."
 
 msgid "{voice} voice"
 msgstr "voz {voice}"
 
-msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
-msgstr "Baixar a voz natural precisa do curl instalado, que não foi encontrado neste computador."
+msgid "voice"
+msgstr "voz"
+
+msgid "Downloading the natural voice needs a piece that is not installed on this computer."
+msgstr "Baixar a voz natural precisa de uma parte que não está instalada neste computador."
 
 msgid "Download voice"
 msgstr "Baixar voz"
@@ -2396,8 +2336,8 @@ msgstr "Baixar voz"
 msgid "Another voice download is already running. Wait for it to finish."
 msgstr "Outro download de voz já está rodando. Espere ele terminar."
 
-msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
-msgstr "A leitura em voz alta usa uma voz natural (Piper) que ainda não foi baixada.\n\nTamanho do download: cerca de {size} ({what}).\nOrigem: o pacote oficial piper-tts no PyPI e as vozes oficiais rhasspy/piper-voices no Hugging Face.\nLicença: o motor é software livre (GPL-3.0-or-later) e os dados da voz são CC0/CC-BY; o cartão de licença da voz fica junto dela.\n\nFica salvo só na sua pasta de usuário e pode ser apagado nas Configurações. Baixar agora?"
+msgid "Reading aloud uses a natural voice that is not downloaded yet.\n\nDownload size: about {size} ({what}). It is free software, saved only in your user folder, and can be removed in Settings. Download now?"
+msgstr "Ler em voz alta usa uma voz natural que ainda não foi baixada.\n\nTamanho para baixar: cerca de {size} ({what}). É um programa livre, salvo só na sua pasta de usuário, e pode ser removido em Configurações. Baixar agora?"
 
 msgid "Download voice?"
 msgstr "Baixar voz?"
@@ -2423,8 +2363,8 @@ msgstr "Nada foi instalado. Você pode tentar de novo.\n\n{message}"
 msgid "Try again"
 msgstr "Tentar de novo"
 
-msgid "Installing the voice engine…"
-msgstr "Instalando o motor da voz…"
+msgid "Preparing the voice…"
+msgstr "Preparando a voz…"
 
 msgid "The natural voice could not be saved in your user folder."
 msgstr "A voz natural não pôde ser salva na sua pasta de usuário."
@@ -2435,17 +2375,17 @@ msgstr "O download não conseguiu começar."
 msgid "Downloading {item} failed. Check the internet connection and try again."
 msgstr "Baixar {item} falhou. Confira a conexão com a internet e tente de novo."
 
-msgid "The downloaded {item} did not match the expected size and check, so it was discarded. Try again."
-msgstr "O arquivo baixado de {item} não bateu com o tamanho e a conferência esperados, então foi descartado. Tente de novo."
+msgid "The downloaded {item} did not arrive complete, so it was discarded. Try again."
+msgstr "O {item} baixado não chegou completo, então foi descartado. Tente de novo."
 
-msgid "The voice engine could not be unpacked."
-msgstr "O motor da voz não pôde ser descompactado."
+msgid "The voice could not be prepared. Try downloading it again."
+msgstr "Não foi possível preparar a voz. Tente baixar de novo."
 
 msgid "Voice language:"
 msgstr "Idioma da voz:"
 
-msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
-msgstr "Voz natural (Piper), baixada só quando você pede e salva na sua pasta de usuário. Automático segue o idioma da interface. Japonês e chinês ainda não têm voz natural."
+msgid "Natural voice, downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
+msgstr "Voz natural, baixada só quando você pede e salva na sua pasta de usuário. Automático segue o idioma da interface. Japonês e chinês ainda não têm voz natural."
 
 msgid "Remove voice"
 msgstr "Remover voz"
@@ -2453,14 +2393,14 @@ msgstr "Remover voz"
 msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
 msgstr "A voz natural ainda não está disponível para japonês ou chinês. Escolha outro idioma de voz acima."
 
-msgid "Voice engine and {voice} voice downloaded ({size} on disk)."
-msgstr "Motor da voz e voz {voice} baixados ({size} em disco)."
+msgid "The {voice} voice is downloaded ({size} on disk)."
+msgstr "A voz {voice} está baixada ({size} no disco)."
 
-msgid "Voice engine downloaded ({size} on disk); the {voice} voice is not downloaded yet."
-msgstr "Motor da voz baixado ({size} em disco); a voz {voice} ainda não foi baixada."
+msgid "The {voice} voice is not downloaded yet ({size} on disk)."
+msgstr "A voz {voice} ainda não foi baixada ({size} no disco)."
 
-msgid "The {voice} voice is downloaded ({size} on disk); the voice engine is not downloaded yet."
-msgstr "A voz {voice} está baixada ({size} em disco); o motor da voz ainda não foi baixado."
+msgid "The {voice} voice is downloaded ({size} on disk), but a piece is still missing."
+msgstr "A voz {voice} está baixada ({size} no disco), mas ainda falta uma parte."
 
 msgid "Nothing downloaded yet. The first reading asks before downloading."
 msgstr "Nada baixado ainda. A primeira leitura pergunta antes de baixar."
@@ -2471,8 +2411,8 @@ msgstr "Voz natural pronta."
 msgid "Remove the downloaded voice?"
 msgstr "Apagar a voz baixada?"
 
-msgid "The voice engine and the downloaded voices ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
-msgstr "O motor da voz e as vozes baixadas ({size}) serão apagados da sua pasta de usuário. A leitura em voz alta vai pedir para baixar de novo."
+msgid "The downloaded voice ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
+msgstr "A voz baixada ({size}) será apagada da sua pasta de usuário. Ler em voz alta vai pedir para baixar de novo."
 
 msgid "Remove"
 msgstr "Apagar"
@@ -2480,20 +2420,14 @@ msgstr "Apagar"
 msgid "Downloaded voice removed."
 msgstr "Voz baixada apagada."
 
-msgid "Download engine and voice"
-msgstr "Baixar motor e voz"
-
-msgid "Download voice engine"
-msgstr "Baixar motor da voz"
-
 msgid "Downloaded"
 msgstr "Baixado"
 
 msgid "Close BigPDFView?"
 msgstr "Fechar o BigPDFView?"
 
-msgid "{what} Closing now cancels that job; it may not have reached the printer yet."
-msgstr "{what} Fechar agora cancela esse trabalho; ele pode não                      ter chegado à impressora ainda."
+msgid "{what} Closing now cancels that printing; it may not have reached the printer yet."
+msgstr "{what} Fechar agora cancela essa impressão; ela pode ainda não ter chegado à impressora."
 
 msgid "Keep using the program"
 msgstr "Continuar no programa"

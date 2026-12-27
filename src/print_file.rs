@@ -88,7 +88,7 @@ impl AtomicDestination {
                     return Err(PrintFailure::new(
                         PrintErrorKind::Io,
                         trf(
-                            "Could not create the file in the destination folder: {error}.",
+                            "Could not create the file in the chosen folder. Check that you can write there and try again.",
                             &[("error", io_error_message(&error))],
                         ),
                     ))
@@ -97,7 +97,7 @@ impl AtomicDestination {
         }
         Err(PrintFailure::new(
             PrintErrorKind::Io,
-            tr("Could not reserve a temporary file in the destination folder."),
+            tr("Could not prepare a file in the chosen folder. Check that you can write there and try again."),
         ))
     }
 
@@ -163,7 +163,7 @@ pub(crate) fn print_to_file(
     if is_same_file(source, destination) {
         return Err(PrintFailure::new(
             PrintErrorKind::SameFile,
-            tr("The destination file is the document itself (or a shortcut to it). Choose another name so you do not lose the original."),
+            tr("That is the document itself. Choose another name so you do not lose the original."),
         ));
     }
     if options.copies > 1
@@ -180,7 +180,7 @@ pub(crate) fn print_to_file(
             return Err(PrintFailure::new(
                 PrintErrorKind::Io,
                 trf(
-                    "The destination folder does not exist: {path}.",
+                    "The chosen folder does not exist: {path}.",
                     &[("path", parent.display().to_string())],
                 ),
             ));
@@ -190,7 +190,7 @@ pub(crate) fn print_to_file(
         return Err(PrintFailure::new(
             PrintErrorKind::Io,
             trf(
-                "The destination is a folder, not a file: {path}.",
+                "That is a folder, not a file: {path}.",
                 &[("path", destination.display().to_string())],
             ),
         ));

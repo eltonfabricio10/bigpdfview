@@ -59,7 +59,7 @@ pub(crate) fn build_page_part(root: &gtk::Box) -> PagePart {
     ocr_banner_label.set_xalign(0.0);
     ocr_banner_label.set_hexpand(true);
     ocr_banner_label.set_wrap(true);
-    let ocr_banner_button = gtk::Button::with_label(&tr("Recognize text (OCR)"));
+    let ocr_banner_button = gtk::Button::with_label(&tr("Recognize text"));
     ocr_banner_button.add_css_class("suggested-action");
     // Tamanho natural: texto do banner quebrando em várias linhas
     // não estica os botões na altura dele.

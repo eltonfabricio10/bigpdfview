@@ -572,11 +572,7 @@ fn show_page_image_dialog_allowed(controller: &Rc<ViewerController>) {
         &[("page", (page_index + 1).to_string())],
     )));
     // Ordem natural crescente; o padrão continua o normal (150).
-    let size_labels = [
-        tr("Small (96 dpi)"),
-        tr("Normal (150 dpi)"),
-        tr("Large (300 dpi)"),
-    ];
+    let size_labels = [tr("Small"), tr("Normal"), tr("Large")];
     let sizes =
         gtk::DropDown::from_strings(&size_labels.iter().map(String::as_str).collect::<Vec<_>>());
     sizes.set_selected(DEFAULT_IMAGE_SIZE_INDEX);
@@ -672,7 +668,9 @@ fn run_page_image(
     if crate::print_file::is_same_file(&source, &destination) {
         controller.show_error_dialog(
             &tr("Save page as image"),
-            &tr("The destination file is the document itself. Choose another name so you do not lose the original."),
+            &tr(
+                "That is the document itself. Choose another name so you do not lose the original.",
+            ),
         );
         return;
     }
@@ -819,7 +817,7 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
         .unwrap_or_else(|| PathBuf::from("."));
     if !parent.is_dir() {
         return Err(trf(
-            "The destination folder does not exist: {path}.",
+            "The chosen folder does not exist: {path}.",
             &[("path", parent.display().to_string())],
         ));
     }
@@ -831,7 +829,7 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
         crate::temp_file::create_private_temp(&parent, &format!(".{name}.bigpdfview-tmp-"), "")
             .map_err(|error| {
                 trf(
-                    "Could not write the image to the destination folder: {error}",
+                    "Could not write the image in the chosen folder. Check that you can write there and try again.",
                     &[("error", error.to_string())],
                 )
             })?;
@@ -840,7 +838,7 @@ fn write_atomic(destination: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Err(error) = write_result {
         let _ = std::fs::remove_file(&temp);
         return Err(trf(
-            "Could not write the image to the destination folder: {error}",
+            "Could not write the image in the chosen folder. Check that you can write there and try again.",
             &[("error", error.to_string())],
         ));
     }

@@ -51,7 +51,7 @@ pub(crate) fn build_voice_section(
     options_box.append(&row);
 
     let hint = gtk::Label::new(Some(&tr(
-        "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet.",
+        "Natural voice, downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet.",
     )));
     hint.set_xalign(0.0);
     hint.set_wrap(true);
@@ -100,15 +100,15 @@ pub(crate) fn build_voice_section(
                     "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above.",
                 ),
                 Some(voice) if engine && voice_ready => trf(
-                    "Voice engine and {voice} voice downloaded ({size} on disk).",
+                    "The {voice} voice is downloaded ({size} on disk).",
                     &[("voice", voice.label()), ("size", size_text)],
                 ),
                 Some(voice) if engine => trf(
-                    "Voice engine downloaded ({size} on disk); the {voice} voice is not downloaded yet.",
+                    "The {voice} voice is not downloaded yet ({size} on disk).",
                     &[("voice", voice.label()), ("size", size_text)],
                 ),
                 Some(voice) if voice_ready => trf(
-                    "The {voice} voice is downloaded ({size} on disk); the voice engine is not downloaded yet.",
+                    "The {voice} voice is downloaded ({size} on disk), but a piece is still missing.",
                     &[("voice", voice.label()), ("size", size_text)],
                 ),
                 Some(_) => tr(
@@ -168,7 +168,7 @@ pub(crate) fn build_voice_section(
             let dialog = adw::AlertDialog::builder()
                 .heading(tr("Remove the downloaded voice?"))
                 .body(trf(
-                    "The voice engine and the downloaded voices ({size}) will be deleted from your user folder. Reading aloud will ask to download again.",
+                    "The downloaded voice ({size}) will be deleted from your user folder. Reading aloud will ask to download again.",
                     &[("size", size)],
                 ))
                 .build();
@@ -202,9 +202,9 @@ pub(crate) fn build_voice_section(
 
 fn download_label(engine: bool, voice_ready: bool) -> String {
     match (engine, voice_ready) {
-        (false, false) => tr("Download engine and voice"),
+        (false, false) => tr("Download voice"),
         (true, false) => tr("Download voice"),
-        (false, true) => tr("Download voice engine"),
+        (false, true) => tr("Download voice"),
         (true, true) => tr("Downloaded"),
     }
 }

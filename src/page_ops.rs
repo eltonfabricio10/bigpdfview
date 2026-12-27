@@ -61,7 +61,7 @@ pub struct PageTextInfo {
 /// do PDF): copiar, OCR, extrair páginas e salvar imagem bloqueiam
 /// com este aviso, sem contornar.
 pub fn copy_denied_message() -> String {
-    crate::i18n::tr("This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual.")
+    crate::i18n::tr("This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize its text, does not extract pages and does not save the page as an image. You can still read and print the document as usual.")
 }
 
 /// Teto de links guardados por página: página com dezenas de
@@ -402,7 +402,7 @@ pub(crate) fn render_page_image(
         _ => (page_width, page_height),
     };
     if !scale.is_finite() || scale <= 0.0 || rotated_width <= 0.0 || rotated_height <= 0.0 {
-        return Err(tr("The PDF page has invalid dimensions."));
+        return Err(tr("This page has a size the program cannot use."));
     }
     // Arredonda (não teto): 792 pt a 150 dpi são 1650 px exatos,
     // e o teto da conta em ponto flutuante daria 1651.

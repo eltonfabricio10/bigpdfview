@@ -773,6 +773,23 @@ fn prefetch_candidates(
     pages
 }
 
+/// Teto estimado de uma página de pré-busca: acima disto a
+/// vizinha não vale a memória nem o risco de despejar a atual.
+const PREFETCH_PAGE_LIMIT_BYTES: f64 = 16.0 * 1024.0 * 1024.0;
+
+fn prefetch_page_too_large(
+    width_points: f64,
+    height_points: f64,
+    scale: f64,
+    device_scale: f64,
+) -> bool {
+    if width_points <= 0.0 || height_points <= 0.0 {
+        return false;
+    }
+    let render_scale = scale * device_scale;
+    width_points * height_points * render_scale * render_scale * 4.0 > PREFETCH_PAGE_LIMIT_BYTES
+}
+
 /// Schedules the ±2 background prefetch ~250 ms after the view
 /// settles (the qpdfview mechanism): it must not compete with the
 /// page on screen, and rapid navigation replaces the schedule
@@ -789,6 +806,22 @@ pub(crate) fn schedule_prefetch(
     rotation: i32,
 ) {
     let device_scale = controller.device_scale();
+    // Vizinha gigante não entra na pré-busca: no zoom máximo
+    // cada página tem dezenas de MiB, quatro vizinhas enchem o
+    // cache e despejam a página que a pessoa está olhando
+    // (página branca no limite do zoom). Ao chegar nela, o
+    // pedido explícito renderiza como sempre.
+    {
+        let state = controller.runtime.state.borrow();
+        if prefetch_page_too_large(
+            state.page_width_points,
+            state.page_height_points,
+            scale,
+            device_scale,
+        ) {
+            return;
+        }
+    }
     let has_candidates = !prefetch_candidates(page_index, page_count, |candidate| {
         let key = crate::viewer_state::RenderKey::with_device(
             path.clone(),
@@ -943,7 +976,7 @@ pub(crate) fn drain_events(controller: &ViewerController) {
                 Ok(()) => {
                     *controller.runtime.worker_restarted_at.borrow_mut() = Some(Instant::now());
                     controller.show_toast(&crate::i18n::tr(
-                        "The PDF service was interrupted and restarted. Loading the page again…",
+                        "Reading was interrupted and started again. Loading the page again…",
                     ));
                     let (path, page_index, scale, rotation) = {
                         let state = controller.runtime.state.borrow();
@@ -962,7 +995,7 @@ pub(crate) fn drain_events(controller: &ViewerController) {
                     controller.show_error_dialog(
                         &crate::i18n::tr("Could not display the page"),
                         &crate::i18n::trf(
-                            "The PDF service was interrupted and could not be restarted: {error}",
+                            "Reading stopped. Restart the program and try again.",
                             &[("error", error.to_string())],
                         ),
                     );
@@ -1334,7 +1367,7 @@ fn is_search_response_current(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_search_response_current, prefetch_candidates};
+    use super::{is_search_response_current, prefetch_candidates, prefetch_page_too_large};
     use std::path::PathBuf;
 
     #[test]
@@ -1352,6 +1385,18 @@ mod tests {
         assert_eq!(prefetch_candidates(0, 10, |_| false), vec![1, 2]);
         assert_eq!(prefetch_candidates(9, 10, |_| false), vec![8, 7]);
         assert!(prefetch_candidates(0, 1, |_| false).is_empty());
+    }
+
+    #[test]
+    fn prefetch_skips_giant_neighbours_at_max_zoom() {
+        // A4: zoom comum pré-busca, zoom máximo (400%) não —
+        // quatro vizinhas de ~32 MiB despejavam a página atual.
+        assert!(!prefetch_page_too_large(595.0, 842.0, 1.0, 1.0));
+        assert!(!prefetch_page_too_large(595.0, 842.0, 2.0, 1.0));
+        assert!(prefetch_page_too_large(595.0, 842.0, 4.0, 1.0));
+        assert!(prefetch_page_too_large(595.0, 842.0, 2.0, 2.0));
+        // Tamanho desconhecido não bloqueia a pré-busca.
+        assert!(!prefetch_page_too_large(0.0, 0.0, 4.0, 1.0));
     }
 
     #[test]

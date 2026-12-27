@@ -76,9 +76,9 @@ impl ViewerController {
         self.finish_print_job();
         self.show_error_dialog(
             &tr("Printing failed"),
-            &tr("The printing service was interrupted. Restart the application to try again. If a manual two-sided job was in progress, check the stack at the printer: the pass that had already been sent may have printed."),
+            &tr("Printing stopped. Restart the program and try again. If you were printing front and back by hand, check the stack at the printer: the side already sent may have printed."),
         );
-        self.show_status(&tr("Printing failed: service interrupted."));
+        self.show_status(&tr("Printing failed."));
     }
 
     fn handle_normal_result(self: &Rc<Self>, result: PrintResult) {
@@ -121,7 +121,7 @@ impl ViewerController {
             }
             Err(failure) if failure.kind == PrintErrorKind::Cancelled => {
                 self.show_toast(&tr(
-                    "Save as PDF cancelled; the destination file was not changed.",
+                    "Save as PDF cancelled; the chosen file was not changed.",
                 ));
                 self.show_status(&tr("Save as PDF cancelled."));
             }
@@ -175,7 +175,7 @@ impl ViewerController {
                 let heading = if failure.kind == PrintErrorKind::Cancelled {
                     tr("Manual two-sided printing interrupted")
                 } else {
-                    tr("Failure in the front of the manual two-sided job")
+                    tr("The front did not print")
                 };
                 self.show_failure_dialog(
                     &heading,
@@ -202,7 +202,7 @@ impl ViewerController {
                 debug_assert_eq!(outcome.manual_pass, Some(ManualPassKind::Back));
                 self.show_status(&outcome.message);
                 self.show_manual_done_dialog(
-                    &tr("Manual two-sided printing finished: both passes were sent."),
+                    &tr("Manual two-sided printing finished: front and back were sent."),
                     &outcome,
                 );
             }
@@ -213,7 +213,7 @@ impl ViewerController {
                 let heading = if failure.kind == PrintErrorKind::Cancelled {
                     tr("Back cancelled")
                 } else {
-                    tr("Failure in the back of the manual two-sided job")
+                    tr("The back did not print")
                 };
                 let dialog = adw::AlertDialog::builder()
                     .heading(&heading)
@@ -256,7 +256,7 @@ impl ViewerController {
             .body(body)
             .build();
         if let Some(job_id) = &failure.cups_job_id {
-            dialog.add_response("cancel-job", &tr("Cancel in the queue"));
+            dialog.add_response("cancel-job", &tr("Cancel printing"));
             let controller = self.clone();
             let job_id = job_id.clone();
             dialog.connect_response(Some("cancel-job"), move |_, _| {
@@ -276,10 +276,10 @@ impl ViewerController {
     fn show_manual_done_dialog(self: &Rc<Self>, heading: &str, outcome: &PrintOutcome) {
         let path_note = match outcome.path {
             crate::printing::PrintPathKind::RenderedThenCups => {
-                tr("\n\nThe sheets were composed here before sending, as the preview showed.")
+                tr("\n\nThe sheets were prepared here before sending, as the preview showed.")
             }
             crate::printing::PrintPathKind::DirectToCups => {
-                tr("\n\nThe PDF was sent directly, without rendering.")
+                tr("\n\nThe PDF was sent to the printer as it is.")
             }
             _ => String::new(),
         };
@@ -295,7 +295,7 @@ impl ViewerController {
             ))
             .build();
         if let Some(job_id) = &outcome.cups_job_id {
-            dialog.add_response("cancel-job", &tr("Cancel in the queue"));
+            dialog.add_response("cancel-job", &tr("Cancel printing"));
             let controller = self.clone();
             let job_id = job_id.clone();
             dialog.connect_response(Some("cancel-job"), move |_, _| {
@@ -313,7 +313,7 @@ impl ViewerController {
     fn show_sent_toast(self: &Rc<Self>, outcome: &PrintOutcome) {
         let toast = adw::Toast::new(&outcome.message);
         if let Some(job_id) = &outcome.cups_job_id {
-            toast.set_button_label(Some(&tr("Cancel in the queue")));
+            toast.set_button_label(Some(&tr("Cancel printing")));
             toast.set_timeout(10);
             let controller = self.clone();
             let job_id = job_id.clone();
@@ -373,11 +373,11 @@ impl ViewerController {
             crate::ui_dispatch::unregister(token);
             self.show_error_dialog(
                 &tr("Cancel printing"),
-                &tr("Could not start cancelling the job in the queue."),
+                &tr("Could not start cancelling printing."),
             );
             return;
         }
-        self.show_status(&tr("Cancelling the job in the printer queue…"));
+        self.show_status(&tr("Cancelling printing…"));
     }
 
     /// Pergunta antes de sobrescrever o PDF que já existe.
@@ -522,19 +522,14 @@ impl ViewerController {
             .printer
             .clone()
             .or_else(|| base_options.printer.clone());
-        let job = front_outcome
-            .cups_job_id
-            .as_ref()
-            .map(|job_id| trf(" (job {job_id})", &[("job_id", job_id.clone())]))
-            .unwrap_or_default();
         let copies_text = if plan.copies > 1 {
             trf(", {copies} copies", &[("copies", plan.copies.to_string())])
         } else {
             String::new()
         };
         let mut body = match &printer {
-            Some(printer) => trf("The front was sent to printer {printer}{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it.", &[("printer", printer.clone()), ("job", job.clone()), ("front_sheets", front_sheets.to_string()), ("copies_text", copies_text.clone())]),
-            None => trf("The front was sent to the default printer{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it.", &[("job", job.clone()), ("front_sheets", front_sheets.to_string()), ("copies_text", copies_text.clone())]),
+            Some(printer) => trf("The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it.", &[("printer", printer.clone()), ("front_sheets", front_sheets.to_string()), ("copies_text", copies_text.clone())]),
+            None => trf("The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it.", &[ ("front_sheets", front_sheets.to_string()), ("copies_text", copies_text.clone())]),
         };
         body.push_str(&trf("\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack.", &[("back_sheets", back_sheets.to_string())]));
         if plan.composed_sheets_per_copy % 2 == 1 {
@@ -590,10 +585,10 @@ impl ViewerController {
             dialog.connect_close_request(move |_| {
                 if !decided.get() {
                     controller.finish_print_job();
-                    controller.show_status(&tr("Manual two-sided printing cancelled between passes: only the front was sent, the back was not printed."));
+                    controller.show_status(&tr("Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."));
                     let info = adw::AlertDialog::builder()
                         .heading(tr("Back not printed"))
-                        .body(tr("You cancelled between passes: only the front was sent to the printer and the back was not printed. The stack keeps only the front."))
+                        .body(tr("You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."))
                         .build();
                     info.add_response("ok", &tr("Got it"));
                     info.set_default_response(Some("ok"));

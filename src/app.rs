@@ -98,11 +98,11 @@ fn print_sending_status(options: &PrintOptions) -> String {
             &args,
         ),
         None if needs_raster(options) => crate::i18n::trf(
-            "Preparing the pages (local rendering) and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel.",
+            "Preparing the pages and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel.",
             &args,
         ),
         None => crate::i18n::trf(
-            "Sending the PDF directly to the {printer} printer, without rendering… Click the printer button to cancel.",
+            "Sending the PDF to the {printer} printer… Click the printer button to cancel.",
             &args,
         ),
     }
@@ -177,6 +177,10 @@ pub(crate) struct TabWidgets {
     pub(crate) opening_cancel_button: gtk::Button,
 }
 
+/// Vista já repedida pela rede final da página branca:
+/// documento, página, escala em milésimos e rotação.
+pub(crate) type WhitePageRetryKey = (PathBuf, i32, i64, i32);
+
 /// Estado e canais desta aba: documento, caches, gerações,
 /// hooks e trabalhos em andamento. Tudo em Rc/Cell/Arc: o
 /// controlador em si NÃO é clonável — quem precisa dele
@@ -194,6 +198,10 @@ pub(crate) struct TabRuntime {
     /// vive fora do cache (inserção recusada pelo teto): sem isto
     /// ela era memória não contada por aba.
     pub(crate) page_image_charge: Rc<RefCell<Option<crate::cache::BudgetCharge>>>,
+    /// Última página branca já repedida pela pintura (documento,
+    /// página, escala em milésimos, rotação): a rede final pede
+    /// o conteúdo de volta uma vez por vista, sem laço em erro.
+    pub(crate) white_page_retry: Rc<RefCell<Option<WhitePageRetryKey>>>,
     /// Donos do spinner: render e impressão esperam separados —
     /// terminar um não apaga o sinal do outro.
     pub(crate) spinner_render_wait: Rc<Cell<bool>>,
@@ -1062,7 +1070,9 @@ impl ViewerController {
                 .print_button
                 .set_icon_name("bigpdfview-printer-symbolic");
             let tooltip = if self.services.printer.has_active_job() {
-                crate::i18n::tr("Print this document (another tab is printing; it will queue)")
+                crate::i18n::tr(
+                    "Print this document (another tab is printing; this one waits its turn)",
+                )
             } else {
                 crate::i18n::tr("Send the current PDF to the printer")
             };
@@ -2176,7 +2186,7 @@ pub(crate) fn new_worker_pair() -> Result<(Arc<PopplerService>, Rc<PrintService>
     let poppler = PopplerService::global();
     let printer = PrintService::new().map(Rc::new).map_err(|error| {
         crate::i18n::trf(
-            "Could not start the print service: {error}",
+            "Printing could not start. Restart the program and try again.",
             &[("error", error.to_string())],
         )
     })?;

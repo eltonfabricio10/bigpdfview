@@ -59,11 +59,8 @@ impl Plan {
 
     fn what(&self) -> String {
         match (self.need_engine, self.need_voice) {
-            (true, true) => trf(
-                "voice engine + {voice} voice",
-                &[("voice", self.voice.label())],
-            ),
-            (true, false) => tr("voice engine"),
+            (true, true) => trf("{voice} voice", &[("voice", self.voice.label())]),
+            (true, false) => tr("voice"),
             _ => trf("{voice} voice", &[("voice", self.voice.label())]),
         }
     }
@@ -74,13 +71,13 @@ impl Plan {
 fn build_plan(voice: &'static Voice) -> Result<Plan, String> {
     let Some(root) = voice::voice_root() else {
         return Err(tr(
-            "The natural voice could not be saved because the user folder (HOME) was not found.",
+            "The natural voice could not be saved because your user folder was not found.",
         ));
     };
     let (python, python_minor) = voice::system_python()?;
     let Some(curl) = voice::find_program("curl") else {
         return Err(tr(
-            "Downloading the natural voice needs curl installed, which was not found on this computer.",
+            "Downloading the natural voice needs a piece that is not installed on this computer.",
         ));
     };
     Ok(Plan {
@@ -125,7 +122,7 @@ pub(crate) fn confirm_and_download(
         return;
     }
     let body = trf(
-        "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?",
+        "Reading aloud uses a natural voice that is not downloaded yet.\n\nDownload size: about {size} ({what}). It is free software, saved only in your user folder, and can be removed in Settings. Download now?",
         &[
             (
                 "size",
@@ -315,11 +312,10 @@ enum Fail {
     Error(String),
 }
 
-fn system_error(message: String, detail: &str) -> Fail {
-    Fail::Error(format!(
-        "{message}\n\n{}",
-        trf("System detail: {detail}", &[("detail", detail.to_string())])
-    ))
+fn system_error(message: String, _detail: &str) -> Fail {
+    // Só a frase simples para a pessoa; o detalhe cru do
+    // sistema não vai para a tela.
+    Fail::Error(message)
 }
 
 struct Item {
@@ -395,7 +391,7 @@ fn run_download_inner(plan: &Plan, shared: &Shared, staging: &Path) -> Result<()
     }
 
     if plan.need_engine {
-        set_progress(shared, done_before, &tr("Installing the voice engine…"));
+        set_progress(shared, done_before, &tr("Preparing the voice…"));
         for item in items.iter().filter(|item| item.extract) {
             if shared.cancel.load(Ordering::SeqCst) {
                 return Err(Fail::Cancelled);
@@ -521,7 +517,7 @@ fn verify_item(item: &Item) -> Result<(), Fail> {
     .unwrap_or_default();
     if size != item.size || digest != item.hash.1 {
         return Err(Fail::Error(trf(
-            "The downloaded {item} did not match the expected size and check, so it was discarded. Try again.",
+            "The downloaded {item} did not arrive complete, so it was discarded. Try again.",
             &[("item", item.label.clone())],
         )));
     }
@@ -539,7 +535,7 @@ fn extract_wheel(plan: &Plan, shared: &Shared, wheel: &Path, engine: &Path) -> R
         .stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|error| {
         system_error(
-            tr("The voice engine could not be unpacked."),
+            tr("The voice could not be prepared. Try downloading it again."),
             &error.to_string(),
         )
     })?;
@@ -578,7 +574,7 @@ fn extract_wheel(plan: &Plan, shared: &Shared, wheel: &Path, engine: &Path) -> R
                 let _ = pipe.read_to_string(&mut detail);
             }
             Err(system_error(
-                tr("The voice engine could not be unpacked."),
+                tr("The voice could not be prepared. Try downloading it again."),
                 detail.trim(),
             ))
         }

@@ -103,8 +103,24 @@ fn page_image(
         return Some(image.clone());
     }
     let target = render_scale_for(display_scale, device_scale);
-    let preview = preview_key(cache.keys(), path, page_index, rotation, target)?;
-    cache.peek(&preview).cloned()
+    if let Some(preview) = preview_key(cache.keys(), path, page_index, rotation, target) {
+        if let Some(image) = cache.peek(&preview) {
+            return Some(image.clone());
+        }
+    }
+    drop(cache);
+    // Reserva: a textura já apresentada desta página. No zoom
+    // máximo cada página tem dezenas de MiB e a pré-busca das
+    // vizinhas despeja a atual do cache (ou a inserção dela é
+    // recusada pelo teto somado) — sem esta reserva a página
+    // ficava branca e nada pedia o conteúdo de volta.
+    controller
+        .runtime
+        .page_image
+        .borrow()
+        .as_ref()
+        .filter(|image| image.is_page(path, page_index, rotation))
+        .cloned()
 }
 
 /// Desenha uma página no retângulo de destino: textura (exata ou
@@ -448,6 +464,53 @@ fn paint_single_or_two(
     }
 }
 
+/// Rede final contra página branca: página atual sem textura
+/// nenhuma, sem render a caminho e sem gesto de zoom pendente
+/// repede o conteúdo uma vez por vista. Render descartado,
+/// despejado ou recusado pelo teto não deixa a página branca
+/// para sempre esperando um toque da pessoa.
+fn retry_white_page(controller: &ViewerController, path: &Path) {
+    let (page_index, scale, rotation, busy) = {
+        let state = controller.runtime.state.borrow();
+        (
+            state.page_index,
+            state.scale,
+            state.rotation,
+            state.request_started.is_some()
+                || controller.runtime.zoom_pending_target.borrow().is_some(),
+        )
+    };
+    if busy || page_image(controller, path, page_index, scale, rotation).is_some() {
+        return;
+    }
+    let key = (
+        path.to_path_buf(),
+        page_index,
+        (scale * 1000.0).round() as i64,
+        rotation,
+    );
+    if controller.runtime.white_page_retry.borrow().as_ref() == Some(&key) {
+        return;
+    }
+    *controller.runtime.white_page_retry.borrow_mut() = Some(key);
+    let weak = controller.runtime.weak_self.borrow().clone();
+    let path = path.to_path_buf();
+    gtk4::glib::idle_add_local_once(move || {
+        if let Some(controller) = weak.upgrade() {
+            let still_white = {
+                let state = controller.runtime.state.borrow();
+                state.path.as_ref() == Some(&path)
+                    && state.page_index == page_index
+                    && state.rotation == rotation
+                    && state.request_started.is_none()
+            };
+            if still_white {
+                controller.request_render(path, page_index, scale, rotation);
+            }
+        }
+    });
+}
+
 /// Pintura completa do widget da página.
 pub(crate) fn paint(controller: &ViewerController, snapshot: &Snapshot, width: i32, height: i32) {
     let (path, layout_mode) = {
@@ -478,4 +541,5 @@ pub(crate) fn paint(controller: &ViewerController, snapshot: &Snapshot, width: i
         }
         _ => paint_single_or_two(snapshot, controller, width, height, &path, display_scale),
     }
+    retry_white_page(controller, &path);
 }

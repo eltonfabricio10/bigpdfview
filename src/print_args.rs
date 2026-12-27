@@ -308,12 +308,12 @@ pub fn translate_lp_error(stderr: &str, printer: Option<&str>) -> String {
         || lower.contains("server-error")
         || lower.contains("service unavailable")
     {
-        return tr("Could not talk to the printing service (CUPS). Check that it is running and try again; you can still save as PDF.");
+        return tr("The printer did not answer. Check that it is on and connected, then try again; you can still save as PDF.");
     }
     if lower.contains("not accepting jobs") {
         return match printer {
-            Some(printer) => trf("The printer \"{printer}\" is not accepting jobs right now (it may be paused). Check the printer and try again.", &[("printer", printer.to_string())]),
-            None => tr("The default printer is not accepting jobs right now (it may be paused). Check the printer and try again."),
+            Some(printer) => trf("The printer \"{printer}\" is not printing right now (it may be paused). Check the printer and try again.", &[("printer", printer.to_string())]),
+            None => tr("The default printer is not printing right now (it may be paused). Check the printer and try again."),
         };
     }
     if lower.contains("disabled") || lower.contains("paused") {
@@ -322,15 +322,8 @@ pub fn translate_lp_error(stderr: &str, printer: Option<&str>) -> String {
             None => tr("The default printer is paused or disabled. Re-enable the printer and try again."),
         };
     }
-    if detail.is_empty() {
-        return tr("Sending to the printer failed with no explanation from the system. Check that the printer is on and try again.");
-    }
-    let short: String = detail.chars().take(160).collect();
-    format!(
-        "{}\n\n{}",
-        tr("Could not send to the printer. Check that it is on, has paper and shows no error, and try again."),
-        trf("System detail: {detail}", &[("detail", short)])
-    )
+    let _ = detail;
+    tr("Could not send to the printer. Check that it is on, has paper and shows no error, and try again.")
 }
 
 #[cfg(test)]
@@ -566,10 +559,10 @@ mod tests {
         assert!(error.contains("default printer"), "{error}");
 
         let error = translate_lp_error("lp: Connection refused", Some("HP"));
-        assert!(error.contains("CUPS"), "{error}");
+        assert!(error.contains("did not answer"), "{error}");
 
         let error = translate_lp_error("lp: something strange happened", Some("HP"));
         assert!(error.contains("Could not send to the printer"), "{error}");
-        assert!(error.contains("System detail:"), "{error}");
+        assert!(!error.contains("lp:"), "{error}");
     }
 }

@@ -599,9 +599,8 @@ pub fn current_app_settings() -> AppSettings {
 pub fn save_current_app_settings(settings: &AppSettings) -> Result<(), String> {
     // Sem HOME não há onde salvar: recusar em vez de gravar em
     // "./.local/share/bigpdfview" (B55).
-    let home = env::var("HOME").map_err(|_| {
-        crate::i18n::tr("Could not determine the home folder (HOME) to save the settings.")
-    })?;
+    let home = env::var("HOME")
+        .map_err(|_| crate::i18n::tr("Could not find your user folder to save the settings."))?;
     try_save_app_settings_for_home(Path::new(&home), settings)?;
     CURRENT_SETTINGS.with(|slot| *slot.borrow_mut() = Some(settings.clone()));
     Ok(())
@@ -709,7 +708,7 @@ pub fn remember_resume_last_document(should_resume: bool) -> Result<(), String> 
     let home = env::var("HOME")
         .ok()
         .filter(|home| !home.trim().is_empty())
-        .ok_or_else(|| crate::i18n::tr("home folder not found"))?;
+        .ok_or_else(|| crate::i18n::tr("your user folder was not found"))?;
     remember_resume_last_document_for_home(Path::new(&home), should_resume)
 }
 
@@ -1263,9 +1262,8 @@ pub fn try_remember_document_view(
     sidebar_width: i32,
     mirrored: bool,
 ) -> Result<(), String> {
-    let home = env::var("HOME").map_err(|_| {
-        crate::i18n::tr("Could not determine the home folder (HOME) to save the settings.")
-    })?;
+    let home = env::var("HOME")
+        .map_err(|_| crate::i18n::tr("Could not find your user folder to save the settings."))?;
     try_remember_document_view_for_home(
         Path::new(&home),
         path,

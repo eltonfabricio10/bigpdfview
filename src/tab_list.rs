@@ -38,14 +38,14 @@ pub(crate) fn close_all_tabs(
         return;
     }
     let what = match (printing, ocr_running) {
-        (true, true) => tr("Printing and text recognition (OCR) are in progress."),
+        (true, true) => tr("Printing and text recognition are in progress."),
         (true, false) => tr("Printing is in progress."),
-        _ => tr("Text recognition (OCR) is in progress."),
+        _ => tr("Text recognition is in progress."),
     };
     let dialog = adw::AlertDialog::builder()
         .heading(tr("Close all tabs?"))
         .body(trf(
-            "{what} Closing all tabs now cancels that job; it may not have reached the printer yet.",
+            "{what} Closing all tabs now cancels that printing; it may not have reached the printer yet.",
             &[("what", what)],
         ))
         .build();

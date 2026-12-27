@@ -1537,7 +1537,7 @@ fn daily_ocr_with_faithful_tesseract_double() {
     let cancel = std::sync::atomic::AtomicBool::new(true);
     let error =
         crate::ocr::run_tesseract(&slow, &png_path, "por", &cancel).expect_err("cancelled ocr");
-    assert_eq!(error, "OCR cancelled.");
+    assert_eq!(error, "Recognition cancelled.");
     let _ = fs::remove_dir_all(&directory);
 }
 

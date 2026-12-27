@@ -21,7 +21,7 @@ pub(crate) fn render_to_pixels(
     draw: impl FnOnce(&Context) -> Result<(), String>,
 ) -> Result<(i32, Vec<u8>), String> {
     if width <= 0 || height <= 0 {
-        return Err(tr("The PDF page has invalid dimensions."));
+        return Err(tr("This page has a size the program cannot use."));
     }
     let stride = Format::ARgb32
         .stride_for_width(width as u32)
@@ -73,7 +73,7 @@ pub(crate) fn paint_scaled_pixels(
     dst_height: f64,
 ) -> Result<(), String> {
     if width <= 0 || height <= 0 || dst_width <= 0.0 || dst_height <= 0.0 {
-        return Err(tr("The PDF page has invalid dimensions."));
+        return Err(tr("This page has a size the program cannot use."));
     }
     // SAFETY: a superfície empresta o vetor só durante a pintura;
     // o contexto de destino e a superfície morrem antes de o

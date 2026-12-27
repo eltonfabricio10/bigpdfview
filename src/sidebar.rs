@@ -760,7 +760,7 @@ fn request_thumbnail_render_retry(
                         attempts,
                         cancellations,
                         crate::engine::ThumbnailError::Failed(tr(
-                            "The thumbnail could not be generated (internal failure while reading the PDF).",
+                            "The thumbnail could not be made. Try again in a moment.",
                         )),
                     );
                 }

@@ -524,7 +524,7 @@ pub(crate) fn build_pagina_group(
     let ocr_item = append_menu_item_with_icon(
         &pagina_box,
         "bigpdfview-scan-text-symbolic",
-        &tr("Recognize text (OCR)"),
+        &tr("Recognize text"),
         move || {
             if let Some(controller) = active_controller(&ocr_manager) {
                 crate::ocr_ui::start_ocr(&controller);

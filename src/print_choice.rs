@@ -157,14 +157,17 @@ pub(crate) fn validate_choice(
     let options = &choice.options;
     if let Some((from, to)) = options.page_range {
         if from > to {
-            return Err(trf("Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print.", &[("from", from.to_string()), ("to", to.to_string())]));
+            return Err(trf(
+                "The first page ({from}) is after the last ({to}). Fix the pages to print.",
+                &[("from", from.to_string()), ("to", to.to_string())],
+            ));
         }
     }
     validate_print_options(options, page_count as i32)?;
     if choice.is_file() {
         if let Some(path) = &options.print_to_file {
             if path.as_os_str().is_empty() {
-                return Err(tr("Choose the destination file to save the PDF."));
+                return Err(tr("Choose where to save the PDF."));
             }
         }
         // Cópias e frente e verso não existem em arquivo: avisar e
@@ -224,7 +227,7 @@ pub(crate) fn choice_warnings(choice: &DialogChoice, validated: &ValidatedChoice
             warnings.push(warning);
         }
         if !plan.needs_flip() {
-            warnings.push(tr("Single sheet: no back to flip, prints in one pass."));
+            warnings.push(tr("Single sheet: no back to flip."));
         }
     }
     if choice.options.booklet && choice.duplex == DuplexChoice::OneSided {

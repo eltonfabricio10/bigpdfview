@@ -119,7 +119,7 @@ impl PopplerService {
     fn ensure_worker(&self) -> Result<(), std::io::Error> {
         if self.shared.lock_queue().stopped {
             return Err(std::io::Error::other(crate::i18n::tr(
-                "the Poppler service has shut down",
+                "the program stopped reading documents",
             )));
         }
         // O pool de miniaturas sobe junto (uma vez só, mesmo se a
@@ -165,7 +165,7 @@ impl PopplerService {
         }
         self.ensure_worker().map_err(|error| {
             crate::i18n::trf(
-                "Could not restart the PDF service: {error}",
+                "The program stopped reading documents. Restart the program and try again.",
                 &[("error", error.to_string())],
             )
         })
@@ -588,7 +588,9 @@ impl PopplerService {
         let mut queue = self.shared.lock_queue();
         queue.note_generation(key, WorkKind::Outline, generation);
         if queue.stopped {
-            let _ = sender.send(Err(crate::i18n::tr("The PDF service has shut down.")));
+            let _ = sender.send(Err(crate::i18n::tr(
+                "The program stopped reading documents. Restart the program and try again.",
+            )));
             return receiver;
         }
         for job in queue
@@ -614,7 +616,9 @@ impl PopplerService {
         let mut queue = self.shared.lock_queue();
         queue.note_generation(key, WorkKind::Properties, generation);
         if queue.stopped {
-            let _ = sender.send(Err(crate::i18n::tr("The PDF service has shut down.")));
+            let _ = sender.send(Err(crate::i18n::tr(
+                "The program stopped reading documents. Restart the program and try again.",
+            )));
             return receiver;
         }
         for job in queue
@@ -821,7 +825,9 @@ impl PopplerService {
             queue.note_generation(key, WorkKind::Open, generation);
             if queue.stopped {
                 let _ = sender.send(Err(OpenError::Invalid {
-                    message: crate::i18n::tr("The PDF service has shut down."),
+                    message: crate::i18n::tr(
+                        "The program stopped reading documents. Restart the program and try again.",
+                    ),
                     detail: None,
                 }));
                 return receiver;
@@ -890,7 +896,9 @@ impl PopplerService {
             let mut queue = self.shared.lock_queue();
             queue.note_generation(key, WorkKind::PrintPreview, generation);
             if queue.stopped {
-                let _ = sender.send(Err(crate::i18n::tr("The PDF service has shut down.")));
+                let _ = sender.send(Err(crate::i18n::tr(
+                    "The program stopped reading documents. Restart the program and try again.",
+                )));
                 return receiver;
             }
             cancelled = queue.take_where(|job| {
@@ -995,16 +1003,18 @@ impl PopplerService {
         let (sender, receiver) = mpsc::channel();
         let job = Job::blocking(priority, make_job(sender));
         if !self.shared.submit(job) {
-            return error(crate::i18n::tr("The PDF service has shut down."));
+            return error(crate::i18n::tr(
+                "The program stopped reading documents. Restart the program and try again.",
+            ));
         }
         match receiver.recv_timeout(BLOCKING_TIMEOUT) {
             Ok(result) => result,
             Err(mpsc::RecvTimeoutError::Timeout) => error(crate::i18n::tr(
-                "The PDF service is taking too long to respond (document too heavy or stuck). Try again; if it continues, close and reopen the app.",
+                "Reading this document is taking too long. Try again; if it continues, close and reopen the program.",
             )),
             Err(mpsc::RecvTimeoutError::Disconnected) => {
                 error(crate::i18n::tr(
-                    "The PDF service was interrupted. Try again.",
+                    "Reading was interrupted. Try again.",
                 ))
             }
         }
@@ -1130,7 +1140,9 @@ impl PopplerService {
             .shared
             .submit(Job::blocking(Priority::Print, JobKind::PrintSheets(job)))
         {
-            return Err(crate::i18n::tr("The PDF service has shut down."));
+            return Err(crate::i18n::tr(
+                "The program stopped reading documents. Restart the program and try again.",
+            ));
         }
         loop {
             match receiver.recv_timeout(Duration::from_millis(50)) {
@@ -1141,7 +1153,9 @@ impl PopplerService {
                     }
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err(crate::i18n::tr("Rendering for printing was interrupted."));
+                    return Err(crate::i18n::tr(
+                        "Preparing the pages for printing was interrupted. Try again.",
+                    ));
                 }
             }
         }

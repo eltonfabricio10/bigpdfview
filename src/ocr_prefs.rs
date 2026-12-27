@@ -21,7 +21,7 @@ pub(crate) fn build_ocr_section(
     settings: &AppSettings,
     show_toast: &Rc<dyn Fn(&str)>,
 ) -> OcrSection {
-    let section = crate::ui_helpers::section_frame(&tr("Text recognition (OCR)"));
+    let section = crate::ui_helpers::section_frame(&tr("Text recognition"));
     let options_box = gtk::Box::new(gtk::Orientation::Vertical, 14);
     options_box.set_margin_top(16);
     options_box.set_margin_bottom(16);
@@ -44,7 +44,7 @@ pub(crate) fn build_ocr_section(
     combo.set_selected(ids.iter().position(|value| value == &saved).unwrap_or(0) as u32);
 
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let label = gtk::Label::new(Some(&tr("OCR language:")));
+    let label = gtk::Label::new(Some(&tr("Recognition language:")));
     label.set_width_chars(30);
     label.set_xalign(0.0);
     row.append(&label);
@@ -91,7 +91,7 @@ pub(crate) fn build_ocr_section(
     // as Configurações; limpar é imediato e não depende do
     // interruptor (quem desligou pode querer apagar o que ficou).
     let cache_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-    let cache_label = gtk::Label::new(Some(&tr("Save OCR in cache:")));
+    let cache_label = gtk::Label::new(Some(&tr("Remember recognized text:")));
     cache_label.set_width_chars(30);
     cache_label.set_xalign(0.0);
     let cache_switch = gtk::Switch::new();
@@ -102,7 +102,7 @@ pub(crate) fn build_ocr_section(
     options_box.append(&cache_row);
 
     let cache_hint = gtk::Label::new(Some(&tr(
-        "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached.",
+        "Recognized text is remembered in the program folder, so reopening a scanned document does not need to recognize it again. Password-protected documents and documents that forbid copying are never remembered.",
     )));
     cache_hint.set_xalign(0.0);
     cache_hint.set_wrap(true);
@@ -120,13 +120,13 @@ pub(crate) fn build_ocr_section(
                 .map(|dir| crate::ocr_cache::total_size(&dir))
                 .unwrap_or(0);
             size_label.set_text(&trf(
-                "OCR cache: {size}",
+                "Remembered text: {size}",
                 &[("size", crate::engine::human_file_size(bytes))],
             ));
         }
     };
     refresh_size();
-    let clear_button = gtk::Button::with_label(&tr("Clear OCR cache"));
+    let clear_button = gtk::Button::with_label(&tr("Clear remembered text"));
     {
         let show_toast = show_toast.clone();
         clear_button.connect_clicked(move |button| {
@@ -148,7 +148,7 @@ pub(crate) fn build_ocr_section(
                     Some(Ok(_)) | Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                         button_done.set_sensitive(true);
                         refresh_size();
-                        show_toast(&tr("OCR cache cleared."));
+                        show_toast(&tr("Remembered text cleared."));
                         false
                     }
                     _ => true,

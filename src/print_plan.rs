@@ -39,7 +39,7 @@ pub fn selected_pages(
     };
     if start > end || start > total || end > total || end < 1 {
         return Err(trf(
-            "Invalid page range: {start}–{end} for a document with {total} pages.",
+            "Pages {start}–{end} do not fit a document with {total} pages.",
             &[
                 ("start", start.to_string()),
                 ("end", end.to_string()),
@@ -680,7 +680,7 @@ pub fn manual_duplex_plan(
         let instruction = match kind {
             ManualPassKind::Front => {
                 if !has_back {
-                    tr("Print this pass: it is a single sheet, with no back to flip.")
+                    tr("Print this side: it is a single sheet, with no back to flip.")
                 } else {
                     tr("Print the front of every sheet. Then flip the whole stack (without shuffling it) and put it back in the tray to print the back.")
                 }
@@ -857,7 +857,7 @@ pub fn print_path_for_file(
         };
     }
     if options.document_encrypted {
-        notes.push(tr("Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."));
+        notes.push(tr("Document with password: prepared here already opened, so the password is not needed again. A large document may take a little longer."));
     }
     if matches!(options.scale, PrintScale::Percent(percent) if percent != 100) {
         notes.push(tr("The scale is applied here to come out at the exact percentage. A large document may take a little longer."));
@@ -865,7 +865,7 @@ pub fn print_path_for_file(
     if reasons.is_empty() {
         PrintPathDecision {
             kind: PrintPathKind::DirectToCups,
-            reason: tr("Original straight to the printer, without rendering."),
+            reason: tr("Original sent to the printer as it is."),
             notes,
             alerts: Vec::new(),
         }
@@ -873,7 +873,7 @@ pub fn print_path_for_file(
         PrintPathDecision {
             kind: PrintPathKind::RenderedThenCups,
             reason: trf(
-                "Renders here before sending: {reasons}.",
+                "Prepared here before sending: {reasons}.",
                 &[("reasons", reasons.join(", "))],
             ),
             notes,
@@ -1424,7 +1424,7 @@ mod tests {
         assert!(decision
             .notes
             .iter()
-            .any(|note| note.contains("never sent")));
+            .any(|note| note.contains("password is not needed again")));
 
         // Salvar gerando arquivo novo desprotege e avisa; cópia pura
         // preserva e diz que preserva (não diz que desprotegeu).

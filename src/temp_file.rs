@@ -66,7 +66,7 @@ pub(crate) fn create_private_temp(
     Err(last_error.unwrap_or_else(|| {
         io::Error::new(
             io::ErrorKind::AlreadyExists,
-            crate::i18n::tr("could not reserve a temporary file"),
+            crate::i18n::tr("could not prepare a file"),
         )
     }))
 }
@@ -101,7 +101,7 @@ impl PrivateTempDir {
         Err(last_error.unwrap_or_else(|| {
             io::Error::new(
                 io::ErrorKind::AlreadyExists,
-                crate::i18n::tr("could not reserve a temporary folder"),
+                crate::i18n::tr("could not prepare a folder"),
             )
         }))
     }

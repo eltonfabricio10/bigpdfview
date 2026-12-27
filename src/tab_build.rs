@@ -185,6 +185,7 @@ pub(crate) fn create_document_controller(
             page_metadata: Rc::new(RefCell::new(HashMap::new())),
             page_image: Rc::new(RefCell::new(None)),
             page_image_charge: Rc::new(RefCell::new(None)),
+            white_page_retry: Rc::new(RefCell::new(None)),
             spinner_render_wait: Rc::new(Cell::new(false)),
             spinner_print_wait: Rc::new(Cell::new(false)),
             sticky_status_page: Rc::new(Cell::new(None)),

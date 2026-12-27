@@ -355,9 +355,7 @@ fn worker_loop(shared: Arc<Shared>, worker: usize) {
                 if result.is_err() {
                     store.clear_documents();
                     let _ = reply.send(Err(crate::engine::ThumbnailError::Failed(
-                        crate::i18n::tr(
-                            "The thumbnail could not be generated (internal failure while reading the PDF).",
-                        ),
+                        crate::i18n::tr("The thumbnail could not be made. Try again in a moment."),
                     )));
                     wake();
                 }

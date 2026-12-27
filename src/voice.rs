@@ -432,12 +432,12 @@ pub(crate) fn system_python() -> Result<(PathBuf, u32), String> {
     use crate::i18n::tr;
     if std::env::consts::ARCH != "x86_64" {
         return Err(tr(
-            "The natural voice is only available on x86_64 computers for now.",
+            "The natural voice is not available for this computer yet.",
         ));
     }
     let Some(python) = find_program("python3") else {
         return Err(tr(
-            "The natural voice needs Python 3.11 to 3.14 installed (python3), which was not found on this computer.",
+            "The natural voice needs Python, which is not installed on this computer. Install Python from your system's software store, then try again.",
         ));
     };
     let output = std::process::Command::new(&python)
@@ -456,7 +456,7 @@ pub(crate) fn system_python() -> Result<(PathBuf, u32), String> {
     match minor {
         Some(minor @ 11..=14) => Ok((python, minor)),
         _ => Err(tr(
-            "The natural voice needs Python 3.11 to 3.14 installed (python3); the one on this computer does not match, so nothing was downloaded.",
+            "The Python on this computer is not the version the natural voice needs, so nothing was downloaded. Update Python and try again.",
         )),
     }
 }

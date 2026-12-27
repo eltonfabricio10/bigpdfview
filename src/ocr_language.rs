@@ -52,17 +52,6 @@ pub fn display_name(code: &str) -> String {
         .join(" + ")
 }
 
-/// Pacote do idioma no Arch (AUR/pacman).
-pub fn arch_package(code: &str) -> String {
-    format!("tesseract-data-{code}")
-}
-
-/// Pacote do idioma no Ubuntu/Debian.
-pub fn apt_package(code: &str) -> String {
-    // No apt, chinês simplificado usa hífen no lugar do sublinhado.
-    format!("tesseract-ocr-{}", code.replace('_', "-"))
-}
-
 /// Preferência válida: "auto" ou códigos separados por "+".
 /// Qualquer outra coisa volta para "auto".
 pub fn normalize(value: &str) -> String {
@@ -126,18 +115,14 @@ impl ResolveError {
     pub fn message(&self) -> String {
         match self {
             ResolveError::NoLanguages => tr(
-                "Tesseract is installed, but with no recognition language. Install a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then try again.",
+                "Text recognition is installed, but with no language. Install a recognition language from your system's software store, then try again.",
             ),
             ResolveError::Missing(codes) => codes
                 .iter()
                 .map(|code| {
                     trf(
-                        "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences.",
-                        &[
-                            ("language", display_name(code)),
-                            ("arch_package", arch_package(code)),
-                            ("apt_package", apt_package(code)),
-                        ],
+                        "Text recognition for {language} is not installed. Install it from your system's software store, then try again, or choose another language in Preferences.",
+                        &[("language", display_name(code))],
                     )
                 })
                 .collect::<Vec<_>>()
@@ -254,19 +239,17 @@ pub fn note_text(
 ) -> Option<String> {
     if !tesseract_present {
         return Some(tr(
-            "Tesseract is not installed on this computer, so OCR is unavailable. Install tesseract and a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then reopen Preferences.",
+            "Text recognition is not installed on this computer. Install it from your system's software store, then reopen Preferences.",
         ));
     }
     match resolve(preference, installed, interface) {
         Err(error) => Some(error.message()),
         Ok(resolved) => resolved.missing_interface.map(|missing| {
             trf(
-                "The {language} package is not installed, so OCR will use {fallback} for now. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}.",
+                "Text recognition for {language} is not installed, so {fallback} will be used for now. You can install it from your system's software store.",
                 &[
                     ("language", display_name(&missing)),
                     ("fallback", display_name(&resolved.code)),
-                    ("arch_package", arch_package(&missing)),
-                    ("apt_package", apt_package(&missing)),
                 ],
             )
         }),
@@ -323,7 +306,7 @@ mod tests {
         assert_eq!(resolved.code, "spa");
         assert!(note_text("auto", &installed, true, "por")
             .unwrap()
-            .contains("tesseract-data-por"));
+            .contains("not installed"));
     }
 
     #[test]
@@ -342,8 +325,9 @@ mod tests {
         let error = resolve("fra", &installed, "por").unwrap_err();
         assert_eq!(error, ResolveError::Missing(langs(&["fra"])));
         let message = error.message();
-        assert!(message.contains("tesseract-data-fra"), "{message}");
-        assert!(message.contains("tesseract-ocr-fra"), "{message}");
+        assert!(message.contains("French"), "{message}");
+        assert!(message.contains("not installed"), "{message}");
+        assert!(!message.contains("tesseract"), "{message}");
         // Combinação com parte faltando nomeia só a parte que falta.
         let error = resolve("por+fra", &installed, "por").unwrap_err();
         assert_eq!(error, ResolveError::Missing(langs(&["fra"])));
@@ -369,16 +353,9 @@ mod tests {
         assert_eq!(values, ["auto", "por", "eng", "fra", "por+eng"]);
         // O que falta aparece marcado, não some.
         assert!(list[3].1.contains("not installed") || list[3].1.contains("não"));
-        // Sem Tesseract, o aviso explica a instalação.
+        // Sem reconhecimento instalado, o aviso diz o que fazer.
         assert!(note_text("auto", &[], false, "por")
             .unwrap()
-            .contains("tesseract-data-por"));
-    }
-
-    #[test]
-    fn package_names_follow_each_distribution() {
-        assert_eq!(arch_package("chi_sim"), "tesseract-data-chi_sim");
-        assert_eq!(apt_package("chi_sim"), "tesseract-ocr-chi-sim");
-        assert_eq!(apt_package("por"), "tesseract-ocr-por");
+            .contains("not installed"));
     }
 }

@@ -59,14 +59,14 @@ pub(crate) fn wire_header_and_close(
             .any(|controller| controller.runtime.daily.borrow().ocr_cancel.is_some());
         if (printing || ocr_running) && !close_confirmed.get() {
             let what = match (printing, ocr_running) {
-                (true, true) => tr("Printing and text recognition (OCR) are in progress."),
+                (true, true) => tr("Printing and text recognition are in progress."),
                 (true, false) => tr("Printing is in progress."),
-                _ => tr("Text recognition (OCR) is in progress."),
+                _ => tr("Text recognition is in progress."),
             };
             let dialog = adw::AlertDialog::builder()
                 .heading(tr("Close BigPDFView?"))
                 .body(trf(
-                    "{what} Closing now cancels that job; it may not have reached the printer yet.",
+                    "{what} Closing now cancels that printing; it may not have reached the printer yet.",
                     &[("what", what)],
                 ))
                 .build();

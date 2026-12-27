@@ -24,11 +24,11 @@ msgstr "手動両面印刷の表をプリンター {printer} に送信してい�
 msgid "Sending the back side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel."
 msgstr "手動両面印刷の裏をプリンター {printer} に送信しています…プリンターボタンをクリックするとキャンセルできます。"
 
-msgid "Preparing the pages (local rendering) and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
-msgstr "ページを準備（ローカルで描画）してプリンター {printer} に送信しています…大きな文書では時間がかかることがあります。プリンターボタンをクリックするとキャンセルできます。"
+msgid "Preparing the pages and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
+msgstr "ページを準備して {printer} プリンターに送っています…大きな文書はしばらくかかることがあります。取り消すにはプリンターボタンをクリックしてください。"
 
-msgid "Sending the PDF directly to the {printer} printer, without rendering… Click the printer button to cancel."
-msgstr "描画せずに PDF を直接プリンター {printer} に送信しています…プリンターボタンをクリックするとキャンセルできます。"
+msgid "Sending the PDF to the {printer} printer… Click the printer button to cancel."
+msgstr "PDF を {printer} プリンターに送っています…取り消すにはプリンターボタンをクリックしてください。"
 
 msgid "Document closed"
 msgstr "文書を閉じました"
@@ -54,8 +54,8 @@ msgstr "2 ページ"
 msgid "Cancel printing"
 msgstr "印刷をキャンセル"
 
-msgid "Print this document (another tab is printing; it will queue)"
-msgstr "この文書を印刷（別のタブが印刷中のため、キューに入ります）"
+msgid "Print this document (another tab is printing; this one waits its turn)"
+msgstr "この文書を印刷する（別のタブが印刷中です。このタブは順番を待っています）"
 
 msgid "PDF document"
 msgstr "PDF 文書"
@@ -114,8 +114,8 @@ msgstr "PDF ファイルのみ受け付けます: {path}"
 msgid "The document is already open."
 msgstr "その文書はすでに開いています。"
 
-msgid "Could not start the print service: {error}"
-msgstr "印刷サービスを開始できませんでした: {error}"
+msgid "Printing could not start. Restart the program and try again."
+msgstr "印刷を開始できませんでした。プログラムを再起動して、もう一度お試しください。"
 
 msgid "Could not save the favorite page for this document."
 msgstr "このドキュメントのお気に入りページを保存できませんでした。"
@@ -179,9 +179,6 @@ msgstr "印刷"
 
 msgid "Got it"
 msgstr "わかりました"
-
-msgid "System detail: {detail}"
-msgstr "システムの詳細: {detail}"
 
 msgid "PDF: Poppler"
 msgstr "PDF: Poppler"
@@ -441,8 +438,8 @@ msgstr "この PDF はパスワードで保護されています。"
 msgid "The password provided does not open this PDF. Check it and try again."
 msgstr "入力されたパスワードではこの PDF を開けません。確認して、もう一度お試しください。"
 
-msgid "The file is not a valid PDF or is corrupted: {message}"
-msgstr "そのファイルは有効な PDF ではないか、破損しています: {message}"
+msgid "This file is not a PDF the program can open, or it is damaged."
+msgstr "このファイルはプログラムで開ける PDF ではないか、壊れています。"
 
 msgid "Could not read the PDF: {error}"
 msgstr "PDF を読み取れませんでした: {error}"
@@ -471,8 +468,8 @@ msgstr "PDF が {limit} MiB の動作上限を超えています。"
 msgid "Page {page} does not exist."
 msgstr "{page} ページは存在しません。"
 
-msgid "The PDF page has invalid dimensions."
-msgstr "PDF ページの寸法が無効です。"
+msgid "This page has a size the program cannot use."
+msgstr "このページのサイズはプログラムで使えません。"
 
 msgid "Section"
 msgstr "セクション"
@@ -529,14 +526,11 @@ msgstr "{size} MB"
 msgid "The page dimensions exceed the supported limits."
 msgstr "ページの寸法がサポート範囲を超えています。"
 
-msgid "The page is too large to render safely (limit of {limit} MiB)."
-msgstr "ページが大きすぎて安全に描画できません（上限 {limit} MiB）。"
+msgid "The page is too large to show safely."
+msgstr "ページが大きすぎて安全に表示できません。"
 
 msgid "Prefetch skipped: page too large."
 msgstr "先読みを省略しました: ページが大きすぎます。"
-
-msgid "The page is too large to render safely."
-msgstr "ページが大きすぎて安全に描画できません。"
 
 msgid "Open a PDF before extracting pages."
 msgstr "ページを抽出する前に PDF を開いてください。"
@@ -635,20 +629,14 @@ msgstr "ページを画像として保存"
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr "{page} ページを PNG 画像として保存します。元の PDF は変更されません。"
 
-msgid "Small (96 dpi)"
-msgstr "小 (96 dpi)"
-
-msgid "Normal (150 dpi)"
-msgstr "通常 (150 dpi)"
-
-msgid "Large (300 dpi)"
-msgstr "大 (300 dpi)"
+msgid "Normal"
+msgstr "通常"
 
 msgid "{stem}-page-{page}.png"
 msgstr "{stem}-page-{page}.png"
 
-msgid "The destination file is the document itself. Choose another name so you do not lose the original."
-msgstr "保存先のファイルは文書そのものです。元のファイルを失わないよう、別の名前を選んでください。"
+msgid "That is the document itself. Choose another name so you do not lose the original."
+msgstr "それは文書そのものです。元の文書を失わないよう、別の名前を選んでください。"
 
 msgid "Image saved ({width} × {height} pixels): {path}"
 msgstr "画像を保存しました（{width} × {height} ピクセル）: {path}"
@@ -671,11 +659,11 @@ msgstr "同じ名前のファイルがすでにあります:\n\n{path}\n\n現在
 msgid "Replace file"
 msgstr "ファイルを置き換える"
 
-msgid "The destination folder does not exist: {path}."
-msgstr "保存先フォルダーが存在しません: {path}。"
+msgid "The chosen folder does not exist: {path}."
+msgstr "選択したフォルダーは存在しません: {path}。"
 
-msgid "Could not write the image to the destination folder: {error}"
-msgstr "保存先フォルダーに画像を書き込めませんでした: {error}"
+msgid "Could not write the image in the chosen folder. Check that you can write there and try again."
+msgstr "選んだフォルダーに画像を書けませんでした。そこに書けるか確認して、もう一度試してください。"
 
 msgid "Could not finish writing the image: {error}"
 msgstr "画像の書き込みを完了できませんでした: {error}"
@@ -746,20 +734,20 @@ msgstr "サムネイル"
 msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice. You can also drag a thumbnail out of the window to drop a PDF with only that page."
 msgstr "サムネイルバーは文書に追随し、サムネイルをクリックするとそのページへ移動します。仕切りをドラッグしてサムネイルを大きくしたり小さくしたりでき、バーはいつでも隠したり表示したりできます。プログラムはあなたの選択を尊重します。サムネイルをウィンドウの外へドラッグして、そのページだけの PDF をドロップすることもできます。"
 
-msgid "Search, copy and OCR"
-msgstr "検索、コピー、OCR"
+msgid "Search, copy and text recognition"
+msgstr "検索、コピー、文字認識"
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
-msgstr "Ctrl+F を押してテキストを検索します。コピーするには、マウスでテキストを選択して Ctrl+C を押します。選択した部分だけを印刷するには、「選択」メニューの「選択範囲を印刷」を使います。聞くには、同じメニューの「選択範囲を読み上げ」を使います（Esc で停止）。PDF がテキストのないスキャン画像の場合、プログラムは OCR を提案してテキストを認識し、検索やコピーができるようにします。認識されたテキストはキャッシュに保存され（設定、OCR セクション）、文書を再度開いても OCR を再実行しません。"
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers to recognize the text so you can search and copy it. Recognized text is remembered (Settings, Text recognition section), so reopening the document does not need to recognize it again."
+msgstr "Ctrl+F を押して文字を検索します。コピーするには、マウスで文字を選んで Ctrl+C を押します。選んだ部分だけを印刷するには、選択メニューの「選択範囲を印刷」を使います。聞くには、同じメニューの「選択範囲を読み上げる」を使います（Esc で止まります）。PDF が文字のないスキャン画像の場合、プログラムは検索やコピーができるよう文字の認識を提案します。認識した文字は覚えられます（設定、文字認識の部分）ので、文書を開き直しても再び認識する必要はありません。"
 
-msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
-msgstr "テキストを選択し、「選択」メニューで「選択範囲を読み上げ」を選びます。初回は、プログラムが公式ソースから自然な音声（Piper、エンジン込みで約 140 MB）をダウンロードするよう求めます。あなたの同意なしに何もダウンロードされず、ロボットのような音声もありません。音声の言語はインターフェースに従い、設定の「読み上げ」セクションで変更または削除できます。Esc を押すか、メニューを再度使って停止します。"
+msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (about 140 MB); nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgstr "文字を選んで、選択メニューの「選択範囲を読み上げる」を選んでください。初めてのとき、プログラムは自然な声のダウンロードを求めます（約 140 MB）。あなたの許可なしに何もダウンロードされず、ロボットのような声はありません。声の言語は画面に合わせ、設定の「読み上げ」部分で変更や削除ができます。止めるには Esc を押すか、再びメニューを使ってください。"
 
 msgid "Marking text"
 msgstr "テキストにマーク"
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
-msgstr "ツールバーのブラシをクリックし、開いた円から色を選んで（カスタム色は虹色の円）、テキストの上をドラッグして蛍光ペンのように塗ります。右ドラッグで消し、Escでブラシモードを終了します。文章を選択してCtrl+Hを押す（または右クリックメニューの「テキストをマーク」）ことでもマークでき、マーク済みの文章を再度マークすると解除されます。マークはプログラム内にだけあり、PDFには決して入りません。文書を開き直すと再び表示され、印刷には含まれません。ただし印刷ダイアログで「マークを印刷」をオンにした場合（既定ではオフ、そのジョブだけ）は含まれます。コピーには含まれません。ブラシの横の消しゴムボタンは、確認のうえ文書のすべてのマークを削除します。 Ctrl+Z で最後のマーク操作を元に戻します。"
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that printing); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgstr "ツールバーのブラシをクリックし、開いた丸から色を選んで（自分の色には虹の丸）、文字の上をドラッグしてマーカーのように塗ってください。ブラシで右ドラッグすると消えます。Esc でブラシモードを抜けます。部分を選んで Ctrl+H を押す（または右クリックメニューの「文字に印を付ける」）ことでも印が付き、印の付いた部分に印を付けると消えます。印はプログラムの中だけにあり、PDF の中には決してありません。文書を開き直すと再び表示され、印刷ダイアログで「印を印刷」をオンにしない限り（既定ではオフ、その印刷だけ）、印刷には出ません。コピーにも出ません。ブラシの横の消しゴムボタンは、確認の後、文書のすべての印を取り除きます。Ctrl+Z は最後の印付けを取り消します。"
 
 msgid "Favorite pages"
 msgstr "お気に入りページ"
@@ -803,8 +791,8 @@ msgstr "ページへ移動..."
 msgid "Layout"
 msgstr "レイアウト"
 
-msgid "Recognize text (OCR)"
-msgstr "テキストを認識 (OCR)"
+msgid "Recognize text"
+msgstr "文字を認識する"
 
 msgid "Extract pages..."
 msgstr "ページを抽出..."
@@ -836,29 +824,23 @@ msgstr "反転表示（画面のみ——印刷は元のページです）。"
 msgid "Mirroring off."
 msgstr "反転を解除しました。"
 
-msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
-msgstr "文字認識 (OCR) には Tesseract プログラムを使いますが、このコンピューターにはインストールされていません。Ubuntu/Debian にインストールするには、ターミナルで次を実行してください: sudo apt install tesseract-ocr tesseract-ocr-jpn — その後ここに戻って、もう一度お試しください。文書は通常どおり開いたままです。"
+msgid "Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual."
+msgstr "このコンピューターには文字認識が入っていません。システムのソフトウェアストアからあなたの言語の文字認識を入れて、ここに戻ってもう一度試してください。文書はいつも通り開いたままです。"
 
-msgid "Could not prepare OCR: {error}"
-msgstr "OCR を準備できませんでした: {error}"
+msgid "Could not prepare the page for text recognition. Try again."
+msgstr "文字認識のためにページを準備できませんでした。もう一度試してください。"
 
-msgid "Could not start Tesseract: {error}. {missing}"
-msgstr "Tesseract を開始できませんでした: {error}。{missing}"
+msgid "Recognition cancelled."
+msgstr "認識が取り消されました。"
 
-msgid "OCR cancelled."
-msgstr "OCR をキャンセルしました。"
+msgid "Text recognition took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
+msgstr "文字認識に時間がかかりすぎて中断されました。もう一度試してください。何度も起こる場合、ページが重すぎるかもしれません。"
 
-msgid "OCR took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
-msgstr "OCR に時間がかかりすぎたため中断しました。もう一度お試しください。繰り返す場合、そのページが重すぎる可能性があります。"
+msgid "Text recognition was interrupted. Try again."
+msgstr "文字認識が中断されました。もう一度試してください。"
 
-msgid "OCR was interrupted: {error}"
-msgstr "OCR が中断されました: {error}"
-
-msgid "no detail"
-msgstr "詳細なし"
-
-msgid "Tesseract could not recognize the text on this page: {detail}"
-msgstr "Tesseract はこのページのテキストを認識できませんでした: {detail}"
+msgid "Text recognition could not read the text on this page. Check that the page is legible and try again."
+msgstr "文字認識はこのページの文字を読めませんでした。ページが読めるか確認して、もう一度試してください。"
 
 msgid "Portuguese"
 msgstr "ポルトガル語"
@@ -887,11 +869,11 @@ msgstr "中国語（簡体字）"
 msgid "Japanese"
 msgstr "日本語"
 
-msgid "Tesseract is installed, but with no recognition language. Install a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then try again."
-msgstr "Tesseract はインストールされていますが、認識言語がありません。言語パッケージ（Arch では tesseract-data-por、Ubuntu/Debian では tesseract-ocr-por など）をインストールして、もう一度お試しください。"
+msgid "Text recognition is installed, but with no language. Install a recognition language from your system's software store, then try again."
+msgstr "文字認識は入っていますが、言語がありません。システムのソフトウェアストアから認識言語を入れて、もう一度試してください。"
 
-msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
-msgstr "{language} の OCR 言語パッケージがインストールされていません。Arch では {arch_package}、Ubuntu/Debian では {apt_package} をインストールしてください。その後もう一度試すか、設定で別の言語を選んでください。"
+msgid "Text recognition for {language} is not installed. Install it from your system's software store, then try again, or choose another language in Preferences."
+msgstr "{language} の文字認識が入っていません。システムのソフトウェアストアから入れて、もう一度試すか、設定で別の言語を選んでください。"
 
 msgid "Automatic (interface)"
 msgstr "自動（インターフェース）"
@@ -902,74 +884,71 @@ msgstr "{language}（未インストール）"
 msgid "{language} + English"
 msgstr "{language} + 英語"
 
-msgid "Tesseract is not installed on this computer, so OCR is unavailable. Install tesseract and a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then reopen Preferences."
-msgstr "このコンピューターに Tesseract がインストールされていないため、OCR は使えません。tesseract と言語パッケージ（Arch では tesseract-data-por、Ubuntu/Debian では tesseract-ocr-por など）をインストールして、設定を開き直してください。"
+msgid "Text recognition is not installed on this computer. Install it from your system's software store, then reopen Preferences."
+msgstr "このコンピューターには文字認識が入っていません。システムのソフトウェアストアから入れて、設定を開き直してください。"
 
-msgid "The {language} package is not installed, so OCR will use {fallback} for now. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}."
-msgstr "{language} のパッケージがインストールされていないため、OCR は当面 {fallback} を使います。Arch では {arch_package}、Ubuntu/Debian では {apt_package} をインストールしてください。"
+msgid "Text recognition for {language} is not installed, so {fallback} will be used for now. You can install it from your system's software store."
+msgstr "{language} の文字認識が入っていないため、今は {fallback} が使われます。システムのソフトウェアストアから入れることができます。"
 
-msgid "Text recognition (OCR)"
-msgstr "文字認識 (OCR)"
+msgid "Text recognition"
+msgstr "文字認識"
 
-msgid "OCR language:"
-msgstr "OCR の言語："
+msgid "Recognition language:"
+msgstr "認識言語："
 
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr "スキャンした文書のテキスト認識に使う言語です。このコンピューターにインストール済みの言語だけが表示されます。英語との組み合わせは、両方が混ざった文書に役立ちます。"
 
-msgid "Save OCR in cache:"
-msgstr "OCRをキャッシュに保存："
+msgid "Remember recognized text:"
+msgstr "認識した文字を覚える："
 
-msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
-msgstr "認識したテキストはプログラムのフォルダーに保存され、スキャンした文書を再度開いても OCR を実行し直す必要がありません。パスワードで保護された文書とコピーを禁止する文書は決してキャッシュされません。"
+msgid "Recognized text is remembered in the program folder, so reopening a scanned document does not need to recognize it again. Password-protected documents and documents that forbid copying are never remembered."
+msgstr "認識した文字はプログラムのフォルダーに覚えられるため、スキャンした文書を開き直しても再び認識する必要はありません。パスワードで守られた文書とコピーを禁じる文書は決して覚えられません。"
 
-msgid "OCR cache: {size}"
-msgstr "OCR キャッシュ：{size}"
+msgid "Remembered text: {size}"
+msgstr "覚えた文字：{size}"
 
-msgid "Clear OCR cache"
-msgstr "OCR キャッシュを消去"
+msgid "Clear remembered text"
+msgstr "覚えた文字を消す"
 
-msgid "OCR cache cleared."
-msgstr "OCR キャッシュを消去しました。"
+msgid "Remembered text cleared."
+msgstr "覚えた文字を消しました。"
 
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr "{page} ページのテキストを認識しています…読み続けられます。終わったらお知らせします。"
 
-msgid "Cancel OCR"
-msgstr "OCR をキャンセル"
+msgid "Cancel recognition"
+msgstr "認識を取り消す"
 
-msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
-msgstr "この文書はスキャンされたもののようです。コピーや検索ができるテキストがほとんどありません。OCR はファイルを変更せずにテキストを認識します。"
+msgid "This document looks scanned: practically none of it has text to copy or search. Text recognition reads the text without changing the file."
+msgstr "この文書はスキャンされたもののようです。コピーや検索ができるテキストがほとんどありません。テキスト認識は、ファイルを変更せずにテキストを読み取ります。"
 
-msgid "Canceling OCR…"
-msgstr "OCR をキャンセルしています…"
+msgid "Cancelling recognition…"
+msgstr "認識を取り消しています…"
 
-msgid "All right. OCR remains in the menu whenever you want it."
-msgstr "わかりました。OCR はメニューにありますので、いつでも使えます。"
+msgid "All right. Text recognition remains in the menu whenever you want it."
+msgstr "わかりました。テキスト認識は、必要なときにメニューから使えます。"
 
-msgid "Open a PDF before recognizing text (OCR)."
-msgstr "テキストを認識 (OCR) する前に PDF を開いてください。"
+msgid "Open a PDF before recognizing text."
+msgstr "文字を認識する前に PDF を開いてください。"
 
-msgid "OCR is already running. Wait for it to finish or cancel it in the notice."
-msgstr "OCR がすでに実行中です。終わるまで待つか、通知でキャンセルしてください。"
+msgid "Text recognition is already running. Wait for it to finish or cancel it in the notice."
+msgstr "テキスト認識はすでに実行中です。終わるまで待つか、通知でキャンセルしてください。"
 
 msgid "This page has already been recognized. Select the text to copy it or search in the document."
 msgstr "このページはすでに認識済みです。テキストを選択してコピーするか、文書内を検索してください。"
 
-msgid "Text recognition (OCR) unavailable"
-msgstr "文字認識 (OCR) を利用できません"
+msgid "Text recognition unavailable"
+msgstr "文字認識は使えません"
 
-msgid "Preparing page {page} for OCR…"
-msgstr "OCR のために {page} ページを準備しています…"
+msgid "Preparing page {page} for text recognition…"
+msgstr "テキスト認識のために {page} ページを準備しています…"
 
-msgid "Could not prepare the page for OCR: {error}"
-msgstr "OCR のためにページを準備できませんでした: {error}"
+msgid "Text recognition was interrupted before it started."
+msgstr "文字認識は始まる前に中断されました。"
 
-msgid "OCR was interrupted before it started."
-msgstr "OCR が開始前に中断されました。"
-
-msgid "OCR was interrupted."
-msgstr "OCR が中断されました。"
+msgid "Text recognition was interrupted."
+msgstr "文字認識が中断されました。"
 
 msgid "Could not start text recognition on this computer. Close heavy programs and try again."
 msgstr "このコンピューターで文字認識を開始できませんでした。重いプログラムを閉じて、もう一度お試しください。"
@@ -977,14 +956,14 @@ msgstr "このコンピューターで文字認識を開始できませんでし
 msgid "No text recognized"
 msgstr "認識されたテキストはありません"
 
-msgid "OCR finished, but did not recognize any text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
-msgstr "OCR は終わりましたが、このページのテキストを認識できませんでした。写真や絵であれば、それが正常です。スキャン文書であれば、ページが読み取れるか確認して、メニューからもう一度お試しください。"
+msgid "Text recognition finished, but found no text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
+msgstr "文字認識は終わりましたが、このページに文字が見つかりませんでした。写真や絵なら、それで正常です。スキャンした文書なら、ページが読めるか確認して、メニューからもう一度試してください。"
 
-msgid "OCR finished without recognizing text on this page."
-msgstr "OCR は終わりましたが、このページのテキストを認識できませんでした。"
+msgid "Text recognition finished without finding text on this page."
+msgstr "文字認識はこのページに文字を見つけずに終わりました。"
 
-msgid "Text on page {page} recognized with {language}, because the {wanted} package is not installed ({arch_package} on Arch, {apt_package} on Ubuntu/Debian). Select to copy or search in the document."
-msgstr "{wanted} のパッケージがインストールされていないため、{page} ページのテキストは {language} で認識されました（Arch では {arch_package}、Ubuntu/Debian では {apt_package}）。選択してコピーするか、文書内を検索できます。"
+msgid "Text on page {page} recognized with {language}, because text recognition for {wanted} is not installed. Select to copy or search in the document."
+msgstr "{page} ページの文字は {language} で認識されました。{wanted} の文字認識が入っていないためです。選んでコピーしたり、文書内を検索したりしてください。"
 
 msgid "Text on page {page} recognized. Select to copy or search in the document."
 msgstr "{page} ページのテキストを認識しました。選択してコピーするか、文書内を検索してください。"
@@ -995,15 +974,15 @@ msgstr "{page} ページのテキストを認識しました（使用言語：{l
 msgid "Text recognized. Now you can copy and search on this page."
 msgstr "テキストを認識しました。このページでコピーと検索ができるようになりました。"
 
-msgid "OCR cancelled. The page remains as it was."
-msgstr "OCR をキャンセルしました。ページは元のままです。"
+msgid "Recognition cancelled. The page remains as it was."
+msgstr "認識が取り消されました。ページは元のままです。"
 
-msgid "OCR was not completed."
-msgstr "OCR は完了しませんでした。"
+msgid "Text recognition was not completed."
+msgstr "文字認識は完了しませんでした。"
 
-msgid "Recognized text for 1 page loaded from cache. You can copy and search without running OCR again."
-msgid_plural "Recognized text for {count} pages loaded from cache. You can copy and search without running OCR again."
-msgstr[0] "{count} ページ分の認識テキストをキャッシュから読み込みました。OCR を実行し直さずにコピーと検索ができます。"
+msgid "Remembered text for 1 page loaded. You can copy and search without recognizing it again."
+msgid_plural "Remembered text for {count} pages loaded. You can copy and search without recognizing it again."
+msgstr[0] "{count} ページ分の記憶したテキストを読み込みました。再度認識しなくても、コピーや検索ができます。"
 
 msgid "Opening {filename}…"
 msgstr "{filename} を開いています…"
@@ -1029,8 +1008,8 @@ msgstr "リンクのアドレスをコピーしました。"
 msgid "Open address: {uri}"
 msgstr "アドレスを開く: {uri}"
 
-msgid "Internal link: page {page}."
-msgstr "内部リンク: {page} ページ。"
+msgid "Link to page {page}."
+msgstr "{page} ページへのリンク。"
 
 msgid "Open request recorded: {uri}"
 msgstr "開くリクエストを記録しました: {uri}"
@@ -1098,11 +1077,11 @@ msgstr "その選択範囲には読み上げるテキストがありません。
 msgid "No text in that selection to mark."
 msgstr "その選択範囲にマークできるテキストがありません。"
 
-msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
-msgstr "選択範囲にテキストがありません。スキャンされたページであれば、文字認識 (OCR) を使ってください。"
+msgid "No text in that selection. If the page is scanned, use text recognition."
+msgstr "その選択範囲にテキストはありません。ページがスキャンされたものなら、テキスト認識を使ってください。"
 
-msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
-msgstr "この文書は作成者によってコピーから保護されています。そのため BigPDFView はテキストをコピーせず、OCR で認識せず、ページを抽出せず、ページを画像として保存しません。文書の閲覧と印刷は通常どおりできます。"
+msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize its text, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgstr "この文書は作者によってコピーから守られています。そのため BigPDFView は文字をコピーせず、その文字を認識せず、ページを取り出さず、ページを画像として保存しません。文書はいつも通り読んだり印刷したりできます。"
 
 msgid "The page is too large to generate the image."
 msgstr "ページが大きすぎて画像を生成できません。"
@@ -1140,23 +1119,20 @@ msgstr "document.pdf"
 msgid "Enter the PDF password to open the document."
 msgstr "文書を開くには PDF のパスワードを入力してください。"
 
-msgid "the Poppler service has shut down"
-msgstr "Poppler サービスが終了しました"
+msgid "the program stopped reading documents"
+msgstr "プログラムが文書の読み取りを停止しました"
 
-msgid "Could not restart the PDF service: {error}"
-msgstr "PDF サービスを再起動できませんでした: {error}"
+msgid "The program stopped reading documents. Restart the program and try again."
+msgstr "プログラムが文書を読むのを止めました。プログラムを再起動してもう一度試してください。"
 
-msgid "The PDF service has shut down."
-msgstr "PDF サービスが終了しました。"
+msgid "Reading this document is taking too long. Try again; if it continues, close and reopen the program."
+msgstr "この文書の読み取りに時間がかかりすぎています。もう一度お試しください。続く場合は、プログラムを閉じて開き直してください。"
 
-msgid "The PDF service is taking too long to respond (document too heavy or stuck). Try again; if it continues, close and reopen the app."
-msgstr "PDF サービスの応答に時間がかかりすぎています（文書が重すぎるか、止まっています）。もう一度お試しください。繰り返す場合は、アプリを閉じて開き直してください。"
+msgid "Reading was interrupted. Try again."
+msgstr "読み取りが中断されました。もう一度お試しください。"
 
-msgid "The PDF service was interrupted. Try again."
-msgstr "PDF サービスが中断されました。もう一度お試しください。"
-
-msgid "Rendering for printing was interrupted."
-msgstr "印刷用の描画が中断されました。"
+msgid "Preparing the pages for printing was interrupted. Try again."
+msgstr "印刷のためのページの準備が中断されました。もう一度試してください。"
 
 msgid "The printer \"{printer}\" does not exist or is no longer available. Open the print dialog, choose another printer and try again."
 msgstr "プリンター「{printer}」は存在しないか、利用できなくなっています。印刷ダイアログを開き、別のプリンターを選んで、もう一度お試しください。"
@@ -1167,23 +1143,20 @@ msgstr "既定のプリンターは存在しないか、利用できなくなっ
 msgid "There is no default printer set in the system. Open the print dialog and choose a printer by name."
 msgstr "システムに既定のプリンターが設定されていません。印刷ダイアログを開き、名前でプリンターを選んでください。"
 
-msgid "Could not talk to the printing service (CUPS). Check that it is running and try again; you can still save as PDF."
-msgstr "印刷サービス (CUPS) と通信できませんでした。実行中か確認して、もう一度お試しください。PDF として保存はできます。"
+msgid "The printer did not answer. Check that it is on and connected, then try again; you can still save as PDF."
+msgstr "プリンターが答えませんでした。電源が入っていてつながっているか確認して、もう一度試してください。PDF として保存はまだできます。"
 
-msgid "The printer \"{printer}\" is not accepting jobs right now (it may be paused). Check the printer and try again."
-msgstr "プリンター「{printer}」は今ジョブを受け付けていません（一時停止している可能性があります）。プリンターを確認して、もう一度お試しください。"
+msgid "The printer \"{printer}\" is not printing right now (it may be paused). Check the printer and try again."
+msgstr "プリンター「{printer}」は今印刷していません（止まっているかもしれません）。プリンターを確認してもう一度試してください。"
 
-msgid "The default printer is not accepting jobs right now (it may be paused). Check the printer and try again."
-msgstr "既定のプリンターは今ジョブを受け付けていません（一時停止している可能性があります）。プリンターを確認して、もう一度お試しください。"
+msgid "The default printer is not printing right now (it may be paused). Check the printer and try again."
+msgstr "既定のプリンターは今印刷していません（止まっているかもしれません）。プリンターを確認してもう一度試してください。"
 
 msgid "The printer \"{printer}\" is paused or disabled. Re-enable the printer and try again."
 msgstr "プリンター「{printer}」は一時停止または無効になっています。プリンターを再度有効にして、もう一度お試しください。"
 
 msgid "The default printer is paused or disabled. Re-enable the printer and try again."
 msgstr "既定のプリンターは一時停止または無効になっています。プリンターを再度有効にして、もう一度お試しください。"
-
-msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
-msgstr "プリンターへの送信が、システムからの説明なしに失敗しました。プリンターの電源が入っているか確認して、もう一度お試しください。"
 
 msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again."
 msgstr "プリンターに送信できませんでした。電源が入り、用紙があり、エラーが表示されていないか確認して、もう一度お試しください。"
@@ -1200,11 +1173,11 @@ msgstr "両面（メモ帳のように）"
 msgid "Manual two-sided (flip the stack)"
 msgstr "手動両面（束を裏返す）"
 
-msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
-msgstr "ページ範囲が無効です。最初のページ ({from}) が最後のページ ({to}) より大きくなっています。範囲を直して印刷してください。"
+msgid "The first page ({from}) is after the last ({to}). Fix the pages to print."
+msgstr "最初のページ（{from}）が最後のページ（{to}）の後です。印刷するページを直してください。"
 
-msgid "Choose the destination file to save the PDF."
-msgstr "PDF を保存する保存先ファイルを選んでください。"
+msgid "Choose where to save the PDF."
+msgstr "PDF を保存する場所を選んでください。"
 
 msgid "{copies} copies and two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
 msgstr "{copies} 部と両面印刷は PDF として保存には適用されません。片面のみと 1 部に戻すか、プリンターを選んでください。"
@@ -1221,8 +1194,8 @@ msgstr "このプリンターは自動両面印刷を通知していません。
 msgid "{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time."
 msgstr "手動両面で{copies}部：表面の束は各部が混ざって{total_front}枚になります。後で分けて順序を確認してください。束が大きい場合は1部ずつが安全です。"
 
-msgid "Single sheet: no back to flip, prints in one pass."
-msgstr "1枚のみ：裏返す面はなく、1回で印刷します。"
+msgid "Single sheet: no back to flip."
+msgstr "1 枚：裏返す裏面がありません。"
 
 msgid "Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."
 msgstr "小冊子を片面だけ印刷すると別々の紙になります。折って順に読むには両面印刷を使ってください。"
@@ -1239,8 +1212,8 @@ msgstr "表"
 msgid "back"
 msgstr "裏"
 
-msgid "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works."
-msgstr "プリンターがありません: lp (CUPS) が見つかりません。cups-client をインストールしてください。PDF として保存はできます。"
+msgid "Printing is not available on this computer; saving as PDF still works."
+msgstr "このコンピューターでは印刷できません。PDF として保存はまだ働きます。"
 
 msgid "You cannot print like this: {error}"
 msgstr "この方法では印刷できません: {error}"
@@ -1398,8 +1371,8 @@ msgstr "テキストマーク"
 msgid "Print marks"
 msgstr "マークを印刷"
 
-msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
-msgstr "テキストマークを印刷ページの上に描きます。この印刷ジョブだけです。PDFは変更されません。"
+msgid "Paints the text marks over the printed pages, only in this printing. The PDF is not changed."
+msgstr "印刷されたページの上にテキストの印を描きます。この印刷だけです。PDF は変更されません。"
 
 msgid "No marks in this document."
 msgstr "この文書にマークはありません。"
@@ -1410,8 +1383,8 @@ msgstr "両面"
 msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr "手動：表面を印刷し、束を裏返すと、プログラムが裏面を印刷します。"
 
-msgid "Could not search for printers. Check that CUPS is running."
-msgstr "プリンターを検索できませんでした。CUPS が動作しているか確認してください。"
+msgid "Could not search for printers. Try again in a moment."
+msgstr "プリンターを探せませんでした。少し待ってもう一度試してください。"
 
 msgid "Could not generate the preview: {error}"
 msgstr "プレビューを生成できませんでした: {error}"
@@ -1446,8 +1419,8 @@ msgstr "印刷に失敗しました: {error}"
 msgid "Still searching for printers. You can already choose “Save as PDF…”."
 msgstr "プリンターを検索中です。「PDFとして保存…」はもう選べます。"
 
-msgid "Printing unavailable: lp command not found. Save as PDF instead."
-msgstr "印刷できません：lp コマンドがありません。PDFとして保存してください。"
+msgid "Printing is not available on this computer. Save as PDF instead."
+msgstr "このコンピューターでは印刷できません。代わりに PDF として保存してください。"
 
 msgid "Print several copies in manual two-sided printing?"
 msgstr "手動両面印刷で複数部を印刷しますか？"
@@ -1458,23 +1431,20 @@ msgstr "戻る"
 msgid "Print anyway"
 msgstr "それでも印刷"
 
-msgid "Could not create the file in the destination folder: {error}."
-msgstr "保存先フォルダーにファイルを作成できませんでした: {error}。"
+msgid "Could not create the file in the chosen folder. Check that you can write there and try again."
+msgstr "選んだフォルダーにファイルを作れませんでした。そこに書けるか確認して、もう一度試してください。"
 
-msgid "Could not reserve a temporary file in the destination folder."
-msgstr "保存先フォルダーに一時ファイルを確保できませんでした。"
+msgid "Could not prepare a file in the chosen folder. Check that you can write there and try again."
+msgstr "選んだフォルダーにファイルを準備できませんでした。そこに書けるか確認して、もう一度試してください。"
 
 msgid "Could not finish writing the PDF file: {error}."
 msgstr "PDF ファイルの書き込みを完了できませんでした: {error}。"
 
-msgid "The destination file is the document itself (or a shortcut to it). Choose another name so you do not lose the original."
-msgstr "保存先のファイルは文書そのもの（またはそれへのショートカット）です。元のファイルを失わないよう、別の名前を選んでください。"
-
 msgid "Copies and two-sided printing do not apply to saving as PDF. Turn those options off or choose a printer."
 msgstr "部数と両面印刷は PDF として保存には適用されません。それらのオプションをオフにするか、プリンターを選んでください。"
 
-msgid "The destination is a folder, not a file: {path}."
-msgstr "保存先はファイルではなくフォルダーです: {path}。"
+msgid "That is a folder, not a file: {path}."
+msgstr "それはファイルではなくフォルダーです: {path}。"
 
 msgid "A file with that name already exists: {path}. Confirm to replace it or choose another name."
 msgstr "同じ名前のファイルがすでにあります: {path}。置き換えることを確認するか、別の名前を選んでください。"
@@ -1500,17 +1470,17 @@ msgstr " 警告: 生成されたファイルには元のパスワード/保護�
 msgid "Printing failed"
 msgstr "印刷に失敗しました"
 
-msgid "The printing service was interrupted. Restart the application to try again. If a manual two-sided job was in progress, check the stack at the printer: the pass that had already been sent may have printed."
-msgstr "印刷サービスが中断されました。アプリを再起動して、もう一度お試しください。手動両面ジョブが進行中だった場合は、プリンターにある束を確認してください。すでに送信されていた面が印刷されていることがあります。"
+msgid "Printing stopped. Restart the program and try again. If you were printing front and back by hand, check the stack at the printer: the side already sent may have printed."
+msgstr "印刷が止まりました。プログラムを再起動してもう一度試してください。手で表と裏を印刷していた場合、プリンターの紙の束を確認してください。すでに送られた面が印刷されているかもしれません。"
 
-msgid "Printing failed: service interrupted."
-msgstr "印刷に失敗しました: サービスが中断されました。"
+msgid "Printing failed."
+msgstr "印刷に失敗しました。"
 
 msgid "Could not print: {error}"
 msgstr "印刷できませんでした: {error}"
 
-msgid "Save as PDF cancelled; the destination file was not changed."
-msgstr "PDF として保存をキャンセルしました。保存先ファイルは変更されていません。"
+msgid "Save as PDF cancelled; the chosen file was not changed."
+msgstr "PDF として保存はキャンセルされました。選択したファイルは変更されていません。"
 
 msgid "Save as PDF cancelled."
 msgstr "PDF として保存をキャンセルしました。"
@@ -1533,20 +1503,20 @@ msgstr "用紙は 1 枚だけで、裏返す裏面はありません。"
 msgid "Manual two-sided printing interrupted"
 msgstr "手動両面印刷が中断されました"
 
-msgid "Failure in the front of the manual two-sided job"
-msgstr "手動両面ジョブの表で失敗しました"
+msgid "The front did not print"
+msgstr "表が印刷されませんでした"
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
 msgstr "{error}\n\n裏は送信されておらず、裏返す必要はありません。もう一度試す前にプリンターにある束を確認し、すでに出力された用紙が重複しないようにしてください。"
 
-msgid "Manual two-sided printing finished: both passes were sent."
-msgstr "手動両面印刷が完了しました。両面とも送信されました。"
+msgid "Manual two-sided printing finished: front and back were sent."
+msgstr "手動の両面印刷が終わりました。表と裏が送られました。"
 
 msgid "Back cancelled"
 msgstr "裏をキャンセルしました"
 
-msgid "Failure in the back of the manual two-sided job"
-msgstr "手動両面ジョブの裏で失敗しました"
+msgid "The back did not print"
+msgstr "裏が印刷されませんでした"
 
 msgid "{error}\n\nThe front has already printed and the stack is still flipped in the tray. You can try printing the back again, without reprinting the front."
 msgstr "{error}\n\n表はすでに印刷され、束は裏返ったままトレイにあります。表を印刷し直さずに、裏の印刷をもう一度試せます。"
@@ -1554,14 +1524,11 @@ msgstr "{error}\n\n表はすでに印刷され、束は裏返ったままトレ�
 msgid "Try printing the back again"
 msgstr "裏の印刷をもう一度試す"
 
-msgid "Cancel in the queue"
-msgstr "キューでキャンセル"
+msgid "\n\nThe sheets were prepared here before sending, as the preview showed."
+msgstr "\n\n紙はプレビューで示されたように、送る前にここで準備されました。"
 
-msgid "\n\nThe sheets were composed here before sending, as the preview showed."
-msgstr "\n\nプレビューに表示されていたとおり、用紙は送信前にここで構成されました。"
-
-msgid "\n\nThe PDF was sent directly, without rendering."
-msgstr "\n\nPDF は描画せずに直接送信されました。"
+msgid "\n\nThe PDF was sent to the printer as it is."
+msgstr "\n\nPDF はそのままプリンターに送られました。"
 
 msgid "Manual two-sided printing"
 msgstr "手動両面印刷"
@@ -1569,11 +1536,8 @@ msgstr "手動両面印刷"
 msgid "{heading}\n\n{message}{path_note}"
 msgstr "{heading}\n\n{message}{path_note}"
 
-msgid "Could not start cancelling the job in the queue."
-msgstr "キュー内のジョブのキャンセルを開始できませんでした。"
-
-msgid "Cancelling the job in the printer queue…"
-msgstr "プリンターキューのジョブをキャンセルしています…"
+msgid "Could not start cancelling printing."
+msgstr "印刷の取り消しを始められませんでした。"
 
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "「{file_name}」という名前のファイルがすでにあります:\n{path}\n\n置き換えると、現在の内容が削除されます。よければ、現在のファイルを保持して別の名前で保存してください。"
@@ -1599,17 +1563,14 @@ msgstr "表を送信できませんでした: {error}"
 msgid "Flip the stack to print the back"
 msgstr "裏を印刷するために用紙の束を裏返してください"
 
-msgid " (job {job_id})"
-msgstr "（ジョブ {job_id}）"
-
 msgid ", {copies} copies"
 msgstr "、{copies} 部"
 
-msgid "The front was sent to printer {printer}{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "表をプリンター {printer}{job} に送信しました。1 部あたり {front_sheets} 枚{copies_text}。裏返す前に、プリンターが表の印刷を終えるまで待ってください。"
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr "表がプリンター {printer} に送られました：1 部につき {front_sheets} 枚{copies_text}。裏返す前に、プリンターが表の印刷を終えるのを待ってください。"
 
-msgid "The front was sent to the default printer{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "表を既定のプリンター{job} に送信しました。1 部あたり {front_sheets} 枚{copies_text}。裏返す前に、プリンターが表の印刷を終えるまで待ってください。"
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgstr "表が既定のプリンターに送られました：1 部につき {front_sheets} 枚{copies_text}。裏返す前に、プリンターが表の印刷を終えるのを待ってください。"
 
 msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
 msgstr "\n\n1. 出力された束全体を、順序を変えたり用紙を混ぜたりせずに取り出してください。\n2. 束全体を一度に裏返し（1 枚ずつではなく）、空白面がプリンターの印刷面を向くように給紙トレイに戻してください。\n3. 「裏返しました。裏を印刷」をタップしてください。裏（1 部あたり {back_sheets} 枚）は、裏返した束に合うよう逆順で出力されます。"
@@ -1632,17 +1593,17 @@ msgstr "キャンセル（表のみ送信済み）"
 msgid "I flipped it, print the back"
 msgstr "裏返しました。裏を印刷"
 
-msgid "Manual two-sided printing cancelled between passes: only the front was sent, the back was not printed."
-msgstr "手動両面印刷を両面の間でキャンセルしました。表のみ送信され、裏は印刷されませんでした。"
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgstr "手動の両面印刷が途中で取り消されました。表だけが送られ、裏は印刷されませんでした。"
 
 msgid "Back not printed"
 msgstr "裏は印刷されませんでした"
 
-msgid "You cancelled between passes: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
-msgstr "両面の間でキャンセルしました。表のみがプリンターに送信され、裏は印刷されませんでした。束には表のみがあります。"
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr "途中で取り消しました。表だけがプリンターに送られ、裏は印刷されませんでした。束には表だけが残っています。"
 
-msgid "Invalid page range: {start}–{end} for a document with {total} pages."
-msgstr "ページ範囲が無効です: {start}–{end}（{total} ページの文書）。"
+msgid "Pages {start}–{end} do not fit a document with {total} pages."
+msgstr "{start}–{end} ページは {total} ページの文書に合いません。"
 
 msgid "The selected range contains no pages to print."
 msgstr "選択された範囲には印刷するページが含まれていません。"
@@ -1668,8 +1629,8 @@ msgstr[0] "末尾に白紙{count}ページ"
 msgid "front {front} · back {back}"
 msgstr "表 {front} · 裏 {back}"
 
-msgid "Print this pass: it is a single sheet, with no back to flip."
-msgstr "この面を印刷してください。用紙は 1 枚だけで、裏返す裏面はありません。"
+msgid "Print this side: it is a single sheet, with no back to flip."
+msgstr "この面を印刷してください。1 枚で、裏返す裏面がありません。"
 
 msgid "Print the front of every sheet. Then flip the whole stack (without shuffling it) and put it back in the tray to print the back."
 msgstr "すべての用紙の表を印刷してください。その後、束全体を裏返し（混ぜないで）、トレイに戻して裏を印刷してください。"
@@ -1719,17 +1680,17 @@ msgstr "文書と異なる設定"
 msgid "Generates a new PDF: {reasons}."
 msgstr "新しいPDFを生成します：{reasons}。"
 
-msgid "Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."
-msgstr "パスワード付き文書：開いた状態でここで組み立てます。暗号化ファイルは送信されません。大きな文書は少し時間がかかる場合があります。"
+msgid "Document with password: prepared here already opened, so the password is not needed again. A large document may take a little longer."
+msgstr "パスワード付き文書：ここですでに開いて準備されているため、パスワードは再び必要ありません。大きな文書は少し長くかかるかもしれません。"
 
 msgid "The scale is applied here to come out at the exact percentage. A large document may take a little longer."
 msgstr "正確なパーセントで出るよう、倍率はここで適用されます。大きな文書は少し時間がかかる場合があります。"
 
-msgid "Original straight to the printer, without rendering."
-msgstr "原本をそのままプリンターへ、レンダリングなし。"
+msgid "Original sent to the printer as it is."
+msgstr "元のものがそのままプリンターに送られました。"
 
-msgid "Renders here before sending: {reasons}."
-msgstr "送信前にここでレンダリングします：{reasons}。"
+msgid "Prepared here before sending: {reasons}."
+msgstr "送信前にここで準備しました: {reasons}。"
 
 msgid "Preparing the selected text to print…"
 msgstr "選択したテキストを印刷用に準備しています…"
@@ -1743,26 +1704,23 @@ msgstr "選択したテキストを印刷用に準備できませんでした：
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "今は選択したテキストを印刷用に準備できませんでした。少し待ってからもう一度お試しください。"
 
-msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
-msgstr "印刷を利用できません。lp (CUPS) コマンドが見つかりませんでした。プリンターへ印刷するには cups-client パッケージをインストールしてください。文書を PDF ファイルとして保存はできます。"
+msgid "Printing is not available on this computer. You can still save the document as a PDF file."
+msgstr "このコンピューターでは印刷できません。文書を PDF ファイルとして保存はまだできます。"
 
-msgid "Printer search failed: lpstat (CUPS) not found. Install cups-client."
-msgstr "プリンター検索に失敗しました: lpstat (CUPS) が見つかりません。cups-client をインストールしてください。"
+msgid "Printer search took too long. Try again in a moment."
+msgstr "プリンター探しに時間がかかりすぎました。少し待ってもう一度試してください。"
 
-msgid "Printer search timed out ({seconds}s). Check CUPS and try again."
-msgstr "プリンター検索がタイムアウトしました（{seconds}秒）。CUPS を確認して、もう一度お試しください。"
+msgid "Pages per sheet must be 1, 2, 4, 6, 9 or 16 (not {count})."
+msgstr "1 枚あたりのページ数は 1、2、4、6、9、16 のいずれかでなければなりません（{count} ではありません）。"
 
-msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
-msgstr "1 枚あたりのページ数が無効です: {count}。1、2、4、6、9、16 のいずれかを使ってください。"
+msgid "Scale must be between 10% and 400% (not {percent}%)."
+msgstr "倍率は 10% から 400% の間でなければなりません（{percent}% ではありません）。"
 
-msgid "Invalid scale: {percent}%. Use 10% to 400%."
-msgstr "倍率が無効です: {percent}%。10% から 400% を使ってください。"
+msgid "Margin must be between 0 and 50 mm."
+msgstr "余白は 0 から 50 mm の間でなければなりません。"
 
-msgid "Invalid margin: use 0 to 50 mm."
-msgstr "余白が無効です。0 から 50 mm を使ってください。"
-
-msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
-msgstr "回転が無効です: {degrees}°。0°、90°、180°、270° のいずれかを使ってください。"
+msgid "Rotation must be 0°, 90°, 180° or 270° (not {degrees}°)."
+msgstr "回転は 0°、90°、180°、270° のいずれかでなければなりません（{degrees}° ではありません）。"
 
 msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
 msgstr "小冊子モードは各ページのサイズ保持（ページ抽出）と組み合わせられません。小冊子は折った用紙の両面に2ページずつ面付けします。"
@@ -1782,8 +1740,8 @@ msgstr "PDF はパスワードで保護され、まだパスワードで開か�
 msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
 msgstr "保存されたパスワードではこの PDF を開けません。文書を開き、正しいパスワードを入力して、印刷をもう一度お試しください。"
 
-msgid "Could not open the PDF for printing. It may be corrupted."
-msgstr "印刷のために PDF を開けませんでした。破損している可能性があります。"
+msgid "Could not open the PDF for printing. The file may be damaged."
+msgstr "印刷のために PDF を開けませんでした。ファイルが壊れているかもしれません。"
 
 msgid "the file or folder was not found"
 msgstr "ファイルまたはフォルダーが見つかりませんでした"
@@ -1800,11 +1758,11 @@ msgstr "ディスクに空き容量がありません"
 msgid "the disk or folder is read-only"
 msgstr "ディスクまたはフォルダーが読み取り専用です"
 
-msgid "file system failure ({detail})"
-msgstr "ファイルシステムの障害（{detail}）"
+msgid "the file could not be accessed"
+msgstr "ファイルにアクセスできませんでした"
 
-msgid "failed to generate the print file ({detail})"
-msgstr "印刷ファイルの生成に失敗しました（{detail}）"
+msgid "the print file could not be made"
+msgstr "印刷用ファイルを用意できませんでした"
 
 msgid "Operation cancelled by the user."
 msgstr "操作はユーザーによってキャンセルされました。"
@@ -1818,47 +1776,38 @@ msgstr "印刷コマンドを開始できませんでした: {error}。"
 msgid "Failed to wait for the print command: {error}."
 msgstr "印刷コマンドの待機に失敗しました: {error}。"
 
-msgid "Failed to print the front of the manual two-sided job: {error}"
-msgstr "手動両面ジョブの表の印刷に失敗しました: {error}"
+msgid "The front did not print: {error}"
+msgstr "表面が印刷されませんでした: {error}"
 
-msgid "Failed to print the back of the manual two-sided job: {error}"
-msgstr "手動両面ジョブの裏の印刷に失敗しました: {error}"
+msgid "The back did not print: {error}"
+msgstr "裏面が印刷されませんでした: {error}"
 
 msgid "Preview cancelled."
 msgstr "プレビューをキャンセルしました。"
 
-msgid "There is no print job in the queue to cancel."
-msgstr "キューにキャンセルできる印刷ジョブがありません。"
+msgid "There is no printing waiting to cancel."
+msgstr "取り消しを待っている印刷がありません。"
 
-msgid "The printing service is shutting down."
-msgstr "印刷サービスは終了しています。"
+msgid "Printing stopped. Restart the program and try again."
+msgstr "印刷が止まりました。プログラムを再起動してもう一度試してください。"
 
-msgid "There are too many print jobs in the queue. Wait for one to finish before sending another."
-msgstr "キュー内の印刷ジョブが多すぎます。1 つが終わるまで待ってから、別のジョブを送信してください。"
+msgid "Too much printing is already waiting. Wait for one to finish before sending another."
+msgstr "すでに多すぎる印刷が待っています。別のものを送る前に、1 つが終わるのを待ってください。"
 
-msgid "The printing service is unavailable."
-msgstr "印刷サービスを利用できません。"
+msgid "This printing could not be cancelled here. Cancel it in the system's printer settings."
+msgstr "この印刷はここでは取り消せませんでした。システムのプリンター設定で取り消してください。"
 
-msgid "Invalid job identifier; it could not be cancelled."
-msgstr "ジョブ識別子が無効です。キャンセルできませんでした。"
+msgid "Could not cancel here. Cancel it in the system's printer settings."
+msgstr "ここでは取り消せませんでした。システムのプリンター設定で取り消してください。"
 
-msgid "Could not cancel: the cancel (CUPS) command was not found. Cancel from the system's print queue."
-msgstr "キャンセルできませんでした。cancel (CUPS) コマンドが見つかりませんでした。システムの印刷キューからキャンセルしてください。"
+msgid "Printing cancelled."
+msgstr "印刷が取り消されました。"
 
-msgid "Could not cancel job {job_id}: {error}"
-msgstr "ジョブ {job_id} をキャンセルできませんでした: {error}"
+msgid "This printing is no longer waiting: it has already printed or had already been cancelled."
+msgstr "この印刷はもう待っていません。すでに印刷されたか、すでに取り消されていました。"
 
-msgid "Job {job_id} cancelled in the printer queue."
-msgstr "ジョブ {job_id} をプリンターキューでキャンセルしました。"
-
-msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
-msgstr "ジョブ {job_id} はもうキューにありません。すでに印刷されたか、キャンセルされていました。"
-
-msgid "Could not cancel job {job_id}. Cancel from the system's print queue."
-msgstr "ジョブ {job_id} をキャンセルできませんでした。システムの印刷キューからキャンセルしてください。"
-
-msgid "Failed to create the temporary file for printing: {error}."
-msgstr "印刷用の一時ファイルの作成に失敗しました: {error}。"
+msgid "Could not prepare the printing. Try again."
+msgstr "印刷を準備できませんでした。もう一度お試しください。"
 
 msgid "Failed to generate the print version: {error}"
 msgstr "印刷用バージョンの生成に失敗しました: {error}"
@@ -1869,11 +1818,11 @@ msgstr "処理済みバージョンの送信に失敗しました: {error}"
 msgid "Processed pages ({count} sheet(s)) sent to the printer."
 msgstr "処理済みページ（{count} 枚）をプリンターに送信しました。"
 
-msgid "PDF sent directly to the printer, without rendering."
-msgstr "描画せずに PDF を直接プリンターに送信しました。"
+msgid "The PDF was sent to the printer as it is."
+msgstr "PDF はそのままプリンターに送られました。"
 
-msgid "This job has no back pass: it is a single sheet. Print the front and you are done, without flipping the stack."
-msgstr "このジョブには裏の印刷がありません。用紙は 1 枚だけです。表を印刷すれば完了で、束を裏返す必要はありません。"
+msgid "This printing has no back: it is a single sheet. Print the front and you are done, without flipping the stack."
+msgstr "この印刷には裏がありません。1 枚です。表を印刷すれば終わりで、束を裏返す必要はありません。"
 
 msgid " When it finishes printing, flip the whole stack (without shuffling it), put it back in the tray and send the back pass."
 msgstr " 印刷が終わったら、束全体を裏返し（混ぜないで）、トレイに戻して裏の印刷を送信してください。"
@@ -1890,17 +1839,14 @@ msgstr "表の印刷を送信しました。"
 msgid "Back pass sent."
 msgstr "裏の印刷を送信しました。"
 
-msgid "{prefix} It is in the queue of printer {printer}{job}. Sent does not mean printed: check the paper at the printer."
-msgstr "{prefix} プリンター {printer} のキューにあります{job}。送信済みは印刷済みを意味しません。プリンターにある用紙を確認してください。"
+msgid "{prefix} It is waiting to print on printer {printer}. Sent does not mean printed: check the paper at the printer."
+msgstr "{prefix} プリンター {printer} で印刷を待っています。送られたことは印刷されたことを意味しません。プリンターの紙を確認してください。"
 
-msgid "{prefix} It is in the queue of the default printer{job}. Sent does not mean printed: check the paper at the printer."
-msgstr "{prefix} 既定のプリンターのキューにあります{job}。送信済みは印刷済みを意味しません。プリンターにある用紙を確認してください。"
+msgid "{prefix} It is waiting to print on the default printer. Sent does not mean printed: check the paper at the printer."
+msgstr "{prefix} 既定のプリンターで印刷を待っています。送られたことは印刷されたことを意味しません。プリンターの紙を確認してください。"
 
-msgid "{error} The job may already have entered the printer queue; check the queue before printing again so it does not come out twice."
-msgstr "{error} ジョブはすでにプリンターキューに入っている可能性があります。2 回出力されないよう、もう一度印刷する前にキューを確認してください。"
-
-msgid "Could not send to the printer: {error}"
-msgstr "プリンターに送信できませんでした: {error}"
+msgid "Printing took too long to answer. It may still print; check the printer before printing again so it does not come out twice."
+msgstr "印刷の答えに時間がかかりすぎました。まだ印刷されるかもしれません。二度出ないよう、再び印刷する前にプリンターを確認してください。"
 
 msgid "Could not load page {page}."
 msgstr "{page} ページを読み込めませんでした。"
@@ -1911,11 +1857,11 @@ msgstr "印刷サーフェスを初期化できませんでした。"
 msgid "Sheet with too many pages for the chosen grid."
 msgstr "選んだグリッドに対して、用紙のページが多すぎます。"
 
-msgid "Page {page} has invalid dimensions."
-msgstr "{page} ページの寸法が無効です。"
+msgid "Page {page} has a size the program cannot use."
+msgstr "{page} ページのサイズはプログラムで使えません。"
 
-msgid "Sheet {sheet} does not exist in this job of {total} sheet(s)."
-msgstr "このジョブは {total} 枚で、{sheet} 枚目は存在しません。"
+msgid "Sheet {sheet} does not exist in this printing of {total} sheet(s)."
+msgstr "この印刷は {total} 枚で、{sheet} 枚目は存在しません。"
 
 msgid "Could not load the first page of the sheet."
 msgstr "用紙の最初のページを読み込めませんでした。"
@@ -1923,8 +1869,8 @@ msgstr "用紙の最初のページを読み込めませんでした。"
 msgid "Clear recent?"
 msgstr "最近の項目を消去しますか？"
 
-msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
-msgstr "削除されるのは最近のドキュメント一覧だけです。PDF ファイル、開いているタブ、ドキュメントの位置、OCR キャッシュは変更されません。"
+msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and remembered text will not be changed."
+msgstr "これは最近の文書の一覧だけを削除します。PDF ファイル、開いているタブ、文書内の位置、記憶したテキストは変更されません。"
 
 msgid "Recent documents cleared."
 msgstr "最近のドキュメント一覧を消去しました。"
@@ -1950,11 +1896,11 @@ msgstr "ページを表示できませんでした"
 msgid "Could not display the page: {error}"
 msgstr "ページを表示できませんでした: {error}"
 
-msgid "The PDF service was interrupted and restarted. Loading the page again…"
-msgstr "PDF サービスが中断され、再起動しました。ページをもう一度読み込んでいます…"
+msgid "Reading was interrupted and started again. Loading the page again…"
+msgstr "読み取りが中断され、再開しました。ページをもう一度読み込んでいます…"
 
-msgid "The PDF service was interrupted and could not be restarted: {error}"
-msgstr "PDF サービスが中断され、再起動できませんでした: {error}"
+msgid "Reading stopped. Restart the program and try again."
+msgstr "読み取りが停止しました。プログラムを再起動して、もう一度お試しください。"
 
 msgid "Searching page {current_page} of {total_pages}…"
 msgstr "{total_pages} ページ中 {current_page} ページ目を検索しています…"
@@ -2004,44 +1950,41 @@ msgstr "コピーをキャンセルしました。"
 msgid "Image generation cancelled."
 msgstr "画像の生成をキャンセルしました。"
 
-msgid "The page could not be displayed (internal failure while reading the PDF). Try again; if it continues, close and reopen the document."
-msgstr "ページを表示できませんでした（PDF 読み取り中の内部障害）。もう一度お試しください。繰り返す場合は、文書を閉じて開き直してください。"
+msgid "The page could not be shown. Try again; if it continues, close and reopen the document."
+msgstr "ページを表示できませんでした。もう一度試してください。続く場合は、文書を閉じて開き直してください。"
 
-msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
-msgstr "検索は PDF 読み取り中の内部障害によって中断されました。もう一度お試しください。"
+msgid "The search was interrupted. Try again."
+msgstr "検索が中断されました。もう一度試してください。"
 
-msgid "The outline could not be read (internal failure while reading the PDF)."
-msgstr "目次を読み取れませんでした（PDF 読み取り中の内部障害）。"
+msgid "The outline could not be read. Try again in a moment."
+msgstr "目次を読めませんでした。少し待ってもう一度試してください。"
 
-msgid "The properties could not be read (internal failure while reading the PDF)."
-msgstr "プロパティを読み取れませんでした（PDF 読み取り中の内部障害）。"
+msgid "The properties could not be read. Try again in a moment."
+msgstr "属性を読めませんでした。少し待ってもう一度試してください。"
 
-msgid "The page sizes could not be read (internal failure while reading the PDF)."
-msgstr "ページサイズを読み取れませんでした（PDF 読み取り中の内部障害）。"
+msgid "The page sizes could not be read. Try again in a moment."
+msgstr "ページのサイズを読めませんでした。少し待ってもう一度試してください。"
 
-msgid "The document could not be opened (internal failure while reading the PDF). Try again."
-msgstr "文書を開けませんでした（PDF 読み取り中の内部障害）。もう一度お試しください。"
+msgid "The document could not be opened. Try again."
+msgstr "文書を開けませんでした。もう一度試してください。"
 
-msgid "The document could not be inspected for printing (internal failure while reading the PDF)."
-msgstr "印刷のために文書を調べられませんでした（PDF 読み取り中の内部障害）。"
+msgid "The document could not be checked for printing. Try again."
+msgstr "印刷のために文書を確認できませんでした。もう一度試してください。"
 
-msgid "Rendering for printing was interrupted by an internal failure while reading the PDF."
-msgstr "印刷用の描画は PDF 読み取り中の内部障害によって中断されました。"
+msgid "The preview could not be made. Try again."
+msgstr "プレビューを作れませんでした。もう一度試してください。"
 
-msgid "The preview could not be generated (internal failure while reading the PDF)."
-msgstr "プレビューを生成できませんでした（PDF 読み取り中の内部障害）。"
+msgid "The document could not be read. Try again."
+msgstr "文書を読めませんでした。もう一度試してください。"
 
-msgid "The document could not be read (internal failure while reading the PDF)."
-msgstr "文書を読み取れませんでした（PDF 読み取り中の内部障害）。"
+msgid "The page could not be read. Try again."
+msgstr "ページを読めませんでした。もう一度試してください。"
 
-msgid "The page could not be read (internal failure while reading the PDF)."
-msgstr "ページを読み取れませんでした（PDF 読み取り中の内部障害）。"
+msgid "The text could not be copied. Try again."
+msgstr "文字をコピーできませんでした。もう一度試してください。"
 
-msgid "The text could not be copied (internal failure while reading the PDF)."
-msgstr "テキストをコピーできませんでした（PDF 読み取り中の内部障害）。"
-
-msgid "The page image could not be generated (internal failure while reading the PDF)."
-msgstr "ページの画像を生成できませんでした（PDF 読み取り中の内部障害）。"
+msgid "The page image could not be made. Try again."
+msgstr "ページの画像を作れませんでした。もう一度試してください。"
 
 msgid "Printing time limit exceeded."
 msgstr "印刷の制限時間を超えました。"
@@ -2049,14 +1992,14 @@ msgstr "印刷の制限時間を超えました。"
 msgid "Could not save the session file {path}: {error}"
 msgstr "セッションファイル {path} を保存できませんでした: {error}"
 
-msgid "Could not determine the home folder (HOME) to save the settings."
-msgstr "設定を保存するためのホームフォルダー (HOME) を特定できませんでした。"
+msgid "Could not find your user folder to save the settings."
+msgstr "設定を保存するためにあなたのユーザーフォルダーを見つけられませんでした。"
 
-msgid "home folder not found"
-msgstr "ホームフォルダーが見つかりません"
+msgid "your user folder was not found"
+msgstr "あなたのユーザーフォルダーが見つかりませんでした"
 
-msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
-msgstr "サムネイルを生成できませんでした（PDF 読み取り中の内部障害）。"
+msgid "The thumbnail could not be made. Try again in a moment."
+msgstr "サムネイルを作成できませんでした。少ししてからもう一度お試しください。"
 
 msgid "The thumbnail did not respond."
 msgstr "サムネイルが応答しませんでした。"
@@ -2140,38 +2083,38 @@ msgstr "読み上げを停止しました。"
 msgid "The natural voice is not available yet for Japanese or Chinese. You can choose another voice language in Settings, in the Read aloud section."
 msgstr "自然な音声は日本語と中国語にはまだ対応していません。設定の「読み上げ」セクションで別の音声言語を選べます。"
 
-msgid "The natural voice could not be saved because the user folder (HOME) was not found."
-msgstr "ユーザーフォルダー（HOME）が見つからないため、自然な音声を保存できませんでした。"
+msgid "The natural voice could not be saved because your user folder was not found."
+msgstr "あなたのユーザーフォルダーが見つからなかったため、自然な声を保存できませんでした。"
 
 msgid "Reading aloud was not started because the natural voice was not downloaded."
 msgstr "自然な音声がダウンロードされていないため、読み上げは開始されませんでした。"
 
-msgid "No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."
-msgstr "音声を再生するプログラムが見つかりません。pipewire（pw-play）、alsa-utils（aplay）、ffmpeg（ffplay）のいずれかをインストールして、もう一度お試しください。"
+msgid "No sound player was found on this computer. Install one from your system's software store, then try again."
+msgstr "このコンピューターに音のプレーヤーが見つかりませんでした。システムのソフトウェアストアから入れて、もう一度試してください。"
 
 msgid "Reading the selection aloud. Press Esc or use the menu to stop."
 msgstr "選択範囲を読み上げています。Esc またはメニューで停止します。"
 
-msgid "The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."
-msgstr "自然な音声で選択範囲を読み上げられませんでした。Python が更新された場合は、設定の「読み上げ」セクションで音声エンジンを再度ダウンロードしてください。"
+msgid "The natural voice could not read the selection. Download the voice again in Settings, in the Read aloud section."
+msgstr "自然な声は選択範囲を読めませんでした。設定の「読み上げ」部分で声を再びダウンロードしてください。"
 
 msgid "Reading finished."
 msgstr "読み上げが終わりました。"
 
-msgid "Printing and text recognition (OCR) are in progress."
-msgstr "印刷と文字認識 (OCR) が進行中です。"
+msgid "Printing and text recognition are in progress."
+msgstr "印刷と文字認識が進んでいます。"
 
 msgid "Printing is in progress."
 msgstr "印刷が進行中です。"
 
-msgid "Text recognition (OCR) is in progress."
-msgstr "文字認識 (OCR) が進行中です。"
+msgid "Text recognition is in progress."
+msgstr "文字認識が進んでいます。"
 
 msgid "Close all tabs?"
 msgstr "すべてのタブを閉じますか？"
 
-msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
-msgstr "{what} 今すべてのタブを閉じるとそのジョブがキャンセルされます。まだプリンターに届いていない可能性があります。"
+msgid "{what} Closing all tabs now cancels that printing; it may not have reached the printer yet."
+msgstr "{what} 今すべてのタブを閉じると、その印刷はキャンセルされます。まだプリンターに届いていない可能性があります。"
 
 msgid "Keep tabs open"
 msgstr "タブを開いたままにする"
@@ -2236,11 +2179,11 @@ msgstr "すべてのマークを消す"
 msgid "Close search (Esc)"
 msgstr "検索を閉じる (Esc)"
 
-msgid "could not reserve a temporary file"
-msgstr "一時ファイルを確保できませんでした"
+msgid "could not prepare a file"
+msgstr "ファイルを準備できませんでした"
 
-msgid "could not reserve a temporary folder"
-msgstr "一時フォルダーを確保できませんでした"
+msgid "could not prepare a folder"
+msgstr "フォルダーを準備できませんでした"
 
 msgid "yellow"
 msgstr "黄色"
@@ -2362,26 +2305,23 @@ msgstr "イタリア語（イタリア）"
 msgid "Russian (Russia)"
 msgstr "ロシア語（ロシア）"
 
-msgid "The natural voice is only available on x86_64 computers for now."
-msgstr "自然な音声は現在 x86_64 コンピューターでのみ利用できます。"
+msgid "The natural voice is not available for this computer yet."
+msgstr "自然な声はこのコンピューターではまだ使えません。"
 
-msgid "The natural voice needs Python 3.11 to 3.14 installed (python3), which was not found on this computer."
-msgstr "自然な音声には Python 3.11〜3.14（python3）のインストールが必要ですが、このコンピューターでは見つかりませんでした。"
+msgid "The natural voice needs Python, which is not installed on this computer. Install Python from your system's software store, then try again."
+msgstr "自然な声には Python が必要ですが、このコンピューターには入っていません。システムのソフトウェアストアから Python を入れて、もう一度試してください。"
 
-msgid "The natural voice needs Python 3.11 to 3.14 installed (python3); the one on this computer does not match, so nothing was downloaded."
-msgstr "自然な音声には Python 3.11〜3.14（python3）のインストールが必要です。このコンピューターのものは合わないため、何もダウンロードされませんでした。"
-
-msgid "voice engine + {voice} voice"
-msgstr "音声エンジン + {voice}の音声"
-
-msgid "voice engine"
-msgstr "音声エンジン"
+msgid "The Python on this computer is not the version the natural voice needs, so nothing was downloaded. Update Python and try again."
+msgstr "このコンピューターの Python は自然な声が必要とする版ではないため、何もダウンロードされませんでした。Python を更新してもう一度試してください。"
 
 msgid "{voice} voice"
 msgstr "{voice}の音声"
 
-msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
-msgstr "自然な音声のダウンロードには curl のインストールが必要ですが、このコンピューターでは見つかりませんでした。"
+msgid "voice"
+msgstr "声"
+
+msgid "Downloading the natural voice needs a piece that is not installed on this computer."
+msgstr "自然な声のダウンロードには、このコンピューターに入っていない部品が必要です。"
 
 msgid "Download voice"
 msgstr "音声をダウンロード"
@@ -2389,8 +2329,8 @@ msgstr "音声をダウンロード"
 msgid "Another voice download is already running. Wait for it to finish."
 msgstr "別の音声ダウンロードがすでに実行中です。終わるまでお待ちください。"
 
-msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
-msgstr "読み上げには、まだダウンロードされていない自然な音声（Piper）を使います。\n\nダウンロードサイズ：約 {size}（{what}）。\nソース：PyPI の公式 piper-tts パッケージと Hugging Face の公式 rhasspy/piper-voices 音声。\nライセンス：エンジンはフリーソフトウェア（GPL-3.0-or-later）で、音声データは CC0/CC-BY です。音声のライセンスカードは音声の隣に残ります。\n\nユーザーフォルダーにのみ保存され、設定で削除できます。今ダウンロードしますか？"
+msgid "Reading aloud uses a natural voice that is not downloaded yet.\n\nDownload size: about {size} ({what}). It is free software, saved only in your user folder, and can be removed in Settings. Download now?"
+msgstr "読み上げはまだダウンロードされていない自然な声を使います。\n\nダウンロードの大きさ：約 {size}（{what}）。自由なソフトウェアで、あなたのユーザーフォルダーだけに保存され、設定で取り除けます。今ダウンロードしますか？"
 
 msgid "Download voice?"
 msgstr "音声をダウンロードしますか？"
@@ -2416,8 +2356,8 @@ msgstr "何もインストールされませんでした。もう一度お試し
 msgid "Try again"
 msgstr "再試行"
 
-msgid "Installing the voice engine…"
-msgstr "音声エンジンをインストール中…"
+msgid "Preparing the voice…"
+msgstr "声を準備しています…"
 
 msgid "The natural voice could not be saved in your user folder."
 msgstr "自然な音声をユーザーフォルダーに保存できませんでした。"
@@ -2428,17 +2368,17 @@ msgstr "ダウンロードを開始できませんでした。"
 msgid "Downloading {item} failed. Check the internet connection and try again."
 msgstr "{item} のダウンロードに失敗しました。インターネット接続を確認して、もう一度お試しください。"
 
-msgid "The downloaded {item} did not match the expected size and check, so it was discarded. Try again."
-msgstr "ダウンロードした {item} が期待されるサイズと確認に一致しなかったため、破棄されました。もう一度お試しください。"
+msgid "The downloaded {item} did not arrive complete, so it was discarded. Try again."
+msgstr "ダウンロードした {item} は完全には届かなかったため、捨てられました。もう一度試してください。"
 
-msgid "The voice engine could not be unpacked."
-msgstr "音声エンジンを展開できませんでした。"
+msgid "The voice could not be prepared. Try downloading it again."
+msgstr "声を準備できませんでした。再びダウンロードを試してください。"
 
 msgid "Voice language:"
 msgstr "音声の言語："
 
-msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
-msgstr "自然な音声（Piper）は、求めたときにだけダウンロードされ、ユーザーフォルダーに保存されます。自動はインターフェースの言語に従います。日本語と中国語にはまだ自然な音声がありません。"
+msgid "Natural voice, downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
+msgstr "自然な声は、あなたが求めたときだけダウンロードされ、あなたのユーザーフォルダーに保存されます。自動は画面の言語に合わせます。日本語と中国語にはまだ自然な声がありません。"
 
 msgid "Remove voice"
 msgstr "音声を削除"
@@ -2446,14 +2386,14 @@ msgstr "音声を削除"
 msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
 msgstr "自然な音声は日本語と中国語にはまだ対応していません。上で別の音声言語を選んでください。"
 
-msgid "Voice engine and {voice} voice downloaded ({size} on disk)."
-msgstr "音声エンジンと{voice}の音声をダウンロード済み（ディスク上 {size}）。"
+msgid "The {voice} voice is downloaded ({size} on disk)."
+msgstr "{voice} の声はダウンロードされています（ディスク上 {size}）。"
 
-msgid "Voice engine downloaded ({size} on disk); the {voice} voice is not downloaded yet."
-msgstr "音声エンジンをダウンロード済み（ディスク上 {size}）。{voice}の音声はまだダウンロードされていません。"
+msgid "The {voice} voice is not downloaded yet ({size} on disk)."
+msgstr "{voice} の声はまだダウンロードされていません（ディスク上 {size}）。"
 
-msgid "The {voice} voice is downloaded ({size} on disk); the voice engine is not downloaded yet."
-msgstr "{voice}の音声をダウンロード済み（ディスク上 {size}）。音声エンジンはまだダウンロードされていません。"
+msgid "The {voice} voice is downloaded ({size} on disk), but a piece is still missing."
+msgstr "{voice} の声はダウンロードされています（ディスク上 {size}）が、部品がまだ足りません。"
 
 msgid "Nothing downloaded yet. The first reading asks before downloading."
 msgstr "まだ何もダウンロードされていません。最初の読み上げでダウンロード前に確認します。"
@@ -2464,8 +2404,8 @@ msgstr "自然な音声の準備ができました。"
 msgid "Remove the downloaded voice?"
 msgstr "ダウンロードした音声を削除しますか？"
 
-msgid "The voice engine and the downloaded voices ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
-msgstr "音声エンジンとダウンロードした音声（{size}）がユーザーフォルダーから削除されます。読み上げでは再度ダウンロードを求めます。"
+msgid "The downloaded voice ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
+msgstr "ダウンロードした声（{size}）はあなたのユーザーフォルダーから削除されます。読み上げは再びダウンロードを求めます。"
 
 msgid "Remove"
 msgstr "削除"
@@ -2473,20 +2413,14 @@ msgstr "削除"
 msgid "Downloaded voice removed."
 msgstr "ダウンロードした音声を削除しました。"
 
-msgid "Download engine and voice"
-msgstr "エンジンと音声をダウンロード"
-
-msgid "Download voice engine"
-msgstr "音声エンジンをダウンロード"
-
 msgid "Downloaded"
 msgstr "ダウンロード済み"
 
 msgid "Close BigPDFView?"
 msgstr "BigPDFView を閉じますか？"
 
-msgid "{what} Closing now cancels that job; it may not have reached the printer yet."
-msgstr "{what} 今閉じるとそのジョブをキャンセルします。まだプリンターに届いていないことがあります。"
+msgid "{what} Closing now cancels that printing; it may not have reached the printer yet."
+msgstr "{what} 今閉じると、その印刷はキャンセルされます。まだプリンターに届いていない可能性があります。"
 
 msgid "Keep using the program"
 msgstr "プログラムを使い続ける"

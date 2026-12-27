@@ -8,7 +8,7 @@
 //! sem rotação (origem em cima), a mesma convenção da seleção.
 
 use crate::engine::ThumbnailImage;
-use crate::i18n::{tr, trf};
+use crate::i18n::tr;
 use crate::page_ops::PageRect;
 use crate::selection::displayed_to_page;
 use std::path::{Path, PathBuf};
@@ -346,7 +346,7 @@ pub fn available_languages(tesseract: &Path) -> Vec<String> {
 
 /// Mensagem honesta quando o Tesseract não está instalado.
 pub fn tesseract_missing_message() -> String {
-    tr("Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual.")
+    tr("Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual.")
 }
 
 /// Roda o Tesseract sobre o PNG da página e devolve o TSV.
@@ -364,17 +364,13 @@ pub fn run_tesseract(
     let temp_dir = png_path.parent().unwrap_or_else(|| Path::new("."));
     let (output_path, output_file) =
         crate::temp_file::create_private_temp(temp_dir, "output-", ".tsv").map_err(|error| {
-            trf(
-                "Could not prepare OCR: {error}",
-                &[("error", error.to_string())],
-            )
+            let _ = error;
+            tr("Could not prepare the page for text recognition. Try again.")
         })?;
     let (error_path, error_file) =
         crate::temp_file::create_private_temp(temp_dir, "error-", ".txt").map_err(|error| {
-            trf(
-                "Could not prepare OCR: {error}",
-                &[("error", error.to_string())],
-            )
+            let _ = error;
+            tr("Could not prepare the page for text recognition. Try again.")
         })?;
     let mut child = std::process::Command::new(tesseract)
         .arg(png_path)
@@ -387,15 +383,9 @@ pub fn run_tesseract(
         .stdout(output_file)
         .stderr(error_file)
         .spawn()
-        .map_err(|error| {
+        .map_err(|_| {
             cleanup(&output_path, &error_path);
-            trf(
-                "Could not start Tesseract: {error}. {missing}",
-                &[
-                    ("error", error.to_string()),
-                    ("missing", tesseract_missing_message()),
-                ],
-            )
+            tesseract_missing_message()
         })?;
     let deadline = Instant::now() + Duration::from_secs(180);
     let status = loop {
@@ -406,24 +396,21 @@ pub fn run_tesseract(
                     let _ = child.kill();
                     let _ = child.wait();
                     cleanup(&output_path, &error_path);
-                    return Err(tr("OCR cancelled."));
+                    return Err(tr("Recognition cancelled."));
                 }
                 if Instant::now() >= deadline {
                     let _ = child.kill();
                     let _ = child.wait();
                     cleanup(&output_path, &error_path);
                     return Err(tr(
-                        "OCR took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy.",
+                        "Text recognition took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy.",
                     ));
                 }
                 std::thread::sleep(Duration::from_millis(100));
             }
-            Err(error) => {
+            Err(_) => {
                 cleanup(&output_path, &error_path);
-                return Err(trf(
-                    "OCR was interrupted: {error}",
-                    &[("error", error.to_string())],
-                ));
+                return Err(tr("Text recognition was interrupted. Try again."));
             }
         }
     };
@@ -431,15 +418,9 @@ pub fn run_tesseract(
     let stderr = std::fs::read_to_string(&error_path).unwrap_or_default();
     cleanup(&output_path, &error_path);
     if !status.success() {
-        let detail = stderr
-            .trim()
-            .lines()
-            .last()
-            .map(str::to_string)
-            .unwrap_or_else(|| tr("no detail"));
-        return Err(trf(
-            "Tesseract could not recognize the text on this page: {detail}",
-            &[("detail", detail)],
+        let _ = stderr;
+        return Err(tr(
+            "Text recognition could not read the text on this page. Check that the page is legible and try again.",
         ));
     }
     Ok(tsv)

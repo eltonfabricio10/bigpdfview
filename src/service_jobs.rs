@@ -353,7 +353,9 @@ pub(crate) fn cancel_job(job: Job) {
         }
         JobKind::Inspect { reply, .. } => {
             let _ = reply.send(Err(OpenError::Invalid {
-                message: crate::i18n::tr("The PDF service has shut down."),
+                message: crate::i18n::tr(
+                    "The program stopped reading documents. Restart the program and try again.",
+                ),
                 detail: None,
             }));
         }
@@ -434,7 +436,7 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
                     owner,
                     ServiceEvent::Render(RenderResult::Error(RenderError {
                         generation,
-                        message: crate::i18n::tr("The page could not be displayed (internal failure while reading the PDF). Try again; if it continues, close and reopen the document."),
+                        message: crate::i18n::tr("The page could not be shown. Try again; if it continues, close and reopen the document."),
                     })),
                 );
             }))
@@ -455,9 +457,7 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
                         path,
                         query,
                         pivot_page: pivot,
-                        result: Err(
-                            crate::i18n::tr("The search was interrupted by an internal failure while reading the PDF. Try again."),
-                        ),
+                        result: Err(crate::i18n::tr("The search was interrupted. Try again.")),
                     },
                 );
             }))
@@ -465,20 +465,20 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
         JobKind::Outline(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),
-            crate::i18n::tr("The outline could not be read (internal failure while reading the PDF)."),
+            crate::i18n::tr("The outline could not be read. Try again in a moment."),
         ),
         JobKind::Properties(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),
-            crate::i18n::tr("The properties could not be read (internal failure while reading the PDF)."),
+            crate::i18n::tr("The properties could not be read. Try again in a moment."),
         ),
         JobKind::PageSizes(job) => {
             let (reply, path) = (job.reply.clone(), job.path.clone());
             Some(Box::new(move |shared| match reply {
                 Some(reply) => {
-                    let _ = reply.send(Err(
-                        crate::i18n::tr("The page sizes could not be read (internal failure while reading the PDF)."),
-                    ));
+                    let _ = reply.send(Err(crate::i18n::tr(
+                        "The page sizes could not be read. Try again in a moment.",
+                    )));
                 }
                 None => {
                     if let Some(owner) = owner {
@@ -497,8 +497,7 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
             let (reply, wake) = (reply.clone(), wake.clone());
             Some(Box::new(move |_| {
                 let _ = reply.send(Err(OpenError::Invalid {
-                    message:
-                        crate::i18n::tr("The document could not be opened (internal failure while reading the PDF). Try again."),
+                    message: crate::i18n::tr("The document could not be opened. Try again."),
                     detail: None,
                 }));
                 if let Some(wake) = wake {
@@ -510,8 +509,9 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
             let reply = reply.clone();
             Some(Box::new(move |_| {
                 let _ = reply.send(Err(OpenError::Invalid {
-                    message:
-                        crate::i18n::tr("The document could not be inspected for printing (internal failure while reading the PDF)."),
+                    message: crate::i18n::tr(
+                        "The document could not be checked for printing. Try again.",
+                    ),
                     detail: None,
                 }));
             }))
@@ -519,25 +519,25 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
         JobKind::PrintSheets(job) => error_responder(
             job.reply.clone()?,
             None,
-            crate::i18n::tr("Rendering for printing was interrupted by an internal failure while reading the PDF."),
+            crate::i18n::tr("Preparing the pages for printing was interrupted. Try again."),
         ),
         JobKind::PrintPreview(job) => error_responder(
             job.reply.clone(),
             job.wake.clone(),
-            crate::i18n::tr("The preview could not be generated (internal failure while reading the PDF)."),
+            crate::i18n::tr("The preview could not be made. Try again."),
         ),
         JobKind::TextSurvey { reply, wake, .. } => error_responder(
             reply.clone(),
             Some(wake.clone()),
-            crate::i18n::tr("The document could not be read (internal failure while reading the PDF)."),
+            crate::i18n::tr("The document could not be read. Try again."),
         ),
         JobKind::PageInfo(job) => {
             let replies = job.replies.clone();
             Some(Box::new(move |_| {
                 for (reply, wake) in replies {
-                    let _ = reply.send(Err(
-                        crate::i18n::tr("The page could not be read (internal failure while reading the PDF)."),
-                    ));
+                    let _ = reply.send(Err(crate::i18n::tr(
+                        "The page could not be read. Try again.",
+                    )));
                     wake();
                 }
             }))
@@ -545,12 +545,12 @@ pub(crate) fn panic_responder(job: &Job) -> Option<PanicResponder> {
         JobKind::SelectedText(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),
-            crate::i18n::tr("The text could not be copied (internal failure while reading the PDF)."),
+            crate::i18n::tr("The text could not be copied. Try again."),
         ),
         JobKind::PageImage(job) => error_responder(
             job.reply.clone(),
             Some(job.wake.clone()),
-            crate::i18n::tr("The page image could not be generated (internal failure while reading the PDF)."),
+            crate::i18n::tr("The page image could not be made. Try again."),
         ),
         JobKind::ForgetDocument { .. } => None,
         #[cfg(test)]

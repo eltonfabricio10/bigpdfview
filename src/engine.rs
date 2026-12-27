@@ -283,7 +283,7 @@ pub(crate) fn open_document(path: &Path, password: Option<&str>) -> Result<Docum
         } else {
             OpenError::Invalid {
                 message: crate::i18n::trf(
-                    "The file is not a valid PDF or is corrupted: {message}",
+                    "This file is not a PDF the program can open, or it is damaged.",
                     &[("message", message.clone())],
                 ),
                 detail: Some(message),
@@ -425,7 +425,9 @@ pub(crate) fn render_thumbnail(
     let width = (rotated_width * scale).ceil() as i32;
     let height = (rotated_height * scale).ceil() as i32;
     if width <= 0 || height <= 0 {
-        return Err(crate::i18n::tr("The PDF page has invalid dimensions."));
+        return Err(crate::i18n::tr(
+            "This page has a size the program cannot use.",
+        ));
     }
     // Direto no vetor entregue, sem cópia da superfície no fim.
     let (stride, pixels) = crate::pixel_buffer::render_to_pixels(width, height, |context| {
@@ -913,7 +915,9 @@ fn render_to_pixels(
     let width = (rotated_width * scale).ceil() as i32;
     let height = (rotated_height * scale).ceil() as i32;
     if width <= 0 || height <= 0 {
-        return Err(crate::i18n::tr("The PDF page has invalid dimensions."));
+        return Err(crate::i18n::tr(
+            "This page has a size the program cannot use.",
+        ));
     }
     let pixel_bytes = (width as usize)
         .checked_mul(height as usize)
@@ -921,7 +925,7 @@ fn render_to_pixels(
         .ok_or_else(|| crate::i18n::tr("The page dimensions exceed the supported limits."))?;
     if pixel_bytes > PAGE_MEMORY_LIMIT_BYTES {
         return Err(crate::i18n::trf(
-            "The page is too large to render safely (limit of {limit} MiB).",
+            "The page is too large to show safely.",
             &[(
                 "limit",
                 (PAGE_MEMORY_LIMIT_BYTES / (1024 * 1024)).to_string(),
@@ -954,7 +958,9 @@ fn render_to_pixels(
 
 fn thumbnail_scale(width: f64, height: f64, max_edge_px: i32) -> Result<f64, String> {
     if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
-        return Err(crate::i18n::tr("The PDF page has invalid dimensions."));
+        return Err(crate::i18n::tr(
+            "This page has a size the program cannot use.",
+        ));
     }
     // Thumbnails must stay small even for gigantic PDF media boxes.
     let max_edge = f64::from(max_edge_px.clamp(16, 1024));
@@ -977,7 +983,9 @@ fn choose_render_scale(
         || rotated_width_points <= 0.0
         || rotated_height_points <= 0.0
     {
-        return Err(crate::i18n::tr("The PDF page has invalid dimensions."));
+        return Err(crate::i18n::tr(
+            "This page has a size the program cannot use.",
+        ));
     }
 
     let area_points = rotated_width_points * rotated_height_points;
@@ -993,7 +1001,7 @@ fn choose_render_scale(
     let adaptive_scale = (max_safe_scale * 0.98).max(0.01);
     let final_scale = requested_scale.min(adaptive_scale);
     if final_scale <= 0.0 || !final_scale.is_finite() {
-        return Err(crate::i18n::tr("The page is too large to render safely."));
+        return Err(crate::i18n::tr("The page is too large to show safely."));
     }
 
     Ok(final_scale)

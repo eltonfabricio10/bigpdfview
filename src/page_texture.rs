@@ -68,6 +68,13 @@ pub(crate) struct CachedPage {
     /// tamanho lógico pela razão zoom novo / este zoom.
     zoom: f64,
     bytes: usize,
+    /// Identidade da página: a textura apresentada continua
+    /// pintando mesmo se o cache despejar/recusar a entrada
+    /// (zoom máximo enche o cache com as vizinhas e a atual
+    /// caía fora — página branca sem voltar).
+    path: std::path::PathBuf,
+    page_index: i32,
+    rotation: i32,
 }
 
 impl CachedPage {
@@ -109,6 +116,9 @@ impl CachedPage {
             logical_height,
             zoom: page.zoom,
             bytes,
+            path: page.path.clone(),
+            page_index: page.page_index,
+            rotation: page.rotation,
         })
     }
 
@@ -126,6 +136,12 @@ impl CachedPage {
 
     pub(crate) fn bytes(&self) -> usize {
         self.bytes
+    }
+
+    /// Esta textura é da página pedida (documento, página e
+    /// rotação)? O zoom pode ser outro: ela entra escalada.
+    pub(crate) fn is_page(&self, path: &std::path::Path, page_index: i32, rotation: i32) -> bool {
+        self.path == path && self.page_index == page_index && self.rotation == rotation
     }
 
     #[cfg(test)]
@@ -228,6 +244,19 @@ mod tests {
         assert_eq!(image.logical_height(), 792);
         assert_eq!(image.zoom(), 1.0);
         assert_eq!(image.bytes(), 1224 * 1584 * 4);
+    }
+
+    #[test]
+    fn presented_texture_knows_its_page_for_the_paint_fallback() {
+        // A reserva da pintura só usa a textura apresentada se
+        // ela for desta página: documento, página e rotação
+        // conferem; o zoom pode ser outro (entra escalada).
+        let mut page = rendered(4.0, 1.0);
+        let image = CachedPage::from_rendered(&mut page).expect("textura");
+        assert!(image.is_page(std::path::Path::new("/tmp/doc.pdf"), 0, 0));
+        assert!(!image.is_page(std::path::Path::new("/tmp/doc.pdf"), 1, 0));
+        assert!(!image.is_page(std::path::Path::new("/tmp/doc.pdf"), 0, 90));
+        assert!(!image.is_page(std::path::Path::new("/tmp/outro.pdf"), 0, 0));
     }
 
     #[test]

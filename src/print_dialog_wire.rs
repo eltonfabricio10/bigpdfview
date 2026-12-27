@@ -424,19 +424,11 @@ impl PrintDialog {
     }
 
     /// Descoberta sem impressora ou com erro: toast sobre o
-    /// diálogo com "Procurar de novo" no próprio toast e o
-    /// detalhe do sistema junto quando houver; no corpo,
-    /// nada — a linha de descoberta some.
-    fn show_discovery_notice(&self, message: &str, detail: Option<&str>) {
-        let text = match detail {
-            Some(detail) => format!(
-                "{message}
-{}",
-                trf("System detail: {detail}", &[("detail", detail.to_string())],)
-            ),
-            None => message.to_string(),
-        };
-        self.show_toast_with_retry(&text);
+    /// diálogo com "Procurar de novo" no próprio toast, só com
+    /// a frase simples — detalhe de bastidor não ajuda quem só
+    /// quer imprimir; no corpo, nada — a linha de descoberta some.
+    fn show_discovery_notice(&self, message: &str, _detail: Option<&str>) {
+        self.show_toast_with_retry(message);
         let destination = &self.controls.destination;
         destination.discovery_spinner.stop();
         destination.discovery_spinner.set_visible(false);
@@ -560,7 +552,7 @@ impl PrintDialog {
                 let choice = this.collect_choice();
                 if !choice.is_file() && !this.cups_available {
                     this.show_toast(&tr(
-                        "Printing unavailable: lp command not found. Save as PDF instead.",
+                        "Printing is not available on this computer. Save as PDF instead.",
                     ));
                     return;
                 }

@@ -417,7 +417,7 @@ fn show_dialog(
         // Sem CUPS o destino já é arquivo; o porquê é aviso
         // transitório, toast — não cartão no corpo do diálogo.
         dialog.show_toast(&tr(
-            "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works.",
+            "Printing is not available on this computer; saving as PDF still works.",
         ));
     }
 }

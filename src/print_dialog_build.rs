@@ -679,7 +679,7 @@ fn build_sheet_controls(
     marks_check.set_sensitive(has_marks);
     if has_marks {
         marks_check.set_tooltip_text(Some(&tr(
-            "Paints the text marks over the printed pages, only in this print job. The PDF is not changed.",
+            "Paints the text marks over the printed pages, only in this printing. The PDF is not changed.",
         )));
     } else {
         marks_label.set_tooltip_text(Some(&tr("No marks in this document.")));

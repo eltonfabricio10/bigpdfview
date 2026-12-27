@@ -21,10 +21,10 @@ msgstr ""
 msgid "Sending the back side of the manual two-sided printing to the {printer} printer… Click the printer button to cancel."
 msgstr ""
 
-msgid "Preparing the pages (local rendering) and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
+msgid "Preparing the pages and sending them to the {printer} printer… A large document may take a while. Click the printer button to cancel."
 msgstr ""
 
-msgid "Sending the PDF directly to the {printer} printer, without rendering… Click the printer button to cancel."
+msgid "Sending the PDF to the {printer} printer… Click the printer button to cancel."
 msgstr ""
 
 msgid "Document closed"
@@ -51,7 +51,7 @@ msgstr ""
 msgid "Cancel printing"
 msgstr ""
 
-msgid "Print this document (another tab is printing; it will queue)"
+msgid "Print this document (another tab is printing; this one waits its turn)"
 msgstr ""
 
 msgid "PDF document"
@@ -111,7 +111,7 @@ msgstr ""
 msgid "The document is already open."
 msgstr ""
 
-msgid "Could not start the print service: {error}"
+msgid "Printing could not start. Restart the program and try again."
 msgstr ""
 
 msgid "Could not save the favorite page for this document."
@@ -175,9 +175,6 @@ msgid "Print"
 msgstr ""
 
 msgid "Got it"
-msgstr ""
-
-msgid "System detail: {detail}"
 msgstr ""
 
 msgid "PDF: Poppler"
@@ -438,7 +435,7 @@ msgstr ""
 msgid "The password provided does not open this PDF. Check it and try again."
 msgstr ""
 
-msgid "The file is not a valid PDF or is corrupted: {message}"
+msgid "This file is not a PDF the program can open, or it is damaged."
 msgstr ""
 
 msgid "Could not read the PDF: {error}"
@@ -468,7 +465,7 @@ msgstr ""
 msgid "Page {page} does not exist."
 msgstr ""
 
-msgid "The PDF page has invalid dimensions."
+msgid "This page has a size the program cannot use."
 msgstr ""
 
 msgid "Section"
@@ -527,13 +524,10 @@ msgstr ""
 msgid "The page dimensions exceed the supported limits."
 msgstr ""
 
-msgid "The page is too large to render safely (limit of {limit} MiB)."
+msgid "The page is too large to show safely."
 msgstr ""
 
 msgid "Prefetch skipped: page too large."
-msgstr ""
-
-msgid "The page is too large to render safely."
 msgstr ""
 
 msgid "Open a PDF before extracting pages."
@@ -634,19 +628,13 @@ msgstr ""
 msgid "Save page {page} as a PNG image. The original PDF is not changed."
 msgstr ""
 
-msgid "Small (96 dpi)"
-msgstr ""
-
-msgid "Normal (150 dpi)"
-msgstr ""
-
-msgid "Large (300 dpi)"
+msgid "Normal"
 msgstr ""
 
 msgid "{stem}-page-{page}.png"
 msgstr ""
 
-msgid "The destination file is the document itself. Choose another name so you do not lose the original."
+msgid "That is the document itself. Choose another name so you do not lose the original."
 msgstr ""
 
 msgid "Image saved ({width} × {height} pixels): {path}"
@@ -670,10 +658,10 @@ msgstr ""
 msgid "Replace file"
 msgstr ""
 
-msgid "The destination folder does not exist: {path}."
+msgid "The chosen folder does not exist: {path}."
 msgstr ""
 
-msgid "Could not write the image to the destination folder: {error}"
+msgid "Could not write the image in the chosen folder. Check that you can write there and try again."
 msgstr ""
 
 msgid "Could not finish writing the image: {error}"
@@ -745,19 +733,19 @@ msgstr ""
 msgid "The thumbnail bar follows the document and clicking a thumbnail jumps to that page. Drag the divider to make the thumbnails bigger or smaller, and hide or show the bar whenever you want: the program respects your choice. You can also drag a thumbnail out of the window to drop a PDF with only that page."
 msgstr ""
 
-msgid "Search, copy and OCR"
+msgid "Search, copy and text recognition"
 msgstr ""
 
-msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers OCR to recognize the text so you can search and copy it. Recognized text is kept in a cache (Settings, OCR section), so reopening the document does not run OCR again."
+msgid "Press Ctrl+F to search the text. To copy, select the text with the mouse and press Ctrl+C; to print only the selected piece, use Print selection in the Selection menu; to hear it, use Read selection aloud in the same menu (Esc stops). If the PDF is a scanned image with no text, the program offers to recognize the text so you can search and copy it. Recognized text is remembered (Settings, Text recognition section), so reopening the document does not need to recognize it again."
 msgstr ""
 
-msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (Piper, about 140 MB with the engine) from the official sources; nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
+msgid "Select text and choose Read selection aloud in the Selection menu. The first time, the program asks to download a natural voice (about 140 MB); nothing is downloaded without your yes, and there is no robotic voice. The voice language follows the interface and can be changed or removed in Settings, in the Read aloud section. Press Esc or use the menu again to stop."
 msgstr ""
 
 msgid "Marking text"
 msgstr ""
 
-msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that print job); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
+msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that printing); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
 msgstr ""
 
 msgid "Favorite pages"
@@ -802,7 +790,7 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
-msgid "Recognize text (OCR)"
+msgid "Recognize text"
 msgstr ""
 
 msgid "Extract pages..."
@@ -835,28 +823,22 @@ msgstr ""
 msgid "Mirroring off."
 msgstr ""
 
-msgid "Text recognition (OCR) uses the Tesseract program, which is not installed on this computer. To install it on Ubuntu/Debian, run in the terminal: sudo apt install tesseract-ocr tesseract-ocr-por — then come back here and try again. The document stays open as usual."
+msgid "Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual."
 msgstr ""
 
-msgid "Could not prepare OCR: {error}"
+msgid "Could not prepare the page for text recognition. Try again."
 msgstr ""
 
-msgid "Could not start Tesseract: {error}. {missing}"
+msgid "Recognition cancelled."
 msgstr ""
 
-msgid "OCR cancelled."
+msgid "Text recognition took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
 msgstr ""
 
-msgid "OCR took too long and was interrupted. Try again; if it keeps happening, the page may be too heavy."
+msgid "Text recognition was interrupted. Try again."
 msgstr ""
 
-msgid "OCR was interrupted: {error}"
-msgstr ""
-
-msgid "no detail"
-msgstr ""
-
-msgid "Tesseract could not recognize the text on this page: {detail}"
+msgid "Text recognition could not read the text on this page. Check that the page is legible and try again."
 msgstr ""
 
 msgid "Portuguese"
@@ -886,10 +868,10 @@ msgstr ""
 msgid "Japanese"
 msgstr ""
 
-msgid "Tesseract is installed, but with no recognition language. Install a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then try again."
+msgid "Text recognition is installed, but with no language. Install a recognition language from your system's software store, then try again."
 msgstr ""
 
-msgid "The OCR language package for {language} is not installed. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}. Then try again, or choose another language in Preferences."
+msgid "Text recognition for {language} is not installed. Install it from your system's software store, then try again, or choose another language in Preferences."
 msgstr ""
 
 msgid "Automatic (interface)"
@@ -901,73 +883,70 @@ msgstr ""
 msgid "{language} + English"
 msgstr ""
 
-msgid "Tesseract is not installed on this computer, so OCR is unavailable. Install tesseract and a language package (for example tesseract-data-por on Arch, or tesseract-ocr-por on Ubuntu/Debian), then reopen Preferences."
+msgid "Text recognition is not installed on this computer. Install it from your system's software store, then reopen Preferences."
 msgstr ""
 
-msgid "The {language} package is not installed, so OCR will use {fallback} for now. On Arch, install {arch_package}; on Ubuntu/Debian, install {apt_package}."
+msgid "Text recognition for {language} is not installed, so {fallback} will be used for now. You can install it from your system's software store."
 msgstr ""
 
-msgid "Text recognition (OCR)"
+msgid "Text recognition"
 msgstr ""
 
-msgid "OCR language:"
+msgid "Recognition language:"
 msgstr ""
 
 msgid "Language used to recognize text in scanned documents. Only languages installed on this computer are listed; combinations with English help in documents that mix both."
 msgstr ""
 
-msgid "Save OCR in cache:"
+msgid "Remember recognized text:"
 msgstr ""
 
-msgid "Recognized text is kept in the program folder so reopening a scanned document does not run OCR again. Password-protected documents and documents that forbid copying are never cached."
+msgid "Recognized text is remembered in the program folder, so reopening a scanned document does not need to recognize it again. Password-protected documents and documents that forbid copying are never remembered."
 msgstr ""
 
-msgid "OCR cache: {size}"
+msgid "Remembered text: {size}"
 msgstr ""
 
-msgid "Clear OCR cache"
+msgid "Clear remembered text"
 msgstr ""
 
-msgid "OCR cache cleared."
+msgid "Remembered text cleared."
 msgstr ""
 
 msgid "Recognizing the text on page {page}… You can keep reading; I will let you know when it finishes."
 msgstr ""
 
-msgid "Cancel OCR"
+msgid "Cancel recognition"
 msgstr ""
 
-msgid "This document looks scanned: practically none of it has text to copy or search. OCR recognizes the text without changing the file."
+msgid "This document looks scanned: practically none of it has text to copy or search. Text recognition reads the text without changing the file."
 msgstr ""
 
-msgid "Canceling OCR…"
+msgid "Cancelling recognition…"
 msgstr ""
 
-msgid "All right. OCR remains in the menu whenever you want it."
+msgid "All right. Text recognition remains in the menu whenever you want it."
 msgstr ""
 
-msgid "Open a PDF before recognizing text (OCR)."
+msgid "Open a PDF before recognizing text."
 msgstr ""
 
-msgid "OCR is already running. Wait for it to finish or cancel it in the notice."
+msgid "Text recognition is already running. Wait for it to finish or cancel it in the notice."
 msgstr ""
 
 msgid "This page has already been recognized. Select the text to copy it or search in the document."
 msgstr ""
 
-msgid "Text recognition (OCR) unavailable"
+msgid "Text recognition unavailable"
 msgstr ""
 
-msgid "Preparing page {page} for OCR…"
+msgid "Preparing page {page} for text recognition…"
 msgstr ""
 
-msgid "Could not prepare the page for OCR: {error}"
+msgid "Text recognition was interrupted before it started."
 msgstr ""
 
-msgid "OCR was interrupted before it started."
-msgstr ""
-
-msgid "OCR was interrupted."
+msgid "Text recognition was interrupted."
 msgstr ""
 
 msgid "Could not start text recognition on this computer. Close heavy programs and try again."
@@ -976,13 +955,13 @@ msgstr ""
 msgid "No text recognized"
 msgstr ""
 
-msgid "OCR finished, but did not recognize any text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
+msgid "Text recognition finished, but found no text on this page. If it is a photo or drawing, that is expected. If it is a scanned document, check that the page is legible and try again from the menu."
 msgstr ""
 
-msgid "OCR finished without recognizing text on this page."
+msgid "Text recognition finished without finding text on this page."
 msgstr ""
 
-msgid "Text on page {page} recognized with {language}, because the {wanted} package is not installed ({arch_package} on Arch, {apt_package} on Ubuntu/Debian). Select to copy or search in the document."
+msgid "Text on page {page} recognized with {language}, because text recognition for {wanted} is not installed. Select to copy or search in the document."
 msgstr ""
 
 msgid "Text on page {page} recognized. Select to copy or search in the document."
@@ -994,14 +973,14 @@ msgstr ""
 msgid "Text recognized. Now you can copy and search on this page."
 msgstr ""
 
-msgid "OCR cancelled. The page remains as it was."
+msgid "Recognition cancelled. The page remains as it was."
 msgstr ""
 
-msgid "OCR was not completed."
+msgid "Text recognition was not completed."
 msgstr ""
 
-msgid "Recognized text for 1 page loaded from cache. You can copy and search without running OCR again."
-msgid_plural "Recognized text for {count} pages loaded from cache. You can copy and search without running OCR again."
+msgid "Remembered text for 1 page loaded. You can copy and search without recognizing it again."
+msgid_plural "Remembered text for {count} pages loaded. You can copy and search without recognizing it again."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1029,7 +1008,7 @@ msgstr ""
 msgid "Open address: {uri}"
 msgstr ""
 
-msgid "Internal link: page {page}."
+msgid "Link to page {page}."
 msgstr ""
 
 msgid "Open request recorded: {uri}"
@@ -1098,10 +1077,10 @@ msgstr ""
 msgid "No text in that selection to mark."
 msgstr ""
 
-msgid "No text in that selection. If the page is scanned, use text recognition (OCR)."
+msgid "No text in that selection. If the page is scanned, use text recognition."
 msgstr ""
 
-msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize it with OCR, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
+msgid "This document was protected by its author against copying. That is why BigPDFView does not copy the text, does not recognize its text, does not extract pages and does not save the page as an image. You can still read and print the document as usual."
 msgstr ""
 
 msgid "The page is too large to generate the image."
@@ -1140,22 +1119,19 @@ msgstr ""
 msgid "Enter the PDF password to open the document."
 msgstr ""
 
-msgid "the Poppler service has shut down"
+msgid "the program stopped reading documents"
 msgstr ""
 
-msgid "Could not restart the PDF service: {error}"
+msgid "The program stopped reading documents. Restart the program and try again."
 msgstr ""
 
-msgid "The PDF service has shut down."
+msgid "Reading this document is taking too long. Try again; if it continues, close and reopen the program."
 msgstr ""
 
-msgid "The PDF service is taking too long to respond (document too heavy or stuck). Try again; if it continues, close and reopen the app."
+msgid "Reading was interrupted. Try again."
 msgstr ""
 
-msgid "The PDF service was interrupted. Try again."
-msgstr ""
-
-msgid "Rendering for printing was interrupted."
+msgid "Preparing the pages for printing was interrupted. Try again."
 msgstr ""
 
 msgid "The printer \"{printer}\" does not exist or is no longer available. Open the print dialog, choose another printer and try again."
@@ -1167,22 +1143,19 @@ msgstr ""
 msgid "There is no default printer set in the system. Open the print dialog and choose a printer by name."
 msgstr ""
 
-msgid "Could not talk to the printing service (CUPS). Check that it is running and try again; you can still save as PDF."
+msgid "The printer did not answer. Check that it is on and connected, then try again; you can still save as PDF."
 msgstr ""
 
-msgid "The printer \"{printer}\" is not accepting jobs right now (it may be paused). Check the printer and try again."
+msgid "The printer \"{printer}\" is not printing right now (it may be paused). Check the printer and try again."
 msgstr ""
 
-msgid "The default printer is not accepting jobs right now (it may be paused). Check the printer and try again."
+msgid "The default printer is not printing right now (it may be paused). Check the printer and try again."
 msgstr ""
 
 msgid "The printer \"{printer}\" is paused or disabled. Re-enable the printer and try again."
 msgstr ""
 
 msgid "The default printer is paused or disabled. Re-enable the printer and try again."
-msgstr ""
-
-msgid "Sending to the printer failed with no explanation from the system. Check that the printer is on and try again."
 msgstr ""
 
 msgid "Could not send to the printer. Check that it is on, has paper and shows no error, and try again."
@@ -1200,10 +1173,10 @@ msgstr ""
 msgid "Manual two-sided (flip the stack)"
 msgstr ""
 
-msgid "Invalid page range: the first page ({from}) is greater than the last ({to}). Fix the range to print."
+msgid "The first page ({from}) is after the last ({to}). Fix the pages to print."
 msgstr ""
 
-msgid "Choose the destination file to save the PDF."
+msgid "Choose where to save the PDF."
 msgstr ""
 
 msgid "{copies} copies and two-sided does not apply to saving as PDF. Go back to one side only and 1 copy, or choose a printer."
@@ -1221,7 +1194,7 @@ msgstr ""
 msgid "{copies} copies in manual two-sided: the front stack will have {total_front} sheets with the copies together; afterwards, separate them and check the order. A large stack is safer 1 copy at a time."
 msgstr ""
 
-msgid "Single sheet: no back to flip, prints in one pass."
+msgid "Single sheet: no back to flip."
 msgstr ""
 
 msgid "Booklet one side only comes out as separate sheets. To fold and read in order, use two-sided."
@@ -1239,7 +1212,7 @@ msgstr ""
 msgid "back"
 msgstr ""
 
-msgid "No printer: lp (CUPS) not found. Install cups-client; saving as PDF still works."
+msgid "Printing is not available on this computer; saving as PDF still works."
 msgstr ""
 
 msgid "You cannot print like this: {error}"
@@ -1398,7 +1371,7 @@ msgstr ""
 msgid "Print marks"
 msgstr ""
 
-msgid "Paints the text marks over the printed pages, only in this print job. The PDF is not changed."
+msgid "Paints the text marks over the printed pages, only in this printing. The PDF is not changed."
 msgstr ""
 
 msgid "No marks in this document."
@@ -1410,7 +1383,7 @@ msgstr ""
 msgid "Manual: prints the front, you flip the stack, the program prints the back."
 msgstr ""
 
-msgid "Could not search for printers. Check that CUPS is running."
+msgid "Could not search for printers. Try again in a moment."
 msgstr ""
 
 msgid "Could not generate the preview: {error}"
@@ -1446,7 +1419,7 @@ msgstr ""
 msgid "Still searching for printers. You can already choose “Save as PDF…”."
 msgstr ""
 
-msgid "Printing unavailable: lp command not found. Save as PDF instead."
+msgid "Printing is not available on this computer. Save as PDF instead."
 msgstr ""
 
 msgid "Print several copies in manual two-sided printing?"
@@ -1458,22 +1431,19 @@ msgstr ""
 msgid "Print anyway"
 msgstr ""
 
-msgid "Could not create the file in the destination folder: {error}."
+msgid "Could not create the file in the chosen folder. Check that you can write there and try again."
 msgstr ""
 
-msgid "Could not reserve a temporary file in the destination folder."
+msgid "Could not prepare a file in the chosen folder. Check that you can write there and try again."
 msgstr ""
 
 msgid "Could not finish writing the PDF file: {error}."
 msgstr ""
 
-msgid "The destination file is the document itself (or a shortcut to it). Choose another name so you do not lose the original."
-msgstr ""
-
 msgid "Copies and two-sided printing do not apply to saving as PDF. Turn those options off or choose a printer."
 msgstr ""
 
-msgid "The destination is a folder, not a file: {path}."
+msgid "That is a folder, not a file: {path}."
 msgstr ""
 
 msgid "A file with that name already exists: {path}. Confirm to replace it or choose another name."
@@ -1500,16 +1470,16 @@ msgstr ""
 msgid "Printing failed"
 msgstr ""
 
-msgid "The printing service was interrupted. Restart the application to try again. If a manual two-sided job was in progress, check the stack at the printer: the pass that had already been sent may have printed."
+msgid "Printing stopped. Restart the program and try again. If you were printing front and back by hand, check the stack at the printer: the side already sent may have printed."
 msgstr ""
 
-msgid "Printing failed: service interrupted."
+msgid "Printing failed."
 msgstr ""
 
 msgid "Could not print: {error}"
 msgstr ""
 
-msgid "Save as PDF cancelled; the destination file was not changed."
+msgid "Save as PDF cancelled; the chosen file was not changed."
 msgstr ""
 
 msgid "Save as PDF cancelled."
@@ -1533,19 +1503,19 @@ msgstr ""
 msgid "Manual two-sided printing interrupted"
 msgstr ""
 
-msgid "Failure in the front of the manual two-sided job"
+msgid "The front did not print"
 msgstr ""
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
 msgstr ""
 
-msgid "Manual two-sided printing finished: both passes were sent."
+msgid "Manual two-sided printing finished: front and back were sent."
 msgstr ""
 
 msgid "Back cancelled"
 msgstr ""
 
-msgid "Failure in the back of the manual two-sided job"
+msgid "The back did not print"
 msgstr ""
 
 msgid "{error}\n\nThe front has already printed and the stack is still flipped in the tray. You can try printing the back again, without reprinting the front."
@@ -1554,13 +1524,10 @@ msgstr ""
 msgid "Try printing the back again"
 msgstr ""
 
-msgid "Cancel in the queue"
+msgid "\n\nThe sheets were prepared here before sending, as the preview showed."
 msgstr ""
 
-msgid "\n\nThe sheets were composed here before sending, as the preview showed."
-msgstr ""
-
-msgid "\n\nThe PDF was sent directly, without rendering."
+msgid "\n\nThe PDF was sent to the printer as it is."
 msgstr ""
 
 msgid "Manual two-sided printing"
@@ -1569,10 +1536,7 @@ msgstr ""
 msgid "{heading}\n\n{message}{path_note}"
 msgstr ""
 
-msgid "Could not start cancelling the job in the queue."
-msgstr ""
-
-msgid "Cancelling the job in the printer queue…"
+msgid "Could not start cancelling printing."
 msgstr ""
 
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
@@ -1599,16 +1563,13 @@ msgstr ""
 msgid "Flip the stack to print the back"
 msgstr ""
 
-msgid " (job {job_id})"
-msgstr ""
-
 msgid ", {copies} copies"
 msgstr ""
 
-msgid "The front was sent to printer {printer}{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
 msgstr ""
 
-msgid "The front was sent to the default printer{job}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
 msgstr ""
 
 msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
@@ -1632,16 +1593,16 @@ msgstr ""
 msgid "I flipped it, print the back"
 msgstr ""
 
-msgid "Manual two-sided printing cancelled between passes: only the front was sent, the back was not printed."
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
 msgstr ""
 
 msgid "Back not printed"
 msgstr ""
 
-msgid "You cancelled between passes: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
 msgstr ""
 
-msgid "Invalid page range: {start}–{end} for a document with {total} pages."
+msgid "Pages {start}–{end} do not fit a document with {total} pages."
 msgstr ""
 
 msgid "The selected range contains no pages to print."
@@ -1671,7 +1632,7 @@ msgstr[1] ""
 msgid "front {front} · back {back}"
 msgstr ""
 
-msgid "Print this pass: it is a single sheet, with no back to flip."
+msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr ""
 
 msgid "Print the front of every sheet. Then flip the whole stack (without shuffling it) and put it back in the tray to print the back."
@@ -1722,16 +1683,16 @@ msgstr ""
 msgid "Generates a new PDF: {reasons}."
 msgstr ""
 
-msgid "Document with password: composed here already opened; the encrypted file is never sent. A large document may take a little longer."
+msgid "Document with password: prepared here already opened, so the password is not needed again. A large document may take a little longer."
 msgstr ""
 
 msgid "The scale is applied here to come out at the exact percentage. A large document may take a little longer."
 msgstr ""
 
-msgid "Original straight to the printer, without rendering."
+msgid "Original sent to the printer as it is."
 msgstr ""
 
-msgid "Renders here before sending: {reasons}."
+msgid "Prepared here before sending: {reasons}."
 msgstr ""
 
 msgid "Preparing the selected text to print…"
@@ -1746,25 +1707,22 @@ msgstr ""
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr ""
 
-msgid "Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file."
+msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr ""
 
-msgid "Printer search failed: lpstat (CUPS) not found. Install cups-client."
+msgid "Printer search took too long. Try again in a moment."
 msgstr ""
 
-msgid "Printer search timed out ({seconds}s). Check CUPS and try again."
+msgid "Pages per sheet must be 1, 2, 4, 6, 9 or 16 (not {count})."
 msgstr ""
 
-msgid "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16."
+msgid "Scale must be between 10% and 400% (not {percent}%)."
 msgstr ""
 
-msgid "Invalid scale: {percent}%. Use 10% to 400%."
+msgid "Margin must be between 0 and 50 mm."
 msgstr ""
 
-msgid "Invalid margin: use 0 to 50 mm."
-msgstr ""
-
-msgid "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°."
+msgid "Rotation must be 0°, 90°, 180° or 270° (not {degrees}°)."
 msgstr ""
 
 msgid "Booklet mode does not combine with preserving each page's size (extracting pages): the booklet imposes two pages on each side of a folded sheet."
@@ -1785,7 +1743,7 @@ msgstr ""
 msgid "The saved password does not open this PDF. Open the document, enter the correct password and try printing again."
 msgstr ""
 
-msgid "Could not open the PDF for printing. It may be corrupted."
+msgid "Could not open the PDF for printing. The file may be damaged."
 msgstr ""
 
 msgid "the file or folder was not found"
@@ -1803,10 +1761,10 @@ msgstr ""
 msgid "the disk or folder is read-only"
 msgstr ""
 
-msgid "file system failure ({detail})"
+msgid "the file could not be accessed"
 msgstr ""
 
-msgid "failed to generate the print file ({detail})"
+msgid "the print file could not be made"
 msgstr ""
 
 msgid "Operation cancelled by the user."
@@ -1821,46 +1779,37 @@ msgstr ""
 msgid "Failed to wait for the print command: {error}."
 msgstr ""
 
-msgid "Failed to print the front of the manual two-sided job: {error}"
+msgid "The front did not print: {error}"
 msgstr ""
 
-msgid "Failed to print the back of the manual two-sided job: {error}"
+msgid "The back did not print: {error}"
 msgstr ""
 
 msgid "Preview cancelled."
 msgstr ""
 
-msgid "There is no print job in the queue to cancel."
+msgid "There is no printing waiting to cancel."
 msgstr ""
 
-msgid "The printing service is shutting down."
+msgid "Printing stopped. Restart the program and try again."
 msgstr ""
 
-msgid "There are too many print jobs in the queue. Wait for one to finish before sending another."
+msgid "Too much printing is already waiting. Wait for one to finish before sending another."
 msgstr ""
 
-msgid "The printing service is unavailable."
+msgid "This printing could not be cancelled here. Cancel it in the system's printer settings."
 msgstr ""
 
-msgid "Invalid job identifier; it could not be cancelled."
+msgid "Could not cancel here. Cancel it in the system's printer settings."
 msgstr ""
 
-msgid "Could not cancel: the cancel (CUPS) command was not found. Cancel from the system's print queue."
+msgid "Printing cancelled."
 msgstr ""
 
-msgid "Could not cancel job {job_id}: {error}"
+msgid "This printing is no longer waiting: it has already printed or had already been cancelled."
 msgstr ""
 
-msgid "Job {job_id} cancelled in the printer queue."
-msgstr ""
-
-msgid "Job {job_id} is no longer in the queue: it has already printed or had already been cancelled."
-msgstr ""
-
-msgid "Could not cancel job {job_id}. Cancel from the system's print queue."
-msgstr ""
-
-msgid "Failed to create the temporary file for printing: {error}."
+msgid "Could not prepare the printing. Try again."
 msgstr ""
 
 msgid "Failed to generate the print version: {error}"
@@ -1872,10 +1821,10 @@ msgstr ""
 msgid "Processed pages ({count} sheet(s)) sent to the printer."
 msgstr ""
 
-msgid "PDF sent directly to the printer, without rendering."
+msgid "The PDF was sent to the printer as it is."
 msgstr ""
 
-msgid "This job has no back pass: it is a single sheet. Print the front and you are done, without flipping the stack."
+msgid "This printing has no back: it is a single sheet. Print the front and you are done, without flipping the stack."
 msgstr ""
 
 msgid " When it finishes printing, flip the whole stack (without shuffling it), put it back in the tray and send the back pass."
@@ -1893,16 +1842,13 @@ msgstr ""
 msgid "Back pass sent."
 msgstr ""
 
-msgid "{prefix} It is in the queue of printer {printer}{job}. Sent does not mean printed: check the paper at the printer."
+msgid "{prefix} It is waiting to print on printer {printer}. Sent does not mean printed: check the paper at the printer."
 msgstr ""
 
-msgid "{prefix} It is in the queue of the default printer{job}. Sent does not mean printed: check the paper at the printer."
+msgid "{prefix} It is waiting to print on the default printer. Sent does not mean printed: check the paper at the printer."
 msgstr ""
 
-msgid "{error} The job may already have entered the printer queue; check the queue before printing again so it does not come out twice."
-msgstr ""
-
-msgid "Could not send to the printer: {error}"
+msgid "Printing took too long to answer. It may still print; check the printer before printing again so it does not come out twice."
 msgstr ""
 
 msgid "Could not load page {page}."
@@ -1914,10 +1860,10 @@ msgstr ""
 msgid "Sheet with too many pages for the chosen grid."
 msgstr ""
 
-msgid "Page {page} has invalid dimensions."
+msgid "Page {page} has a size the program cannot use."
 msgstr ""
 
-msgid "Sheet {sheet} does not exist in this job of {total} sheet(s)."
+msgid "Sheet {sheet} does not exist in this printing of {total} sheet(s)."
 msgstr ""
 
 msgid "Could not load the first page of the sheet."
@@ -1926,7 +1872,7 @@ msgstr ""
 msgid "Clear recent?"
 msgstr ""
 
-msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and OCR cache will not be changed."
+msgid "This removes only the recent documents list. Your PDF files, open tabs, document positions and remembered text will not be changed."
 msgstr ""
 
 msgid "Recent documents cleared."
@@ -1953,10 +1899,10 @@ msgstr ""
 msgid "Could not display the page: {error}"
 msgstr ""
 
-msgid "The PDF service was interrupted and restarted. Loading the page again…"
+msgid "Reading was interrupted and started again. Loading the page again…"
 msgstr ""
 
-msgid "The PDF service was interrupted and could not be restarted: {error}"
+msgid "Reading stopped. Restart the program and try again."
 msgstr ""
 
 msgid "Searching page {current_page} of {total_pages}…"
@@ -2007,43 +1953,40 @@ msgstr ""
 msgid "Image generation cancelled."
 msgstr ""
 
-msgid "The page could not be displayed (internal failure while reading the PDF). Try again; if it continues, close and reopen the document."
+msgid "The page could not be shown. Try again; if it continues, close and reopen the document."
 msgstr ""
 
-msgid "The search was interrupted by an internal failure while reading the PDF. Try again."
+msgid "The search was interrupted. Try again."
 msgstr ""
 
-msgid "The outline could not be read (internal failure while reading the PDF)."
+msgid "The outline could not be read. Try again in a moment."
 msgstr ""
 
-msgid "The properties could not be read (internal failure while reading the PDF)."
+msgid "The properties could not be read. Try again in a moment."
 msgstr ""
 
-msgid "The page sizes could not be read (internal failure while reading the PDF)."
+msgid "The page sizes could not be read. Try again in a moment."
 msgstr ""
 
-msgid "The document could not be opened (internal failure while reading the PDF). Try again."
+msgid "The document could not be opened. Try again."
 msgstr ""
 
-msgid "The document could not be inspected for printing (internal failure while reading the PDF)."
+msgid "The document could not be checked for printing. Try again."
 msgstr ""
 
-msgid "Rendering for printing was interrupted by an internal failure while reading the PDF."
+msgid "The preview could not be made. Try again."
 msgstr ""
 
-msgid "The preview could not be generated (internal failure while reading the PDF)."
+msgid "The document could not be read. Try again."
 msgstr ""
 
-msgid "The document could not be read (internal failure while reading the PDF)."
+msgid "The page could not be read. Try again."
 msgstr ""
 
-msgid "The page could not be read (internal failure while reading the PDF)."
+msgid "The text could not be copied. Try again."
 msgstr ""
 
-msgid "The text could not be copied (internal failure while reading the PDF)."
-msgstr ""
-
-msgid "The page image could not be generated (internal failure while reading the PDF)."
+msgid "The page image could not be made. Try again."
 msgstr ""
 
 msgid "Printing time limit exceeded."
@@ -2052,13 +1995,13 @@ msgstr ""
 msgid "Could not save the session file {path}: {error}"
 msgstr ""
 
-msgid "Could not determine the home folder (HOME) to save the settings."
+msgid "Could not find your user folder to save the settings."
 msgstr ""
 
-msgid "home folder not found"
+msgid "your user folder was not found"
 msgstr ""
 
-msgid "The thumbnail could not be generated (internal failure while reading the PDF)."
+msgid "The thumbnail could not be made. Try again in a moment."
 msgstr ""
 
 msgid "The thumbnail did not respond."
@@ -2144,37 +2087,37 @@ msgstr ""
 msgid "The natural voice is not available yet for Japanese or Chinese. You can choose another voice language in Settings, in the Read aloud section."
 msgstr ""
 
-msgid "The natural voice could not be saved because the user folder (HOME) was not found."
+msgid "The natural voice could not be saved because your user folder was not found."
 msgstr ""
 
 msgid "Reading aloud was not started because the natural voice was not downloaded."
 msgstr ""
 
-msgid "No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."
+msgid "No sound player was found on this computer. Install one from your system's software store, then try again."
 msgstr ""
 
 msgid "Reading the selection aloud. Press Esc or use the menu to stop."
 msgstr ""
 
-msgid "The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."
+msgid "The natural voice could not read the selection. Download the voice again in Settings, in the Read aloud section."
 msgstr ""
 
 msgid "Reading finished."
 msgstr ""
 
-msgid "Printing and text recognition (OCR) are in progress."
+msgid "Printing and text recognition are in progress."
 msgstr ""
 
 msgid "Printing is in progress."
 msgstr ""
 
-msgid "Text recognition (OCR) is in progress."
+msgid "Text recognition is in progress."
 msgstr ""
 
 msgid "Close all tabs?"
 msgstr ""
 
-msgid "{what} Closing all tabs now cancels that job; it may not have reached the printer yet."
+msgid "{what} Closing all tabs now cancels that printing; it may not have reached the printer yet."
 msgstr ""
 
 msgid "Keep tabs open"
@@ -2240,10 +2183,10 @@ msgstr ""
 msgid "Close search (Esc)"
 msgstr ""
 
-msgid "could not reserve a temporary file"
+msgid "could not prepare a file"
 msgstr ""
 
-msgid "could not reserve a temporary folder"
+msgid "could not prepare a folder"
 msgstr ""
 
 msgid "yellow"
@@ -2366,25 +2309,22 @@ msgstr ""
 msgid "Russian (Russia)"
 msgstr ""
 
-msgid "The natural voice is only available on x86_64 computers for now."
+msgid "The natural voice is not available for this computer yet."
 msgstr ""
 
-msgid "The natural voice needs Python 3.11 to 3.14 installed (python3), which was not found on this computer."
+msgid "The natural voice needs Python, which is not installed on this computer. Install Python from your system's software store, then try again."
 msgstr ""
 
-msgid "The natural voice needs Python 3.11 to 3.14 installed (python3); the one on this computer does not match, so nothing was downloaded."
-msgstr ""
-
-msgid "voice engine + {voice} voice"
-msgstr ""
-
-msgid "voice engine"
+msgid "The Python on this computer is not the version the natural voice needs, so nothing was downloaded. Update Python and try again."
 msgstr ""
 
 msgid "{voice} voice"
 msgstr ""
 
-msgid "Downloading the natural voice needs curl installed, which was not found on this computer."
+msgid "voice"
+msgstr ""
+
+msgid "Downloading the natural voice needs a piece that is not installed on this computer."
 msgstr ""
 
 msgid "Download voice"
@@ -2393,7 +2333,7 @@ msgstr ""
 msgid "Another voice download is already running. Wait for it to finish."
 msgstr ""
 
-msgid "Reading aloud uses a natural voice (Piper) that is not downloaded yet.\n\nDownload size: about {size} ({what}).\nSource: the official piper-tts package on PyPI and the official rhasspy/piper-voices voices on Hugging Face.\nLicense: the engine is free software (GPL-3.0-or-later) and the voice data is CC0/CC-BY; the voice license card stays next to the voice.\n\nIt is saved only in your user folder and can be removed in Settings. Download now?"
+msgid "Reading aloud uses a natural voice that is not downloaded yet.\n\nDownload size: about {size} ({what}). It is free software, saved only in your user folder, and can be removed in Settings. Download now?"
 msgstr ""
 
 msgid "Download voice?"
@@ -2420,7 +2360,7 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-msgid "Installing the voice engine…"
+msgid "Preparing the voice…"
 msgstr ""
 
 msgid "The natural voice could not be saved in your user folder."
@@ -2432,16 +2372,16 @@ msgstr ""
 msgid "Downloading {item} failed. Check the internet connection and try again."
 msgstr ""
 
-msgid "The downloaded {item} did not match the expected size and check, so it was discarded. Try again."
+msgid "The downloaded {item} did not arrive complete, so it was discarded. Try again."
 msgstr ""
 
-msgid "The voice engine could not be unpacked."
+msgid "The voice could not be prepared. Try downloading it again."
 msgstr ""
 
 msgid "Voice language:"
 msgstr ""
 
-msgid "Natural voice (Piper), downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
+msgid "Natural voice, downloaded only when you ask and saved in your user folder. Automatic follows the interface language. Japanese and Chinese do not have a natural voice yet."
 msgstr ""
 
 msgid "Remove voice"
@@ -2450,13 +2390,13 @@ msgstr ""
 msgid "The natural voice is not available yet for Japanese or Chinese. Choose another voice language above."
 msgstr ""
 
-msgid "Voice engine and {voice} voice downloaded ({size} on disk)."
+msgid "The {voice} voice is downloaded ({size} on disk)."
 msgstr ""
 
-msgid "Voice engine downloaded ({size} on disk); the {voice} voice is not downloaded yet."
+msgid "The {voice} voice is not downloaded yet ({size} on disk)."
 msgstr ""
 
-msgid "The {voice} voice is downloaded ({size} on disk); the voice engine is not downloaded yet."
+msgid "The {voice} voice is downloaded ({size} on disk), but a piece is still missing."
 msgstr ""
 
 msgid "Nothing downloaded yet. The first reading asks before downloading."
@@ -2468,7 +2408,7 @@ msgstr ""
 msgid "Remove the downloaded voice?"
 msgstr ""
 
-msgid "The voice engine and the downloaded voices ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
+msgid "The downloaded voice ({size}) will be deleted from your user folder. Reading aloud will ask to download again."
 msgstr ""
 
 msgid "Remove"
@@ -2477,19 +2417,13 @@ msgstr ""
 msgid "Downloaded voice removed."
 msgstr ""
 
-msgid "Download engine and voice"
-msgstr ""
-
-msgid "Download voice engine"
-msgstr ""
-
 msgid "Downloaded"
 msgstr ""
 
 msgid "Close BigPDFView?"
 msgstr ""
 
-msgid "{what} Closing now cancels that job; it may not have reached the printer yet."
+msgid "{what} Closing now cancels that printing; it may not have reached the printer yet."
 msgstr ""
 
 msgid "Keep using the program"

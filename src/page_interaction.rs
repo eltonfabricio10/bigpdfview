@@ -554,7 +554,7 @@ pub(crate) fn activate_link(controller: &Rc<ViewerController>, target: LinkTarge
         LinkTarget::Internal(page_index) => {
             controller.navigate_to(page_index);
             controller.show_status(&trf(
-                "Internal link: page {page}.",
+                "Link to page {page}.",
                 &[("page", (page_index + 1).to_string())],
             ));
         }
@@ -1161,7 +1161,7 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
             controller.show_toast(&tr("No text in that selection to mark."));
         } else {
             controller.show_status(&tr(
-                "No text in that selection. If the page is scanned, use text recognition (OCR).",
+                "No text in that selection. If the page is scanned, use text recognition.",
             ));
         }
         return;

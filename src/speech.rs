@@ -94,7 +94,7 @@ pub(crate) fn speak(controller: &Rc<ViewerController>, text: &str) {
     let Some(root) = voice::voice_root() else {
         controller.show_error_dialog(
             &tr("Read aloud"),
-            &tr("The natural voice could not be saved because the user folder (HOME) was not found."),
+            &tr("The natural voice could not be saved because your user folder was not found."),
         );
         return;
     };
@@ -149,7 +149,7 @@ fn start_reading(
     let Some(player) = find_player() else {
         controller.show_error_dialog(
             &tr("Read aloud"),
-            &tr("No program to play the voice was found. Install pipewire (pw-play), alsa-utils (aplay) or ffmpeg (ffplay), then try again."),
+            &tr("No sound player was found on this computer. Install one from your system's software store, then try again."),
         );
         return;
     };
@@ -208,7 +208,7 @@ fn start_reading(
                 if failed {
                     controller.show_error_dialog(
                         &tr("Read aloud"),
-                        &tr("The natural voice could not read the selection. If Python was updated, download the voice engine again in Settings, in the Read aloud section."),
+                        &tr("The natural voice could not read the selection. Download the voice again in Settings, in the Read aloud section."),
                     );
                 } else {
                     controller.show_status(&tr("Reading finished."));

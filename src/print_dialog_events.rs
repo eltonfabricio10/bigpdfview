@@ -65,7 +65,7 @@ impl PrintDialog {
                     *pending = None;
                     Some(Err(crate::printing::DiscoveryError {
                         message: crate::i18n::tr(
-                            "Could not search for printers. Check that CUPS is running.",
+                            "Could not search for printers. Try again in a moment.",
                         ),
                         detail: None,
                     }))

@@ -395,7 +395,7 @@ impl PrintBackend {
 
     /// Mensagem clara, em português, quando não há como imprimir.
     pub fn unavailable_message() -> String {
-        tr("Printing unavailable: the lp (CUPS) command was not found. Install the cups-client package to print to a printer. You can still save the document as a PDF file.")
+        tr("Printing is not available on this computer. You can still save the document as a PDF file.")
     }
 }
 
@@ -451,7 +451,7 @@ pub fn list_printers(backend: &PrintBackend) -> Result<Vec<PrinterInfo>, Discove
         .clone()
         .or_else(|| find_in_path("lpstat"))
         .ok_or_else(|| DiscoveryError {
-            message: tr("Printer search failed: lpstat (CUPS) not found. Install cups-client."),
+            message: tr("Printing is not available on this computer. You can still save the document as a PDF file."),
             detail: None,
         })?;
     let detailed = {
@@ -488,14 +488,28 @@ pub fn list_printers(backend: &PrintBackend) -> Result<Vec<PrinterInfo>, Discove
 /// Roda o `lpstat` com idioma forçado e traduz a falha para português.
 fn run_lpstat(lpstat: &Path, args: &[&str]) -> Result<String, DiscoveryError> {
     let mut command = Command::new(lpstat);
-    command.args(args).env("LC_ALL", "C").env("LANG", "C");
+    // LC_MESSAGES/LANGUAGE também: o CUPS escolhe o idioma da
+    // mensagem por eles antes do LC_ALL, e a leitura abaixo
+    // depende do texto em inglês.
+    command
+        .args(args)
+        .env("LC_ALL", "C")
+        .env("LANG", "C")
+        .env("LC_MESSAGES", "C")
+        .env("LANGUAGE", "C");
     let cancel = AtomicBool::new(false);
     let output = run_command_with_timeout(&mut command, DISCOVERY_TIMEOUT, &cancel)
         .map_err(|error| discovery_error_message(&error))?;
     if !output.status.success() {
-        return Err(discovery_failure_message(&String::from_utf8_lossy(
-            &output.stderr,
-        )));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if stderr_means_no_printers(&stderr) {
+            // Serviço saudável, nenhuma impressora instalada: o
+            // lpstat sai com erro dizendo isso, mas não é falha —
+            // é lista vazia, e quem avisa é o "Nenhuma impressora
+            // encontrada" do diálogo, sem culpar o serviço.
+            return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+        }
+        return Err(discovery_failure_message(&stderr));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
@@ -516,25 +530,37 @@ fn discovery_error_message(error: &CommandRunError) -> DiscoveryError {
     if matches!(error, CommandRunError::Timeout(_)) {
         DiscoveryError {
             message: trf(
-                "Printer search timed out ({seconds}s). Check CUPS and try again.",
+                "Printer search took too long. Try again in a moment.",
                 &[("seconds", DISCOVERY_TIMEOUT.as_secs().to_string())],
             ),
             detail: None,
         }
     } else {
         DiscoveryError {
-            message: tr("Could not search for printers. Check that CUPS is running."),
+            message: tr("Could not search for printers. Try again in a moment."),
             detail: Some(error.message()),
         }
     }
 }
 
-/// Erro quando o `lpstat` rodou mas falhou (CUPS parado, servidor
-/// inacessível...). A explicação é em português; o detalhe cru do
-/// sistema vai separado, curto, só para ajudar a diagnosticar.
+/// O `lpstat` dizendo que não há impressora nenhuma instalada
+/// ("No destinations added", com erro de saída mesmo com o
+/// serviço saudável). Aceita também a frase em português, como
+/// rede de segurança se o idioma forçado não pegar.
+fn stderr_means_no_printers(stderr: &str) -> bool {
+    let lower = stderr.to_lowercase();
+    lower.contains("no destinations added")
+        || lower.contains("nenhum destino adicionado")
+        || lower.contains("nenhum destino foi adicionado")
+}
+
+/// Erro quando o `lpstat` rodou mas falhou de verdade (serviço
+/// parado, inacessível...). A mensagem para a pessoa é simples,
+/// sem nomear o serviço; o detalhe cru fica guardado no erro,
+/// mas não vai para a tela.
 fn discovery_failure_message(stderr: &str) -> DiscoveryError {
     DiscoveryError {
-        message: tr("Could not search for printers. Check that CUPS is running."),
+        message: tr("Could not search for printers. Try again in a moment."),
         detail: stderr
             .lines()
             .map(str::trim)
@@ -961,7 +987,7 @@ pub fn validate_print_options(options: &PrintOptions, page_count: i32) -> Result
     if let Some((start, end)) = options.page_range {
         if start < 1 || end < start || start > total || end > total {
             return Err(trf(
-                "Invalid page range: {start}–{end} for a document with {total} pages.",
+                "Pages {start}–{end} do not fit a document with {total} pages.",
                 &[
                     ("start", start.to_string()),
                     ("end", end.to_string()),
@@ -972,24 +998,24 @@ pub fn validate_print_options(options: &PrintOptions, page_count: i32) -> Result
     }
     if !matches!(options.pages_per_sheet, 1 | 2 | 4 | 6 | 9 | 16) {
         return Err(trf(
-            "Invalid pages per sheet: {count}. Use 1, 2, 4, 6, 9 or 16.",
+            "Pages per sheet must be 1, 2, 4, 6, 9 or 16 (not {count}).",
             &[("count", options.pages_per_sheet.to_string())],
         ));
     }
     if let PrintScale::Percent(percent) = options.scale {
         if !(10..=400).contains(&percent) {
             return Err(trf(
-                "Invalid scale: {percent}%. Use 10% to 400%.",
+                "Scale must be between 10% and 400% (not {percent}%).",
                 &[("percent", percent.to_string())],
             ));
         }
     }
     if options.margin_mm < 0.0 || options.margin_mm > 50.0 {
-        return Err(tr("Invalid margin: use 0 to 50 mm."));
+        return Err(tr("Margin must be between 0 and 50 mm."));
     }
     if options.rotation.rem_euclid(90) != 0 {
         return Err(trf(
-            "Invalid rotation: {degrees}°. Use 0°, 90°, 180° or 270°.",
+            "Rotation must be 0°, 90°, 180° or 270° (not {degrees}°).",
             &[("degrees", options.rotation.to_string())],
         ));
     }
@@ -1097,41 +1123,17 @@ fn inspect_pdf_page_sizes_at(path: &Path, background: bool) -> Result<Vec<(f64, 
 
 /// Erro de abertura traduzido para a impressão, em português: senha
 /// ainda não informada (ou errada) pede para abrir o documento com
-/// a senha antes de imprimir; corrompido mostra o detalhe do
-/// sistema curto e rotulado.
+/// a senha antes de imprimir; arquivo danificado avisa em
+/// linguagem simples, sem detalhe de bastidor.
 pub(crate) fn print_open_error(error: &crate::engine::OpenError) -> String {
     use crate::engine::OpenError;
     match error {
         OpenError::NeedsPassword => tr("The PDF is password-protected and has not been opened with the password yet. Open the document, enter the password and try printing again."),
         OpenError::WrongPassword => tr("The saved password does not open this PDF. Open the document, enter the correct password and try printing again."),
-        OpenError::Invalid {
-            message,
-            detail: Some(detail),
-        } => {
-            let _ = message;
-            format!(
-                "{}\n\n{}",
-                tr("Could not open the PDF for printing. It may be corrupted."),
-                trf(
-                    "System detail: {detail}",
-                    &[("detail", short_detail(detail))]
-                )
-            )
+        OpenError::Invalid { .. } => {
+            tr("Could not open the PDF for printing. The file may be damaged.")
         }
-        OpenError::Invalid { message, .. } => message.clone(),
     }
-}
-
-/// Detalhe cru do sistema, curto e rotulado — nunca a mensagem em si.
-fn short_detail(detail: &str) -> String {
-    detail
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or(&tr("no detail"))
-        .chars()
-        .take(160)
-        .collect()
 }
 
 /// Erro de entrada/saída em português claro, sem o inglês do sistema
@@ -1144,19 +1146,13 @@ pub(crate) fn io_error_message(error: &io::Error) -> String {
         ErrorKind::AlreadyExists => tr("a file with that name already exists"),
         ErrorKind::StorageFull => tr("there is no free space on the disk"),
         ErrorKind::ReadOnlyFilesystem => tr("the disk or folder is read-only"),
-        _ => trf(
-            "file system failure ({detail})",
-            &[("detail", short_detail(&error.to_string()))],
-        ),
+        _ => tr("the file could not be accessed"),
     }
 }
 
 /// Erro do Cairo (geração do PDF/imagem) em português claro.
-fn cairo_error_message(error: &impl std::fmt::Display) -> String {
-    trf(
-        "failed to generate the print file ({detail})",
-        &[("detail", short_detail(&error.to_string()))],
-    )
+fn cairo_error_message(_error: &impl std::fmt::Display) -> String {
+    tr("the print file could not be made")
 }
 
 /// Roda um comando com tempo limite e cancelamento.
@@ -1349,14 +1345,12 @@ impl PrintFailure {
             if let Some(pass) = pass {
                 let message = std::mem::take(&mut self.message);
                 self.message = match pass {
-                    ManualPassKind::Front => trf(
-                        "Failed to print the front of the manual two-sided job: {error}",
-                        &[("error", message)],
-                    ),
-                    ManualPassKind::Back => trf(
-                        "Failed to print the back of the manual two-sided job: {error}",
-                        &[("error", message)],
-                    ),
+                    ManualPassKind::Front => {
+                        trf("The front did not print: {error}", &[("error", message)])
+                    }
+                    ManualPassKind::Back => {
+                        trf("The back did not print: {error}", &[("error", message)])
+                    }
                 };
             }
         }
@@ -1777,7 +1771,7 @@ impl PrintService {
     pub fn cancel_last_cups_job(&self) -> Result<String, String> {
         let job_id = self
             .last_cups_job()
-            .ok_or_else(|| tr("There is no print job in the queue to cancel."))?;
+            .ok_or_else(|| tr("There is no printing waiting to cancel."))?;
         self.cancel_cups_job(&job_id)
     }
 
@@ -1788,7 +1782,7 @@ impl PrintService {
         options: PrintOptions,
     ) -> Result<(), String> {
         if self.stopped.load(Ordering::Relaxed) {
-            return Err(tr("The printing service is shutting down."));
+            return Err(tr("Printing stopped. Restart the program and try again."));
         }
         // Falha rápida, antes de enfileirar: sem CUPS não há como imprimir
         // em impressora (imprimir em arquivo não precisa do CUPS).
@@ -1808,7 +1802,7 @@ impl PrintService {
         let queued = self.queued.fetch_add(1, Ordering::Relaxed);
         if queued >= MAX_QUEUED_PRINT_JOBS {
             self.queued.fetch_sub(1, Ordering::Relaxed);
-            return Err(tr("There are too many print jobs in the queue. Wait for one to finish before sending another."));
+            return Err(tr("Too much printing is already waiting. Wait for one to finish before sending another."));
         }
         {
             let mut counts = self
@@ -1828,7 +1822,7 @@ impl PrintService {
                 if let Some(count) = counts.get_mut(&owner) {
                     *count = count.saturating_sub(1);
                 }
-                Err(tr("The printing service is unavailable."))
+                Err(tr("Printing stopped. Restart the program and try again."))
             }
         }
     }
@@ -1934,49 +1928,33 @@ pub fn cancel_cups_job_with_backend(
 }
 
 fn run_cancel_command(backend: &PrintBackend, job_id: &str) -> Result<String, String> {
-    let args = crate::print_args::cancel_arguments(job_id)
-        .ok_or_else(|| tr("Invalid job identifier; it could not be cancelled."))?;
+    let args = crate::print_args::cancel_arguments(job_id).ok_or_else(|| {
+        tr("This printing could not be cancelled here. Cancel it in the system's printer settings.")
+    })?;
     let cancel = backend
         .cancel
         .clone()
         .or_else(|| find_in_path("cancel"))
-        .ok_or_else(|| tr("Could not cancel: the cancel (CUPS) command was not found. Cancel from the system's print queue."))?;
+        .ok_or_else(|| tr("Could not cancel here. Cancel it in the system's printer settings."))?;
     let mut command = Command::new(cancel);
     command.args(&args).env("LC_ALL", "C").env("LANG", "C");
     let never_cancel = AtomicBool::new(false);
-    let output =
-        run_command_with_timeout(&mut command, CANCEL_TIMEOUT, &never_cancel).map_err(|error| {
-            trf(
-                "Could not cancel job {job_id}: {error}",
-                &[("job_id", job_id.to_string()), ("error", error.message())],
-            )
-        })?;
+    let output = run_command_with_timeout(&mut command, CANCEL_TIMEOUT, &never_cancel)
+        .map_err(|_| tr("Could not cancel here. Cancel it in the system's printer settings."))?;
     if output.status.success() {
-        Ok(trf(
-            "Job {job_id} cancelled in the printer queue.",
-            &[("job_id", job_id.to_string())],
-        ))
+        Ok(tr("Printing cancelled."))
     } else {
         let detail = String::from_utf8_lossy(&output.stderr).to_lowercase();
         if detail.contains("does not exist")
             || detail.contains("not found")
             || detail.contains("unknown")
         {
-            Err(trf("Job {job_id} is no longer in the queue: it has already printed or had already been cancelled.", &[("job_id", job_id.to_string())]))
+            Err(tr(
+                "This printing is no longer waiting: it has already printed or had already been cancelled.",
+            ))
         } else {
-            Err(format!(
-                "{}\n\n{}",
-                trf(
-                    "Could not cancel job {job_id}. Cancel from the system's print queue.",
-                    &[("job_id", job_id.to_string())]
-                ),
-                trf(
-                    "System detail: {detail}",
-                    &[(
-                        "detail",
-                        short_detail(&String::from_utf8_lossy(&output.stderr))
-                    )]
-                )
+            Err(tr(
+                "Could not cancel here. Cancel it in the system's printer settings.",
             ))
         }
     }
@@ -2057,7 +2035,7 @@ fn print_pdf_inner(
             PrintFailure::new(
                 PrintErrorKind::Io,
                 trf(
-                    "Failed to create the temporary file for printing: {error}.",
+                    "Could not prepare the printing. Try again.",
                     &[("error", io_error_message(&error))],
                 ),
             )
@@ -2137,7 +2115,7 @@ fn print_pdf_inner(
         )?;
         Ok(PrintOutcome {
             message: queued_message(
-                &tr("PDF sent directly to the printer, without rendering."),
+                &tr("The PDF was sent to the printer as it is."),
                 options.printer.as_deref(),
                 submission.job_id.as_deref(),
             ),
@@ -2177,7 +2155,7 @@ fn print_manual_pass(
     let pass_plan = plan.pass(pass).ok_or_else(|| {
         PrintFailure::new(
             PrintErrorKind::InvalidOptions,
-            tr("This job has no back pass: it is a single sheet. Print the front and you are done, without flipping the stack."),
+            tr("This printing has no back: it is a single sheet. Print the front and you are done, without flipping the stack."),
         )
     })?;
 
@@ -2186,7 +2164,7 @@ fn print_manual_pass(
             PrintFailure::new(
                 PrintErrorKind::Io,
                 trf(
-                    "Failed to create the temporary file for printing: {error}.",
+                    "Could not prepare the printing. Try again.",
                     &[("error", io_error_message(&error))],
                 ),
             )
@@ -2302,14 +2280,10 @@ fn print_manual_pass(
 
 /// Mensagem de "enviado" honesta: está na fila da impressora X,
 /// enviado não quer dizer impresso.
-fn queued_message(prefix: &str, printer: Option<&str>, job_id: Option<&str>) -> String {
-    let job = match job_id {
-        Some(job_id) => trf(" (job {job_id})", &[("job_id", job_id.to_string())]),
-        None => String::new(),
-    };
+fn queued_message(prefix: &str, printer: Option<&str>, _job_id: Option<&str>) -> String {
     match printer {
-        Some(printer) => trf("{prefix} It is in the queue of printer {printer}{job}. Sent does not mean printed: check the paper at the printer.", &[("prefix", prefix.to_string()), ("printer", printer.to_string()), ("job", job)]),
-        None => trf("{prefix} It is in the queue of the default printer{job}. Sent does not mean printed: check the paper at the printer.", &[("prefix", prefix.to_string()), ("job", job)]),
+        Some(printer) => trf("{prefix} It is waiting to print on printer {printer}. Sent does not mean printed: check the paper at the printer.", &[("prefix", prefix.to_string()), ("printer", printer.to_string())]),
+        None => trf("{prefix} It is waiting to print on the default printer. Sent does not mean printed: check the paper at the printer.", &[("prefix", prefix.to_string())]),
     }
 }
 
@@ -2358,12 +2332,12 @@ fn submit_to_cups(
                 // já aceitou: avisar para não imprimir em dobro.
                 PrintFailure::new(
                     PrintErrorKind::Cups,
-                    trf("{error} The job may already have entered the printer queue; check the queue before printing again so it does not come out twice.", &[("error", error.message())]),
+                    tr("Printing took too long to answer. It may still print; check the printer before printing again so it does not come out twice."),
                 )
             }
             CommandRunError::Message(_) => PrintFailure::new(
                 PrintErrorKind::Cups,
-                trf("Could not send to the printer: {error}", &[("error", error.message())]),
+                tr("Could not send to the printer. Check that it is on, has paper and shows no error, and try again."),
             ),
         }
     })?;
@@ -2639,7 +2613,7 @@ fn draw_page_cell(
         || page_height <= 0.0
     {
         return Err(trf(
-            "Page {page} has invalid dimensions.",
+            "Page {page} has a size the program cannot use.",
             &[("page", (page_index + 1).to_string())],
         ));
     }
@@ -2998,7 +2972,7 @@ pub(crate) fn preview_sheet(
         crate::print_plan::composed_sheet(&options, &selected, sheet_index as usize)
             .ok_or_else(|| {
                 trf(
-                    "Sheet {sheet} does not exist in this job of {total} sheet(s).",
+                    "Sheet {sheet} does not exist in this printing of {total} sheet(s).",
                     &[
                         ("sheet", (sheet_index + 1).to_string()),
                         ("total", total_sheets.to_string()),
@@ -3787,10 +3761,27 @@ mod tests {
         };
         let error = list_printers(&backend).expect_err("failing lpstat must be an error");
         assert!(error.message.contains("Could not search for printers"));
-        assert!(error.message.contains("CUPS is running"));
-        // O detalhe cru do sistema vem separado da mensagem.
+        // Falha de verdade, mas sem nomear o serviço para a pessoa.
+        assert!(!error.message.contains("CUPS"));
         assert_eq!(error.detail.as_deref(), Some("lpstat: Connection refused"));
         assert!(!error.message.contains("Connection refused"));
+
+        // Serviço saudável sem nenhuma impressora: o lpstat sai
+        // com erro dizendo isso, mas é lista vazia — não é falha
+        // e não culpa o serviço.
+        let empty = write_mock_lp(
+            &directory,
+            "lpstat-empty",
+            "echo 'lpstat: No destinations added.' >&2\nexit 1",
+        );
+        let backend = PrintBackend {
+            lp: None,
+            lpstat: Some(empty),
+            lpoptions: None,
+            cancel: None,
+        };
+        let printers = list_printers(&backend).expect("no printers is an empty list");
+        assert!(printers.is_empty());
     }
 
     #[test]
@@ -4150,7 +4141,7 @@ mod tests {
         let outcome =
             wait_for_outcome(&service, Duration::from_secs(15)).expect("fast print outcome");
         assert!(
-            outcome.message.contains("directly to the printer"),
+            outcome.message.contains("sent to the printer as it is"),
             "unexpected outcome: {}",
             outcome.message
         );
@@ -4191,7 +4182,7 @@ mod tests {
         for _ in 0..3 {
             let outcome =
                 wait_for_outcome(&service, Duration::from_secs(15)).expect("queued print outcome");
-            assert!(outcome.message.contains("directly to the printer"));
+            assert!(outcome.message.contains("sent to the printer as it is"));
         }
         let log = std::fs::read_to_string(directory.join("lp.log")).expect("read lp log");
         assert_eq!(
@@ -4230,7 +4221,7 @@ mod tests {
                 Err(error) => {
                     refused += 1;
                     assert!(
-                        error.contains("too many print jobs"),
+                        error.contains("Too much printing is already waiting"),
                         "unexpected error: {error}"
                     );
                 }
@@ -4263,7 +4254,7 @@ mod tests {
         let error = wait_for_outcome(&service, Duration::from_secs(15))
             .expect_err("slow lp must fail with a timeout");
         assert!(
-            error.message.contains("Time limit"),
+            error.message.contains("took too long to answer"),
             "unexpected error: {error}"
         );
         let _ = std::fs::remove_dir_all(&directory);
@@ -4328,7 +4319,7 @@ mod tests {
         service.shutdown();
         let outcome = wait_for_outcome(&service, Duration::from_secs(15))
             .expect("print outcome must still arrive after shutdown");
-        assert!(outcome.message.contains("directly to the printer"));
+        assert!(outcome.message.contains("sent to the printer as it is"));
         assert!(
             service
                 .submit_for_owner(
@@ -4528,7 +4519,9 @@ mod tests {
             assert_eq!(outcome.manual_pass, Some(pass));
             assert_eq!(outcome.cups_job_id.as_deref(), Some("Mock-7"));
             assert!(
-                outcome.message.contains("queue of printer Escritorio"),
+                outcome
+                    .message
+                    .contains("waiting to print on printer Escritorio"),
                 "{}",
                 outcome.message
             );
@@ -4595,7 +4588,7 @@ mod tests {
         assert_eq!(error.manual_pass, Some(super::ManualPassKind::Back));
         assert_eq!(error.kind, super::PrintErrorKind::Cups);
         assert!(
-            error.message.contains("print the back"),
+            error.message.contains("The back did not print"),
             "{}",
             error.message
         );
@@ -4626,7 +4619,7 @@ mod tests {
         let message = service
             .cancel_last_cups_job()
             .expect("cancel sent job in CUPS");
-        assert!(message.contains("Mock-42"), "{message}");
+        assert!(!message.contains("Mock-42"), "{message}");
         assert!(message.contains("cancelled"), "{message}");
         let log = std::fs::read_to_string(directory.join("cancel.log")).expect("read cancel log");
         assert!(log.contains("Mock-42"), "{log}");
@@ -5005,7 +4998,7 @@ mod tests {
             wait_for_outcome(&service, Duration::from_secs(60)).expect("fast print outcome");
         let fast_elapsed = started.elapsed();
         assert!(
-            outcome.message.contains("directly to the printer"),
+            outcome.message.contains("sent to the printer as it is"),
             "unexpected outcome: {}",
             outcome.message
         );
