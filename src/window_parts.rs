@@ -47,26 +47,19 @@ pub(crate) struct WindowChromeParts {
     pub(crate) tab_manager: Rc<RefCell<DocumentTabManager>>,
 }
 
-/// Aba estilo navegador (referência do Elton), instalado uma
-/// vez: faixa um tom abaixo, ativa colada embaixo com cantos
-/// superiores arredondados e curva côncava ligando na faixa,
-/// inativas discretas e linha fina azul embaixo da ativa.
-/// No hover, aba inativa e botão + sobem o fundo um tom, sem
-/// borda e sem firula. Cores do tema, nada fixo.
+/// Abas arredondadas originais (o desenho estilo navegador
+/// não deu certo — decisão do Elton, volta como estava),
+/// instalado uma vez. Mantidos do pacote da Nova aba: botão
+/// de nova aba com hover de fundo, hover de fundo na aba
+/// inativa, linha fina azul embaixo da ativa e aba mais baixa.
+/// A linha é sombra interna de 2px, não borda: a do tema
+/// somava com a borda e virava uma faixa grossa.
 ///
-/// No claro a faixa é o fundo da janela com um véu escuro.
-/// No escuro esse véu clarearia a faixa e a ativa sumiria
-/// nela, então a classe `bigpdfview-tabs-dark` (ligada ao
-/// tema em vigor) escurece faixa e inativas igual navegador
-/// e a ativa, no fundo da janela, se destaca mais clara.
-///
-/// A curva côncava é desenho por gradiente: o corpo da ativa
-/// é um retângulo recuado 8px de cada lado e os cantos de
-/// baixo são dois quadrados de 8px onde só a parte de fora do
-/// círculo pinta — a silhueta abre para a base larga, igual
-/// navegador, sem widget próprio nem quebrar o clique. A
-/// linha azul é a borda de baixo da ativa, 2px no acento.
-fn install_tab_css(notebook: &gtk::Notebook) {
+/// Geometria igual em todos os estados, para trocar de aba
+/// não tremer: mesma margem, mesmo padding e mesma borda de
+/// baixo transparente de 2px em toda aba. Só a cor muda;
+/// nenhum tamanho muda. Cores do tema, claro e escuro.
+fn install_tab_css() {
     thread_local! {
         static INSTALLED: Cell<bool> = const { Cell::new(false) };
     }
@@ -76,60 +69,27 @@ fn install_tab_css(notebook: &gtk::Notebook) {
         }
         let provider = gtk::CssProvider::new();
         provider.load_from_string(
-            ".bigpdfview-tabs > header { \
-               padding: 0 4px; \
-               background-color: alpha(@window_fg_color, 0.07); \
-               border-bottom: 1px solid alpha(@window_fg_color, 0.16); } \
+            ".bigpdfview-tabs > header { padding: 1px 4px 0 4px; } \
              .bigpdfview-tabs > header > tabs > tab { \
-               min-height: 18px; padding: 1px 12px 2px 12px; \
-               margin: 3px 1px 0 1px; \
-               border: 1px solid transparent; border-bottom: none; \
-               border-radius: 8px 8px 0 0; \
-               background-color: transparent; background-image: none; \
-               box-shadow: none; \
-               color: alpha(@window_fg_color, 0.72); } \
-             .bigpdfview-tabs > header > tabs > tab:hover { \
-               background-color: alpha(@window_fg_color, 0.14); \
-               color: @window_fg_color; } \
+               min-height: 18px; padding: 1px 3px 1px 8px; \
+               margin: 2px 2px 0 2px; \
+               border: 1px solid transparent; \
+               border-bottom: 2px solid transparent; \
+               border-radius: 7px 7px 0 0; } \
+             .bigpdfview-tabs > header > tabs > tab:not(:checked):hover { \
+               background-color: alpha(@window_fg_color, 0.08); } \
              .bigpdfview-tabs > header > tabs > tab:checked { \
-               background-color: transparent; \
-               background-image: \
-                 radial-gradient(circle at 0 0, transparent 7.5px, @window_bg_color 8px), \
-                 radial-gradient(circle at 100% 0, transparent 7.5px, @window_bg_color 8px), \
-                 radial-gradient(circle at 100% 100%, transparent 7.5px, @window_bg_color 8px), \
-                 radial-gradient(circle at 0 100%, transparent 7.5px, @window_bg_color 8px), \
-                 linear-gradient(@window_bg_color, @window_bg_color), \
-                 linear-gradient(@window_bg_color, @window_bg_color), \
-                 linear-gradient(@window_bg_color, @window_bg_color); \
-               background-size: 8px 8px, 8px 8px, 8px 8px, 8px 8px, \
-                 8px calc(100% - 16px), 8px calc(100% - 16px), \
-                 calc(100% - 32px) 100%; \
-               background-position: bottom left, bottom right, \
-                 8px 0, calc(100% - 16px) 0, \
-                 8px 8px, calc(100% - 16px) 8px, center; \
-               background-repeat: no-repeat; \
-               border-color: transparent; \
-               border-bottom: 2px solid @accent_bg_color; \
-               color: @window_fg_color; } \
+               box-shadow: inset 0 -2px @accent_bg_color; } \
              .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab, \
              .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab:hover { \
-               background-color: transparent; background-image: none; \
-               border-color: transparent; padding: 0 2px; } \
+               background-color: transparent; padding: 0 2px; } \
              .bigpdfview-new-tab-button { \
                min-width: 18px; min-height: 18px; padding: 1px; \
                border: 1px solid transparent; border-radius: 9999px; } \
              .bigpdfview-new-tab-button:hover { \
-               background-color: alpha(@window_fg_color, 0.14); } \
-             .bigpdfview-new-tab-button:active { \
-               background-color: alpha(@window_fg_color, 0.20); } \
-             .bigpdfview-tabs-dark > header { \
-               background-color: shade(@window_bg_color, 0.72); } \
-             .bigpdfview-tabs-dark > header > tabs > tab:hover { \
-               background-color: alpha(@window_fg_color, 0.08); } \
-             .bigpdfview-tabs-dark .bigpdfview-new-tab-button:hover { \
                background-color: alpha(@window_fg_color, 0.10); } \
-             .bigpdfview-tabs-dark .bigpdfview-new-tab-button:active { \
-               background-color: alpha(@window_fg_color, 0.14); }",
+             .bigpdfview-new-tab-button:active { \
+               background-color: alpha(@window_fg_color, 0.16); }",
         );
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
@@ -137,23 +97,6 @@ fn install_tab_css(notebook: &gtk::Notebook) {
                 &provider,
                 gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
             );
-        }
-    });
-
-    // Faixa escura só no tema escuro, acompanhando a troca
-    // de tema com o programa aberto (sistema ou Preferências).
-    let sync_dark_class = |notebook: &gtk::Notebook| {
-        if adw::StyleManager::default().is_dark() {
-            notebook.add_css_class("bigpdfview-tabs-dark");
-        } else {
-            notebook.remove_css_class("bigpdfview-tabs-dark");
-        }
-    };
-    sync_dark_class(notebook);
-    let notebook_weak = notebook.downgrade();
-    adw::StyleManager::default().connect_notify_local(Some("dark"), move |_, _| {
-        if let Some(notebook) = notebook_weak.upgrade() {
-            sync_dark_class(&notebook);
         }
     });
 }
@@ -225,7 +168,7 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
 
     let notebook = gtk::Notebook::new();
     notebook.add_css_class("bigpdfview-tabs");
-    install_tab_css(&notebook);
+    install_tab_css();
     notebook.set_scrollable(true);
     notebook.set_show_border(false);
     notebook.set_show_tabs(false);
@@ -657,7 +600,13 @@ pub(crate) fn build_empty_state(
     // ela só mostrava um "— /0" com cara de quebrado), botões de
     // documento do cabeçalho desabilitados, busca escondida. Ao
     // abrir, a barra volta junto com o documento, no lugar dela.
-    let update_empty_state: Rc<dyn Fn()> = Rc::new({
+    // O controlador ativo vem de quem chama quando a troca de
+    // aba ainda está no sinal: nesse momento o `current_page`
+    // do Notebook ainda aponta para a aba anterior, e ler a
+    // ativa por ele invertia a barra de ações — documento sem
+    // barra, guia vazia com barra (relato do Elton). Fora do
+    // sinal (botões, configurações), `None` lê a ativa atual.
+    let update_empty_state: Rc<dyn Fn(Option<Rc<crate::app::ViewerController>>)> = Rc::new({
         let document_stack = document_stack.clone();
         let tab_manager = tab_manager.clone();
         let toolbar_host = toolbar_host.clone();
@@ -665,12 +614,12 @@ pub(crate) fn build_empty_state(
         let print_button = print_button.clone();
         let title = title.clone();
         let empty_state = empty_state.clone();
-        move || {
+        move |active| {
             // Guia vazia conta como aba (o Notebook aparece com a
             // tela inicial dela), mas barra/busca/imprimir são do
             // documento ativo: sem documento ativo, somem.
             let has_tabs = tab_manager.borrow().tab_count() > 0;
-            let active = active_controller(&tab_manager);
+            let active = active.or_else(|| active_controller(&tab_manager));
             let active_has_document = active.as_ref().is_some_and(|controller| {
                 controller.runtime.state.borrow().path.is_some()
                     || controller.runtime.opening.borrow().is_some()
@@ -692,13 +641,16 @@ pub(crate) fn build_empty_state(
     });
     tab_manager.borrow().subscribe_tabs_changed({
         let update_empty_state = update_empty_state.clone();
-        move || update_empty_state()
+        move || update_empty_state(None)
     });
     tab_manager.borrow().subscribe_active_controller({
         let update_empty_state = update_empty_state.clone();
-        move |_| update_empty_state()
+        move |controller| update_empty_state(Some(controller))
     });
-    update_empty_state();
+    update_empty_state(None);
+    // Para quem chama de fora (menu, configurações), a ativa
+    // é a atual do Notebook: a troca já terminou.
+    let update_empty_state: Rc<dyn Fn()> = Rc::new(move || update_empty_state(None));
     (base_open_context, update_empty_state)
 }
 
