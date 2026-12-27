@@ -105,6 +105,12 @@ pub(crate) fn update_canvas_size(controller: &ViewerController) {
     if adjustment.upper() != f64::from(content_height) {
         adjustment.set_upper(f64::from(content_height));
     }
+    // Idem na horizontal: sem sincronizar, ancorar o zoom da roda
+    // prendia no limite velho e a volta derivava (pulo lateral).
+    let hadjustment = controller.widgets.scrolled.hadjustment();
+    if hadjustment.upper() != f64::from(content_width) {
+        hadjustment.set_upper(f64::from(content_width));
+    }
 }
 
 /// Requests a page that is on screen next to the current one
@@ -571,6 +577,21 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
                 page_height_points: page.page_height_points,
             },
         );
+    }
+
+    // Gesto de zoom da roda em andamento: o render que assentou
+    // antes já está no cache e vira reserva da página atual, mas
+    // não apresenta nem agenda companheiras/prefetch na escala
+    // velha — isso enfileirava trabalho obsoleto, despejava a
+    // página e fazia a vista pular no estresse +/−.
+    if controller.runtime.zoom_pending_target.borrow().is_some() {
+        if is_current_page && current_rotation == page.rotation {
+            *controller.runtime.page_image_charge.borrow_mut() =
+                (!in_cache).then(|| crate::cache::BudgetCharge::new(bytes));
+            *controller.runtime.page_image.borrow_mut() = Some(page_image);
+        }
+        controller.widgets.area.queue_draw();
+        return;
     }
 
     // Present only when this is the page on screen at the current

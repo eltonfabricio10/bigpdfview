@@ -181,6 +181,17 @@ pub(crate) struct TabWidgets {
 /// documento, página, escala em milésimos e rotação.
 pub(crate) type WhitePageRetryKey = (PathBuf, i32, i64, i32);
 
+/// Origem de um gesto de zoom da roda, para ancorar a rolagem.
+#[derive(Clone, Copy)]
+pub(crate) struct WheelZoomAnchor {
+    pub(crate) origin_scale: f64,
+    pub(crate) page_index: i32,
+    pub(crate) scroll: f64,
+    pub(crate) hscroll: f64,
+    /// Topo da página da âncora na escala de origem (contínuo).
+    pub(crate) origin_top: Option<f64>,
+}
+
 /// Estado e canais desta aba: documento, caches, gerações,
 /// hooks e trabalhos em andamento. Tudo em Rc/Cell/Arc: o
 /// controlador em si NÃO é clonável — quem precisa dele
@@ -259,6 +270,13 @@ pub(crate) struct TabRuntime {
     /// Coalesced wheel zoom: target scale accumulated during the
     /// gesture, rendered once when the wheel pauses.
     pub(crate) zoom_pending_target: Rc<RefCell<Option<f64>>>,
+    /// Resto fracionário da roda suave entre eventos do gesto.
+    pub(crate) zoom_wheel_residual: Rc<Cell<f64>>,
+    /// Âncora fixa da origem do gesto da roda: a rolagem de cada
+    /// evento sai da origem, não do evento anterior — alternar
+    /// +/− rápido não acumula deriva de arredondamento/clamp e
+    /// voltar ao zoom inicial volta à rolagem inicial exata.
+    pub(crate) zoom_gesture_anchor: Rc<RefCell<Option<WheelZoomAnchor>>>,
     /// Zoom da prévia durante o gesto da roda: a textura atual é
     /// escalada na tela neste zoom enquanto o render novo não é
     /// pedido (gesto assentado) nem chega.
@@ -369,12 +387,20 @@ impl ViewerController {
     /// the gesture (label follows immediately) and render once, when
     /// the wheel pauses for 120 ms, instead of rendering every
     /// intermediate step.
-    pub(crate) fn queue_wheel_zoom(&self, direction: f64) {
+    pub(crate) fn queue_wheel_zoom(&self, delta_y: f64) {
         let (page_count, current_scale) = {
             let state = self.runtime.state.borrow();
             (state.page_count, state.scale)
         };
-        if page_count <= 0 || direction == 0.0 {
+        if page_count <= 0 || delta_y == 0.0 {
+            return;
+        }
+        // Frações da roda suave acumulam até um passo; inverter
+        // cancela o resto (ver `wheel_zoom_steps`).
+        let (steps, residual) =
+            crate::navigation::wheel_zoom_steps(delta_y, self.runtime.zoom_wheel_residual.get());
+        self.runtime.zoom_wheel_residual.set(residual);
+        if steps == 0 {
             return;
         }
         // Configurações em memória: a roda não relê o disco.
@@ -390,26 +416,40 @@ impl ViewerController {
             .zoom_pending_target
             .borrow()
             .unwrap_or(current_scale);
-        let target = crate::viewer_state::sanitize_scale(base + direction.signum() * step);
-        // Âncora da rolagem antes de trocar a escala: sem ela o
-        // valor em pixels ficava o mesmo com o conteúdo maior/
-        // menor e o ponto de leitura andava — parecia que a roda
-        // rolava a página junto com o zoom (relato do Elton).
-        let old_display_scale = self.display_scale();
-        let (layout_mode, page_index) = {
-            let state = self.runtime.state.borrow();
-            (state.layout_mode, state.page_index)
+        let raw_target = base + f64::from(steps) * step;
+        let target = crate::viewer_state::sanitize_scale(raw_target);
+        if (target - raw_target).abs() > f64::EPSILON {
+            // Encostou no limite: resto acumulado não vira
+            // dívida para a volta (elástico ao inverter).
+            self.runtime.zoom_wheel_residual.set(0.0);
+        }
+        // Âncora fixa da origem do gesto: cada evento ancora a
+        // rolagem na origem, não no evento anterior. Recalcular
+        // evento a evento acumulava deriva de clamp/arredondamento
+        // na alternância rápida +/− e a página pulava (relato do
+        // Elton, teste de estresse).
+        let anchor = {
+            let mut slot = self.runtime.zoom_gesture_anchor.borrow_mut();
+            if slot.is_none() {
+                let (layout_mode, page_index) = {
+                    let state = self.runtime.state.borrow();
+                    (state.layout_mode, state.page_index)
+                };
+                let origin_scale = self.display_scale();
+                *slot = Some(WheelZoomAnchor {
+                    origin_scale,
+                    page_index,
+                    scroll: self.widgets.scrolled.vadjustment().value(),
+                    hscroll: self.widgets.scrolled.hadjustment().value(),
+                    origin_top: (layout_mode == crate::viewer_state::LayoutMode::Continuous)
+                        .then(|| self.continuous_geometry(origin_scale).page_top(page_index)),
+                });
+            }
+            slot.expect("âncora recém-criada")
         };
-        let scroll_before = self.widgets.scrolled.vadjustment().value();
-        let hscroll_before = self.widgets.scrolled.hadjustment().value();
-        let continuous_tops =
-            (layout_mode == crate::viewer_state::LayoutMode::Continuous).then(|| {
-                (
-                    self.continuous_geometry(old_display_scale)
-                        .page_top(page_index),
-                    self.continuous_geometry(target).page_top(page_index),
-                )
-            });
+        let new_top = anchor
+            .origin_top
+            .map(|_| self.continuous_geometry(target).page_top(anchor.page_index));
         *self.runtime.zoom_pending_target.borrow_mut() = Some(target);
         self.widgets
             .zoom_button
@@ -421,27 +461,27 @@ impl ViewerController {
         self.runtime.preview_scale.set(Some(target));
         self.sync_zoom_buttons();
         crate::rendering::update_canvas_size(self);
-        // Mesmo ponto de leitura no topo da área visível, na
-        // escala nova: zoom da roda não rola a página.
-        if old_display_scale > 0.0 && (target - old_display_scale).abs() > f64::EPSILON {
+        // Mesmo ponto de leitura, ancorado na origem do gesto:
+        // voltar ao zoom inicial volta à rolagem inicial exata.
+        if anchor.origin_scale > 0.0 {
             let adjustment = self.widgets.scrolled.vadjustment();
-            let anchored = match continuous_tops {
-                Some((old_top, new_top)) => crate::navigation::anchored_scroll(
+            let anchored = match (anchor.origin_top, new_top) {
+                (Some(old_top), Some(new_top)) => crate::navigation::anchored_scroll(
                     crate::navigation::RefitAnchor::PreservePoint,
                     old_top,
-                    scroll_before,
-                    old_display_scale,
+                    anchor.scroll,
+                    anchor.origin_scale,
                     new_top,
                     target,
                 ),
-                None => scroll_before * target / old_display_scale,
+                _ => anchor.scroll * target / anchor.origin_scale,
             };
             let max_value = (adjustment.upper() - adjustment.page_size()).max(adjustment.lower());
             self.set_scroll_value_programmatic(anchored.clamp(adjustment.lower(), max_value));
             let hadjustment = self.widgets.scrolled.hadjustment();
             let hmax = (hadjustment.upper() - hadjustment.page_size()).max(hadjustment.lower());
             hadjustment.set_value(
-                (hscroll_before * target / old_display_scale).clamp(hadjustment.lower(), hmax),
+                (anchor.hscroll * target / anchor.origin_scale).clamp(hadjustment.lower(), hmax),
             );
         }
         self.widgets.area.queue_draw();
@@ -457,12 +497,18 @@ impl ViewerController {
                 return gtk::glib::ControlFlow::Break;
             }
             if let Some(controller) = weak.upgrade() {
-                // Sem segurar o empréstimo durante o set_zoom: ele
-                // mexe no canvas/rolagem na hora e pode cancelar o
-                // zoom pendente de volta (pânico de RefCell).
+                // Assenta direto no alvo, sem passar pelo
+                // cancelamento que limpa a prévia: limpar voltava
+                // o canvas ao zoom antigo por um quadro e depois
+                // expandia de novo — o pulo elástico ao soltar a
+                // roda. A prévia fica até o pedido de render trocar
+                // a escala do estado para o mesmo alvo.
                 let target = controller.runtime.zoom_pending_target.borrow_mut().take();
+                *controller.runtime.zoom_gesture_anchor.borrow_mut() = None;
+                controller.runtime.zoom_wheel_residual.set(0.0);
                 if let Some(target) = target {
-                    controller.set_zoom(target);
+                    crate::navigation::set_zoom(&controller, target);
+                    controller.notify_state_changed();
                 }
             }
             gtk::glib::ControlFlow::Break
@@ -474,6 +520,8 @@ impl ViewerController {
             .zoom_generation
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         *self.runtime.zoom_pending_target.borrow_mut() = None;
+        *self.runtime.zoom_gesture_anchor.borrow_mut() = None;
+        self.runtime.zoom_wheel_residual.set(0.0);
         if self.runtime.preview_scale.replace(None).is_some() {
             crate::rendering::update_canvas_size(self);
             self.widgets.area.queue_draw();

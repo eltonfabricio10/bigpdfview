@@ -207,6 +207,8 @@ pub(crate) fn create_document_controller(
             prefetch_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
             prefetch_scheduled: Rc::new(Cell::new(false)),
             zoom_pending_target: Rc::new(RefCell::new(None)),
+            zoom_wheel_residual: Rc::new(Cell::new(0.0)),
+            zoom_gesture_anchor: Rc::new(RefCell::new(None)),
             preview_scale: Rc::new(Cell::new(None)),
             device_scale: Rc::new(Cell::new(1.0)),
             geometry: Rc::new(RefCell::new(None)),

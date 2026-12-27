@@ -29,6 +29,29 @@ pub(crate) fn scroll_zoom_direction(delta_y: f64, state: ModifierType) -> f64 {
     }
 }
 
+/// Passos de zoom de um evento da roda, acumulando o resto.
+///
+/// Roda discreta manda `delta_y = ±1` por clique: um passo. Roda
+/// suave (touchpad, roda livre) manda frações em rajada: tratar
+/// cada fração como passo cheio fazia o zoom disparar e voltar
+/// como elástico na alternância rápida. Aqui as frações somam
+/// até completar um passo, e inverter o sentido cancela o resto
+/// antes de andar para o outro lado. Um evento só nunca passa
+/// de 8 passos, para um delta gigante não virar salto.
+pub(crate) fn wheel_zoom_steps(delta_y: f64, residual: f64) -> (i32, f64) {
+    if !delta_y.is_finite() || delta_y == 0.0 {
+        return (0, residual);
+    }
+    let accumulated = residual - delta_y;
+    let steps = accumulated.trunc().clamp(-8.0, 8.0);
+    let residual = if steps.abs() >= 8.0 {
+        0.0
+    } else {
+        accumulated - steps
+    };
+    (steps as i32, residual)
+}
+
 /// Destino de "primeira/última página": índice 0 ou o último,
 /// `None` sem documento (nada a fazer). Documento de uma página:
 /// os dois destinos são ela mesma. Função pura para o teste
@@ -551,7 +574,8 @@ pub(crate) fn refit_if_needed(controller: &ViewerController, anchor: RefitAnchor
 #[cfg(test)]
 mod tests {
     use super::{
-        anchored_scroll, arrow_scroll_target, first_last_page_target, fit_scale, RefitAnchor,
+        anchored_scroll, arrow_scroll_target, first_last_page_target, fit_scale, wheel_zoom_steps,
+        RefitAnchor,
     };
     use crate::keyboard::KeyAction;
     use crate::viewer_state::{LayoutMode, ZoomMode};
@@ -570,6 +594,31 @@ mod tests {
         assert_eq!(first_last_page_target(KeyAction::LastPage, 477), Some(476));
         // Outra ação não é destino de ponta.
         assert_eq!(first_last_page_target(KeyAction::NextPage, 10), None);
+    }
+
+    #[test]
+    fn wheel_fractions_accumulate_and_reverse_cancels() {
+        // Roda discreta: um clique, um passo, sem resto.
+        assert_eq!(wheel_zoom_steps(-1.0, 0.0), (1, 0.0));
+        assert_eq!(wheel_zoom_steps(1.0, 0.0), (-1, 0.0));
+        // Roda suave: frações somam até o passo, não disparam.
+        let (steps, residual) = wheel_zoom_steps(-0.4, 0.0);
+        assert_eq!(steps, 0);
+        let (steps, residual) = wheel_zoom_steps(-0.4, residual);
+        assert_eq!(steps, 0);
+        let (steps, residual) = wheel_zoom_steps(-0.4, residual);
+        assert_eq!(steps, 1);
+        assert!((residual - 0.2).abs() < 1e-9);
+        // Alternância rápida: inverter cancela o resto antes de
+        // andar para o outro lado (sem elástico).
+        let (steps, residual) = wheel_zoom_steps(0.4, residual);
+        assert_eq!(steps, 0);
+        assert!((residual + 0.2).abs() < 1e-9);
+        let (steps, _) = wheel_zoom_steps(0.4, residual);
+        assert_eq!(steps, 0);
+        // Delta gigante num evento só: teto de passos, resto zero.
+        assert_eq!(wheel_zoom_steps(-100.0, 0.0), (8, 0.0));
+        assert_eq!(wheel_zoom_steps(100.0, 0.0), (-8, 0.0));
     }
 
     #[test]

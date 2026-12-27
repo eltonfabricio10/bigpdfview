@@ -172,9 +172,9 @@ pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
             let Some(scroll_zoom) = scroll_zoom.upgrade() else {
                 return gtk::glib::Propagation::Proceed;
             };
-            // Coalesced: accumulate during the gesture, render once
-            // when the wheel pauses (no render per wheel event).
-            scroll_zoom.queue_wheel_zoom(direction);
+            // Delta bruto: frações da roda suave acumulam no
+            // gesto em vez de cada uma virar passo cheio.
+            scroll_zoom.queue_wheel_zoom(delta_y);
             return gtk::glib::Propagation::Stop;
         }
 
@@ -198,7 +198,12 @@ pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
             // layout switch) is not the user scrolling.
             if controller.runtime.suppress_scroll_sync.get()
                 || controller.runtime.first_page_pending.get()
+                || controller.runtime.zoom_pending_target.borrow().is_some()
             {
+                // Gesto de zoom da roda: a rolagem está ancorada na
+                // prévia; derivar a página aqui usaria a escala
+                // assentada velha, trocaria a página e pediria
+                // render no zoom antigo — branco e pulo.
                 // Abertura/restauração ainda posicionando: posição
                 // transitória não é rolagem do usuário e não pode
                 // sobrescrever a página restaurada.
