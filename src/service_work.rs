@@ -324,6 +324,7 @@ fn execute_print_preview(
                     &job.options,
                     job.sheet_index,
                     job.max_dimension_px,
+                    entry.cached_raster.as_ref(),
                 )
             })
     };
@@ -424,16 +425,50 @@ fn execute_render(
     // Diagnóstico opt-in (contagem de renders): rolar/dar zoom não
     // pode disparar render por quadro; com a variável ligada cada
     // render de verdade aparece no stderr para conferir.
-    if std::env::var_os("BIGPDFVIEW_DEBUG_RENDERS").is_some() {
-        eprintln!(
-            "render page={} zoom={:.3} monitor={:.3} prefetch={}",
-            request.page_index, request.zoom, request.device_scale, request.prefetch
-        );
-    }
+    let debug_renders = std::env::var_os("BIGPDFVIEW_DEBUG_RENDERS").is_some();
+    let render_started = std::time::Instant::now();
     let result = store
         .get_or_open(shared, &request.path)
         .map_err(|error| error.to_string())
-        .and_then(|entry| crate::engine::render_page(&entry.document, &request));
+        .and_then(|entry| {
+            let rendered =
+                crate::engine::render_page(&entry.document, &request, entry.cached_raster.as_ref());
+            // Só a página explícita vira raster guardado:
+            // pré-busca de vizinha não despeja a página que a
+            // pessoa está olhando (e que a prévia vai reusar).
+            if !request.prefetch {
+                if let Ok(page) = &rendered {
+                    // Reuso com ampliação mínima não substitui o
+                    // raster original: guardar o ampliado faria a
+                    // próxima ampliação partir de pixels já
+                    // esticados.
+                    let keep_existing = entry.cached_raster.as_ref().is_some_and(|raster| {
+                        raster.page_index == page.page_index
+                            && raster.rotation == page.rotation
+                            && raster.scale >= page.scale
+                    });
+                    if !keep_existing {
+                        if let Some(raster) = crate::engine::CachedRaster::from_rendered(page) {
+                            entry.cached_raster = Some(raster);
+                        }
+                    }
+                }
+            }
+            rendered
+        });
+    if debug_renders {
+        match &result {
+            Ok(page) => eprintln!(
+                "render page={} zoom={:.3} escala={:.3} prefetch={} em {:?}",
+                page.page_index,
+                page.zoom,
+                page.scale,
+                request.prefetch,
+                render_started.elapsed()
+            ),
+            Err(message) => eprintln!("render page={} erro: {message}", request.page_index),
+        }
+    }
     // Erro de pré-busca de vizinha (inclusive página gigante
     // pulada) não vira diálogo nem toast: ninguém pediu aquela
     // página ainda. Ao chegar nela, o pedido explícito mostra o
@@ -678,6 +713,7 @@ mod tests {
             generation,
             prefetch,
             background: prefetch,
+            fit: None,
         }
     }
 

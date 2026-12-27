@@ -247,6 +247,47 @@ pub(crate) fn request_render(
         };
         (page_index, scale, rotation)
     };
+    // Modo ajuste: a escala certa antes do pedido, não depois.
+    // Tamanho conhecido (tabela de tamanhos): calcula aqui.
+    // Desconhecido (abertura): o motor calcula com o tamanho
+    // real e renderiza uma vez só — antes renderizava a 100%
+    // para descobrir o tamanho e de novo na escala do ajuste,
+    // dois decodes em série numa página-imagem grande.
+    let (scale, fit_spec) = {
+        let mut state = controller.runtime.state.borrow_mut();
+        if !state.zoom_mode.is_fit() {
+            (scale, None)
+        } else if let Some((width, height)) =
+            state.page_sizes.get(page_index.max(0) as usize).copied()
+        {
+            let (width, height) = crate::layout::rotated_size(width, height, rotation);
+            match crate::layout::fit_scale(
+                state.zoom_mode,
+                width,
+                height,
+                controller.widgets.scrolled.width(),
+                controller.widgets.scrolled.height(),
+                state.layout_mode,
+            ) {
+                Some(target) if (target - scale).abs() > scale.max(0.1) * 0.004 => {
+                    state.scale = target;
+                    state.fit_target_scale = Some(target);
+                    (target, None)
+                }
+                _ => (scale, None),
+            }
+        } else {
+            (
+                scale,
+                Some(crate::engine::FitSpec {
+                    mode: state.zoom_mode,
+                    viewport_width: controller.widgets.scrolled.width(),
+                    viewport_height: controller.widgets.scrolled.height(),
+                    layout_mode: state.layout_mode,
+                }),
+            )
+        }
+    };
     let page_count = controller.runtime.state.borrow().page_count;
     controller.sync_page_nav_buttons(page_index, page_count);
     // Feedback imediato: o número da página muda no clique, não só
@@ -294,13 +335,14 @@ pub(crate) fn request_render(
         return;
     }
 
-    let generation = controller.services.poppler.request(
+    let generation = controller.services.poppler.request_with_fit(
         controller.runtime.id,
         path.clone(),
         page_index,
         scale,
         device_scale,
         rotation,
+        fit_spec,
     );
     // Prévia imediata: a textura atual (ou a melhor do cache) já
     // aparece escalada no zoom novo enquanto o render não chega —
@@ -471,13 +513,16 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
     // user navigated while it rendered) is still useful — it goes to
     // the cache, and presents if it is the page on screen now. The
     // old generation check discarded finished prefetch work wholesale.
-    let (is_current_document, is_current_page, current_scale, current_rotation) = {
+    let (is_current_document, is_current_page, current_scale, current_rotation, fit_generation) = {
         let state = controller.runtime.state.borrow();
         (
             state.path.as_ref() == Some(&page.path),
             state.page_index == page.page_index,
             state.scale,
             state.rotation,
+            // Ajuste calculado no motor: a escala volta diferente
+            // da pedida, mas é a resposta do pedido atual.
+            state.zoom_mode.is_fit() && page.generation == state.generation,
         )
     };
     if !is_current_document {
@@ -534,7 +579,8 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
     // O zoom pedido volta na resposta: render reduzido pelo teto
     // de memória ainda é a página deste zoom; pré-busca de zoom
     // velho não encolhe a vista (fica só no cache).
-    let scale_matches = (current_scale * 1000.0).round() == (page.zoom * 1000.0).round();
+    let scale_matches =
+        fit_generation || (current_scale * 1000.0).round() == (page.zoom * 1000.0).round();
     if !is_current_page || current_rotation != page.rotation || !scale_matches {
         // O usuário já saiu da página da ocorrência pendente: o
         // retângulo não pode ser aplicado depois, em outra página.

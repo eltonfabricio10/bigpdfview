@@ -6,7 +6,7 @@
 //! threads, cada uma abre a sua cópia — as senhas é que são
 //! compartilhadas, pelo `Shared`.
 
-use crate::engine::{DocumentOutline, OpenError};
+use crate::engine::{CachedRaster, DocumentOutline, OpenError};
 use crate::service_queue::Shared;
 use poppler::Document;
 use std::collections::VecDeque;
@@ -28,6 +28,10 @@ pub(crate) struct OpenDocument {
     pub(crate) sizes: Option<Vec<(f64, f64)>>,
     pub(crate) outline: Option<DocumentOutline>,
     pub(crate) properties: Option<Vec<(String, String)>>,
+    /// Raster da última página explícita (reuso em zoom menor,
+    /// reajuste e prévia). Morre com o documento: arquivo mudou,
+    /// senha trancou ou cache despejou, nada velho é reusado.
+    pub(crate) cached_raster: Option<CachedRaster>,
 }
 
 /// Os documentos abertos desta thread (no máximo 2, o menos
@@ -98,6 +102,7 @@ impl DocumentStore {
             sizes: None,
             outline: None,
             properties: None,
+            cached_raster: None,
         });
         while self.documents.len() > MAX_OPEN_DOCUMENTS {
             // O documento menos usado fecha aqui, na thread dona
@@ -135,6 +140,7 @@ impl DocumentStore {
             sizes: None,
             outline: None,
             properties: None,
+            cached_raster: None,
         });
         while self.documents.len() > MAX_OPEN_DOCUMENTS {
             self.documents.pop_back();

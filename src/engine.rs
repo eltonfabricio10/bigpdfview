@@ -35,6 +35,19 @@ const PREFETCH_MEMORY_LIMIT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_PDF_FILE_BYTES: u64 = 512 * 1024 * 1024;
 pub(crate) const MAX_DOCUMENT_SEARCH_RESULTS: usize = 1_000;
 
+/// Ajuste pedido sem a interface conhecer o tamanho da página
+/// (abertura): o motor calcula a escala exata com o tamanho real
+/// e renderiza uma vez só, em vez de renderizar a 100% para a
+/// interface descobrir o tamanho e pedir de novo na escala do
+/// ajuste — numa página-imagem grande, dois decodes em série.
+#[derive(Clone, Copy, Debug)]
+pub struct FitSpec {
+    pub mode: crate::viewer_state::ZoomMode,
+    pub viewport_width: i32,
+    pub viewport_height: i32,
+    pub layout_mode: crate::viewer_state::LayoutMode,
+}
+
 #[derive(Clone, Debug)]
 pub struct RenderRequest {
     /// Aba (dono) que pediu a página: a resposta volta só para ela.
@@ -54,6 +67,56 @@ pub struct RenderRequest {
     /// Pré-busca de vizinha (±2), não página na tela: pode ser
     /// pulada se a página for gigante (ver teto de pré-busca).
     pub background: bool,
+    /// Ajuste calculado no motor (ver `FitSpec`); `None` usa
+    /// `scale`/`zoom` como pedidos.
+    pub fit: Option<FitSpec>,
+}
+
+/// Raster da última página explícita renderizada neste documento,
+/// guardado na thread do serviço. Zoom menor, reajuste e prévia
+/// de impressão reduzem estes pixels em vez de re-renderizar no
+/// Poppler — que decodifica a imagem embutida a cada render
+/// (medido: ~300 ms numa página-imagem de 1728×2464, em qualquer
+/// tamanho de saída). Teto de tamanho: página gigante não fica
+/// guardada além do orçamento.
+#[derive(Clone, Debug)]
+pub struct CachedRaster {
+    pub page_index: i32,
+    pub rotation: i32,
+    /// Escala realmente renderizada (pontos -> pixels).
+    pub scale: f64,
+    pub width: i32,
+    pub height: i32,
+    pub stride: i32,
+    pub pixels: Vec<u8>,
+}
+
+pub(crate) const CACHED_RASTER_LIMIT_BYTES: usize = 32 * 1024 * 1024;
+
+impl CachedRaster {
+    pub(crate) fn from_rendered(page: &RenderedPage) -> Option<Self> {
+        if page.pixels.len() > CACHED_RASTER_LIMIT_BYTES {
+            return None;
+        }
+        Some(Self {
+            page_index: page.page_index,
+            rotation: page.rotation,
+            scale: page.scale,
+            width: page.width,
+            height: page.height,
+            stride: page.stride,
+            pixels: page.pixels.clone(),
+        })
+    }
+
+    /// Serve para um pedido desta página/rotação em escala menor
+    /// ou igual: reduzir é fiel. Tolerância de 3% para a
+    /// oscilação do ajuste quando a janela assenta (0,308 ->
+    /// 0,317 na abertura): ampliar 3% não se vê, e o passo de
+    /// zoom de 5% continua renderizando nítido.
+    pub(crate) fn serves(&self, page_index: i32, rotation: i32, scale: f64) -> bool {
+        self.page_index == page_index && self.rotation == rotation && self.scale >= scale * 0.97
+    }
 }
 
 impl RenderRequest {
@@ -687,9 +750,80 @@ pub(crate) fn rotated_page_dimensions(
     }
 }
 
+/// A página tem anotações (inclui campos de formulário)? O
+/// render de tela mostra anotações que o de impressão pode
+/// esconder; a prévia só reusa o raster de tela sem anotações.
+/// A crate segura não expõe o mapeamento: FFI pequeno, lista
+/// liberada item a item como manda a API do Poppler.
+pub(crate) fn page_has_annotations(page: &Page) -> bool {
+    // SAFETY: ponteiro válido enquanto `page` vive; a lista e
+    // cada mapeamento são liberados uma vez, como na
+    // documentação de poppler_page_get_annot_mapping.
+    unsafe {
+        let list = poppler::ffi::poppler_page_get_annot_mapping(page.to_glib_none().0);
+        if list.is_null() {
+            return false;
+        }
+        let mut node = list;
+        while !node.is_null() {
+            let mapping = (*node).data as *mut poppler::ffi::PopplerAnnotMapping;
+            if !mapping.is_null() {
+                poppler::ffi::poppler_annot_mapping_free(mapping);
+            }
+            node = (*node).next;
+        }
+        gtk4::glib::ffi::g_list_free(list);
+        true
+    }
+}
+
+/// Página pedida a partir do raster guardado, reduzindo os
+/// pixels: sem tocar no Poppler nem decodificar a imagem de
+/// novo. `None` se o raster não serve (outra página/rotação ou
+/// escala maior que a guardada).
+pub(crate) fn render_from_cached(
+    cached: &CachedRaster,
+    request: &RenderRequest,
+    page_count: i32,
+    rotated_width: f64,
+    rotated_height: f64,
+) -> Option<Result<RenderedPage, String>> {
+    if !cached.serves(request.page_index, request.rotation, request.scale) {
+        return None;
+    }
+    let width = (rotated_width * request.scale).ceil().max(1.0) as i32;
+    let height = (rotated_height * request.scale).ceil().max(1.0) as i32;
+    let rendered = crate::pixel_buffer::downscale_pixels(
+        &cached.pixels,
+        cached.width,
+        cached.height,
+        cached.stride,
+        width,
+        height,
+    );
+    Some(rendered.map(|(stride, pixels)| RenderedPage {
+        generation: request.generation,
+        path: request.path.clone(),
+        scale: request.scale,
+        zoom: request.zoom,
+        device_scale: request.device_scale,
+        rotation: request.rotation,
+        prefetch: request.prefetch,
+        page_index: request.page_index,
+        page_count,
+        page_width_points: rotated_width,
+        page_height_points: rotated_height,
+        width,
+        height,
+        stride,
+        pixels,
+    }))
+}
+
 pub(crate) fn render_page(
     document: &Document,
     request: &RenderRequest,
+    cached: Option<&CachedRaster>,
 ) -> Result<RenderedPage, String> {
     let page_count = document.n_pages();
     // A saved page can exceed the new length if the document was replaced.
@@ -712,6 +846,29 @@ pub(crate) fn render_page(
     let (page_width_points, page_height_points) = page.size();
     let (rotated_width, rotated_height) =
         rotated_page_dimensions(page_width_points, page_height_points, request.rotation);
+    // Ajuste calculado aqui, com o tamanho real: um render só.
+    if let Some(fit) = request.fit {
+        if let Some(target) = crate::layout::fit_scale(
+            fit.mode,
+            rotated_width,
+            rotated_height,
+            fit.viewport_width,
+            fit.viewport_height,
+            fit.layout_mode,
+        ) {
+            request.zoom = target;
+            request.scale = crate::viewer_state::sanitize_scale(target * request.device_scale);
+        }
+    }
+    // Raster guardado serve: reduzir pixels prontos em vez de
+    // decodificar a página de novo no Poppler.
+    if let Some(cached) = cached {
+        if let Some(rendered) =
+            render_from_cached(cached, &request, page_count, rotated_width, rotated_height)
+        {
+            return rendered;
+        }
+    }
     let rendered = render_to_pixels(
         &page,
         &request,
@@ -845,7 +1002,8 @@ fn choose_render_scale(
 #[cfg(test)]
 mod tests {
     use super::{
-        group_repeated_outline_entries, normalize_rotation, thumbnail_scale, OutlineEntry,
+        group_repeated_outline_entries, normalize_rotation, thumbnail_scale, CachedRaster,
+        OutlineEntry,
     };
 
     fn entry(title: &str, page_index: Option<i32>, depth: u32) -> OutlineEntry {
@@ -946,6 +1104,27 @@ mod tests {
         }
         assert!(thumbnail_scale(f64::NAN, 100.0, 156).is_err());
         assert!(thumbnail_scale(100.0, 0.0, 156).is_err());
+    }
+
+    #[test]
+    fn cached_raster_serves_smaller_and_fit_wobble_but_not_zoom_in() {
+        let raster = CachedRaster {
+            page_index: 0,
+            rotation: 0,
+            scale: 0.308,
+            width: 326,
+            height: 520,
+            stride: 326 * 4,
+            pixels: vec![255; 326 * 4 * 520],
+        };
+        // Zoom menor e oscilação do ajuste na abertura (0,317).
+        assert!(raster.serves(0, 0, 0.2));
+        assert!(raster.serves(0, 0, 0.317));
+        // Passo de zoom de 5% renderiza nítido de novo.
+        assert!(!raster.serves(0, 0, 0.308 * 1.05));
+        // Outra página/rotação nunca reusa.
+        assert!(!raster.serves(1, 0, 0.2));
+        assert!(!raster.serves(0, 90, 0.2));
     }
 
     #[test]

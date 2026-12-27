@@ -1,3 +1,9 @@
+//! Geometria pura da vista: margens, ajuste (fit), rolagem
+//! contínua e retângulos de destaque. Sem GTK: o motor de
+//! renderização usa o mesmo cálculo de ajuste da interface.
+
+use crate::viewer_state::{sanitize_scale, LayoutMode, ZoomMode};
+
 pub const CONTINUOUS_TOP_MARGIN: f64 = 24.0;
 pub const CONTINUOUS_BOTTOM_MARGIN: f64 = 24.0;
 pub const CONTINUOUS_SIDE_MARGIN: f64 = 36.0;
@@ -43,6 +49,67 @@ pub(crate) fn search_highlight_rects(
             )
         })
         .collect()
+}
+
+/// Escala do modo de ajuste para a área visível atual. Pura:
+/// interface e motor (primeira página, tamanho ainda
+/// desconhecido na interface) calculam igual.
+pub(crate) fn fit_scale(
+    mode: ZoomMode,
+    page_width_points: f64,
+    page_height_points: f64,
+    viewport_width: i32,
+    viewport_height: i32,
+    layout_mode: LayoutMode,
+) -> Option<f64> {
+    if !mode.is_fit()
+        || !page_width_points.is_finite()
+        || !page_height_points.is_finite()
+        || page_width_points <= 0.0
+        || page_height_points <= 0.0
+        || viewport_width < 80
+        || viewport_height < 80
+    {
+        return None;
+    }
+    let side_by_side = layout_mode == LayoutMode::TwoPage;
+    let (available_width, available_height) = if layout_mode == LayoutMode::Continuous {
+        (
+            f64::from(
+                viewport_width
+                    .saturating_sub((CONTINUOUS_SIDE_MARGIN as i32) * 2)
+                    .saturating_sub(8)
+                    .max(1),
+            ),
+            f64::from(
+                viewport_height
+                    .saturating_sub((CONTINUOUS_TOP_MARGIN + CONTINUOUS_BOTTOM_MARGIN) as i32)
+                    .saturating_sub(8)
+                    .max(1),
+            ),
+        )
+    } else {
+        (
+            f64::from(viewport_width.saturating_sub(32).max(1)),
+            f64::from(viewport_height.saturating_sub(56).max(1)),
+        )
+    };
+    // Duas páginas: a largura útil é dividida entre elas (com o vão
+    // de 24 px do desenho).
+    let width_scale = if side_by_side {
+        (available_width - 24.0).max(1.0) / (2.0 * page_width_points)
+    } else {
+        available_width / page_width_points
+    };
+    let scale = match mode {
+        ZoomMode::FitWidth => width_scale,
+        ZoomMode::FitPage => {
+            let height_scale = available_height / page_height_points;
+            width_scale.min(height_scale)
+        }
+        ZoomMode::Manual => return None,
+    };
+    Some(sanitize_scale(scale))
 }
 
 #[cfg(test)]

@@ -343,6 +343,7 @@ impl PopplerService {
     /// Pede a página principal de um dono (prioridade máxima). Um
     /// pedido novo do mesmo dono substitui o explícito pendente dele;
     /// companheiras/pré-busca que ainda servem sobrevivem.
+    #[cfg(test)]
     pub fn request(
         &self,
         owner: u64,
@@ -351,6 +352,22 @@ impl PopplerService {
         zoom: f64,
         device_scale: f64,
         rotation: i32,
+    ) -> u64 {
+        self.request_with_fit(owner, path, page_index, zoom, device_scale, rotation, None)
+    }
+
+    /// Como `request`, com ajuste calculado no motor quando a
+    /// interface ainda não conhece o tamanho da página.
+    #[allow(clippy::too_many_arguments)]
+    pub fn request_with_fit(
+        &self,
+        owner: u64,
+        path: PathBuf,
+        page_index: i32,
+        zoom: f64,
+        device_scale: f64,
+        rotation: i32,
+        fit: Option<crate::engine::FitSpec>,
     ) -> u64 {
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         let request = RenderRequest {
@@ -364,6 +381,7 @@ impl PopplerService {
             generation,
             prefetch: false,
             background: false,
+            fit,
         };
         let key = self.owner_key(owner);
         let mut queue = self.shared.lock_queue();
@@ -416,6 +434,7 @@ impl PopplerService {
                 generation: request.generation,
                 prefetch: true,
                 background: !request.visible_companion,
+                fit: None,
             };
             let duplicate = queue
                 .jobs

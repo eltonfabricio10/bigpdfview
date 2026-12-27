@@ -4,7 +4,7 @@ use gtk4::prelude::*;
 use crate::app::ViewerController;
 use crate::i18n::tr;
 use crate::keyboard::KeyAction;
-use crate::layout::{CONTINUOUS_BOTTOM_MARGIN, CONTINUOUS_SIDE_MARGIN, CONTINUOUS_TOP_MARGIN};
+use crate::layout::fit_scale;
 use crate::viewer_state::{apply_render_request, sanitize_scale, LayoutMode, ZoomMode};
 
 #[cfg(test)]
@@ -379,64 +379,6 @@ pub(crate) fn rotate_page(controller: &ViewerController, delta: i32) {
 /// Função pura: as margens são as mesmas do desenho (a página não
 /// encosta na borda) e duas páginas lado a lado dividem a largura —
 /// antes, ajustar em "duas páginas" cortava a segunda página.
-pub(crate) fn fit_scale(
-    mode: ZoomMode,
-    page_width_points: f64,
-    page_height_points: f64,
-    viewport_width: i32,
-    viewport_height: i32,
-    layout_mode: LayoutMode,
-) -> Option<f64> {
-    if !mode.is_fit()
-        || !page_width_points.is_finite()
-        || !page_height_points.is_finite()
-        || page_width_points <= 0.0
-        || page_height_points <= 0.0
-        || viewport_width < 80
-        || viewport_height < 80
-    {
-        return None;
-    }
-    let side_by_side = layout_mode == LayoutMode::TwoPage;
-    let (available_width, available_height) = if layout_mode == LayoutMode::Continuous {
-        (
-            f64::from(
-                viewport_width
-                    .saturating_sub((CONTINUOUS_SIDE_MARGIN as i32) * 2)
-                    .saturating_sub(8)
-                    .max(1),
-            ),
-            f64::from(
-                viewport_height
-                    .saturating_sub((CONTINUOUS_TOP_MARGIN + CONTINUOUS_BOTTOM_MARGIN) as i32)
-                    .saturating_sub(8)
-                    .max(1),
-            ),
-        )
-    } else {
-        (
-            f64::from(viewport_width.saturating_sub(32).max(1)),
-            f64::from(viewport_height.saturating_sub(56).max(1)),
-        )
-    };
-    // Duas páginas: a largura útil é dividida entre elas (com o vão
-    // de 24 px do desenho).
-    let width_scale = if side_by_side {
-        (available_width - 24.0).max(1.0) / (2.0 * page_width_points)
-    } else {
-        available_width / page_width_points
-    };
-    let scale = match mode {
-        ZoomMode::FitWidth => width_scale,
-        ZoomMode::FitPage => {
-            let height_scale = available_height / page_height_points;
-            width_scale.min(height_scale)
-        }
-        ZoomMode::Manual => return None,
-    };
-    Some(sanitize_scale(scale))
-}
-
 /// Como a rolagem se posiciona quando a escala de ajuste muda.
 /// Trocar de modo pelo botão/tecla ancora no topo da página atual
 /// (Página mostra a folha inteira, Largura começa do topo dela);

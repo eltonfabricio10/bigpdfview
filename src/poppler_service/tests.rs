@@ -1753,3 +1753,71 @@ fn search_works_again_after_cancelling() {
     }
     service.shutdown();
 }
+
+/// Medição manual de um PDF qualquer (não entra fixture dele):
+/// BIGPDFVIEW_BENCH_PDF=/caminho.pdf cargo test --release bench_pdf_externo -- --ignored --nocapture
+#[test]
+#[ignore = "benchmark manual de PDF externo"]
+fn bench_pdf_externo() {
+    let path = PathBuf::from(std::env::var("BIGPDFVIEW_BENCH_PDF").expect("BIGPDFVIEW_BENCH_PDF"));
+    let service = service_with_owner(99);
+    // Abertura em modo ajuste, tamanho desconhecido: um render só.
+    let start = Instant::now();
+    service.request_with_fit(
+        99,
+        path.clone(),
+        0,
+        1.0,
+        1.0,
+        0,
+        Some(crate::engine::FitSpec {
+            mode: crate::viewer_state::ZoomMode::FitPage,
+            viewport_width: 900,
+            viewport_height: 700,
+            layout_mode: crate::viewer_state::LayoutMode::SinglePage,
+        }),
+    );
+    let rendered = wait_page(&service, 99);
+    println!(
+        "abertura fit: {:?} (zoom {:.3}, {}x{})",
+        start.elapsed(),
+        rendered.zoom,
+        rendered.width,
+        rendered.height
+    );
+    // Prévia logo depois: reusa o raster guardado.
+    let options = crate::printing::PrintOptions::default();
+    for i in 0..3 {
+        let start = Instant::now();
+        let image = service
+            .print_preview_blocking(&path, options.clone(), 0, 300)
+            .expect("preview");
+        println!(
+            "prévia 300px #{i}: {:?} ({}x{})",
+            start.elapsed(),
+            image.width,
+            image.height
+        );
+    }
+    // Zoom menor: reduz o raster guardado.
+    let start = Instant::now();
+    service.request(99, path.clone(), 0, rendered.zoom / 2.0, 1.0, 0);
+    let smaller = wait_page(&service, 99);
+    println!(
+        "zoom metade: {:?} ({}x{})",
+        start.elapsed(),
+        smaller.width,
+        smaller.height
+    );
+    // Zoom maior que o guardado: renderiza de verdade.
+    let start = Instant::now();
+    service.request(99, path.clone(), 0, 1.0, 1.0, 0);
+    let bigger = wait_page(&service, 99);
+    println!(
+        "zoom 100%: {:?} ({}x{})",
+        start.elapsed(),
+        bigger.width,
+        bigger.height
+    );
+    service.shutdown();
+}

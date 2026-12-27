@@ -2548,6 +2548,7 @@ pub(crate) fn print_sheets_slice(
         options,
         &job.cancel,
         None,
+        None,
     )?;
     context
         .show_page()
@@ -2577,6 +2578,7 @@ pub(crate) fn print_sheets_slice(
 /// para pixels exibidos); `None` é a impressão de verdade. Só muda
 /// a resolução do raster em cinza: geometria e cinza visíveis são
 /// os mesmos, o custo acompanha o tamanho exibido.
+#[allow(clippy::too_many_arguments)]
 fn draw_sheet(
     context: &Context,
     document: &Document,
@@ -2585,6 +2587,7 @@ fn draw_sheet(
     options: &PrintOptions,
     cancel: &AtomicBool,
     preview_scale: Option<f64>,
+    cached: Option<&crate::engine::CachedRaster>,
 ) -> Result<(), String> {
     for (index, &page_index) in pages.iter().enumerate() {
         if page_index < 0 {
@@ -2602,6 +2605,7 @@ fn draw_sheet(
             options,
             cancel,
             preview_scale,
+            cached,
         )?;
     }
     Ok(())
@@ -2616,6 +2620,7 @@ fn draw_page_cell(
     options: &PrintOptions,
     cancel: &AtomicBool,
     preview_scale: Option<f64>,
+    cached: Option<&crate::engine::CachedRaster>,
 ) -> Result<(), String> {
     if cancel.load(Ordering::Relaxed) {
         return Err(tr("Printing cancelled by the user."));
@@ -2647,6 +2652,7 @@ fn draw_page_cell(
         rect,
         options,
         preview_scale,
+        cached,
     )
 }
 
@@ -2665,6 +2671,7 @@ fn draw_page_into_rect(
     rect: (f64, f64, f64, f64),
     options: &PrintOptions,
     preview_scale: Option<f64>,
+    cached: Option<&crate::engine::CachedRaster>,
 ) -> Result<(), String> {
     let (rect_x, rect_y, rect_width, rect_height) = rect;
     let rotation = options.rotation.rem_euclid(360);
@@ -2687,9 +2694,36 @@ fn draw_page_into_rect(
     context.rotate((rotation as f64).to_radians());
     context.scale(scale, scale);
     context.translate(-page_width / 2.0, -page_height / 2.0);
-    match options.color {
-        PrintColor::Color => page.render_for_printing(context),
-        PrintColor::Grayscale => paint_page_grayscale(
+    // Prévia com raster guardado da tela: reduzir pixels prontos
+    // em vez de decodificar a página de novo. Só sem anotações
+    // (o render de impressão pode esconder o que o de tela
+    // mostra), sem rotação da vista e com escala guardada
+    // suficiente para o tamanho exibido. A impressão de verdade
+    // nunca passa por aqui (preview_scale None, cached None).
+    let reusable = preview_scale.and_then(|preview| {
+        cached.filter(|raster| {
+            raster.rotation == 0
+                && raster.serves(page_index, 0, scale * preview)
+                && !crate::engine::page_has_annotations(page)
+        })
+    });
+    match (options.color, reusable) {
+        (PrintColor::Color, Some(raster)) => {
+            crate::pixel_buffer::paint_scaled_pixels(
+                context,
+                &raster.pixels,
+                raster.width,
+                raster.height,
+                raster.stride,
+                page_width,
+                page_height,
+            )?;
+        }
+        (PrintColor::Grayscale, Some(raster)) => {
+            paint_raster_grayscale(context, raster, page_width, page_height)?;
+        }
+        (PrintColor::Color, None) => page.render_for_printing(context),
+        (PrintColor::Grayscale, None) => paint_page_grayscale(
             context,
             page,
             page_width,
@@ -2765,6 +2799,49 @@ fn grayscale_raster_size(
 /// Fundo branco antes de desenhar (página com transparência sai como
 /// na prévia, não mais escura) e `render_for_printing` como no
 /// caminho em cor (anotação que não deve imprimir não aparece).
+/// Cinza da prévia a partir do raster guardado: pinta reduzido
+/// numa superfície do tamanho exibido e converte a luminância,
+/// sem re-renderizar a página.
+fn paint_raster_grayscale(
+    context: &Context,
+    raster: &crate::engine::CachedRaster,
+    page_width: f64,
+    page_height: f64,
+) -> Result<(), String> {
+    let width_px = raster.width.clamp(1, 1024);
+    let height_px = ((f64::from(raster.height) * f64::from(width_px) / f64::from(raster.width))
+        .round() as i32)
+        .max(1);
+    let (stride, mut pixels) = crate::pixel_buffer::downscale_pixels(
+        &raster.pixels,
+        raster.width,
+        raster.height,
+        raster.stride,
+        width_px,
+        height_px,
+    )?;
+    for row in pixels.chunks_mut(stride as usize).take(height_px as usize) {
+        for pixel in row.as_chunks_mut::<4>().0 {
+            let luma = (0.299 * f64::from(pixel[2])
+                + 0.587 * f64::from(pixel[1])
+                + 0.114 * f64::from(pixel[0]))
+            .round() as u8;
+            pixel[0] = luma;
+            pixel[1] = luma;
+            pixel[2] = luma;
+        }
+    }
+    crate::pixel_buffer::paint_scaled_pixels(
+        context,
+        &pixels,
+        width_px,
+        height_px,
+        stride,
+        page_width,
+        page_height,
+    )
+}
+
 fn paint_page_grayscale(
     context: &Context,
     page: &poppler::Page,
@@ -2903,6 +2980,7 @@ pub(crate) fn preview_sheet(
     options: &PrintOptions,
     sheet_index: u32,
     max_dimension_px: u32,
+    cached: Option<&crate::engine::CachedRaster>,
 ) -> Result<PreviewImage, String> {
     let options = options.normalized();
     if page_count <= 0 {
@@ -2964,6 +3042,7 @@ pub(crate) fn preview_sheet(
             &options,
             &AtomicBool::new(false),
             Some(scale),
+            cached,
         )
     })?;
     let (width, height, stride) = (width_px, height_px, stride as usize);
@@ -3778,6 +3857,41 @@ mod tests {
         }
         assert_eq!(attempts.load(Ordering::SeqCst), 2);
         assert_eq!(failing_cache.fresh_printers(), None);
+    }
+
+    #[test]
+    fn preview_reuses_the_cached_screen_raster() {
+        // Raster guardado vermelho: a prévia sai vermelha sem
+        // re-renderizar a página no Poppler (o decode da imagem
+        // embutida é o custo que o reuso evita).
+        let source = PdfFixture::create();
+        let document = crate::engine::open_document(&source.0 .0, None).expect("open fixture");
+        let raster = crate::engine::CachedRaster {
+            page_index: 0,
+            rotation: 0,
+            scale: 1.0,
+            width: 64,
+            height: 64,
+            stride: 64 * 4,
+            pixels: [0, 0, 255, 255].repeat(64 * 64),
+        };
+        let image = super::preview_sheet(
+            &document,
+            1,
+            &PrintOptions::default(),
+            0,
+            300,
+            Some(&raster),
+        )
+        .expect("preview from cached raster");
+        let red = image
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|pixel| pixel[2] > 200 && pixel[0] < 80)
+            .count();
+        assert!(red > 1_000, "prévia reusou o raster vermelho: {red} pixels");
     }
 
     #[test]
