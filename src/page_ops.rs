@@ -123,22 +123,13 @@ pub fn page_needs_ocr(text_chars: usize, image_coverage: f64) -> bool {
 /// escaneado tem dezenas. Só oferece OCR quando quase nenhuma
 /// página amostrada tem texto — documento digital ou misto com
 /// texto copiável não ganha banner página a página.
-/// Limiar ajustado para documentos longos: com mais de ~20% das
-/// páginas com texto de verdade, o documento é considerado
-/// digital/misto e não ganha banner de OCR documental (a oferta
-/// página a página continua disponível no menu).
 pub fn document_is_scanned(sample_chars: &[usize]) -> bool {
     if sample_chars.is_empty() {
         return false;
     }
     let copyable = sample_chars.iter().filter(|chars| **chars >= 160).count();
     // Menos de 1 em cada 5 páginas com texto: escaneado (capa e
-    // sumário digitais não salvam o corpo escaneado). Para amostras
-    // grandes (documentos longos), a proporção é mais segura: 20%
-    // de páginas digitais já indicam documento misto.
-    if sample_chars.len() >= 20 {
-        return copyable * 5 < sample_chars.len();
-    }
+    // sumário digitais não salvam o corpo escaneado).
     copyable * 5 < sample_chars.len()
 }
 
@@ -149,17 +140,10 @@ pub(crate) fn document_text_survey(document: &Document) -> bool {
     if page_count <= 0 {
         return false;
     }
-    // Amostra mais páginas em documentos longos: 12 pode enganar
-    // em um arquivo de centenas de páginas que é mista (digital
-    // e escaneado intercalados), onde o corpo escaneado aparece
-    // só em uma das amostras sorteadas. O teto evita ler centenas
-    // de páginas na abertura: 60 mantém a decisão rápida.
-    let samples = page_count.min(60);
+    let samples = page_count.min(12);
     let mut chars = Vec::with_capacity(samples as usize);
     for index in 0..samples {
         // Espalha pela obra inteira, incluindo primeira e última.
-        // Em documentos muito longos, há folgas maiores para cobrir
-        // blocos contíguos (capa, sumário, corpos).
         let page_index = if samples == 1 {
             0
         } else {

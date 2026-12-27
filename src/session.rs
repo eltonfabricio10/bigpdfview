@@ -45,8 +45,10 @@ fn try_persist_session_file(path: &Path, contents: &[u8]) -> Result<(), String> 
     })
 }
 
-pub(crate) fn persist_session_file(path: &Path, contents: &[u8]) -> Result<(), String> {
-    try_persist_session_file(path, contents)
+pub(crate) fn persist_session_file(path: &Path, contents: &[u8]) {
+    if let Err(error) = try_persist_session_file(path, contents) {
+        eprintln!("{error}");
+    }
 }
 
 /// Últimas opções de impressão lembradas para uma impressora.
@@ -472,8 +474,7 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
         }
     }
     try_persist_session_file(&settings_file_for_home(home), lines.join("\n").as_bytes())
-        .map_err(|error| eprintln!("{error}"))
-        .ok();
+}
 
 pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
     let file = settings_file_for_home(home);
@@ -655,9 +656,7 @@ pub fn remember_last_document_for_home(home: &Path, path: &Path) {
     if trimmed.is_empty() {
         return;
     }
-    persist_session_file(&last_document_file_for_home(home), trimmed.as_bytes())
-        .map_err(|error| eprintln!("{error}"))
-        .ok();
+    persist_session_file(&last_document_file_for_home(home), trimmed.as_bytes());
 }
 
 pub fn remember_last_document(path: &Path) {
@@ -731,9 +730,7 @@ pub fn remember_window_geometry_for_home(home: &Path, width: i32, height: i32) {
     let (width, height) = normalize_window_geometry(width, height);
     let storage = session_storage_dir_for(home);
     let file = storage.join("window_size.txt");
-    persist_session_file(&file, format!("{width} {height}").as_bytes())
-        .map_err(|error| eprintln!("{error}"))
-        .ok();
+    persist_session_file(&file, format!("{width} {height}").as_bytes());
 }
 
 pub(crate) fn normalize_window_geometry(width: i32, height: i32) -> (i32, i32) {
@@ -754,9 +751,7 @@ fn window_state_file_for_home(home: &Path) -> PathBuf {
 pub fn remember_window_state_for_home(home: &Path, is_maximized: bool) {
     let file = window_state_file_for_home(home);
     let maximized = if is_maximized { "1" } else { "0" };
-    persist_session_file(&file, format!("maximized={maximized}\n").as_bytes())
-        .map_err(|error| eprintln!("{error}"))
-        .ok();
+    persist_session_file(&file, format!("maximized={maximized}\n").as_bytes());
 }
 
 pub fn remember_window_state(is_maximized: bool) {
@@ -804,9 +799,7 @@ pub fn remember_last_directory_for_home(home: &Path, dir: &Path) {
         let _ = fs::remove_file(file);
         return;
     }
-    persist_session_file(&file, trimmed.as_bytes())
-        .map_err(|error| eprintln!("{error}"))
-        .ok();
+    persist_session_file(&file, trimmed.as_bytes());
 }
 
 pub fn remember_last_directory(dir: &Path) {
@@ -887,9 +880,7 @@ fn remember_panel_visible_for_home(home: &Path, key: &str, visible: bool) {
         })
         .unwrap_or_default();
     lines.push(format!("{key}={}", if visible { "1" } else { "0" }));
-    persist_session_file(&file, format!("{}\n", lines.join("\n")).as_bytes())
-        .map_err(|error| eprintln!("{error}"))
-        .ok();
+    persist_session_file(&file, format!("{}\n", lines.join("\n")).as_bytes());
 }
 
 pub fn thumbnail_sidebar_visible_for_home(home: &Path) -> bool {
@@ -933,9 +924,7 @@ pub fn write_session_entries(path: &Path, entries: &[PathBuf]) {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    persist_session_file(path, format!("{joined}\n").as_bytes())
-        .map_err(|error| eprintln!("{error}"))
-        .ok();
+    persist_session_file(path, format!("{joined}\n").as_bytes());
 }
 
 pub fn read_session_entries(path: &Path) -> Vec<PathBuf> {
