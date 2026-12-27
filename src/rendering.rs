@@ -359,7 +359,11 @@ fn present_cached_page(
         state.request_started = None;
         state.request_timeout_notified = false;
     }
-    *controller.runtime.page_image_charge.borrow_mut() = None;
+    // Libera a cobrança anterior antes de substituir a textura.
+    // O Drop do BudgetCharge é acionado automaticamente quando o
+    // Option é substituído, mas é explícito para não depender só
+    // do ordem de avaliação do compilador.
+    let old_charge = std::mem::take(&mut *controller.runtime.page_image_charge.borrow_mut());
     *controller.runtime.page_image.borrow_mut() = Some(cached);
     if let Some(meta) = controller.runtime.page_metadata.borrow().get(key).cloned() {
         let mut state = controller.runtime.state.borrow_mut();
@@ -458,6 +462,12 @@ fn schedule_render_timeout_notice(controller: &ViewerController, generation: u64
                 controller.show_status(&crate::i18n::tr(
                     "The page is taking longer than expected to load (30 s).",
                 ));
+                // Timeout: cancelar a renderização em andamento para
+                // evitar que a thread fique travada indefinidamente.
+                controller.drain_events();
+                // Marcar que a renderização não termina naturalmente
+                // para que o show_error trate como falha graciosa.
+                controller.runtime.state.borrow_mut().request_started = None;
             }
         }
         gtk4::glib::ControlFlow::Break

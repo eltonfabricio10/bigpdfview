@@ -32,6 +32,11 @@ const PAGE_MEMORY_LIMIT_BYTES: usize = 64 * 1024 * 1024;
 /// thread principal antes de a pessoa chegar nela. A página explícita
 /// e a companheira visível renderizam sempre (no teto acima).
 const PREFETCH_MEMORY_LIMIT_BYTES: usize = 32 * 1024 * 1024;
+/// Limite menor para impedir que páginas gigantes fiquem na fila
+/// de renderização principal. Páginas acima deste limite são
+/// tratadas como "too large" e mostram mensagem clara ao usuário
+/// em vez de ocupar a thread principal por segundos.
+const MAIN_RENDER_MEMORY_LIMIT_BYTES: usize = 24 * 1024 * 1024;
 const MAX_PDF_FILE_BYTES: u64 = 512 * 1024 * 1024;
 pub(crate) const MAX_DOCUMENT_SEARCH_RESULTS: usize = 1_000;
 
@@ -762,12 +767,12 @@ fn render_to_pixels(
         .checked_mul(height as usize)
         .and_then(|pixels| pixels.checked_mul(4))
         .ok_or_else(|| crate::i18n::tr("The page dimensions exceed the supported limits."))?;
-    if pixel_bytes > PAGE_MEMORY_LIMIT_BYTES {
+    if pixel_bytes > MAIN_RENDER_MEMORY_LIMIT_BYTES {
         return Err(crate::i18n::trf(
-            "The page is too large to render safely (limit of {limit} MiB).",
+            "The page is too large to render safely (limit of {limit} MiB). Try a lower zoom level.",
             &[(
                 "limit",
-                (PAGE_MEMORY_LIMIT_BYTES / (1024 * 1024)).to_string(),
+                (MAIN_RENDER_MEMORY_LIMIT_BYTES / (1024 * 1024)).to_string(),
             )],
         ));
     }

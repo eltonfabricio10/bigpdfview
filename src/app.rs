@@ -194,6 +194,9 @@ pub(crate) struct TabRuntime {
     /// vive fora do cache (inserção recusada pelo teto): sem isto
     /// ela era memória não contada por aba.
     pub(crate) page_image_charge: Rc<RefCell<Option<crate::cache::BudgetCharge>>>,
+    /// Campo de página em estado de erro (texto inválido digitado).
+    /// Mostra borda vermelha até o usuário corrigir ou sair do campo.
+    pub(crate) page_entry_error: Rc<Cell<bool>>,
     /// Donos do spinner: render e impressão esperam separados —
     /// terminar um não apaga o sinal do outro.
     pub(crate) spinner_render_wait: Rc<Cell<bool>>,
@@ -306,7 +309,9 @@ impl ViewerController {
         // orçamento global para as outras abas).
         self.runtime.cache.borrow_mut().clear();
         *self.runtime.page_image.borrow_mut() = None;
-        *self.runtime.page_image_charge.borrow_mut() = None;
+        // Libera a cobrança da textura fora do cache: o Drop do
+        // BudgetCharge devolve os bytes ao orçamento global.
+        let _old_charge = std::mem::take(&mut *self.runtime.page_image_charge.borrow_mut());
         *self.runtime.geometry.borrow_mut() = None;
         // Fechar a aba cancela OCR em andamento e descarta seleção.
         if let Some(cancel) = &self.runtime.daily.borrow().ocr_cancel {
@@ -727,7 +732,9 @@ impl ViewerController {
         self.runtime.cache.borrow_mut().clear();
         self.runtime.page_metadata.borrow_mut().clear();
         *self.runtime.page_image.borrow_mut() = None;
-        *self.runtime.page_image_charge.borrow_mut() = None;
+        // Libera a cobrança da textura fora do cache (B24): o Drop
+        // do BudgetCharge devolve os bytes ao orçamento global.
+        let _old_charge = std::mem::take(&mut *self.runtime.page_image_charge.borrow_mut());
         *self.runtime.geometry.borrow_mut() = None;
         self.runtime.daily.borrow_mut().clear_document();
         self.widgets.ocr_banner.set_visible(false);
@@ -1568,12 +1575,21 @@ impl ViewerController {
         self.widgets.area.grab_focus();
         match target {
             Some(page_index) => {
+                self.runtime.page_entry_error.set(false);
+                self.widgets.page_entry.set_css_classes(&[]);
                 self.set_page_entry_value(page_index + 1);
                 if page_index != current {
                     self.navigate_to(page_index);
                 }
             }
-            None => self.set_page_entry_value(current + 1),
+            None => {
+                self.runtime.page_entry_error.set(true);
+                self.widgets.page_entry.set_css_classes(&["error"]);
+                self.show_toast(&crate::i18n::tr(
+                    "Page number is invalid. Enter a number between 1 and the total pages.",
+                ));
+                self.set_page_entry_value(current + 1);
+            }
         }
         self.notify_state_changed();
     }
