@@ -2522,7 +2522,7 @@ pub(crate) fn print_sheets_slice(
         options,
         &job.cancel,
         None,
-        None,
+        &[],
     )?;
     context
         .show_page()
@@ -2561,7 +2561,7 @@ fn draw_sheet(
     options: &PrintOptions,
     cancel: &AtomicBool,
     preview_scale: Option<f64>,
-    cached: Option<&crate::engine::CachedRaster>,
+    cached: &[crate::engine::CachedRaster],
 ) -> Result<(), String> {
     for (index, &page_index) in pages.iter().enumerate() {
         if page_index < 0 {
@@ -2594,7 +2594,7 @@ fn draw_page_cell(
     options: &PrintOptions,
     cancel: &AtomicBool,
     preview_scale: Option<f64>,
-    cached: Option<&crate::engine::CachedRaster>,
+    cached: &[crate::engine::CachedRaster],
 ) -> Result<(), String> {
     if cancel.load(Ordering::Relaxed) {
         return Err(tr("Printing cancelled by the user."));
@@ -2645,7 +2645,7 @@ fn draw_page_into_rect(
     rect: (f64, f64, f64, f64),
     options: &PrintOptions,
     preview_scale: Option<f64>,
-    cached: Option<&crate::engine::CachedRaster>,
+    cached: &[crate::engine::CachedRaster],
 ) -> Result<(), String> {
     let (rect_x, rect_y, rect_width, rect_height) = rect;
     let rotation = options.rotation.rem_euclid(360);
@@ -2675,7 +2675,7 @@ fn draw_page_into_rect(
     // suficiente para o tamanho exibido. A impressão de verdade
     // nunca passa por aqui (preview_scale None, cached None).
     let reusable = preview_scale.and_then(|preview| {
-        cached.filter(|raster| {
+        cached.iter().find(|raster| {
             raster.rotation == 0
                 && raster.serves(page_index, 0, scale * preview)
                 && !crate::engine::page_has_annotations(page)
@@ -2954,7 +2954,7 @@ pub(crate) fn preview_sheet(
     options: &PrintOptions,
     sheet_index: u32,
     max_dimension_px: u32,
-    cached: Option<&crate::engine::CachedRaster>,
+    cached: &[crate::engine::CachedRaster],
 ) -> Result<PreviewImage, String> {
     let options = options.normalized();
     if page_count <= 0 {
@@ -3872,7 +3872,7 @@ mod tests {
             &PrintOptions::default(),
             0,
             300,
-            Some(&raster),
+            std::slice::from_ref(&raster),
         )
         .expect("preview from cached raster");
         let red = image

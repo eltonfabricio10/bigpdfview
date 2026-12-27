@@ -1887,13 +1887,13 @@ impl ViewerController {
 /// Página (índice 0) do número digitado no campo, presa ao
 /// intervalo do documento. Vazio, texto ou documento sem páginas
 /// devolve None: quem chama volta ao número atual sem pular.
-/// Largura do campo de página em caracteres: fixa em 4 para
-/// documento comum, porque mudar pelos dígitos do total
-/// deslocava o resto da barra a cada troca de aba (tremor).
-/// Só documento com mais de 9.999 páginas alarga, teto de 6.
+/// Largura do campo de página em caracteres: os dígitos do
+/// total (102 páginas = 3), sem sobrar o espaço dos antigos
+/// botões −/+. Piso de 2 para documento curto não espremer o
+/// número, teto de 6. Barra flexível, decisão do Elton.
 fn page_entry_width_chars(page_count: i32) -> i32 {
     let digits = page_count.max(1).to_string().len() as i32;
-    digits.clamp(4, 6)
+    digits.clamp(2, 6)
 }
 
 fn typed_page_target(text: &str, page_count: i32) -> Option<i32> {
@@ -1927,13 +1927,11 @@ mod tests {
 
     #[test]
     fn page_entry_width_follows_total_digits() {
-        // Fixa em 4 no documento comum: trocar de aba não
-        // desloca o resto da barra.
-        assert_eq!(page_entry_width_chars(0), 4);
-        assert_eq!(page_entry_width_chars(9), 4);
-        assert_eq!(page_entry_width_chars(65), 4);
-        assert_eq!(page_entry_width_chars(102), 4);
-        assert_eq!(page_entry_width_chars(477), 4);
+        assert_eq!(page_entry_width_chars(0), 2);
+        assert_eq!(page_entry_width_chars(9), 2);
+        assert_eq!(page_entry_width_chars(65), 2);
+        assert_eq!(page_entry_width_chars(102), 3);
+        assert_eq!(page_entry_width_chars(477), 3);
         assert_eq!(page_entry_width_chars(12_345), 5);
     }
 

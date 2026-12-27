@@ -1857,6 +1857,26 @@ fn bench_pdf_externo() {
         smaller.width,
         smaller.height
     );
+    // Navegar até a última página e abrir a prévia da folha 1:
+    // a capa guardada por página reusa, sem decodificar de novo
+    // (antes só a última explícita ficava guardada).
+    let last = rendered.page_count - 1;
+    service.request(99, path.clone(), last, rendered.zoom, 1.0, 0);
+    let _ = wait_page(&service, 99);
+    let start = Instant::now();
+    let image = service
+        .print_preview_blocking(&path, options.clone(), 0, 300)
+        .expect("preview after last page");
+    println!(
+        "prévia após última página: {:?} ({}x{})",
+        start.elapsed(),
+        image.width,
+        image.height
+    );
+    let start = Instant::now();
+    service.request(99, path.clone(), 0, rendered.zoom, 1.0, 0);
+    let _ = wait_page(&service, 99);
+    println!("voltar à capa: {:?}", start.elapsed());
     // Zoom maior que o guardado: renderiza de verdade.
     let start = Instant::now();
     service.request(99, path.clone(), 0, 1.0, 1.0, 0);

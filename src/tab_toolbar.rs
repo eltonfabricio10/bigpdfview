@@ -121,25 +121,17 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     page_entry.set_sensitive(false);
     gtk::prelude::EditableExt::set_alignment(&page_entry, 0.5);
     page_entry.set_input_purpose(gtk::InputPurpose::Number);
-    // Largura fixa: mudar pelos dígitos do total deslocava o
-    // resto da barra a cada troca de aba (tremor).
-    page_entry.set_width_chars(4);
-    page_entry.set_max_width_chars(4);
+    page_entry.set_width_chars(3);
+    page_entry.set_max_width_chars(3);
     let page_indicator = gtk::Stack::new();
     page_indicator.set_transition_duration(0);
     let empty_page_indicator = gtk::Label::new(Some("—"));
-    empty_page_indicator.set_width_chars(4);
+    empty_page_indicator.set_width_chars(3);
     page_indicator.add_named(&empty_page_indicator, Some("empty"));
     page_indicator.add_named(&page_entry, Some("page"));
     page_indicator.set_visible_child_name("empty");
     // Sem páginas (abrindo/erro), "— de –": "de 0" parecia defeito.
     let page_total = gtk::Label::new(Some(&trf("of {total}", &[("total", "–".to_string())])));
-    // Largura fixa ("de 10000" cabe): "de 6" contra "de 477"
-    // deslocava o resto da barra na troca de aba.
-    page_total.set_width_chars(8);
-    page_total.set_max_width_chars(8);
-    page_total.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    page_total.set_xalign(0.0);
     let next_button = action_button("bigpdfview-chevron-right-symbolic", &tr("Next page"));
     next_button.set_sensitive(false);
     let last_page_button = action_button("bigpdfview-arrow-bar-to-right-symbolic", &last_tooltip);
@@ -200,13 +192,10 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         let icon = gtk::Image::from_icon_name("bigpdfview-file-symbolic");
         icon.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
         row.append(&icon);
-        // Largura fixa do rótulo: "Página única" contra
-        // "Contínuo" deslocava o resto da barra na troca.
+        // Rótulo justo ao conteúdo: barra flexível, decisão do
+        // Elton — o tremor era a largura das miniaturas por
+        // documento deslocando as abas, não a barra de ações.
         let label = gtk::Label::new(Some(&tr("Single page")));
-        label.set_width_chars(13);
-        label.set_max_width_chars(13);
-        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        label.set_xalign(0.0);
         row.append(&label);
         row
     }));

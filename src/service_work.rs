@@ -325,7 +325,7 @@ fn execute_print_preview(
                     &job.options,
                     job.sheet_index,
                     job.max_dimension_px,
-                    entry.cached_raster.as_ref(),
+                    &entry.cached_rasters,
                 )
             })
     };
@@ -432,28 +432,17 @@ fn execute_render(
         .get_or_open(shared, &request.path)
         .map_err(|error| error.to_string())
         .and_then(|entry| {
-            let rendered =
-                crate::engine::render_page(&entry.document, &request, entry.cached_raster.as_ref());
-            // Só a página explícita vira raster guardado:
-            // pré-busca de vizinha não despeja a página que a
-            // pessoa está olhando (e que a prévia vai reusar).
-            if !request.prefetch {
-                if let Ok(page) = &rendered {
-                    // Reuso com ampliação mínima não substitui o
-                    // raster original: guardar o ampliado faria a
-                    // próxima ampliação partir de pixels já
-                    // esticados.
-                    let keep_existing = entry.cached_raster.as_ref().is_some_and(|raster| {
-                        raster.page_index == page.page_index
-                            && raster.rotation == page.rotation
-                            && raster.scale >= page.scale
-                    });
-                    if !keep_existing {
-                        if let Some(raster) = crate::engine::CachedRaster::from_rendered(page) {
-                            entry.cached_raster = Some(raster);
-                        }
-                    }
-                }
+            let rendered = crate::engine::render_page(
+                &entry.document,
+                &request,
+                entry.cached_raster_for(request.page_index, request.rotation),
+            );
+            // Explícita e pré-busca viram raster guardado por
+            // página: as duas já pagaram o decode, e voltar à
+            // página ou abrir a prévia da folha reusa em vez de
+            // decodificar a imagem de novo.
+            if let Ok(page) = &rendered {
+                entry.remember_raster(page);
             }
             rendered
         });

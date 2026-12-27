@@ -44,6 +44,7 @@ pub(crate) struct WindowChromeParts {
     pub(crate) last_directory: Option<PathBuf>,
     pub(crate) toast_overlay: adw::ToastOverlay,
     pub(crate) notebook: gtk::Notebook,
+    pub(crate) tab_strip: gtk::Box,
     pub(crate) tab_manager: Rc<RefCell<DocumentTabManager>>,
 }
 
@@ -69,31 +70,30 @@ fn install_tab_css() {
         }
         let provider = gtk::CssProvider::new();
         provider.load_from_string(
-            ".bigpdfview-tabs > header { padding: 1px 4px 0 4px; } \
-             .bigpdfview-tabs > header > tabs > tab { \
+            ".bigpdfview-tab-strip { padding: 1px 4px 0 4px; } \
+             .bigpdfview-tab-strip box.bigpdfview-tab { \
                min-height: 18px; padding: 1px 3px 1px 8px; \
                margin: 2px 2px 0 2px; \
                border: 1px solid transparent; \
                border-bottom: 2px solid transparent; \
-               border-radius: 7px 7px 0 0; } \
-             .bigpdfview-tabs > header > tabs > tab:not(:checked):hover { \
+               border-radius: 7px 7px 0 0; \
+               background-color: transparent; box-shadow: none; \
+               font-weight: normal; } \
+             .bigpdfview-tab-strip box.bigpdfview-tab:hover { \
                background-color: alpha(@window_fg_color, 0.08); } \
-             .bigpdfview-tabs > header > tabs > tab:checked { \
+             .bigpdfview-tab-strip box.bigpdfview-tab.bigpdfview-tab-active { \
+               background-color: alpha(@window_fg_color, 0.10); \
                box-shadow: inset 0 -2px @accent_bg_color; } \
-             .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab, \
-             .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab:hover, \
-             .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab:checked { \
-               background-color: transparent; padding: 0; \
-               margin: 2px 1px 0 1px; border: none; \
-               box-shadow: none; } \
-             .bigpdfview-new-tab-button { \
+             .bigpdfview-tab-strip box.bigpdfview-tab.bigpdfview-tab-active:hover { \
+               background-color: alpha(@window_fg_color, 0.13); } \
+             .bigpdfview-tab-strip button.bigpdfview-new-tab-button { \
                min-width: 22px; min-height: 22px; padding: 2px; \
                background-color: transparent; \
                border: none; box-shadow: none; \
                border-radius: 9999px; } \
-             .bigpdfview-new-tab-button:hover { \
+             .bigpdfview-tab-strip button.bigpdfview-new-tab-button:hover { \
                background-color: alpha(@window_fg_color, 0.10); } \
-             .bigpdfview-new-tab-button:active { \
+             .bigpdfview-tab-strip button.bigpdfview-new-tab-button:active { \
                background-color: alpha(@window_fg_color, 0.16); }",
         );
         if let Some(display) = gtk::gdk::Display::default() {
@@ -172,7 +172,6 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     let toast_overlay = adw::ToastOverlay::new();
 
     let notebook = gtk::Notebook::new();
-    notebook.add_css_class("bigpdfview-tabs");
     install_tab_css();
     notebook.set_scrollable(true);
     notebook.set_show_border(false);
@@ -182,14 +181,15 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     notebook.set_vexpand(true);
 
     let tab_manager = Rc::new(RefCell::new(DocumentTabManager::new(notebook.clone())));
-    // Botão + logo após a última aba (pedido do Elton): abre
-    // uma guia vazia, igual navegador. Quem cria a guia é
-    // ligado em `build_empty_state`, com o contexto de abertura.
-    tab_manager.borrow().install_new_tab_button();
-    // Lista de abas no fim da faixa: trocar de documento sem
-    // caçar na faixa quando há muitas abas (pedido do Elton).
+    // Faixa de abas própria em largura total, acima das
+    // miniaturas: dentro do Notebook ela ficava à direita da
+    // barra de miniaturas, cuja largura é por documento, e
+    // trocar de aba deslocava as abas junto (tremor relatado
+    // pelo Elton). O + abre o seletor de PDF direto, ligado
+    // em `build_empty_state`; a lista de abas fica no fim da
+    // faixa, para trocar de documento sem caçar na faixa.
     let tab_list_button = crate::tab_list::build_tab_list_button(&tab_manager, &window);
-    notebook.set_action_widget(&tab_list_button, gtk::PackType::End);
+    let tab_strip = tab_manager.borrow().install_tab_strip(&tab_list_button);
     WindowChromeParts {
         window,
         shell,
@@ -206,6 +206,7 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
         last_directory,
         toast_overlay,
         notebook,
+        tab_strip,
         tab_manager,
     }
 }
@@ -334,17 +335,32 @@ fn track_divider_drag(paned: &gtk::Paned) {
     paned.add_controller(motion);
 }
 
-/// Layout: notebook/estado vazio entre miniaturas e painel
-/// auxiliar, com os divisores e suas larguras mínimas.
-pub(crate) fn build_layout(
-    notebook: &gtk::Notebook,
-    sidebar: &gtk::Box,
-    auxiliary_sidebar: &gtk::Box,
-    shell: &gtk::Box,
-    header: &gtk::HeaderBar,
-    toolbar_host: &gtk::Box,
-    search_host: &gtk::Box,
-) -> (gtk::Stack, gtk::Paned, gtk::Paned) {
+/// Peças do layout da janela.
+pub(crate) struct LayoutParts<'a> {
+    pub(crate) notebook: &'a gtk::Notebook,
+    pub(crate) tab_strip: &'a gtk::Box,
+    pub(crate) sidebar: &'a gtk::Box,
+    pub(crate) auxiliary_sidebar: &'a gtk::Box,
+    pub(crate) shell: &'a gtk::Box,
+    pub(crate) header: &'a gtk::HeaderBar,
+    pub(crate) toolbar_host: &'a gtk::Box,
+    pub(crate) search_host: &'a gtk::Box,
+}
+
+/// Layout: faixa de abas em largura total, notebook/estado
+/// vazio entre miniaturas e painel auxiliar, com os divisores
+/// e suas larguras mínimas.
+pub(crate) fn build_layout(parts: LayoutParts<'_>) -> (gtk::Stack, gtk::Paned, gtk::Paned) {
+    let LayoutParts {
+        notebook,
+        tab_strip,
+        sidebar,
+        auxiliary_sidebar,
+        shell,
+        header,
+        toolbar_host,
+        search_host,
+    } = parts;
     // Sem documento, o lugar do notebook é o estado vazio (Abrir +
     // recentes); com documento, o notebook. A troca segue o número
     // de abas.
@@ -512,6 +528,7 @@ pub(crate) fn build_layout(
     });
     shell.append(header);
     shell.append(toolbar_host);
+    shell.append(tab_strip);
     shell.append(&content_paned);
     shell.append(search_host);
     (document_stack, document_paned, content_paned)

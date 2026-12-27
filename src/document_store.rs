@@ -28,10 +28,14 @@ pub(crate) struct OpenDocument {
     pub(crate) sizes: Option<Vec<(f64, f64)>>,
     pub(crate) outline: Option<DocumentOutline>,
     pub(crate) properties: Option<Vec<(String, String)>>,
-    /// Raster da última página explícita (reuso em zoom menor,
-    /// reajuste e prévia). Morre com o documento: arquivo mudou,
-    /// senha trancou ou cache despejou, nada velho é reusado.
-    pub(crate) cached_raster: Option<CachedRaster>,
+    /// Rasters das páginas já renderizadas (reuso em zoom
+    /// menor, reajuste, voltar à página e prévia da folha).
+    /// Antes era só a última página explícita: navegar até o
+    /// fim e abrir a prévia decodificava a capa de novo
+    /// (~200 ms medidos no poemas). Morrem com o documento:
+    /// arquivo mudou, senha trancou ou cache despejou, nada
+    /// velho é reusado. Teto total em `remember_raster`.
+    pub(crate) cached_rasters: Vec<CachedRaster>,
 }
 
 /// Os documentos abertos desta thread (no máximo 2, o menos
@@ -53,6 +57,53 @@ const MAX_OPEN_DOCUMENTS: usize = 2;
 /// detectado, sem falso positivo para documento comum.
 fn document_is_encrypted(document: &Document, opened_with_password: bool) -> bool {
     opened_with_password || document.permissions() != poppler::Permissions::FULL
+}
+
+/// Teto dos rasters guardados por documento: páginas de ajuste
+/// cabem várias; zoom gigante de uma página não expulsa tudo
+/// nem estoura a memória.
+const CACHED_RASTERS_LIMIT_BYTES: usize = 64 * 1024 * 1024;
+
+impl OpenDocument {
+    pub(crate) fn cached_raster_for(
+        &self,
+        page_index: i32,
+        rotation: i32,
+    ) -> Option<&CachedRaster> {
+        self.cached_rasters
+            .iter()
+            .find(|raster| raster.page_index == page_index && raster.rotation == rotation)
+    }
+
+    /// Guarda o raster desta página (explícita ou pré-busca:
+    /// as duas já pagaram o decode). Reuso com ampliação mínima
+    /// não substitui o original de escala maior; o mais antigo
+    /// sai quando o teto estoura.
+    pub(crate) fn remember_raster(&mut self, page: &crate::engine::RenderedPage) {
+        if let Some(position) = self.cached_rasters.iter().position(|raster| {
+            raster.page_index == page.page_index && raster.rotation == page.rotation
+        }) {
+            if self.cached_rasters[position].scale >= page.scale {
+                let raster = self.cached_rasters.remove(position);
+                self.cached_rasters.push(raster);
+                return;
+            }
+            self.cached_rasters.remove(position);
+        }
+        if let Some(raster) = CachedRaster::from_rendered(page) {
+            self.cached_rasters.push(raster);
+        }
+        while self.cached_rasters.len() > 1
+            && self
+                .cached_rasters
+                .iter()
+                .map(|raster| raster.pixels.len())
+                .sum::<usize>()
+                > CACHED_RASTERS_LIMIT_BYTES
+        {
+            self.cached_rasters.remove(0);
+        }
+    }
 }
 
 impl DocumentStore {
@@ -102,7 +153,7 @@ impl DocumentStore {
             sizes: None,
             outline: None,
             properties: None,
-            cached_raster: None,
+            cached_rasters: Vec::new(),
         });
         while self.documents.len() > MAX_OPEN_DOCUMENTS {
             // O documento menos usado fecha aqui, na thread dona
@@ -140,7 +191,7 @@ impl DocumentStore {
             sizes: None,
             outline: None,
             properties: None,
-            cached_raster: None,
+            cached_rasters: Vec::new(),
         });
         while self.documents.len() > MAX_OPEN_DOCUMENTS {
             self.documents.pop_back();

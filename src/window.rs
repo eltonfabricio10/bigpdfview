@@ -62,6 +62,7 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         last_directory,
         toast_overlay,
         notebook,
+        tab_strip,
         tab_manager,
     } = crate::window_parts::build_chrome(app);
 
@@ -91,15 +92,17 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
     let (sidebar, auxiliary_sidebar) =
         crate::window_parts::build_sidebars(&initial, &tab_manager, &poppler);
 
-    let (document_stack, document_paned, _content_paned) = crate::window_parts::build_layout(
-        &notebook,
-        &sidebar,
-        &auxiliary_sidebar,
-        &shell,
-        &header,
-        &toolbar_host,
-        &search_host,
-    );
+    let (document_stack, document_paned, _content_paned) =
+        crate::window_parts::build_layout(crate::window_parts::LayoutParts {
+            notebook: &notebook,
+            tab_strip: &tab_strip,
+            sidebar: &sidebar,
+            auxiliary_sidebar: &auxiliary_sidebar,
+            shell: &shell,
+            header: &header,
+            toolbar_host: &toolbar_host,
+            search_host: &search_host,
+        });
 
     let (base_open_context, update_empty_state) = crate::window_parts::build_empty_state(
         &poppler,
