@@ -1157,17 +1157,6 @@ impl ViewerController {
         }
     }
 
-    /// Guia vazia: a tela inicial (recentes + Abrir) mora nesta
-    /// aba, no lugar da página. Abrir um PDF nela preenche a
-    /// mesma guia; falhar/cancelar volta para esta tela.
-    pub(crate) fn attach_empty_tab_state(&self, state: Rc<crate::empty_state::EmptyState>) {
-        state.root.set_hexpand(true);
-        state.root.set_vexpand(true);
-        self.widgets.root.prepend(&state.root);
-        *self.widgets.empty_state.borrow_mut() = Some(state);
-        self.show_empty_tab_state();
-    }
-
     pub(crate) fn is_empty_tab(&self) -> bool {
         self.widgets.empty_state.borrow().is_some()
             && self.runtime.state.borrow().path.is_none()
@@ -1183,7 +1172,10 @@ impl ViewerController {
             self.widgets.status_row.set_visible(false);
             if self.is_active_tab() {
                 self.chrome.title.set_text("BigPDFView");
-                self.chrome.toolbar_host.set_visible(false);
+                // Barra fica no lugar, só desabilitada: sumir
+                // fazia a faixa de abas pular na troca.
+                self.chrome.toolbar_host.set_visible(true);
+                self.chrome.toolbar_host.set_sensitive(false);
                 self.chrome.search_host.set_visible(false);
                 self.chrome.print_button.set_sensitive(false);
             }
@@ -1895,13 +1887,13 @@ impl ViewerController {
 /// Página (índice 0) do número digitado no campo, presa ao
 /// intervalo do documento. Vazio, texto ou documento sem páginas
 /// devolve None: quem chama volta ao número atual sem pular.
-/// Largura do campo de página em caracteres: os dígitos do
-/// total (102 páginas = 3), sem sobrar o espaço dos antigos
-/// botões −/+. Piso de 2 para documento curto não espremer o
-/// número, teto de 6.
+/// Largura do campo de página em caracteres: fixa em 4 para
+/// documento comum, porque mudar pelos dígitos do total
+/// deslocava o resto da barra a cada troca de aba (tremor).
+/// Só documento com mais de 9.999 páginas alarga, teto de 6.
 fn page_entry_width_chars(page_count: i32) -> i32 {
     let digits = page_count.max(1).to_string().len() as i32;
-    digits.clamp(2, 6)
+    digits.clamp(4, 6)
 }
 
 fn typed_page_target(text: &str, page_count: i32) -> Option<i32> {
@@ -1935,11 +1927,13 @@ mod tests {
 
     #[test]
     fn page_entry_width_follows_total_digits() {
-        assert_eq!(page_entry_width_chars(0), 2);
-        assert_eq!(page_entry_width_chars(9), 2);
-        assert_eq!(page_entry_width_chars(65), 2);
-        assert_eq!(page_entry_width_chars(102), 3);
-        assert_eq!(page_entry_width_chars(477), 3);
+        // Fixa em 4 no documento comum: trocar de aba não
+        // desloca o resto da barra.
+        assert_eq!(page_entry_width_chars(0), 4);
+        assert_eq!(page_entry_width_chars(9), 4);
+        assert_eq!(page_entry_width_chars(65), 4);
+        assert_eq!(page_entry_width_chars(102), 4);
+        assert_eq!(page_entry_width_chars(477), 4);
         assert_eq!(page_entry_width_chars(12_345), 5);
     }
 

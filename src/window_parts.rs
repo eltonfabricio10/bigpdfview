@@ -12,8 +12,8 @@ use gtk4::prelude::*;
 use libadwaita as adw;
 
 use crate::document_actions::{
-    open_document_in_new_tab, open_document_in_new_tab_restoring, open_empty_tab,
-    open_paths_with_feedback, show_open_dialog, split_dropped_paths, OpenDocumentContext,
+    open_document_in_new_tab, open_document_in_new_tab_restoring, open_paths_with_feedback,
+    show_open_dialog, split_dropped_paths, OpenDocumentContext,
 };
 use crate::document_tabs::DocumentTabManager;
 use crate::i18n::{ntr, tr, trf};
@@ -81,11 +81,16 @@ fn install_tab_css() {
              .bigpdfview-tabs > header > tabs > tab:checked { \
                box-shadow: inset 0 -2px @accent_bg_color; } \
              .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab, \
-             .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab:hover { \
-               background-color: transparent; padding: 0 2px; } \
+             .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab:hover, \
+             .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab:checked { \
+               background-color: transparent; padding: 0; \
+               margin: 2px 1px 0 1px; border: none; \
+               box-shadow: none; } \
              .bigpdfview-new-tab-button { \
-               min-width: 18px; min-height: 18px; padding: 1px; \
-               border: 1px solid transparent; border-radius: 9999px; } \
+               min-width: 22px; min-height: 22px; padding: 2px; \
+               background-color: transparent; \
+               border: none; box-shadow: none; \
+               border-radius: 9999px; } \
              .bigpdfview-new-tab-button:hover { \
                background-color: alpha(@window_fg_color, 0.10); } \
              .bigpdfview-new-tab-button:active { \
@@ -544,13 +549,21 @@ pub(crate) fn build_empty_state(
         search_host: search_host.clone(),
         toast_overlay: toast_overlay.clone(),
     };
-    // Botão + depois da última aba: guia vazia nova, igual
-    // navegador (não é seletor direto).
+    // Botão + depois da última aba: abre o seletor de PDF
+    // direto (decisão do Elton). Escolheu, nasce a aba com o
+    // arquivo; cancelou, nenhuma aba é criada — a aba só
+    // nasce com caminho escolhido, em open_paths_with_feedback.
+    // A tela vazia com recentes continua existindo ao fechar
+    // tudo / na abertura, pelo estado vazio da janela.
     {
         let new_tab_context = base_open_context.clone();
         let new_tab_last_directory = last_directory.clone();
         tab_manager.borrow().set_new_tab_action(Rc::new(move || {
-            open_empty_tab(&new_tab_context, new_tab_last_directory.clone());
+            show_open_dialog(
+                new_tab_context.clone(),
+                None,
+                new_tab_last_directory.clone(),
+            );
         }));
     }
     let empty_open_context = base_open_context.clone();
@@ -595,11 +608,10 @@ pub(crate) fn build_empty_state(
     document_stack.add_named(&empty_state.root, Some("empty"));
 
     // Coerência sem documento: estado vazio no lugar do notebook,
-    // barra de ferramentas escondida (tudo nela é ação de
-    // documento: página, busca, zoom, ajuste, girar — desabilitada
-    // ela só mostrava um "— /0" com cara de quebrado), botões de
-    // documento do cabeçalho desabilitados, busca escondida. Ao
-    // abrir, a barra volta junto com o documento, no lugar dela.
+    // botões de documento do cabeçalho desabilitados, busca
+    // escondida. A barra de ferramentas só some sem aba nenhuma;
+    // com abas ela fica no lugar, desabilitada na guia vazia,
+    // para a faixa de abas não pular de altura na troca.
     // O controlador ativo vem de quem chama quando a troca de
     // aba ainda está no sinal: nesse momento o `current_page`
     // do Notebook ainda aponta para a aba anterior, e ler a
@@ -635,7 +647,13 @@ pub(crate) fn build_empty_state(
                 title.set_text("BigPDFView");
                 print_button.set_sensitive(false);
             }
-            toolbar_host.set_visible(active_has_document);
+            // Com abas abertas a barra fica sempre no lugar,
+            // mesmo na guia vazia (só desabilitada): sumir e
+            // voltar fazia a faixa de abas pular de altura a
+            // cada troca documento↔Nova aba — o tremor que o
+            // Elton continuou vendo. Sem aba nenhuma, aí sim
+            // some junto com o notebook (tela vazia limpa).
+            toolbar_host.set_visible(has_tabs);
             toolbar_host.set_sensitive(active_has_document);
         }
     });

@@ -379,7 +379,7 @@ impl DocumentTabManager {
                 // a página do + ficava ativa, em branco, com a
                 // "Nova aba" criada ao lado (medido em captura).
                 // Adiar para o idle: a troca acaba, volta para a
-                // aba anterior e só então a guia vazia nasce ativa.
+                // aba anterior e só então o seletor de PDF abre.
                 let should_open = previous.is_some();
                 let action = weak_new_tab_action
                     .upgrade()
@@ -492,15 +492,15 @@ impl DocumentTabManager {
         }
     }
 
-    /// Quem cria a guia vazia ao clicar no +: ligado quando o
+    /// Quem abre o seletor de PDF ao clicar no +: ligado quando o
     /// contexto de abertura existe (depois da casca da janela).
     pub fn set_new_tab_action(&self, action: Rc<dyn Fn()>) {
         *self.new_tab_action.borrow_mut() = Some(action);
     }
 
     /// Botão + discreto logo após a última aba, antes do botão
-    /// de lista no fim da faixa: abre uma guia vazia (tela
-    /// inicial com recentes e Abrir), igual navegador. Mora
+    /// de lista no fim da faixa: abre o seletor de PDF direto;
+    /// cancelar não cria aba nenhuma. Mora
     /// numa página de ação do Notebook para acompanhar as
     /// abas; sem metadado, nunca conta como documento.
     pub fn install_new_tab_button(&self) {
@@ -526,9 +526,15 @@ impl DocumentTabManager {
         }
         button.set_has_frame(false);
         button.set_focus_on_click(false);
-        button.set_tooltip_text(Some(&tr("New tab")));
+        button.set_tooltip_text(Some(&tr("Open PDF")));
+        // Justo ao redor do +: sem esticar pela aba do
+        // Notebook, senão o destaque do hover fica largo
+        // (e o tema desenha barrinha embaixo da aba).
+        button.set_halign(gtk4::Align::Center);
         button.set_valign(gtk4::Align::Center);
-        button.set_size_request(18, 18);
+        button.set_hexpand(false);
+        button.set_vexpand(false);
+        button.set_size_request(22, 22);
         button.add_css_class("flat");
         button.add_css_class("bigpdfview-new-tab-button");
         button.connect_clicked(move |_| action());
@@ -540,6 +546,7 @@ impl DocumentTabManager {
             tab.add_css_class("bigpdfview-new-tab-tab");
         }
         notebook.set_tab_reorderable(&page, false);
+        notebook.page(&page).set_tab_expand(false);
         notebook.set_show_tabs(should_show_tabs(self.tabs.borrow().len() as u32));
     }
 
