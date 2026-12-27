@@ -147,6 +147,9 @@ msgstr "第 {page} 页"
 msgid "Remove from favorites"
 msgstr "从收藏中移除"
 
+msgid "Select all on page"
+msgstr "选择本页全部"
+
 msgid "Open link"
 msgstr "打开链接"
 
@@ -368,6 +371,9 @@ msgstr "此组合已被 \"{action}\" 使用。请选择其他组合。"
 
 msgid "The document is already open; showing its tab."
 msgstr "该文档已经打开，正在显示其标签页。"
+
+msgid "New tab"
+msgstr "新标签页"
 
 msgid "Document"
 msgstr "文档"
@@ -677,6 +683,12 @@ msgstr "向下滚动"
 msgid "Scroll up"
 msgstr "向上滚动"
 
+msgid "Scroll right"
+msgstr "向右滚动"
+
+msgid "Scroll left"
+msgstr "向左滚动"
+
 msgid "Zoom and view"
 msgstr "缩放和视图"
 
@@ -725,8 +737,8 @@ msgstr "使用“打开”按钮、将文件拖入窗口，或从空白屏幕上
 msgid "Tabs and session"
 msgstr "标签页和会话"
 
-msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
-msgstr "单击标签页、使用 Ctrl+Tab 或标签栏末尾的标签列表来切换标签页。关闭程序时，打开的标签页会被保存，下次按相同顺序重新打开——您可以在“设置”中关闭此功能。"
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "单击标签页、按 Ctrl+Tab，或从标签栏末尾的标签列表切换标签页。最后一个标签页后面的 + 会打开一个新标签页，其中有最近的文档和“打开”按钮；在那里打开 PDF 会填充同一个标签页，空的新标签页不会被保存。关闭程序时，打开的文档标签页会被保存，下次按相同顺序重新打开——可以在设置中关闭此功能。"
 
 msgid "Thumbnails"
 msgstr "缩略图"
@@ -1020,6 +1032,9 @@ msgstr "请先打开 PDF，再选择文本。"
 msgid "The page is still loading. Try again in a moment."
 msgstr "页面仍在加载。请稍后再试。"
 
+msgid "Whole document selected. Press Ctrl+C to copy."
+msgstr "已选择整个文档。按 Ctrl+C 复制。"
+
 msgid "Whole page selected. Press Ctrl+C to copy."
 msgstr "已选择整页。按 Ctrl+C 复制。"
 
@@ -1052,6 +1067,12 @@ msgstr "文本已复制。使用 Ctrl+V 可粘贴到任何位置。"
 
 msgid "Text copied."
 msgstr "文本已复制。"
+
+msgid "Reading the selected text… it will be ready in a moment."
+msgstr "正在读取所选文本…马上就好。"
+
+msgid "Reading the selected text… page {page} of {total}"
+msgstr "正在读取所选文本…第 {page} 页，共 {total} 页"
 
 msgid "Could not copy the text: {error}"
 msgstr "无法复制文本：{error}"
@@ -2247,6 +2268,9 @@ msgstr "自定义颜色"
 
 msgid "Turn brush off"
 msgstr "关闭画笔"
+
+msgid "Selection too large to mark. Select a smaller piece."
+msgstr "所选内容太大，无法标记。请选择较小的部分。"
 
 msgid "Clear all marks?"
 msgstr "清除所有标记？"

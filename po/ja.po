@@ -147,6 +147,9 @@ msgstr "{page} ページ"
 msgid "Remove from favorites"
 msgstr "お気に入りから削除"
 
+msgid "Select all on page"
+msgstr "ページ内をすべて選択"
+
 msgid "Open link"
 msgstr "リンクを開く"
 
@@ -368,6 +371,9 @@ msgstr "この組み合わせはすでに \"{action}\" で使われています�
 
 msgid "The document is already open; showing its tab."
 msgstr "その文書はすでに開いています。そのタブを表示しています。"
+
+msgid "New tab"
+msgstr "新しいタブ"
 
 msgid "Document"
 msgstr "文書"
@@ -677,6 +683,12 @@ msgstr "下へスクロール"
 msgid "Scroll up"
 msgstr "上へスクロール"
 
+msgid "Scroll right"
+msgstr "右へスクロール"
+
+msgid "Scroll left"
+msgstr "左へスクロール"
+
 msgid "Zoom and view"
 msgstr "ズームと表示"
 
@@ -725,8 +737,8 @@ msgstr "「開く」ボタン、ファイルをウィンドウにドラッグ、
 msgid "Tabs and session"
 msgstr "タブとセッション"
 
-msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
-msgstr "タブをクリック、Ctrl+Tab、またはタブバーの端にあるタブ一覧から切り替えます。プログラムを閉じると開いていたタブが保存され、次回同じ順序で開き直します。設定でオフにできます。"
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "タブをクリックするか、Ctrl+Tab、またはタブバー末尾のタブ一覧からタブを切り替えます。最後のタブの後ろの + で、最近のドキュメントと「開く」ボタンがある新しいタブが開きます。そこで PDF を開くとそのタブに入り、空の新しいタブは保存されません。プログラムを閉じると、開いているドキュメントのタブが保存され、次回同じ順序で開きます。これは設定でオフにできます。"
 
 msgid "Thumbnails"
 msgstr "サムネイル"
@@ -1020,6 +1032,9 @@ msgstr "テキストを選択する前に PDF を開いてください。"
 msgid "The page is still loading. Try again in a moment."
 msgstr "ページをまだ読み込んでいます。少し待ってから、もう一度お試しください。"
 
+msgid "Whole document selected. Press Ctrl+C to copy."
+msgstr "文書全体を選択しました。Ctrl+C でコピーできます。"
+
 msgid "Whole page selected. Press Ctrl+C to copy."
 msgstr "ページ全体を選択しました。Ctrl+C を押してコピーしてください。"
 
@@ -1052,6 +1067,12 @@ msgstr "テキストをコピーしました。Ctrl+V でどこにでも貼り�
 
 msgid "Text copied."
 msgstr "テキストをコピーしました。"
+
+msgid "Reading the selected text… it will be ready in a moment."
+msgstr "選択したテキストを読み込んでいます…まもなく準備できます。"
+
+msgid "Reading the selected text… page {page} of {total}"
+msgstr "選択したテキストを読み込んでいます… {page} / {total} ページ"
 
 msgid "Could not copy the text: {error}"
 msgstr "テキストをコピーできませんでした: {error}"
@@ -2247,6 +2268,9 @@ msgstr "カスタム色"
 
 msgid "Turn brush off"
 msgstr "ブラシをオフ"
+
+msgid "Selection too large to mark. Select a smaller piece."
+msgstr "選択範囲が大きすぎてマークできません。小さい範囲を選択してください。"
 
 msgid "Clear all marks?"
 msgstr "すべてのマークを消去しますか？"

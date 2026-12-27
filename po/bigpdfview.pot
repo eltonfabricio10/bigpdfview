@@ -144,6 +144,9 @@ msgstr ""
 msgid "Remove from favorites"
 msgstr ""
 
+msgid "Select all on page"
+msgstr ""
+
 msgid "Open link"
 msgstr ""
 
@@ -364,6 +367,9 @@ msgid "This combination is already used by \"{action}\". Choose another one."
 msgstr ""
 
 msgid "The document is already open; showing its tab."
+msgstr ""
+
+msgid "New tab"
 msgstr ""
 
 msgid "Document"
@@ -676,6 +682,12 @@ msgstr ""
 msgid "Scroll up"
 msgstr ""
 
+msgid "Scroll right"
+msgstr ""
+
+msgid "Scroll left"
+msgstr ""
+
 msgid "Zoom and view"
 msgstr ""
 
@@ -724,7 +736,7 @@ msgstr ""
 msgid "Tabs and session"
 msgstr ""
 
-msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
 msgstr ""
 
 msgid "Thumbnails"
@@ -1020,6 +1032,9 @@ msgstr ""
 msgid "The page is still loading. Try again in a moment."
 msgstr ""
 
+msgid "Whole document selected. Press Ctrl+C to copy."
+msgstr ""
+
 msgid "Whole page selected. Press Ctrl+C to copy."
 msgstr ""
 
@@ -1051,6 +1066,12 @@ msgid "Text copied. Paste it anywhere with Ctrl+V."
 msgstr ""
 
 msgid "Text copied."
+msgstr ""
+
+msgid "Reading the selected text… it will be ready in a moment."
+msgstr ""
+
+msgid "Reading the selected text… page {page} of {total}"
 msgstr ""
 
 msgid "Could not copy the text: {error}"
@@ -2250,6 +2271,9 @@ msgid "Custom color"
 msgstr ""
 
 msgid "Turn brush off"
+msgstr ""
+
+msgid "Selection too large to mark. Select a smaller piece."
 msgstr ""
 
 msgid "Clear all marks?"

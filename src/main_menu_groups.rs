@@ -355,7 +355,7 @@ pub(crate) fn build_editar_group(
         Some("Ctrl+A"),
         move || {
             if let Some(controller) = active_controller(&select_all_manager) {
-                crate::page_interaction::select_all(&controller);
+                crate::page_interaction::select_all_document(&controller);
             }
         },
     );

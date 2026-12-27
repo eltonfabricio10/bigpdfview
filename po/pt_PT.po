@@ -147,6 +147,9 @@ msgstr "Página {page}"
 msgid "Remove from favorites"
 msgstr "Remover dos favoritos"
 
+msgid "Select all on page"
+msgstr "Selecionar tudo da página"
+
 msgid "Open link"
 msgstr "Abrir ligação"
 
@@ -368,6 +371,9 @@ msgstr "Esta combinação já é usada por \"{action}\". Escolha outra."
 
 msgid "The document is already open; showing its tab."
 msgstr "O documento já está aberto; a apresentar o respetivo separador."
+
+msgid "New tab"
+msgstr "Novo separador"
 
 msgid "Document"
 msgstr "Documento"
@@ -679,6 +685,12 @@ msgstr "Deslocar para baixo"
 msgid "Scroll up"
 msgstr "Deslocar para cima"
 
+msgid "Scroll right"
+msgstr "Deslocar para a direita"
+
+msgid "Scroll left"
+msgstr "Deslocar para a esquerda"
+
 msgid "Zoom and view"
 msgstr "Zoom e visualização"
 
@@ -727,8 +739,8 @@ msgstr "Abra um PDF pelo botão Abrir, arrastando o ficheiro para a janela ou pe
 msgid "Tabs and session"
 msgstr "Abas e sessão"
 
-msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
-msgstr "Mude de separador clicando nele, com Ctrl+Tab ou pela lista de separadores no fim da barra de separadores. Ao fechar o programa, os separadores abertos são guardados e reabertos da próxima vez, na mesma ordem — pode desligar isto nas Definições."
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "Alterne de separador clicando nele, com Ctrl+Tab ou pela lista de separadores no fim da faixa. O + depois do último separador abre um novo separador com os documentos recentes e o botão Abrir; abrir um PDF nele preenche o mesmo separador, e um novo separador vazio não é guardado. Ao fechar o programa, os separadores de documento abertos são guardados e reabrem da próxima vez, na mesma ordem — pode desligar isto nas Definições."
 
 msgid "Thumbnails"
 msgstr "Miniaturas"
@@ -1023,6 +1035,9 @@ msgstr "Abra um PDF antes de selecionar texto."
 msgid "The page is still loading. Try again in a moment."
 msgstr "A página ainda está a carregar. Tente novamente dentro de momentos."
 
+msgid "Whole document selected. Press Ctrl+C to copy."
+msgstr "Documento inteiro selecionado. Prima Ctrl+C para copiar."
+
 msgid "Whole page selected. Press Ctrl+C to copy."
 msgstr "Página inteira selecionada. Prima Ctrl+C para copiar."
 
@@ -1055,6 +1070,12 @@ msgstr "Texto copiado. Cole-o onde quiser com Ctrl+V."
 
 msgid "Text copied."
 msgstr "Texto copiado."
+
+msgid "Reading the selected text… it will be ready in a moment."
+msgstr "A ler o texto selecionado… fica pronto já."
+
+msgid "Reading the selected text… page {page} of {total}"
+msgstr "A ler o texto selecionado… página {page} de {total}"
 
 msgid "Could not copy the text: {error}"
 msgstr "Não foi possível copiar o texto: {error}"
@@ -2254,6 +2275,9 @@ msgstr "Cor personalizada"
 
 msgid "Turn brush off"
 msgstr "Desligar pincel"
+
+msgid "Selection too large to mark. Select a smaller piece."
+msgstr "Seleção demasiado grande para marcar. Selecione um trecho menor."
 
 msgid "Clear all marks?"
 msgstr "Limpar todas as marcas?"

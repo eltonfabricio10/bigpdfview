@@ -127,6 +127,8 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
     navigation.append(&shortcut_row(&tr("Last page"), &configured("last_page")));
     navigation.append(&shortcut_row(&tr("Scroll down"), "↓"));
     navigation.append(&shortcut_row(&tr("Scroll up"), "↑"));
+    navigation.append(&shortcut_row(&tr("Scroll right"), "→"));
+    navigation.append(&shortcut_row(&tr("Scroll left"), "←"));
     navigation.append(&shortcut_row(
         &tr("Favorite page"),
         &configured("set_bookmark"),
@@ -210,7 +212,7 @@ pub(crate) fn show_how_to_use_dialog(parent: &adw::ApplicationWindow) {
         ),
         (
             tr("Tabs and session"),
-            tr("Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."),
+            tr("Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."),
         ),
         (
             tr("Thumbnails"),

@@ -61,6 +61,7 @@ pub(crate) struct TabWidgetsParts {
     pub(crate) status: gtk::Label,
     pub(crate) status_spinner: gtk::Spinner,
     pub(crate) opening_cancel_button: gtk::Button,
+    pub(crate) status_row: gtk::Box,
 }
 
 pub(crate) fn create_document_controller(
@@ -123,6 +124,7 @@ pub(crate) fn create_document_controller(
         status,
         status_spinner,
         opening_cancel_button,
+        status_row,
     } = widgets.clone_parts();
     let controller = Rc::new(ViewerController {
         chrome: crate::app::WindowChrome {
@@ -174,6 +176,8 @@ pub(crate) fn create_document_controller(
             ocr_banner_button: ocr_banner_button.clone(),
             ocr_banner_dismiss: ocr_banner_dismiss.clone(),
             opening_cancel_button: opening_cancel_button.clone(),
+            status_row,
+            empty_state: RefCell::new(None),
         },
         runtime: crate::app::TabRuntime {
             state: Rc::new(RefCell::new(ViewerState {
@@ -276,6 +280,7 @@ impl TabWidgetsParts {
             status: self.status.clone(),
             status_spinner: self.status_spinner.clone(),
             opening_cancel_button: self.opening_cancel_button.clone(),
+            status_row: self.status_row.clone(),
         }
     }
 }
@@ -329,6 +334,7 @@ fn build_tab_widgets() -> TabWidgetsParts {
         status,
         status_spinner,
         opening_cancel_button,
+        status_row,
     } = page;
     TabWidgetsParts {
         root,
@@ -373,5 +379,6 @@ fn build_tab_widgets() -> TabWidgetsParts {
         status,
         status_spinner,
         opening_cancel_button,
+        status_row,
     }
 }

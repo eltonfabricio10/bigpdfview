@@ -707,16 +707,63 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
     }
 }
 
-/// Selecionar tudo da página atual (Ctrl+A / menu).
-pub(crate) fn select_all(controller: &Rc<ViewerController>) {
-    let (path, page_index) = {
+/// Selecionar tudo do documento (menu Seleção / Ctrl+A, como
+/// em todo programa): primeira à última página. O texto é
+/// buscado página a página pelo serviço, fora da thread da
+/// tela, com progresso na barra de estado; copiar, imprimir
+/// seleção e ler em voz alta esperam a mesma busca, sem
+/// varrer o documento de novo.
+pub(crate) fn select_all_document(controller: &Rc<ViewerController>) {
+    let (path, page_count) = {
         let state = controller.runtime.state.borrow();
-        (state.path.clone(), state.page_index)
+        (state.path.clone(), state.page_count)
     };
     let Some(path) = path else {
         controller.show_toast(&tr("Open a PDF before selecting text."));
         return;
     };
+    if page_count <= 0 {
+        controller.show_toast(&tr("The page is still loading. Try again in a moment."));
+        return;
+    }
+    if copy_denied_known(controller, &path) {
+        show_copy_denied(controller);
+        return;
+    }
+    let last_page = page_count - 1;
+    let end =
+        crate::page_paint::unrotated_page_size(controller, last_page).unwrap_or((612.0, 792.0));
+    {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        daily.selection = Some(TextSelection {
+            page_index: 0,
+            start: (0.0, 0.0),
+            end_page_index: last_page,
+            end,
+            page_rects: Vec::new(),
+            text: None,
+            whole_page: false,
+            whole_document: true,
+        });
+        daily.selection_path = Some(path);
+    }
+    controller.widgets.area.queue_draw();
+    controller.show_status(&tr("Whole document selected. Press Ctrl+C to copy."));
+    fetch_selection_text(controller, SelectionPurpose::Highlight);
+}
+
+/// Selecionar tudo da página (clique direito, na página onde o
+/// clique foi): só ela, sem arrastar o documento inteiro.
+pub(crate) fn select_all_page(controller: &Rc<ViewerController>, page_index: i32) {
+    let path = controller.runtime.state.borrow().path.clone();
+    let Some(path) = path else {
+        controller.show_toast(&tr("Open a PDF before selecting text."));
+        return;
+    };
+    if copy_denied_known(controller, &path) {
+        show_copy_denied(controller);
+        return;
+    }
     let Some((width, height)) = crate::page_paint::unrotated_page_size(controller, page_index)
     else {
         controller.show_toast(&tr("The page is still loading. Try again in a moment."));
@@ -732,6 +779,7 @@ pub(crate) fn select_all(controller: &Rc<ViewerController>) {
             page_rects: Vec::new(),
             text: None,
             whole_page: true,
+            whole_document: false,
         });
         daily.selection_path = Some(path);
     }
@@ -876,10 +924,10 @@ pub(crate) fn with_copy_permission(
 fn ocr_selection_part(
     controller: &ViewerController,
     path: &Path,
-    selection: &TextSelection,
     page_index: i32,
     start: (f64, f64),
     end: (f64, f64),
+    whole_page: bool,
 ) -> Option<(String, Vec<crate::page_ops::PageRect>)> {
     let daily = controller.runtime.daily.borrow();
     let ocr = daily.ocr_for(path, page_index)?;
@@ -892,7 +940,7 @@ fn ocr_selection_part(
     if own_text_suffices {
         return None;
     }
-    if selection.whole_page && page_index == selection.page_index {
+    if whole_page {
         let rects = ocr.words.iter().map(|word| word.rect).collect();
         return Some((ocr.text.clone(), rects));
     }
@@ -941,6 +989,71 @@ pub(crate) enum SelectionPurpose {
     },
 }
 
+/// Códigos dos propósitos que podem esperar uma busca grande
+/// já em andamento (guardados no estado da aba).
+fn purpose_code(purpose: SelectionPurpose) -> Option<u8> {
+    match purpose {
+        SelectionPurpose::Highlight => Some(0),
+        SelectionPurpose::Copy => Some(1),
+        SelectionPurpose::Print => Some(2),
+        SelectionPurpose::Speak => Some(3),
+        SelectionPurpose::Mark(_) | SelectionPurpose::Brush { .. } => None,
+    }
+}
+
+fn purpose_from_code(code: u8) -> Option<SelectionPurpose> {
+    match code {
+        0 => Some(SelectionPurpose::Highlight),
+        1 => Some(SelectionPurpose::Copy),
+        2 => Some(SelectionPurpose::Print),
+        3 => Some(SelectionPurpose::Speak),
+        _ => None,
+    }
+}
+
+fn fetch_mark(path: &Path, selection: &TextSelection) -> crate::daily_state::SelectionFetchMark {
+    crate::daily_state::SelectionFetchMark {
+        path: path.to_path_buf(),
+        page_index: selection.page_index,
+        end_page_index: selection.end_page_index,
+        start: (selection.start.0.to_bits(), selection.start.1.to_bits()),
+        end: (selection.end.0.to_bits(), selection.end.1.to_bits()),
+        pending: Vec::new(),
+    }
+}
+
+/// A seleção atual ainda é a mesma desta busca? Trocar de
+/// seleção no meio de uma varredura grande cancela o resto:
+/// ninguém espera texto que já não está selecionado.
+fn fetch_still_current(
+    controller: &ViewerController,
+    path: &PathBuf,
+    selection: &TextSelection,
+) -> bool {
+    let daily = controller.runtime.daily.borrow();
+    daily.selection_path.as_ref() == Some(path)
+        && daily.selection.as_ref().is_some_and(|current| {
+            current.page_index == selection.page_index
+                && current.end_page_index == selection.end_page_index
+                && current.start == selection.start
+                && current.end == selection.end
+                && current.whole_document == selection.whole_document
+        })
+}
+
+fn clear_fetch_mark(controller: &ViewerController, mark: &crate::daily_state::SelectionFetchMark) {
+    let mut daily = controller.runtime.daily.borrow_mut();
+    if daily.selection_fetch.as_ref().is_some_and(|current| {
+        current.path == mark.path
+            && current.page_index == mark.page_index
+            && current.end_page_index == mark.end_page_index
+            && current.start == mark.start
+            && current.end == mark.end
+    }) {
+        daily.selection_fetch = None;
+    }
+}
+
 pub(crate) fn fetch_selection_text(controller: &Rc<ViewerController>, purpose: SelectionPurpose) {
     let (path, selection) = {
         let daily = controller.runtime.daily.borrow();
@@ -960,6 +1073,37 @@ pub(crate) fn fetch_selection_text(controller: &Rc<ViewerController>, purpose: S
     }
     let segments =
         selection.segments(|page| crate::page_paint::unrotated_page_size(controller, page));
+    // Busca grande (documento inteiro) já rodando para esta
+    // mesma seleção: o propósito novo espera ela terminar em
+    // vez de varrer centenas de páginas outra vez em paralelo.
+    let large = segments.len() > 8;
+    if large {
+        if let Some(code) = purpose_code(purpose) {
+            let mark = fetch_mark(&path, &selection);
+            let mut daily = controller.runtime.daily.borrow_mut();
+            match &mut daily.selection_fetch {
+                Some(current)
+                    if current.path == mark.path
+                        && current.page_index == mark.page_index
+                        && current.end_page_index == mark.end_page_index
+                        && current.start == mark.start
+                        && current.end == mark.end =>
+                {
+                    if code != 0 && !current.pending.contains(&code) {
+                        current.pending.push(code);
+                    }
+                    drop(daily);
+                    controller.show_status(&tr(
+                        "Reading the selected text… it will be ready in a moment.",
+                    ));
+                    return;
+                }
+                _ => {
+                    daily.selection_fetch = Some(mark);
+                }
+            }
+        }
+    }
     let state = Rc::new(RefCell::new(FetchState {
         path,
         selection,
@@ -997,8 +1141,29 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
             state.purpose,
         )
     };
+    // Seleção trocada no meio: para a varredura aqui, sem
+    // gastar o serviço com texto que ninguém mais espera.
+    if state_rc.borrow().segments.len() > 8 && !fetch_still_current(controller, &path, &selection) {
+        clear_fetch_mark(controller, &fetch_mark(&path, &selection));
+        return;
+    }
     let (page_index, start, end) = segment;
-    let ocr_part = ocr_selection_part(controller, &path, &selection, page_index, start, end);
+    let total = state_rc.borrow().segments.len();
+    if total > 8 && (page_index % 16 == 0 || state_rc.borrow().next + 1 == total) {
+        controller.show_status(&trf(
+            "Reading the selected text… page {page} of {total}",
+            &[
+                ("page", (state_rc.borrow().next + 1).to_string()),
+                ("total", total.to_string()),
+            ],
+        ));
+    }
+    // Página inteira de verdade: selecionar tudo do documento
+    // (todas) ou da página (ela). O serviço usa o tamanho real
+    // da página e o OCR entra inteiro, sem corte por tabela.
+    let whole_page =
+        selection.whole_document || (selection.whole_page && page_index == selection.page_index);
+    let ocr_part = ocr_selection_part(controller, &path, page_index, start, end, whole_page);
     let receiver_slot: crate::ui_dispatch::ReplyReceiver<SelectedText> =
         Rc::new(RefCell::new(None));
     let slot = receiver_slot.clone();
@@ -1047,6 +1212,15 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
             }
             Some(Ok(Ok(SelectedText::CopyDenied))) => {
                 if let Some(controller) = weak.upgrade() {
+                    // Sem seleção de mentira: proibido apaga o
+                    // destaque e para a varredura.
+                    {
+                        let mut daily = controller.runtime.daily.borrow_mut();
+                        daily.selection = None;
+                        daily.selection_path = None;
+                        daily.selection_fetch = None;
+                    }
+                    controller.widgets.area.queue_draw();
                     show_copy_denied(&controller);
                     if matches!(purpose, SelectionPurpose::Brush { .. }) {
                         crate::text_highlight::deactivate_brush(&controller);
@@ -1056,6 +1230,15 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
             }
             Some(Ok(Err(error))) => {
                 if let Some(controller) = weak.upgrade() {
+                    if ocr_part.borrow().is_none()
+                        && !matches!(purpose, SelectionPurpose::Brush { .. })
+                    {
+                        let mark = {
+                            let state = state.borrow();
+                            fetch_mark(&state.path, &state.selection)
+                        };
+                        clear_fetch_mark(&controller, &mark);
+                    }
                     if ocr_part.borrow().is_some() {
                         advance(&controller, "", Vec::new());
                     } else if let SelectionPurpose::Brush {
@@ -1084,6 +1267,15 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
             }
             Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                 if let Some(controller) = weak.upgrade() {
+                    if ocr_part.borrow().is_none()
+                        && !matches!(purpose, SelectionPurpose::Brush { .. })
+                    {
+                        let mark = {
+                            let state = state.borrow();
+                            fetch_mark(&state.path, &state.selection)
+                        };
+                        clear_fetch_mark(&controller, &mark);
+                    }
                     if ocr_part.borrow().is_some() {
                         advance(&controller, "", Vec::new());
                     } else if let SelectionPurpose::Brush {
@@ -1115,6 +1307,7 @@ fn fetch_next_segment(controller: &Rc<ViewerController>, state_rc: Rc<RefCell<Fe
         page_index,
         start,
         end,
+        whole_page,
         crate::ui_dispatch::wake_fn(token),
     );
     *receiver_slot.borrow_mut() = Some(rx);
@@ -1148,14 +1341,35 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
         );
         return;
     }
+    // Propósitos que esperaram esta busca grande (Ctrl+C,
+    // imprimir, voz no meio da varredura) rodam agora, com o
+    // texto já guardado, sem varrer de novo.
+    let pending: Vec<u8> = {
+        let mut daily = controller.runtime.daily.borrow_mut();
+        let mark = fetch_mark(&path, &selection);
+        match &daily.selection_fetch {
+            Some(current)
+                if current.path == mark.path
+                    && current.page_index == mark.page_index
+                    && current.end_page_index == mark.end_page_index
+                    && current.start == mark.start
+                    && current.end == mark.end =>
+            {
+                let pending = current.pending.clone();
+                daily.selection_fetch = None;
+                pending
+            }
+            _ => Vec::new(),
+        }
+    };
     if text.trim().is_empty() {
-        if purpose == SelectionPurpose::Copy {
+        if purpose == SelectionPurpose::Copy || pending.contains(&1) {
             controller.show_toast(&tr(
                 "No text in that selection. Drag over the words you want to copy.",
             ));
-        } else if purpose == SelectionPurpose::Print {
+        } else if purpose == SelectionPurpose::Print || pending.contains(&2) {
             controller.show_toast(&tr("No text in that selection to print."));
-        } else if purpose == SelectionPurpose::Speak {
+        } else if purpose == SelectionPurpose::Speak || pending.contains(&3) {
             controller.show_toast(&tr("No text in that selection to read aloud."));
         } else if matches!(purpose, SelectionPurpose::Mark(_)) {
             controller.show_toast(&tr("No text in that selection to mark."));
@@ -1184,9 +1398,25 @@ fn finish_fetch(controller: &Rc<ViewerController>, state: &Rc<RefCell<FetchState
         SelectionPurpose::Mark(color) => {
             crate::text_highlight::apply_toggle(controller, &path, &page_rects, color);
         }
-        SelectionPurpose::Highlight => {}
+        SelectionPurpose::Highlight => {
+            if selection.whole_document && pending.is_empty() {
+                controller.show_status(&tr("Whole document selected. Press Ctrl+C to copy."));
+            }
+        }
         // Pincelada já aplicada acima, antes do texto vazio.
         SelectionPurpose::Brush { .. } => {}
+    }
+    for code in pending {
+        match purpose_from_code(code) {
+            Some(SelectionPurpose::Copy) => copy_selection(controller),
+            Some(SelectionPurpose::Print) => {
+                crate::print_selection::print_text(controller, &path, &text);
+            }
+            Some(SelectionPurpose::Speak) => {
+                crate::speech::speak(controller, &text);
+            }
+            _ => {}
+        }
     }
 }
 

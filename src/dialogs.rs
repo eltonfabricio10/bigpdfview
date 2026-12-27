@@ -408,6 +408,16 @@ pub(crate) fn build_document_properties_dialog(
     content.append(&close_button);
     dialog.set_default_widget(Some(&close_button));
     dialog.set_child(Some(&content));
+    // O primeiro valor copiável receberia o foco ao abrir e o
+    // GtkLabel selecionaria o texto inteiro sozinho (relato do
+    // Elton). O foco inicial fica no Fechar — posto no `map`,
+    // porque antes de o diálogo aparecer o GTK devolve o foco
+    // ao primeiro selecionável. Selecionar/copiar um valor
+    // continua sendo gesto manual da pessoa.
+    let close_for_focus = close_button.clone();
+    dialog.connect_map(move |_| {
+        close_for_focus.grab_focus();
+    });
     dialog
 }
 pub(crate) fn build_settings_dialog(

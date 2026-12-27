@@ -5081,6 +5081,7 @@ mod tests {
             page_index,
             (0.0, 0.0),
             (2000.0, 2000.0),
+            false,
             Arc::new(|| {}),
         );
         match receiver

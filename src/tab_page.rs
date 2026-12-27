@@ -17,6 +17,7 @@ pub(crate) struct PagePart {
     pub(crate) status: gtk::Label,
     pub(crate) status_spinner: gtk::Spinner,
     pub(crate) opening_cancel_button: gtk::Button,
+    pub(crate) status_row: gtk::Box,
 }
 
 /// Área da página, banner de OCR e linha de status.
@@ -102,5 +103,6 @@ pub(crate) fn build_page_part(root: &gtk::Box) -> PagePart {
         status,
         status_spinner,
         opening_cancel_button,
+        status_row,
     }
 }

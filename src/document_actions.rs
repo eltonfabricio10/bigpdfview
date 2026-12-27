@@ -119,11 +119,95 @@ pub(crate) fn open_document_in_new_tab_restoring(
     open_document_in_new_tab_with(context, path, true)
 }
 
+/// Guia vazia pelo botão +: tela inicial (recentes e Abrir) numa
+/// aba própria, igual navegador. Não entra na sessão como
+/// documento; abrir um PDF nela preenche a mesma guia.
+pub(crate) fn open_empty_tab(context: &OpenDocumentContext, last_directory: Option<PathBuf>) {
+    let controller = create_document_controller(DocumentControllerParams {
+        app: context.app.clone(),
+        window: &context.window,
+        poppler: context.poppler.clone(),
+        printer: context.printer.clone(),
+        tab_manager: context.tab_manager.clone(),
+        initial_path: None,
+        title: context.title_label.clone(),
+        print_button: context.print_button.clone(),
+        toolbar_host: context.toolbar_host.clone(),
+        search_host: context.search_host.clone(),
+        toast_overlay: context.toast_overlay.clone(),
+    });
+    let empty_slot: Rc<RefCell<Option<Rc<crate::empty_state::EmptyState>>>> =
+        Rc::new(RefCell::new(None));
+    let clear_slot = empty_slot.clone();
+    let open_context = context.clone();
+    let open_controller = controller.clone();
+    let recent_context = context.clone();
+    let clear_window = context.window.clone();
+    let clear_toast_overlay = context.toast_overlay.clone();
+    let empty_state = Rc::new(crate::empty_state::EmptyState::new(
+        Rc::new(move || {
+            show_open_dialog(
+                open_context.clone(),
+                Some(open_controller.clone()),
+                last_directory.clone(),
+            );
+        }),
+        Rc::new(move |path| {
+            open_paths_with_feedback(&recent_context, vec![path]);
+        }),
+        Rc::new(move || {
+            let slot = clear_slot.clone();
+            crate::recent_documents::confirm_clear_recent_documents(
+                &clear_window,
+                &clear_toast_overlay,
+                Rc::new(move || {
+                    if let Some(state) = slot.borrow().clone() {
+                        state.refresh();
+                    }
+                }),
+            );
+        }),
+    ));
+    *empty_slot.borrow_mut() = Some(empty_state.clone());
+    // A tela inicial nasce com a aba: entrar depois, com a página
+    // já visível, deixava a área em branco até trocar de aba.
+    controller.attach_empty_tab_state(empty_state);
+    context.tab_manager.borrow().add_tab_with_path(
+        &controller.widgets.root,
+        &crate::i18n::tr("New tab"),
+        None,
+    );
+    context
+        .tab_manager
+        .borrow()
+        .register_controller(&controller.widgets.root, controller.clone());
+    controller.show_empty_tab_state();
+}
+
 fn open_document_in_new_tab_with(
     context: &OpenDocumentContext,
     path: PathBuf,
     restoring: bool,
 ) -> Result<Rc<ViewerController>, String> {
+    // Guia vazia ativa: o PDF preenche ela, na mesma posição,
+    // em vez de nascer outra aba ao lado (igual navegador).
+    if !restoring {
+        if let Some(controller) = crate::window::active_controller(&context.tab_manager)
+            .filter(|controller| controller.is_empty_tab())
+        {
+            let filename = path
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_else(|| crate::i18n::tr("Document"));
+            context.tab_manager.borrow().set_tab_document(
+                &controller.widgets.root,
+                &filename,
+                Some(path.clone()),
+            );
+            crate::open_flow::begin_open(&controller, path, false);
+            return Ok(controller);
+        }
+    }
     // A aba nasce em estado "abrindo…" e a validação roda no
     // serviço, sem congelar a janela: senha pede no diálogo
     // próprio, erro claro fecha a aba que nasceu para ele (sem aba

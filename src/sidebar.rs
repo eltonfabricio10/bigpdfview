@@ -354,15 +354,22 @@ fn set_controller_sidebar_width(
 /// tremer (relato do Elton). Fora da janela, o item assume a
 /// moldura nova ao ligar de novo ou no repovoar do settle.
 fn resize_bound_thumbnails(thumbnail: &ThumbnailContext, bar_width: i32) {
-    let Some((_, rotation, page_count, _, _)) = thumbnail.shown.borrow().clone() else {
+    let Some((_, rotation, page_count, shown_sizing, _)) = thumbnail.shown.borrow().clone() else {
         return;
     };
     let sizing = thumbnail_sizing_for_width(bar_width, rotation);
     let adjustment = thumbnail.scrolled.vadjustment();
+    // Quem está visível se mede pela altura que a lista tem
+    // agora, não pela altura nova: ao diminuir a barra, dividir
+    // a rolagem atual pela altura menor apontava para páginas
+    // abaixo das visíveis, que ficavam sem redimensionar até o
+    // settle — a miniatura descia de soquinho, enquanto ao
+    // aumentar a conta incluía as visíveis e fluía (relato do
+    // Elton).
     let Some((first, last)) = thumbnail_request_range(
         adjustment.value(),
         adjustment.page_size(),
-        sizing.item_height(),
+        effective_thumbnail_item_height(adjustment.upper(), page_count, shown_sizing.item_height()),
         page_count,
     ) else {
         return;
@@ -372,14 +379,14 @@ fn resize_bound_thumbnails(thumbnail: &ThumbnailContext, bar_width: i32) {
         let Some(content) = bound.get(&page_index) else {
             continue;
         };
-        content.set_size_request(sizing.frame_width + 8, sizing.item_height());
+        content.set_size_request(-1, sizing.item_height());
         if let Some(preview) = content
             .first_child()
             .and_then(|child| child.downcast::<gtk4::DrawingArea>().ok())
         {
-            preview.set_content_width(sizing.frame_width);
+            preview.set_content_width(0);
             preview.set_content_height(sizing.frame_height);
-            preview.set_size_request(sizing.frame_width, sizing.frame_height);
+            preview.set_size_request(-1, sizing.frame_height);
         }
     }
 }
@@ -1093,10 +1100,10 @@ fn bind_thumbnail_item(bind_thumbnail: &ThumbnailContext, item: &gtk4::glib::Obj
     } else {
         content.remove_css_class("thumbnail-current");
     }
-    content.set_size_request(sizing.frame_width + 8, sizing.item_height());
-    preview.set_content_width(sizing.frame_width);
+    content.set_size_request(-1, sizing.item_height());
+    preview.set_content_width(0);
     preview.set_content_height(sizing.frame_height);
-    preview.set_size_request(sizing.frame_width, sizing.frame_height);
+    preview.set_size_request(-1, sizing.frame_height);
     label.set_text(&format!("{}", page_index + 1));
     label.set_tooltip_text(None);
     content.set_tooltip_text(Some(&trf(
@@ -1182,6 +1189,10 @@ fn build_thumbnail_list(
     let list_view = gtk4::ListView::new(Some(selection), Some(factory.clone()));
     list_view.set_single_click_activate(true);
     list_view.set_vexpand(true);
+    // Nome para o teclado da janela saber que o foco está na
+    // miniatura: lá cima/baixo muda de página; na tela
+    // principal, as setas rolam como sempre.
+    list_view.set_widget_name("thumbnail-list");
 
     let placeholder = gtk4::Label::new(Some(&tr("Open a PDF to see the thumbnails.")));
     placeholder.set_xalign(0.0);
@@ -1270,9 +1281,20 @@ fn build_thumbnail_list(
         // cobre a volta inteira da miniatura e do número, em vez
         // de sobrar só do lado direito e embaixo.
         content.add_css_class("thumbnail-item");
-        content.set_halign(gtk4::Align::Center);
+        // Largura pela alocação, sem tamanho mínimo da moldura:
+        // com mínimo, aumentar a barra esticava a miniatura na
+        // hora, mas diminuir ficava preso no mínimo antigo até
+        // o redimensionamento agrupado baixar os pedidos — e os
+        // itens ligados fora da vista seguravam o mínimo da
+        // barra inteira. O resultado era descer de soquinho
+        // (relato do Elton). Margens fixas de 12px de cada lado
+        // + padding de 4px mantêm a moldura em barra − 32, como
+        // o dimensionamento espera, nos dois sentidos.
+        content.set_halign(gtk4::Align::Fill);
+        content.set_margin_start(12);
+        content.set_margin_end(12);
         let preview = gtk4::DrawingArea::new();
-        preview.set_halign(gtk4::Align::Center);
+        preview.set_halign(gtk4::Align::Fill);
         let label = gtk4::Label::new(None);
         label.set_halign(gtk4::Align::Center);
         label.add_css_class("dim-label");
@@ -1493,30 +1515,49 @@ fn populate_thumbnails(controller: &ViewerController, thumbnail: &ThumbnailConte
     });
 }
 
+/// Índice do capítulo da página atual entre as páginas das
+/// entradas carregadas: a entrada de maior página que não
+/// passa da atual — lendo o meio de um capítulo, marca o
+/// capítulo, não apaga. Maior página, não última da lista:
+/// sumário nem sempre vem em ordem de página (a "3ª Capa"
+/// pode vir no topo apontando para o fim do livro); pegar a
+/// última da lista fazia o clique nela pular a seleção e a
+/// rolagem para o último item. Empate na mesma página fica
+/// com a última entrada (subcapítulo que começa junto).
+fn outline_current_index(pages: &[Option<i32>], current_page: i32) -> Option<usize> {
+    let mut candidate: Option<(usize, i32)> = None;
+    for (index, page) in pages.iter().enumerate() {
+        if let Some(page) = page {
+            if *page <= current_page && candidate.is_none_or(|(_, best)| *page >= best) {
+                candidate = Some((index, *page));
+            }
+        }
+    }
+    candidate.map(|(index, _)| index)
+}
+
 /// Move só a seleção do sumário para o capítulo da página
-/// atual, sem reler o documento. Capítulo é a última entrada
-/// carregada cuja página é a atual ou anterior — lendo o meio
-/// de um capítulo, a seleção marca o capítulo, não apaga.
+/// atual, sem reler o documento.
 /// Usado na navegação quando o documento não mudou (B8).
 #[allow(deprecated)]
 fn refresh_outline_current(list: &gtk4::ListBox, current_page: i32) {
-    let mut candidate: Option<gtk4::ListBoxRow> = None;
+    let mut rows: Vec<gtk4::ListBoxRow> = Vec::new();
+    let mut pages: Vec<Option<i32>> = Vec::new();
     let mut child = list.first_child();
     while let Some(row) = child {
         child = row.next_sibling();
         let Ok(row) = row.clone().downcast::<gtk4::ListBoxRow>() else {
             continue;
         };
-        let page = row
-            .widget_name()
-            .strip_prefix("outline-page-")
-            .and_then(|page| page.parse::<i32>().ok());
-        if let Some(page) = page {
-            if page <= current_page {
-                candidate = Some(row);
-            }
-        }
+        pages.push(
+            row.widget_name()
+                .strip_prefix("outline-page-")
+                .and_then(|page| page.parse::<i32>().ok()),
+        );
+        rows.push(row);
     }
+    let candidate =
+        outline_current_index(&pages, current_page).and_then(|index| rows.into_iter().nth(index));
     match candidate {
         Some(row) => {
             list.select_row(Some(&row));
@@ -2083,11 +2124,19 @@ impl AuxiliaryPanel {
         let show_outline = available && self.outline_desired.get();
         self.outline_button.set_active(show_outline);
         self.details_button.set_active(!show_outline);
-        self.stack.set_visible_child_name(if show_outline {
+        // Durante a montagem, o sumário pode responder antes de as
+        // páginas entrarem na pilha: trocar para uma página que
+        // ainda não existe só gera aviso do GTK ("Child name
+        // 'properties' not found in GtkStack"). A página certa é
+        // aplicada em `register_outline_section`, logo depois.
+        let page = if show_outline {
             "outline"
         } else {
             "properties"
-        });
+        };
+        if self.stack.child_by_name(page).is_some() {
+            self.stack.set_visible_child_name(page);
+        }
         self.title
             .set_text(&tr(if show_outline { "Outline" } else { "Details" }));
         self.applying.set(false);
@@ -2187,7 +2236,9 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     ] {
         let stack = auxiliary_stack.clone();
         button.connect_toggled(move |button| {
-            if button.is_active() {
+            // Mesmo cuidado da montagem: página ainda fora da
+            // pilha não recebe troca (aviso do GTK à toa).
+            if button.is_active() && stack.child_by_name(page).is_some() {
                 stack.set_visible_child_name(page);
             }
         });
@@ -2427,10 +2478,40 @@ fn subscribe_sidebar_updates(
 mod tests {
     use super::{
         auxiliary_paned_position, auxiliary_panel_width, effective_thumbnail_item_height,
-        sidebar_drag_width, thumbnail_is_current, thumbnail_page_visible, thumbnail_request_range,
-        thumbnail_retry_counts, thumbnail_retry_delay, thumbnail_retry_shows_reason,
-        thumbnail_sizing_for_width,
+        outline_current_index, sidebar_drag_width, thumbnail_is_current, thumbnail_page_visible,
+        thumbnail_request_range, thumbnail_retry_counts, thumbnail_retry_delay,
+        thumbnail_retry_shows_reason, thumbnail_sizing_for_width,
     };
+
+    #[test]
+    fn outline_current_is_greatest_page_not_last_in_list() {
+        // Sumário fora de ordem de página: capa, 2ª capa e
+        // 3ª capa (fim do livro) no topo, capítulos depois.
+        // Clicar na 3ª capa (página 215) marca ela, não o
+        // último item da lista.
+        let pages = [
+            Some(0),
+            Some(1),
+            Some(214),
+            None,
+            Some(9),
+            Some(165),
+            Some(200),
+        ];
+        assert_eq!(outline_current_index(&pages, 214), Some(2));
+        assert_eq!(outline_current_index(&pages, 215), Some(2));
+        // Meio de capítulo marca o capítulo; antes da primeira
+        // entrada, nada.
+        assert_eq!(outline_current_index(&pages, 170), Some(5));
+        assert_eq!(outline_current_index(&pages, 5), Some(1));
+        assert_eq!(outline_current_index(&[Some(3)], 2), None);
+        assert_eq!(outline_current_index(&[], 0), None);
+        // Empate na mesma página: última entrada (subcapítulo).
+        assert_eq!(
+            outline_current_index(&[Some(4), Some(4), Some(8)], 4),
+            Some(1)
+        );
+    }
 
     #[test]
     fn auxiliary_panel_width_is_narrow_and_clamped() {

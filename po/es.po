@@ -147,6 +147,9 @@ msgstr "Página {page}"
 msgid "Remove from favorites"
 msgstr "Quitar de favoritos"
 
+msgid "Select all on page"
+msgstr "Seleccionar todo en la página"
+
 msgid "Open link"
 msgstr "Abrir enlace"
 
@@ -368,6 +371,9 @@ msgstr "Esta combinación ya la usa \"{action}\". Elige otra."
 
 msgid "The document is already open; showing its tab."
 msgstr "El documento ya está abierto; mostrando su pestaña."
+
+msgid "New tab"
+msgstr "Nueva pestaña"
 
 msgid "Document"
 msgstr "Documento"
@@ -679,6 +685,12 @@ msgstr "Desplazar hacia abajo"
 msgid "Scroll up"
 msgstr "Desplazar hacia arriba"
 
+msgid "Scroll right"
+msgstr "Desplazar hacia la derecha"
+
+msgid "Scroll left"
+msgstr "Desplazar hacia la izquierda"
+
 msgid "Zoom and view"
 msgstr "Zoom y vista"
 
@@ -727,8 +739,8 @@ msgstr "Abre un PDF con el botón Abrir, arrastrando el archivo a la ventana o d
 msgid "Tabs and session"
 msgstr "Pestañas y sesión"
 
-msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
-msgstr "Cambia de pestaña haciendo clic en ella, con Ctrl+Tab o desde la lista de pestañas al final de la barra de pestañas. Al cerrar el programa, las pestañas abiertas se guardan y se reabren la próxima vez, en el mismo orden; puedes desactivarlo en Configuración."
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "Cambia de pestaña haciendo clic en ella, con Ctrl+Tab o desde la lista de pestañas al final de la barra. El + después de la última pestaña abre una nueva pestaña con los documentos recientes y el botón Abrir; abrir un PDF allí rellena esa misma pestaña, y una nueva pestaña vacía no se guarda. Al cerrar el programa, las pestañas de documento abiertas se guardan y se reabren la próxima vez, en el mismo orden; puedes desactivarlo en Configuración."
 
 msgid "Thumbnails"
 msgstr "Miniaturas"
@@ -1023,6 +1035,9 @@ msgstr "Abre un PDF antes de seleccionar texto."
 msgid "The page is still loading. Try again in a moment."
 msgstr "La página aún se está cargando. Inténtalo de nuevo en un momento."
 
+msgid "Whole document selected. Press Ctrl+C to copy."
+msgstr "Documento completo seleccionado. Pulsa Ctrl+C para copiar."
+
 msgid "Whole page selected. Press Ctrl+C to copy."
 msgstr "Página completa seleccionada. Pulsa Ctrl+C para copiar."
 
@@ -1055,6 +1070,12 @@ msgstr "Texto copiado. Pégalo donde quieras con Ctrl+V."
 
 msgid "Text copied."
 msgstr "Texto copiado."
+
+msgid "Reading the selected text… it will be ready in a moment."
+msgstr "Leyendo el texto seleccionado… estará listo en un momento."
+
+msgid "Reading the selected text… page {page} of {total}"
+msgstr "Leyendo el texto seleccionado… página {page} de {total}"
 
 msgid "Could not copy the text: {error}"
 msgstr "No se pudo copiar el texto: {error}"
@@ -2254,6 +2275,9 @@ msgstr "Color personalizado"
 
 msgid "Turn brush off"
 msgstr "Apagar pincel"
+
+msgid "Selection too large to mark. Select a smaller piece."
+msgstr "Selección demasiado grande para marcar. Selecciona un trozo menor."
 
 msgid "Clear all marks?"
 msgstr "¿Limpiar todas las marcas?"

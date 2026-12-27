@@ -333,11 +333,20 @@ pub(crate) fn selected_text(
     page_index: i32,
     start: (f64, f64),
     end: (f64, f64),
+    whole_page: bool,
 ) -> Result<SelectedText, String> {
     if !copy_allowed(document) {
         return Ok(SelectedText::CopyDenied);
     }
     let page = page_or_error(document, page_index)?;
+    // Página inteira usa o tamanho real dela: selecionar tudo
+    // do documento não depende da tabela de tamanhos da tela
+    // nem corta página larga em documento de tamanhos mistos.
+    let (start, end) = if whole_page {
+        ((0.0, 0.0), page.size())
+    } else {
+        (start, end)
+    };
     let mut selection = poppler::Rectangle::default();
     selection.set_x1(start.0);
     selection.set_y1(start.1);

@@ -79,11 +79,15 @@ fn begin_open_with(
         close_tab,
         quiet_error,
     });
+    // Guia vazia preenchendo: a tela inicial sai e o estado
+    // "abrindo…" aparece no lugar dela.
+    controller.hide_empty_tab_state();
     // Estado visível "abrindo…": título com o nome, spinner, status
     // nomeando o arquivo e botão de cancelar ao lado. O cabeçalho
     // compartilhado só muda se esta for a aba ativa.
     if controller.is_active_tab() {
         controller.chrome.title.set_text(&filename_of(&path));
+        controller.chrome.toolbar_host.set_visible(true);
         controller.chrome.toolbar_host.set_sensitive(true);
         controller.chrome.print_button.set_sensitive(false);
     }
@@ -240,5 +244,17 @@ fn abandon_open(controller: &Rc<ViewerController>, close_tab: bool) {
         return;
     }
     controller.clear_document_state();
+    // Guia vazia que não preencheu volta a ser "Nova aba": sem
+    // caminho no metadado, fora da sessão, tela inicial de volta.
+    if controller.widgets.empty_state.borrow().is_some() {
+        if let Some(manager) = controller.services.tab_manager.upgrade() {
+            manager.borrow().set_tab_document(
+                &controller.widgets.root,
+                &crate::i18n::tr("New tab"),
+                None,
+            );
+        }
+        controller.show_empty_tab_state();
+    }
     controller.notify_state_changed();
 }

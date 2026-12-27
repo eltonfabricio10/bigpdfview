@@ -147,6 +147,9 @@ msgstr "Страница {page}"
 msgid "Remove from favorites"
 msgstr "Убрать из избранного"
 
+msgid "Select all on page"
+msgstr "Выделить всё на странице"
+
 msgid "Open link"
 msgstr "Открыть ссылку"
 
@@ -368,6 +371,9 @@ msgstr "Эта комбинация уже используется действ
 
 msgid "The document is already open; showing its tab."
 msgstr "Документ уже открыт; показана его вкладка."
+
+msgid "New tab"
+msgstr "Новая вкладка"
 
 msgid "Document"
 msgstr "Документ"
@@ -681,6 +687,12 @@ msgstr "Прокрутить вниз"
 msgid "Scroll up"
 msgstr "Прокрутить вверх"
 
+msgid "Scroll right"
+msgstr "Прокрутить вправо"
+
+msgid "Scroll left"
+msgstr "Прокрутить влево"
+
 msgid "Zoom and view"
 msgstr "Масштаб и вид"
 
@@ -729,8 +741,8 @@ msgstr "Откройте PDF кнопкой «Открыть», перетащи
 msgid "Tabs and session"
 msgstr "Вкладки и сессия"
 
-msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
-msgstr "Переключайте вкладки щелчком, сочетанием Ctrl+Tab или из списка вкладок в конце панели вкладок. При закрытии программы открытые вкладки сохраняются и открываются в следующий раз в том же порядке — это можно отключить в Настройках."
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "Переключайте вкладки щелчком, сочетанием Ctrl+Tab или из списка вкладок в конце панели. Знак + после последней вкладки открывает новую вкладку с недавними документами и кнопкой «Открыть»; открытие PDF в ней заполняет ту же вкладку, а пустая новая вкладка не сохраняется. При закрытии программы открытые вкладки документов сохраняются и открываются в следующий раз в том же порядке — это можно отключить в настройках."
 
 msgid "Thumbnails"
 msgstr "Миниатюры"
@@ -1026,6 +1038,9 @@ msgstr "Откройте PDF, прежде чем выделять текст."
 msgid "The page is still loading. Try again in a moment."
 msgstr "Страница ещё загружается. Попробуйте снова через мгновение."
 
+msgid "Whole document selected. Press Ctrl+C to copy."
+msgstr "Весь документ выделен. Нажмите Ctrl+C, чтобы скопировать."
+
 msgid "Whole page selected. Press Ctrl+C to copy."
 msgstr "Выделена вся страница. Нажмите Ctrl+C, чтобы скопировать."
 
@@ -1058,6 +1073,12 @@ msgstr "Текст скопирован. Вставьте его куда уго
 
 msgid "Text copied."
 msgstr "Текст скопирован."
+
+msgid "Reading the selected text… it will be ready in a moment."
+msgstr "Чтение выделенного текста… скоро будет готово."
+
+msgid "Reading the selected text… page {page} of {total}"
+msgstr "Чтение выделенного текста… страница {page} из {total}"
 
 msgid "Could not copy the text: {error}"
 msgstr "Не удалось скопировать текст: {error}"
@@ -2261,6 +2282,9 @@ msgstr "Свой цвет"
 
 msgid "Turn brush off"
 msgstr "Выключить кисть"
+
+msgid "Selection too large to mark. Select a smaller piece."
+msgstr "Выделение слишком большое для пометки. Выделите меньший фрагмент."
 
 msgid "Clear all marks?"
 msgstr "Убрать все отметки?"

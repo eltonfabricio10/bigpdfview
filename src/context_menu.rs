@@ -40,6 +40,25 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
     controller.widgets.area.add_controller(gesture);
 }
 
+/// "Selecionar tudo da página" do clique direito: a página
+/// onde o clique foi; fora de página, a atual.
+fn append_select_page_item(controller: &Rc<ViewerController>, menu_box: &gtk::Box, x: f64, y: f64) {
+    let page = crate::page_interaction::page_index_at_canvas(controller, (x, y))
+        .unwrap_or_else(|| controller.runtime.state.borrow().page_index);
+    let weak = Rc::downgrade(controller);
+    append_menu_item_full(
+        menu_box,
+        Some("bigpdfview-text-select-symbolic"),
+        &tr("Select all on page"),
+        None,
+        move || {
+            if let Some(controller) = weak.upgrade() {
+                crate::page_interaction::select_all_page(&controller, page);
+            }
+        },
+    );
+}
+
 fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
     let shortcuts = crate::session::current_app_settings().shortcuts;
     let key = |action: &str| shortcuts.get(action).map(String::as_str);
@@ -96,7 +115,10 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
             );
         }
     } else if has_selection {
-        // Contexto seleção: só as ações do trecho selecionado.
+        // Contexto seleção: ações do trecho e selecionar tudo
+        // da página onde o clique foi (no menu normal e no
+        // Ctrl+A, selecionar tudo é o documento inteiro).
+        append_select_page_item(controller, &menu_box, x, y);
         let weak = Rc::downgrade(controller);
         append_menu_item_full(
             &menu_box,
@@ -150,6 +172,7 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
         );
     } else {
         // Contexto página: enxuto, o resto mora nos menus.
+        append_select_page_item(controller, &menu_box, x, y);
         let is_favorite = crate::bookmark::current_page_is_favorite(controller);
         let weak = Rc::downgrade(controller);
         append_menu_item_full(

@@ -147,6 +147,9 @@ msgstr "Seite {page}"
 msgid "Remove from favorites"
 msgstr "Aus Favoriten entfernen"
 
+msgid "Select all on page"
+msgstr "Alles auf der Seite auswählen"
+
 msgid "Open link"
 msgstr "Link öffnen"
 
@@ -368,6 +371,9 @@ msgstr "Diese Kombination wird bereits von \"{action}\" verwendet. Wählen Sie e
 
 msgid "The document is already open; showing its tab."
 msgstr "Das Dokument ist bereits geöffnet; seine Registerkarte wird angezeigt."
+
+msgid "New tab"
+msgstr "Neuer Tab"
 
 msgid "Document"
 msgstr "Dokument"
@@ -679,6 +685,12 @@ msgstr "Nach unten scrollen"
 msgid "Scroll up"
 msgstr "Nach oben scrollen"
 
+msgid "Scroll right"
+msgstr "Nach rechts scrollen"
+
+msgid "Scroll left"
+msgstr "Nach links scrollen"
+
 msgid "Zoom and view"
 msgstr "Zoom und Ansicht"
 
@@ -727,8 +739,8 @@ msgstr "Öffnen Sie ein PDF mit der Schaltfläche Öffnen, indem Sie die Datei i
 msgid "Tabs and session"
 msgstr "Tabs und Sitzung"
 
-msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
-msgstr "Wechseln Sie die Registerkarte per Klick, mit Strg+Tab oder über die Liste der Registerkarten am Ende der Leiste. Beim Schließen des Programms werden die offenen Registerkarten gespeichert und beim nächsten Mal in derselben Reihenfolge wieder geöffnet — in den Einstellungen lässt sich das abschalten."
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "Wechseln Sie Tabs durch Anklicken, mit Strg+Tab oder über die Tabliste am Ende der Tableiste. Das + nach dem letzten Tab öffnet einen neuen Tab mit den zuletzt verwendeten Dokumenten und der Schaltfläche Öffnen; ein dort geöffnetes PDF füllt denselben Tab, und ein leerer neuer Tab wird nicht gespeichert. Beim Schließen des Programms werden die offenen Dokument-Tabs gespeichert und beim nächsten Mal in derselben Reihenfolge wieder geöffnet — das lässt sich in den Einstellungen abschalten."
 
 msgid "Thumbnails"
 msgstr "Miniaturansichten"
@@ -1023,6 +1035,9 @@ msgstr "Öffnen Sie ein PDF, bevor Sie Text auswählen."
 msgid "The page is still loading. Try again in a moment."
 msgstr "Die Seite wird noch geladen. Versuchen Sie es gleich noch einmal."
 
+msgid "Whole document selected. Press Ctrl+C to copy."
+msgstr "Ganzes Dokument ausgewählt. Zum Kopieren Strg+C drücken."
+
 msgid "Whole page selected. Press Ctrl+C to copy."
 msgstr "Ganze Seite ausgewählt. Drücken Sie Strg+C zum Kopieren."
 
@@ -1055,6 +1070,12 @@ msgstr "Text kopiert. Fügen Sie ihn überall mit Strg+V ein."
 
 msgid "Text copied."
 msgstr "Text kopiert."
+
+msgid "Reading the selected text… it will be ready in a moment."
+msgstr "Ausgewählter Text wird gelesen… gleich bereit."
+
+msgid "Reading the selected text… page {page} of {total}"
+msgstr "Ausgewählter Text wird gelesen… Seite {page} von {total}"
 
 msgid "Could not copy the text: {error}"
 msgstr "Der Text konnte nicht kopiert werden: {error}"
@@ -2254,6 +2275,9 @@ msgstr "Eigene Farbe"
 
 msgid "Turn brush off"
 msgstr "Pinsel aus"
+
+msgid "Selection too large to mark. Select a smaller piece."
+msgstr "Auswahl zu groß zum Markieren. Wählen Sie einen kleineren Abschnitt."
 
 msgid "Clear all marks?"
 msgstr "Alle Markierungen löschen?"

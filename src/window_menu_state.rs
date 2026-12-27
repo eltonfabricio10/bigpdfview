@@ -95,7 +95,8 @@ pub(crate) fn wire_menu_state(
         quit_item,
     ];
     let doc_sensitive_items = Rc::new(doc_sensitive_items);
-    let initially_has_document = tab_manager.borrow().tab_count() > 0;
+    let initially_has_document =
+        tab_manager.borrow().document_count() > 0 && !tab_manager.borrow().active_tab_is_empty();
     for item in doc_sensitive_items.iter() {
         item.set_sensitive(initially_has_document);
     }

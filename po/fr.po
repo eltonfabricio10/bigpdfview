@@ -147,6 +147,9 @@ msgstr "Page {page}"
 msgid "Remove from favorites"
 msgstr "Retirer des favoris"
 
+msgid "Select all on page"
+msgstr "Tout sélectionner sur la page"
+
 msgid "Open link"
 msgstr "Ouvrir le lien"
 
@@ -368,6 +371,9 @@ msgstr "Cette combinaison est déjà utilisée par \"{action}\". Choisissez-en u
 
 msgid "The document is already open; showing its tab."
 msgstr "Le document est déjà ouvert ; affichage de son onglet."
+
+msgid "New tab"
+msgstr "Nouvel onglet"
 
 msgid "Document"
 msgstr "Document"
@@ -679,6 +685,12 @@ msgstr "Faire défiler vers le bas"
 msgid "Scroll up"
 msgstr "Faire défiler vers le haut"
 
+msgid "Scroll right"
+msgstr "Faire défiler vers la droite"
+
+msgid "Scroll left"
+msgstr "Faire défiler vers la gauche"
+
 msgid "Zoom and view"
 msgstr "Zoom et affichage"
 
@@ -727,8 +739,8 @@ msgstr "Ouvrez un PDF avec le bouton Ouvrir, en glissant le fichier dans la fen�
 msgid "Tabs and session"
 msgstr "Onglets et session"
 
-msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
-msgstr "Changez d’onglet en cliquant dessus, avec Ctrl+Tab ou depuis la liste des onglets au bout de la barre d’onglets. Quand vous fermez le programme, les onglets ouverts sont enregistrés et rouverts la prochaine fois, dans le même ordre — vous pouvez désactiver cela dans les Réglages."
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "Changez d'onglet en cliquant dessus, avec Ctrl+Tab ou depuis la liste des onglets à la fin de la barre. Le + après le dernier onglet ouvre un nouvel onglet avec les documents récents et le bouton Ouvrir ; ouvrir un PDF dedans remplit ce même onglet, et un nouvel onglet vide n'est pas enregistré. À la fermeture du programme, les onglets de document ouverts sont enregistrés et rouvrent la prochaine fois, dans le même ordre — vous pouvez désactiver cela dans les Paramètres."
 
 msgid "Thumbnails"
 msgstr "Vignettes"
@@ -1023,6 +1035,9 @@ msgstr "Ouvrez un PDF avant de sélectionner du texte."
 msgid "The page is still loading. Try again in a moment."
 msgstr "La page est encore en cours de chargement. Réessayez dans un instant."
 
+msgid "Whole document selected. Press Ctrl+C to copy."
+msgstr "Document entier sélectionné. Appuyez sur Ctrl+C pour copier."
+
 msgid "Whole page selected. Press Ctrl+C to copy."
 msgstr "Page entière sélectionnée. Appuyez sur Ctrl+C pour copier."
 
@@ -1055,6 +1070,12 @@ msgstr "Texte copié. Collez-le où vous voulez avec Ctrl+V."
 
 msgid "Text copied."
 msgstr "Texte copié."
+
+msgid "Reading the selected text… it will be ready in a moment."
+msgstr "Lecture du texte sélectionné… ce sera prêt dans un instant."
+
+msgid "Reading the selected text… page {page} of {total}"
+msgstr "Lecture du texte sélectionné… page {page} sur {total}"
 
 msgid "Could not copy the text: {error}"
 msgstr "Impossible de copier le texte : {error}"
@@ -2254,6 +2275,9 @@ msgstr "Couleur personnalisée"
 
 msgid "Turn brush off"
 msgstr "Éteindre le pinceau"
+
+msgid "Selection too large to mark. Select a smaller piece."
+msgstr "Sélection trop grande à marquer. Sélectionnez un passage plus petit."
 
 msgid "Clear all marks?"
 msgstr "Effacer toutes les marques ?"

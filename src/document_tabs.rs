@@ -33,6 +33,7 @@ struct TabHooks {
 }
 
 type Controllers = Rc<RefCell<HashMap<usize, Rc<ViewerController>>>>;
+type NewTabAction = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct TabMetadata {
@@ -68,6 +69,16 @@ pub struct DocumentTabManager {
     /// abre a lista por aqui, sem a janela precisar conhecer o
     /// botão.
     tab_list_button: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::MenuButton>>>>,
+    /// Página de ação do botão + no fim da faixa: acompanha as
+    /// abas (inclusive rolando com elas), mas não é documento —
+    /// sem metadado, fora de contagem, sessão, lista e troca.
+    new_tab_page: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Box>>>>,
+    new_tab_action: NewTabAction,
+    /// Última aba de documento ativa: selecionar a página do +
+    /// pela faixa volta para ela e abre o seletor. O campo só
+    /// mantém a célula viva para o sinal de troca de aba.
+    #[allow(dead_code)]
+    last_document_page: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Widget>>>>,
 }
 
 /// Foto da sessão a partir do notebook: caminhos na ordem das
@@ -91,6 +102,11 @@ fn session_snapshot_with_current(
     let tabs = tabs.borrow();
     let mut paths = Vec::new();
     let mut active = None;
+    // Guia vazia ativa não entra na sessão: a ativa salva cai no
+    // documento anterior a ela (senão o próximo), para reabrir
+    // num documento em vez de ressuscitar a guia vazia.
+    let mut before_current = None;
+    let mut after_current = None;
     for index in 0..notebook.n_pages() {
         let Some(page) = notebook.nth_page(Some(index)) else {
             continue;
@@ -103,10 +119,14 @@ fn session_snapshot_with_current(
         };
         if current == Some(index) {
             active = Some(paths.len());
+        } else if current.is_some_and(|current| index < current) {
+            before_current = Some(paths.len());
+        } else if after_current.is_none() {
+            after_current = Some(paths.len());
         }
         paths.push(path);
     }
-    (paths, active)
+    (paths, active.or(before_current).or(after_current))
 }
 
 /// Grava a sessão das abas como estão agora (se a retomada
@@ -187,7 +207,9 @@ fn remove_page(
     }
 
     notebook.remove_page(Some(page_index));
-    notebook.set_show_tabs(should_show_tabs(notebook.n_pages()));
+    // A página do botão + continua no Notebook sem documento:
+    // quem manda mostrar a faixa é a contagem de documentos.
+    notebook.set_show_tabs(should_show_tabs(tabs.borrow().len() as u32));
     fire_tabs_changed(&hooks.tabs_changed);
     let active = notebook
         .current_page()
@@ -304,12 +326,95 @@ impl DocumentTabManager {
         let hooks = TabHooks::default();
         let tabs = Rc::new(RefCell::new(HashMap::new()));
         let session_save_suppressed = Rc::new(Cell::new(false));
+        let new_tab_page: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Box>>>> =
+            Rc::new(RefCell::new(None));
+        let new_tab_action: NewTabAction = Rc::new(RefCell::new(None));
+        let last_document_page: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Widget>>>> =
+            Rc::new(RefCell::new(None));
         let weak_controllers: Weak<RefCell<HashMap<usize, Rc<ViewerController>>>> =
             Rc::downgrade(&controllers);
         let weak_hooks = Rc::downgrade(&hooks.active_controller);
         let weak_tabs = Rc::downgrade(&tabs);
         let weak_suppressed = Rc::downgrade(&session_save_suppressed);
+        let weak_new_tab_page = Rc::downgrade(&new_tab_page);
+        let weak_new_tab_action = Rc::downgrade(&new_tab_action);
+        let weak_last_document_page = Rc::downgrade(&last_document_page);
         notebook.connect_switch_page(move |notebook, page, page_num| {
+            // Página do botão + selecionada pela faixa (clique no
+            // respiro da aba, seta na faixa): não é documento.
+            // Volta para a aba anterior e abre o seletor, como o
+            // clique no botão. Se a anterior acabou de fechar, o
+            // Notebook caiu aqui sozinho: só escolhe um documento
+            // restante, sem abrir seletor nenhum.
+            let is_new_tab_page = weak_new_tab_page
+                .upgrade()
+                .and_then(|slot| slot.borrow().as_ref().and_then(|weak| weak.upgrade()))
+                .is_some_and(|action_page| {
+                    std::ptr::eq(
+                        action_page.as_ptr() as *const (),
+                        page.as_ptr() as *const (),
+                    )
+                });
+            if is_new_tab_page {
+                let Some(tabs) = weak_tabs.upgrade() else {
+                    return;
+                };
+                if tabs.borrow().is_empty() {
+                    return;
+                }
+                let previous = weak_last_document_page
+                    .upgrade()
+                    .and_then(|slot| slot.borrow().as_ref().and_then(|weak| weak.upgrade()))
+                    .filter(|previous| notebook.page_num(previous).is_some());
+                let target = previous.clone().or_else(|| {
+                    (0..notebook.n_pages()).rev().find_map(|index| {
+                        let candidate = notebook.nth_page(Some(index))?;
+                        tabs.borrow()
+                            .contains_key(&(candidate.as_ptr() as usize))
+                            .then_some(candidate)
+                    })
+                });
+                // Trocar de página dentro do próprio sinal de troca
+                // não vale: a troca em andamento termina por cima e
+                // a página do + ficava ativa, em branco, com a
+                // "Nova aba" criada ao lado (medido em captura).
+                // Adiar para o idle: a troca acaba, volta para a
+                // aba anterior e só então a guia vazia nasce ativa.
+                let should_open = previous.is_some();
+                let action = weak_new_tab_action
+                    .upgrade()
+                    .and_then(|slot| slot.borrow().clone());
+                let weak_notebook = notebook.downgrade();
+                let weak_action_page = page.downgrade();
+                gtk4::glib::idle_add_local_once(move || {
+                    let (Some(notebook), Some(action_page)) =
+                        (weak_notebook.upgrade(), weak_action_page.upgrade())
+                    else {
+                        return;
+                    };
+                    let still_on_action_page = notebook
+                        .current_page()
+                        .and_then(|index| notebook.nth_page(Some(index)))
+                        .is_some_and(|current| {
+                            std::ptr::eq(current.as_ptr(), action_page.as_ptr())
+                        });
+                    if !still_on_action_page {
+                        return;
+                    }
+                    if let Some(target) = target {
+                        notebook.set_current_page(notebook.page_num(&target));
+                    }
+                    if should_open {
+                        if let Some(action) = action {
+                            action();
+                        }
+                    }
+                });
+                return;
+            }
+            if let Some(slot) = weak_last_document_page.upgrade() {
+                *slot.borrow_mut() = Some(page.downgrade());
+            }
             let Some(controllers) = weak_controllers.upgrade() else {
                 return;
             };
@@ -337,7 +442,20 @@ impl DocumentTabManager {
         });
         let weak_tabs = Rc::downgrade(&tabs);
         let weak_suppressed = Rc::downgrade(&session_save_suppressed);
+        let weak_new_tab_page = Rc::downgrade(&new_tab_page);
         notebook.connect_page_reordered(move |notebook, _, _| {
+            // O botão + é sempre depois da última aba: arrastar
+            // um documento para além dele devolve o + ao fim.
+            if let Some(action_page) = weak_new_tab_page
+                .upgrade()
+                .and_then(|slot| slot.borrow().as_ref().and_then(|weak| weak.upgrade()))
+            {
+                let last = notebook.n_pages().saturating_sub(1);
+                if notebook.page_num(&action_page) != Some(last) {
+                    notebook.reorder_child(&action_page, Some(last));
+                    return;
+                }
+            }
             // Arrastar a aba muda a ordem da sessão.
             if let (Some(tabs), Some(suppressed)) = (weak_tabs.upgrade(), weak_suppressed.upgrade())
             {
@@ -351,6 +469,9 @@ impl DocumentTabManager {
             hooks,
             session_save_suppressed,
             tab_list_button: Rc::new(RefCell::new(None)),
+            new_tab_page,
+            new_tab_action,
+            last_document_page,
         }
     }
 
@@ -365,7 +486,61 @@ impl DocumentTabManager {
             hooks: TabHooks::default(),
             session_save_suppressed: Rc::new(Cell::new(false)),
             tab_list_button: Rc::new(RefCell::new(None)),
+            new_tab_page: Rc::new(RefCell::new(None)),
+            new_tab_action: Rc::new(RefCell::new(None)),
+            last_document_page: Rc::new(RefCell::new(None)),
         }
+    }
+
+    /// Quem cria a guia vazia ao clicar no +: ligado quando o
+    /// contexto de abertura existe (depois da casca da janela).
+    pub fn set_new_tab_action(&self, action: Rc<dyn Fn()>) {
+        *self.new_tab_action.borrow_mut() = Some(action);
+    }
+
+    /// Botão + discreto logo após a última aba, antes do botão
+    /// de lista no fim da faixa: abre uma guia vazia (tela
+    /// inicial com recentes e Abrir), igual navegador. Mora
+    /// numa página de ação do Notebook para acompanhar as
+    /// abas; sem metadado, nunca conta como documento.
+    pub fn install_new_tab_button(&self) {
+        let Some(notebook) = self.notebook.as_ref() else {
+            return;
+        };
+        if self.new_tab_page.borrow().is_some() {
+            return;
+        }
+        let action_slot = self.new_tab_action.clone();
+        let action: Rc<dyn Fn()> = Rc::new(move || {
+            if let Some(action) = action_slot.borrow().clone() {
+                action();
+            }
+        });
+        let page = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        let button = gtk4::Button::from_icon_name("bigpdfview-plus-symbolic");
+        if let Some(image) = button
+            .child()
+            .and_then(|child| child.downcast::<gtk4::Image>().ok())
+        {
+            image.set_pixel_size(16);
+        }
+        button.set_has_frame(false);
+        button.set_focus_on_click(false);
+        button.set_tooltip_text(Some(&tr("New tab")));
+        button.set_valign(gtk4::Align::Center);
+        button.set_size_request(18, 18);
+        button.add_css_class("flat");
+        button.add_css_class("bigpdfview-new-tab-button");
+        button.connect_clicked(move |_| action());
+        *self.new_tab_page.borrow_mut() = Some(page.downgrade());
+        notebook.append_page(&page, Some(&button));
+        // A "aba" do + não é aba: sem fundo de aba no
+        // hover — quem realça é o botão redondo em si.
+        if let Some(tab) = button.parent() {
+            tab.add_css_class("bigpdfview-new-tab-tab");
+        }
+        notebook.set_tab_reorderable(&page, false);
+        notebook.set_show_tabs(should_show_tabs(self.tabs.borrow().len() as u32));
     }
 
     pub fn add_tab_with_path(&self, page: &gtk4::Box, title: &str, path: Option<PathBuf>) {
@@ -394,15 +569,19 @@ impl DocumentTabManager {
         title_label.set_margin_start(2);
         title_label.set_margin_end(2);
         title_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        // Aba estreita (pedido do Elton): 15 caracteres de
-        // título, o resto elipsa; o respiro do × fica.
-        title_label.set_width_chars(15);
+        // Largura de sempre: 20 caracteres de título, o resto
+        // elipsa. O estreitamento pedido era na altura da aba,
+        // não na largura (correção do Elton).
+        title_label.set_width_chars(20);
         if let Some(path) = &tooltip_path {
             title_label.set_tooltip_text(Some(&path.to_string_lossy()));
         }
         label_box.append(&title_label);
 
         let close_button = crate::ui_helpers::small_close_button(&tr("Close tab"));
+        // Na aba, o × fica no mínimo do ícone de 16px com 1px de
+        // respiro: aba um pouco mais baixa sem espremer o ×.
+        close_button.set_size_request(18, 18);
         close_button.set_margin_start(2);
         // Respiro à direita: o × não cola na borda da aba.
         close_button.set_margin_end(5);
@@ -433,7 +612,22 @@ impl DocumentTabManager {
         label_box.append(&close_button);
         install_tab_context_menu(&label_box, page, &self.tabs, &self.controllers);
 
-        notebook.append_page(page, Some(&label_box));
+        // Documento novo entra antes do botão +, que fica sempre
+        // depois da última aba.
+        let new_tab_position = self
+            .new_tab_page
+            .borrow()
+            .as_ref()
+            .and_then(|weak| weak.upgrade())
+            .and_then(|action_page| notebook.page_num(&action_page));
+        match new_tab_position {
+            Some(position) => {
+                notebook.insert_page(page, Some(&label_box), Some(position));
+            }
+            None => {
+                notebook.append_page(page, Some(&label_box));
+            }
+        }
         notebook.set_tab_reorderable(page, true);
         notebook.set_current_page(notebook.page_num(page));
         if let Some(controller) = self.controllers.borrow().get(&page_key(page)).cloned() {
@@ -443,7 +637,7 @@ impl DocumentTabManager {
                 hook(controller.clone());
             }
         }
-        notebook.set_show_tabs(should_show_tabs(notebook.n_pages()));
+        notebook.set_show_tabs(should_show_tabs(self.tabs.borrow().len() as u32));
         fire_tabs_changed(&self.hooks.tabs_changed);
         // Aba nova entra na sessão já ao nascer (mesmo ainda
         // abrindo ou esperando a senha): fechar o programa no
@@ -559,6 +753,10 @@ impl DocumentTabManager {
         else {
             return false;
         };
+        // A página do botão + não fecha: fechar aba é documento.
+        if !self.tabs.borrow().contains_key(&page_key(&page)) {
+            return false;
+        }
         remove_page(
             notebook,
             page.upcast_ref(),
@@ -609,13 +807,24 @@ impl DocumentTabManager {
         let Some(notebook) = self.notebook.as_ref() else {
             return;
         };
-        let count = notebook.n_pages() as i32;
-        if count <= 1 {
+        // Só documentos entram no giro: o botão + fica fora.
+        let documents: Vec<u32> = (0..notebook.n_pages())
+            .filter(|index| {
+                notebook
+                    .nth_page(Some(*index))
+                    .is_some_and(|page| self.tabs.borrow().contains_key(&(page.as_ptr() as usize)))
+            })
+            .collect();
+        if documents.len() <= 1 {
             return;
         }
-        let current = notebook.current_page().unwrap_or(0) as i32;
-        let next = (current + delta).rem_euclid(count);
-        notebook.set_current_page(Some(next as u32));
+        let current = notebook.current_page().unwrap_or(0);
+        let position = documents
+            .iter()
+            .position(|index| *index == current)
+            .unwrap_or(0) as i32;
+        let next = (position + delta).rem_euclid(documents.len() as i32) as usize;
+        notebook.set_current_page(Some(documents[next]));
     }
 
     /// As abas abertas, na ordem da faixa, para a lista de abas.
@@ -642,7 +851,10 @@ impl DocumentTabManager {
     /// Vai para a aba deste índice (clique na lista de abas).
     pub fn activate_tab_index(&self, index: u32) {
         if let Some(notebook) = self.notebook.as_ref() {
-            if index < notebook.n_pages() {
+            let is_document = notebook
+                .nth_page(Some(index))
+                .is_some_and(|page| self.tabs.borrow().contains_key(&(page.as_ptr() as usize)));
+            if is_document {
                 notebook.set_current_page(Some(index));
             }
         }
@@ -685,16 +897,23 @@ impl DocumentTabManager {
             self.controllers.borrow_mut().clear();
             return count;
         };
-        let count = notebook.n_pages() as usize;
+        // Só documentos fecham; a página do botão + permanece.
+        let count = self.tabs.borrow().len();
         if count == 0 {
             return 0;
         }
         let current = notebook.current_page();
+        let is_document =
+            |page: &gtk4::Widget| self.tabs.borrow().contains_key(&(page.as_ptr() as usize));
         let mut pages: Vec<gtk4::Widget> = (0..notebook.n_pages())
             .filter(|index| Some(*index) != current)
             .filter_map(|index| notebook.nth_page(Some(index)))
+            .filter(|page| is_document(page))
             .collect();
-        if let Some(active) = current.and_then(|index| notebook.nth_page(Some(index))) {
+        if let Some(active) = current
+            .and_then(|index| notebook.nth_page(Some(index)))
+            .filter(|page| is_document(page))
+        {
             pages.push(active);
         }
         // Fechar aba a aba não grava sessões parciais: grava uma
@@ -753,12 +972,60 @@ impl DocumentTabManager {
             .cloned()
     }
 
-    /// Number of open tabs: the real notebook count; sem Notebook
-    /// (testes), os metadados reais registrados.
+    /// Number of open tabs: guias registradas (documentos e
+    /// guias vazias). A página do botão + mora no Notebook mas
+    /// não é guia.
     pub fn tab_count(&self) -> usize {
-        match self.notebook.as_ref() {
-            Some(notebook) => notebook.n_pages() as usize,
-            None => self.tabs.borrow().len(),
+        self.tabs.borrow().len()
+    }
+
+    /// Guias com documento (abrindo conta: o caminho já está no
+    /// metadado). Guia vazia não entra aqui nem na sessão.
+    pub fn document_count(&self) -> usize {
+        self.tabs
+            .borrow()
+            .values()
+            .filter(|metadata| metadata.path.is_some())
+            .count()
+    }
+
+    /// A guia ativa é uma guia vazia (sem documento nem abertura
+    /// em andamento nela)?
+    pub fn active_tab_is_empty(&self) -> bool {
+        let Some(notebook) = self.notebook.as_ref() else {
+            return false;
+        };
+        let Some(page) = notebook
+            .current_page()
+            .and_then(|index| notebook.nth_page(Some(index)))
+        else {
+            return false;
+        };
+        self.tabs
+            .borrow()
+            .get(&(page.as_ptr() as usize))
+            .is_some_and(|metadata| metadata.path.is_none())
+    }
+
+    /// Guia vazia vira guia do documento (ou volta a vazia, se a
+    /// abertura falhar/cancelar): título da aba, metadado e
+    /// sessão acompanham, na mesma posição da faixa.
+    pub fn set_tab_document(&self, page: &gtk4::Box, title: &str, path: Option<PathBuf>) {
+        if let Some(metadata) = self.tabs.borrow_mut().get_mut(&page_key(page)) {
+            metadata.title = title.to_string();
+            metadata.path = path.clone();
+        }
+        if let Some(notebook) = self.notebook.as_ref() {
+            if let Some(label) = notebook
+                .tab_label(page)
+                .and_then(|label| label.downcast::<gtk4::Box>().ok())
+                .and_then(|label_box| label_box.first_child())
+                .and_then(|child| child.downcast::<gtk4::Label>().ok())
+            {
+                label.set_text(title);
+                label.set_tooltip_text(path.as_ref().map(|path| path.to_string_lossy()).as_deref());
+            }
+            save_tab_session(notebook, &self.tabs, &self.session_save_suppressed);
         }
     }
 }

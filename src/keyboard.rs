@@ -36,11 +36,16 @@ pub(crate) enum KeyAction {
     NextMatch,
     PreviousMatch,
     ZoomActual,
-    /// Setas ↑/↓: rolar a tela principal (não são configuráveis;
-    /// remapear próxima/anterior página não as mata, nem elas
-    /// matam os aliases de página).
+    /// Setas ↑/↓/←/→: rolar a tela principal (não são
+    /// configuráveis; remapear próxima/anterior página não as
+    /// mata, nem elas matam os aliases de página). Seta lateral
+    /// rola de lado quando há conteúdo fora da vista e nunca
+    /// vira página: virar página fica em PageDown/PageUp,
+    /// Espaço e j/k (ou na tecla que a pessoa configurar).
     ScrollDown,
     ScrollUp,
+    ScrollRight,
+    ScrollLeft,
 }
 
 /// Com o foco num campo de texto (busca, página digitada, senha),
@@ -219,10 +224,12 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
 
     if has_plain_modifiers {
         match lowered.as_str() {
-            "pagedown" | "space" | "right" | "j" => Some(KeyAction::NextPage),
-            "pageup" | "left" | "k" => Some(KeyAction::PreviousPage),
+            "pagedown" | "space" | "j" => Some(KeyAction::NextPage),
+            "pageup" | "k" => Some(KeyAction::PreviousPage),
             "down" | "kpdown" => Some(KeyAction::ScrollDown),
             "up" | "kpup" => Some(KeyAction::ScrollUp),
+            "right" | "kpright" => Some(KeyAction::ScrollRight),
+            "left" | "kpleft" => Some(KeyAction::ScrollLeft),
             "home" | "kphome" => Some(KeyAction::FirstPage),
             "end" | "kpend" => Some(KeyAction::LastPage),
             "plus" | "equal" | "kpadd" => Some(KeyAction::ZoomIn),
@@ -283,6 +290,8 @@ fn action_setting_key(action: KeyAction) -> &'static str {
         // remapeamento de página de matar as setas de rolagem.
         KeyAction::ScrollDown => "scroll_down",
         KeyAction::ScrollUp => "scroll_up",
+        KeyAction::ScrollRight => "scroll_right",
+        KeyAction::ScrollLeft => "scroll_left",
     }
 }
 
@@ -340,7 +349,7 @@ pub(crate) fn resolve_key_action_with_settings(
         settings.shortcuts.get(action_name),
     ) {
         // Remapeou a ação: TODOS os aliases padrão dela morrem
-        // (Espaço/→/j, =/KP_Add…), não só a tecla padrão exata —
+        // (Espaço/j, =/KP_Add…), não só a tecla padrão exata —
         // senão o remapeamento era fingimento.
         let remapped = !shortcut_matches(configured, key, modifiers)
             && crate::dialogs::normalized_shortcut(configured)
@@ -472,18 +481,28 @@ mod tests {
         settings
             .shortcuts
             .insert("print".to_string(), "Ctrl+C".to_string());
-        // Aliases velhos morrem junto com a tecla padrão.
+        // Aliases velhos morrem junto com a tecla padrão; a seta
+        // lateral não é alias de página, é rolagem e fica.
         assert_eq!(
             resolve_key_action_with_settings("space", 0, &settings),
             None
         );
         assert_eq!(
             resolve_key_action_with_settings("Right", 0, &settings),
-            None
+            Some(KeyAction::ScrollRight)
         );
         assert_eq!(resolve_key_action_with_settings("j", 0, &settings), None);
         assert_eq!(
             resolve_key_action_with_settings("n", 0, &settings),
+            Some(KeyAction::NextPage)
+        );
+        // Quem configurar a seta como próxima página, por
+        // escolha própria, continua virando página com ela.
+        settings
+            .shortcuts
+            .insert("next_page".to_string(), "Right".to_string());
+        assert_eq!(
+            resolve_key_action_with_settings("Right", 0, &settings),
             Some(KeyAction::NextPage)
         );
         // Configuração antiga com Imprimir=Ctrl+C não rouba copiar.
@@ -506,9 +525,28 @@ mod tests {
         // para o sistema/campo focado).
         assert_eq!(resolve_key_action("Down", CTRL), None);
         assert_eq!(resolve_key_action("Up", SHIFT), None);
-        // ←/→ continuam trocando de página.
-        assert_eq!(resolve_key_action("Right", 0), Some(KeyAction::NextPage));
-        assert_eq!(resolve_key_action("Left", 0), Some(KeyAction::PreviousPage));
+        // ←/→ rolam de lado, nunca viram página; virar página
+        // fica em PageDown/PageUp, Espaço e j/k.
+        assert_eq!(resolve_key_action("Right", 0), Some(KeyAction::ScrollRight));
+        assert_eq!(resolve_key_action("Left", 0), Some(KeyAction::ScrollLeft));
+        assert_eq!(
+            resolve_key_action("KP_Right", 0),
+            Some(KeyAction::ScrollRight)
+        );
+        assert_eq!(
+            resolve_key_action("KP_Left", 0),
+            Some(KeyAction::ScrollLeft)
+        );
+        assert_eq!(resolve_key_action("Right", CTRL), None);
+        assert_eq!(resolve_key_action("Left", SHIFT), None);
+        assert_eq!(resolve_key_action("PageDown", 0), Some(KeyAction::NextPage));
+        assert_eq!(
+            resolve_key_action("PageUp", 0),
+            Some(KeyAction::PreviousPage)
+        );
+        // Campo de texto: seta lateral é do cursor, não atravessa.
+        assert!(!passes_while_editing(KeyAction::ScrollRight));
+        assert!(!passes_while_editing(KeyAction::ScrollLeft));
     }
 
     #[test]
@@ -523,7 +561,7 @@ mod tests {
         // Aliases de página morrem, setas de rolagem ficam.
         assert_eq!(
             resolve_key_action_with_settings("Right", 0, &settings),
-            None
+            Some(KeyAction::ScrollRight)
         );
         assert_eq!(
             resolve_key_action_with_settings("Down", 0, &settings),

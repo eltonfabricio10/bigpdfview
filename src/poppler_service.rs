@@ -741,6 +741,7 @@ impl PopplerService {
     /// pessoa está esperando o Ctrl+C responder). Com dono e teto:
     /// Ctrl+C repetido não enfileira extrações sem limite, e fechar
     /// a aba cancela a que ainda espera.
+    #[allow(clippy::too_many_arguments)]
     pub fn selected_text(
         &self,
         owner: u64,
@@ -748,6 +749,7 @@ impl PopplerService {
         page_index: i32,
         start: (f64, f64),
         end: (f64, f64),
+        whole_page: bool,
         wake: WakeFn,
     ) -> mpsc::Receiver<Result<crate::page_ops::SelectedText, String>> {
         let (sender, receiver) = mpsc::channel();
@@ -759,6 +761,7 @@ impl PopplerService {
                 page_index,
                 start,
                 end,
+                whole_page,
                 reply: sender,
                 wake,
             }),

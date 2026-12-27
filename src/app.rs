@@ -175,6 +175,10 @@ pub(crate) struct TabWidgets {
     pub(crate) ocr_banner_dismiss: gtk::Button,
     /// Botão de cancelar a abertura, na barra de status.
     pub(crate) opening_cancel_button: gtk::Button,
+    pub(crate) status_row: gtk::Box,
+    /// Tela inicial da guia vazia (recentes + Abrir), quando
+    /// esta aba nasceu pelo botão + sem documento.
+    pub(crate) empty_state: RefCell<Option<Rc<crate::empty_state::EmptyState>>>,
 }
 
 /// Vista já repedida pela rede final da página branca:
@@ -1153,6 +1157,59 @@ impl ViewerController {
         }
     }
 
+    /// Guia vazia: a tela inicial (recentes + Abrir) mora nesta
+    /// aba, no lugar da página. Abrir um PDF nela preenche a
+    /// mesma guia; falhar/cancelar volta para esta tela.
+    pub(crate) fn attach_empty_tab_state(&self, state: Rc<crate::empty_state::EmptyState>) {
+        state.root.set_hexpand(true);
+        state.root.set_vexpand(true);
+        self.widgets.root.prepend(&state.root);
+        *self.widgets.empty_state.borrow_mut() = Some(state);
+        self.show_empty_tab_state();
+    }
+
+    pub(crate) fn is_empty_tab(&self) -> bool {
+        self.widgets.empty_state.borrow().is_some()
+            && self.runtime.state.borrow().path.is_none()
+            && self.runtime.opening.borrow().is_none()
+    }
+
+    pub(crate) fn show_empty_tab_state(&self) {
+        if let Some(state) = self.widgets.empty_state.borrow().as_ref() {
+            state.refresh();
+            state.root.set_visible(true);
+            self.widgets.scrolled.set_visible(false);
+            self.widgets.ocr_banner.set_visible(false);
+            self.widgets.status_row.set_visible(false);
+            if self.is_active_tab() {
+                self.chrome.title.set_text("BigPDFView");
+                self.chrome.toolbar_host.set_visible(false);
+                self.chrome.search_host.set_visible(false);
+                self.chrome.print_button.set_sensitive(false);
+            }
+            // A tela inicial entra numa aba recém-criada: sem
+            // pedir relayout, a área nascia em branco até trocar
+            // de aba (medido em captura).
+            state.root.queue_resize();
+            state.root.queue_draw();
+            self.widgets.root.queue_resize();
+            self.widgets.root.queue_draw();
+            self.chrome.window.queue_resize();
+            self.chrome.window.queue_draw();
+        }
+    }
+
+    pub(crate) fn hide_empty_tab_state(&self) {
+        if let Some(state) = self.widgets.empty_state.borrow().as_ref() {
+            state.root.set_visible(false);
+            self.widgets.scrolled.set_visible(true);
+            self.widgets.status_row.set_visible(true);
+            if self.is_active_tab() {
+                self.chrome.toolbar_host.set_visible(true);
+            }
+        }
+    }
+
     /// Opens a document that was already validated (by
     /// `open_document_in_new_tab`, which validates before creating the
     /// tab so a bad file leaves no empty tab behind).
@@ -1185,6 +1242,7 @@ impl ViewerController {
             self.chrome.print_button.set_sensitive(true);
             // A aba é criada antes de o documento abrir: o hook de aba
             // ativa viu "sem documento" e desabilitou a toolbar.
+            self.chrome.toolbar_host.set_visible(true);
             self.chrome.toolbar_host.set_sensitive(true);
             let filename = path
                 .file_name()

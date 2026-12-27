@@ -1115,6 +1115,7 @@ fn daily_selection_copies_known_text_with_highlight_rects() {
         0,
         (72.0, 72.0),
         (612.0, 104.0),
+        false,
         dummy_wake(),
     );
     let result = receiver
@@ -1136,6 +1137,7 @@ fn daily_selection_copies_known_text_with_highlight_rects() {
         0,
         (72.0, 400.0),
         (300.0, 420.0),
+        false,
         dummy_wake(),
     );
     let result = receiver
@@ -1143,6 +1145,28 @@ fn daily_selection_copies_known_text_with_highlight_rects() {
         .expect("empty reply")
         .expect("empty selection");
     assert_eq!(result, crate::page_ops::SelectedText::Empty);
+    // Página inteira ignora o retângulo e usa o tamanho real:
+    // selecionar tudo do documento não corta página larga.
+    let receiver = service.selected_text(
+        1,
+        fixture.0.clone(),
+        0,
+        (0.0, 0.0),
+        (1.0, 1.0),
+        true,
+        dummy_wake(),
+    );
+    let result = receiver
+        .recv_timeout(Duration::from_secs(15))
+        .expect("whole page reply")
+        .expect("whole page text");
+    match result {
+        crate::page_ops::SelectedText::Text { text, .. } => {
+            assert!(text.contains("Documento de teste conhecido"), "{text}");
+            assert!(text.contains("Segunda linha conhecida aqui"), "{text}");
+        }
+        other => panic!("expected text, got {other:?}"),
+    }
     service.shutdown();
 }
 
@@ -1167,10 +1191,33 @@ fn daily_copy_permission_denied_never_returns_text() {
     assert!(info.has_text);
     assert!(!info.copy_allowed, "cópia deveria estar proibida");
     let result = service
-        .selected_text(1, path.clone(), 0, (0.0, 0.0), (612.0, 792.0), dummy_wake())
+        .selected_text(
+            1,
+            path.clone(),
+            0,
+            (0.0, 0.0),
+            (612.0, 792.0),
+            false,
+            dummy_wake(),
+        )
         .recv_timeout(Duration::from_secs(15))
         .expect("selection reply")
         .expect("selection result");
+    assert_eq!(result, crate::page_ops::SelectedText::CopyDenied);
+    // Nem selecionando a página/documento inteiro.
+    let result = service
+        .selected_text(
+            1,
+            path.clone(),
+            0,
+            (0.0, 0.0),
+            (1.0, 1.0),
+            true,
+            dummy_wake(),
+        )
+        .recv_timeout(Duration::from_secs(15))
+        .expect("whole selection reply")
+        .expect("whole selection result");
     assert_eq!(result, crate::page_ops::SelectedText::CopyDenied);
     service.shutdown();
     let _ = fs::remove_dir_all(&directory);
@@ -1462,6 +1509,7 @@ fn daily_extract_pages_keeps_count_content_and_original() {
             0,
             (0.0, 0.0),
             (612.0, 792.0),
+            false,
             dummy_wake(),
         )
         .recv_timeout(Duration::from_secs(15))

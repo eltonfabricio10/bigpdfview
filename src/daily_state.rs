@@ -13,11 +13,27 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
+/// Identidade de uma seleção cuja busca de texto está rodando.
+#[derive(Clone, PartialEq)]
+pub struct SelectionFetchMark {
+    pub path: PathBuf,
+    pub page_index: i32,
+    pub end_page_index: i32,
+    pub start: (u64, u64),
+    pub end: (u64, u64),
+    pub pending: Vec<u8>,
+}
+
 #[derive(Default)]
 pub struct DailyState {
     pub selection: Option<TextSelection>,
     /// Documento da seleção (trocar de documento limpa).
     pub selection_path: Option<PathBuf>,
+    /// Busca de texto de seleção grande em andamento (documento
+    /// inteiro): identidade da seleção e propósitos esperando
+    /// (códigos de `page_interaction`), para Ctrl+C no meio não
+    /// disparar uma segunda varredura igual.
+    pub selection_fetch: Option<SelectionFetchMark>,
     /// Informações já lidas por página (texto/perm/links). Por
     /// página, não só a atual: no modo contínuo a resposta da
     /// página vizinha chega antes de ela virar a atual, e a oferta
@@ -84,6 +100,7 @@ impl DailyState {
     pub fn clear_document(&mut self) {
         self.selection = None;
         self.selection_path = None;
+        self.selection_fetch = None;
         self.infos.clear();
         self.info_requested.clear();
         self.links.clear();

@@ -308,6 +308,7 @@ pub(crate) struct SelectedTextJob {
     pub(crate) page_index: i32,
     pub(crate) start: (f64, f64),
     pub(crate) end: (f64, f64),
+    pub(crate) whole_page: bool,
     pub(crate) reply: mpsc::Sender<Result<SelectedText, String>>,
     pub(crate) wake: WakeFn,
 }

@@ -12,8 +12,8 @@ use gtk4::prelude::*;
 use libadwaita as adw;
 
 use crate::document_actions::{
-    open_document_in_new_tab, open_document_in_new_tab_restoring, open_paths_with_feedback,
-    show_open_dialog, split_dropped_paths, OpenDocumentContext,
+    open_document_in_new_tab, open_document_in_new_tab_restoring, open_empty_tab,
+    open_paths_with_feedback, show_open_dialog, split_dropped_paths, OpenDocumentContext,
 };
 use crate::document_tabs::DocumentTabManager;
 use crate::i18n::{ntr, tr, trf};
@@ -47,10 +47,26 @@ pub(crate) struct WindowChromeParts {
     pub(crate) tab_manager: Rc<RefCell<DocumentTabManager>>,
 }
 
-/// Abas arredondadas e mais baixas (pedido do Elton), instalado
-/// uma vez. Só forma e altura: cores continuam do tema, claro e
-/// escuro.
-fn install_tab_css() {
+/// Aba estilo navegador (referência do Elton), instalado uma
+/// vez: faixa um tom abaixo, ativa colada embaixo com cantos
+/// superiores arredondados e curva côncava ligando na faixa,
+/// inativas discretas e linha fina azul embaixo da ativa.
+/// No hover, aba inativa e botão + sobem o fundo um tom, sem
+/// borda e sem firula. Cores do tema, nada fixo.
+///
+/// No claro a faixa é o fundo da janela com um véu escuro.
+/// No escuro esse véu clarearia a faixa e a ativa sumiria
+/// nela, então a classe `bigpdfview-tabs-dark` (ligada ao
+/// tema em vigor) escurece faixa e inativas igual navegador
+/// e a ativa, no fundo da janela, se destaca mais clara.
+///
+/// A curva côncava é desenho por gradiente: o corpo da ativa
+/// é um retângulo recuado 8px de cada lado e os cantos de
+/// baixo são dois quadrados de 8px onde só a parte de fora do
+/// círculo pinta — a silhueta abre para a base larga, igual
+/// navegador, sem widget próprio nem quebrar o clique. A
+/// linha azul é a borda de baixo da ativa, 2px no acento.
+fn install_tab_css(notebook: &gtk::Notebook) {
     thread_local! {
         static INSTALLED: Cell<bool> = const { Cell::new(false) };
     }
@@ -60,10 +76,60 @@ fn install_tab_css() {
         }
         let provider = gtk::CssProvider::new();
         provider.load_from_string(
-            ".bigpdfview-tabs > header { padding: 1px 4px 0 4px; } \
+            ".bigpdfview-tabs > header { \
+               padding: 0 4px; \
+               background-color: alpha(@window_fg_color, 0.07); \
+               border-bottom: 1px solid alpha(@window_fg_color, 0.16); } \
              .bigpdfview-tabs > header > tabs > tab { \
-               min-height: 19px; padding: 1px 3px 1px 8px; \
-               margin: 2px 2px 0 2px; border-radius: 7px 7px 0 0; }",
+               min-height: 18px; padding: 1px 12px 2px 12px; \
+               margin: 3px 1px 0 1px; \
+               border: 1px solid transparent; border-bottom: none; \
+               border-radius: 8px 8px 0 0; \
+               background-color: transparent; background-image: none; \
+               box-shadow: none; \
+               color: alpha(@window_fg_color, 0.72); } \
+             .bigpdfview-tabs > header > tabs > tab:hover { \
+               background-color: alpha(@window_fg_color, 0.14); \
+               color: @window_fg_color; } \
+             .bigpdfview-tabs > header > tabs > tab:checked { \
+               background-color: transparent; \
+               background-image: \
+                 radial-gradient(circle at 0 0, transparent 7.5px, @window_bg_color 8px), \
+                 radial-gradient(circle at 100% 0, transparent 7.5px, @window_bg_color 8px), \
+                 radial-gradient(circle at 100% 100%, transparent 7.5px, @window_bg_color 8px), \
+                 radial-gradient(circle at 0 100%, transparent 7.5px, @window_bg_color 8px), \
+                 linear-gradient(@window_bg_color, @window_bg_color), \
+                 linear-gradient(@window_bg_color, @window_bg_color), \
+                 linear-gradient(@window_bg_color, @window_bg_color); \
+               background-size: 8px 8px, 8px 8px, 8px 8px, 8px 8px, \
+                 8px calc(100% - 16px), 8px calc(100% - 16px), \
+                 calc(100% - 32px) 100%; \
+               background-position: bottom left, bottom right, \
+                 8px 0, calc(100% - 16px) 0, \
+                 8px 8px, calc(100% - 16px) 8px, center; \
+               background-repeat: no-repeat; \
+               border-color: transparent; \
+               border-bottom: 2px solid @accent_bg_color; \
+               color: @window_fg_color; } \
+             .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab, \
+             .bigpdfview-tabs > header > tabs > tab.bigpdfview-new-tab-tab:hover { \
+               background-color: transparent; background-image: none; \
+               border-color: transparent; padding: 0 2px; } \
+             .bigpdfview-new-tab-button { \
+               min-width: 18px; min-height: 18px; padding: 1px; \
+               border: 1px solid transparent; border-radius: 9999px; } \
+             .bigpdfview-new-tab-button:hover { \
+               background-color: alpha(@window_fg_color, 0.14); } \
+             .bigpdfview-new-tab-button:active { \
+               background-color: alpha(@window_fg_color, 0.20); } \
+             .bigpdfview-tabs-dark > header { \
+               background-color: shade(@window_bg_color, 0.72); } \
+             .bigpdfview-tabs-dark > header > tabs > tab:hover { \
+               background-color: alpha(@window_fg_color, 0.08); } \
+             .bigpdfview-tabs-dark .bigpdfview-new-tab-button:hover { \
+               background-color: alpha(@window_fg_color, 0.10); } \
+             .bigpdfview-tabs-dark .bigpdfview-new-tab-button:active { \
+               background-color: alpha(@window_fg_color, 0.14); }",
         );
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
@@ -71,6 +137,23 @@ fn install_tab_css() {
                 &provider,
                 gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
             );
+        }
+    });
+
+    // Faixa escura só no tema escuro, acompanhando a troca
+    // de tema com o programa aberto (sistema ou Preferências).
+    let sync_dark_class = |notebook: &gtk::Notebook| {
+        if adw::StyleManager::default().is_dark() {
+            notebook.add_css_class("bigpdfview-tabs-dark");
+        } else {
+            notebook.remove_css_class("bigpdfview-tabs-dark");
+        }
+    };
+    sync_dark_class(notebook);
+    let notebook_weak = notebook.downgrade();
+    adw::StyleManager::default().connect_notify_local(Some("dark"), move |_, _| {
+        if let Some(notebook) = notebook_weak.upgrade() {
+            sync_dark_class(&notebook);
         }
     });
 }
@@ -142,7 +225,7 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
 
     let notebook = gtk::Notebook::new();
     notebook.add_css_class("bigpdfview-tabs");
-    install_tab_css();
+    install_tab_css(&notebook);
     notebook.set_scrollable(true);
     notebook.set_show_border(false);
     notebook.set_show_tabs(false);
@@ -151,6 +234,10 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     notebook.set_vexpand(true);
 
     let tab_manager = Rc::new(RefCell::new(DocumentTabManager::new(notebook.clone())));
+    // Botão + logo após a última aba (pedido do Elton): abre
+    // uma guia vazia, igual navegador. Quem cria a guia é
+    // ligado em `build_empty_state`, com o contexto de abertura.
+    tab_manager.borrow().install_new_tab_button();
     // Lista de abas no fim da faixa: trocar de documento sem
     // caçar na faixa quando há muitas abas (pedido do Elton).
     let tab_list_button = crate::tab_list::build_tab_list_button(&tab_manager, &window);
@@ -514,6 +601,15 @@ pub(crate) fn build_empty_state(
         search_host: search_host.clone(),
         toast_overlay: toast_overlay.clone(),
     };
+    // Botão + depois da última aba: guia vazia nova, igual
+    // navegador (não é seletor direto).
+    {
+        let new_tab_context = base_open_context.clone();
+        let new_tab_last_directory = last_directory.clone();
+        tab_manager.borrow().set_new_tab_action(Rc::new(move || {
+            open_empty_tab(&new_tab_context, new_tab_last_directory.clone());
+        }));
+    }
     let empty_open_context = base_open_context.clone();
     let empty_last_directory = last_directory.clone();
     let empty_tab_manager = tab_manager.clone();
@@ -570,25 +666,37 @@ pub(crate) fn build_empty_state(
         let title = title.clone();
         let empty_state = empty_state.clone();
         move || {
-            let has_document = tab_manager.borrow().tab_count() > 0;
-            if has_document {
+            // Guia vazia conta como aba (o Notebook aparece com a
+            // tela inicial dela), mas barra/busca/imprimir são do
+            // documento ativo: sem documento ativo, somem.
+            let has_tabs = tab_manager.borrow().tab_count() > 0;
+            let active = active_controller(&tab_manager);
+            let active_has_document = active.as_ref().is_some_and(|controller| {
+                controller.runtime.state.borrow().path.is_some()
+                    || controller.runtime.opening.borrow().is_some()
+            });
+            if has_tabs {
                 document_stack.set_visible_child_name("document");
             } else {
                 empty_state.refresh();
                 document_stack.set_visible_child_name("empty");
+            }
+            if !active_has_document {
                 search_host.set_visible(false);
                 title.set_text("BigPDFView");
-            }
-            toolbar_host.set_visible(has_document);
-            toolbar_host.set_sensitive(has_document);
-            if !has_document {
                 print_button.set_sensitive(false);
             }
+            toolbar_host.set_visible(active_has_document);
+            toolbar_host.set_sensitive(active_has_document);
         }
     });
     tab_manager.borrow().subscribe_tabs_changed({
         let update_empty_state = update_empty_state.clone();
         move || update_empty_state()
+    });
+    tab_manager.borrow().subscribe_active_controller({
+        let update_empty_state = update_empty_state.clone();
+        move |_| update_empty_state()
     });
     update_empty_state();
     (base_open_context, update_empty_state)
@@ -644,6 +752,20 @@ fn focus_is_in_open_menu(window: &adw::ApplicationWindow) -> bool {
             if button.popover().is_some_and(|popover| popover.is_visible()) {
                 return true;
             }
+        }
+        current = widget.parent();
+    }
+    false
+}
+
+/// O foco está na lista de miniaturas? Lá, seta cima/baixo
+/// muda de página (é a lista de páginas); na tela principal,
+/// as setas rolam como sempre, sem mexer nisso.
+fn focus_is_in_thumbnails(window: &adw::ApplicationWindow) -> bool {
+    let mut current = gtk::prelude::GtkWindowExt::focus(window);
+    while let Some(widget) = current {
+        if widget.widget_name() == "thumbnail-list" {
+            return true;
         }
         current = widget.parent();
     }
@@ -714,6 +836,18 @@ pub(crate) fn install_window_keys(
         });
         let Some(action) = action else {
             return gtk::glib::Propagation::Proceed;
+        };
+        // Na miniatura, cima/baixo muda de página; esquerda/
+        // direita continua só rolando de lado, sem virar
+        // página. Na tela principal nada muda: seta rola.
+        let action = if focus_is_in_thumbnails(&keys_context.window) {
+            match action {
+                KeyAction::ScrollDown => KeyAction::NextPage,
+                KeyAction::ScrollUp => KeyAction::PreviousPage,
+                other => other,
+            }
+        } else {
+            action
         };
         if editing && !crate::keyboard::passes_while_editing(action) {
             // No campo: copiar/selecionar/colar e digitar são do

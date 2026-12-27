@@ -936,6 +936,12 @@ pub(crate) fn toggle_selection(controller: &Rc<ViewerController>, color: Highlig
         ));
         return;
     }
+    // Documento inteiro marcado viraria milhares de marcas
+    // guardadas: limite simples, dito na hora.
+    if selection.whole_document {
+        controller.show_toast(&tr("Selection too large to mark. Select a smaller piece."));
+        return;
+    }
     let page_index = selection.page_index;
     let controller = controller.clone();
     crate::page_interaction::with_copy_permission(

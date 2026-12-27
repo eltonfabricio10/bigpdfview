@@ -147,6 +147,9 @@ msgstr "Pagina {page}"
 msgid "Remove from favorites"
 msgstr "Rimuovi dai preferiti"
 
+msgid "Select all on page"
+msgstr "Seleziona tutto nella pagina"
+
 msgid "Open link"
 msgstr "Apri collegamento"
 
@@ -368,6 +371,9 @@ msgstr "Questa combinazione è già usata da \"{action}\". Scegline un’altra."
 
 msgid "The document is already open; showing its tab."
 msgstr "Il documento è già aperto; mostro la sua scheda."
+
+msgid "New tab"
+msgstr "Nuova scheda"
 
 msgid "Document"
 msgstr "Documento"
@@ -679,6 +685,12 @@ msgstr "Scorri in giù"
 msgid "Scroll up"
 msgstr "Scorri in su"
 
+msgid "Scroll right"
+msgstr "Scorri a destra"
+
+msgid "Scroll left"
+msgstr "Scorri a sinistra"
+
 msgid "Zoom and view"
 msgstr "Zoom e vista"
 
@@ -727,8 +739,8 @@ msgstr "Apri un PDF con il pulsante Apri, trascinando il file nella finestra o d
 msgid "Tabs and session"
 msgstr "Schede e sessione"
 
-msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. When you close the program, the open tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
-msgstr "Cambia scheda facendo clic su di essa, con Ctrl+Tab o dall’elenco delle schede alla fine della barra delle schede. Quando chiudi il programma, le schede aperte vengono salvate e riaperte la volta successiva, nello stesso ordine — puoi disattivarlo nelle Impostazioni."
+msgid "Switch tabs by clicking them, with Ctrl+Tab, or from the list of tabs at the end of the tab bar. The + after the last tab opens a new tab with the recent documents and the Open button; opening a PDF there fills that same tab, and an empty new tab is not saved. When you close the program, the open document tabs are saved and reopened next time, in the same order — you can turn this off in Settings."
+msgstr "Cambia scheda cliccandola, con Ctrl+Tab o dall’elenco delle schede alla fine della barra. Il + dopo l’ultima scheda apre una nuova scheda con i documenti recenti e il pulsante Apri; aprire un PDF lì riempie la stessa scheda, e una nuova scheda vuota non viene salvata. Alla chiusura del programma, le schede documento aperte vengono salvate e si riaprono la prossima volta, nello stesso ordine — puoi disattivarlo nelle Impostazioni."
 
 msgid "Thumbnails"
 msgstr "Miniature"
@@ -1023,6 +1035,9 @@ msgstr "Apri un PDF prima di selezionare il testo."
 msgid "The page is still loading. Try again in a moment."
 msgstr "La pagina si sta ancora caricando. Riprova tra un momento."
 
+msgid "Whole document selected. Press Ctrl+C to copy."
+msgstr "Documento intero selezionato. Premi Ctrl+C per copiare."
+
 msgid "Whole page selected. Press Ctrl+C to copy."
 msgstr "Pagina intera selezionata. Premi Ctrl+C per copiare."
 
@@ -1055,6 +1070,12 @@ msgstr "Testo copiato. Incollalo ovunque con Ctrl+V."
 
 msgid "Text copied."
 msgstr "Testo copiato."
+
+msgid "Reading the selected text… it will be ready in a moment."
+msgstr "Lettura del testo selezionato… sarà pronto tra poco."
+
+msgid "Reading the selected text… page {page} of {total}"
+msgstr "Lettura del testo selezionato… pagina {page} di {total}"
 
 msgid "Could not copy the text: {error}"
 msgstr "Impossibile copiare il testo: {error}"
@@ -2254,6 +2275,9 @@ msgstr "Colore personalizzato"
 
 msgid "Turn brush off"
 msgstr "Spegni pennello"
+
+msgid "Selection too large to mark. Select a smaller piece."
+msgstr "Selezione troppo grande da marcare. Seleziona un tratto più piccolo."
 
 msgid "Clear all marks?"
 msgstr "Cancella tutti i segni?"

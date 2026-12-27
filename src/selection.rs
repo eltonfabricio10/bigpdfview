@@ -36,9 +36,14 @@ pub struct TextSelection {
     pub page_rects: Vec<(i32, PageRect)>,
     /// Texto já extraído desta seleção (para o Ctrl+C imediato).
     pub text: Option<String>,
-    /// Selecionar tudo (Ctrl+A): marca própria, para arrasto que
-    /// começa exatamente no canto (0,0) não copiar a página toda.
+    /// Selecionar tudo da página (clique direito): marca
+    /// própria, para arrasto que começa exatamente no canto
+    /// (0,0) não copiar a página toda.
     pub whole_page: bool,
+    /// Selecionar tudo do documento (menu/Ctrl+A): da primeira
+    /// à última página, cada página inteira no tamanho real
+    /// dela, mesmo se a tabela de tamanhos ainda não chegou.
+    pub whole_document: bool,
 }
 
 impl TextSelection {
@@ -51,6 +56,7 @@ impl TextSelection {
             page_rects: Vec::new(),
             text: None,
             whole_page: false,
+            whole_document: false,
         }
     }
 
@@ -365,6 +371,19 @@ mod tests {
         upward.end_page_index = 0;
         upward.end = (72.0, 700.0);
         assert_eq!(upward.segments(|_| Some((612.0, 792.0))), segments);
+    }
+
+    #[test]
+    fn whole_document_segments_cover_every_page() {
+        let mut selection = TextSelection::new(0, (0.0, 0.0));
+        selection.end_page_index = 215;
+        selection.end = (612.0, 792.0);
+        selection.whole_document = true;
+        let segments = selection.segments(|_| Some((612.0, 792.0)));
+        assert_eq!(segments.len(), 216);
+        assert_eq!(segments[0], (0, (0.0, 0.0), (612.0, 792.0)));
+        assert_eq!(segments[215], (215, (0.0, 0.0), (612.0, 792.0)));
+        assert!(!selection.is_click());
     }
 
     #[test]

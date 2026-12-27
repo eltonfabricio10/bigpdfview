@@ -123,7 +123,7 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
         KeyAction::UndoMark => crate::text_highlight::undo_last(controller),
         KeyAction::SelectAll => {
             if let Some(controller) = controller.runtime.weak_self.borrow().upgrade() {
-                crate::page_interaction::select_all(&controller);
+                crate::page_interaction::select_all_document(&controller);
             }
         }
         KeyAction::CloseTab => {
@@ -151,6 +151,8 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
         KeyAction::ZoomActual => set_zoom(controller, 1.0),
         KeyAction::ScrollDown => scroll_by_arrow(controller, 1.0),
         KeyAction::ScrollUp => scroll_by_arrow(controller, -1.0),
+        KeyAction::ScrollRight => scroll_sideways_by_arrow(controller, 1.0),
+        KeyAction::ScrollLeft => scroll_sideways_by_arrow(controller, -1.0),
     }
 }
 
@@ -201,6 +203,27 @@ fn scroll_by_arrow(controller: &ViewerController, direction: f64) {
                 navigate_to(controller, page_index + direction as i32);
             }
         }
+    }
+}
+
+/// Seta ←/→ na tela principal: rola de lado quando há conteúdo
+/// fora da vista (zoom maior que a janela, página larga, duas
+/// páginas), nos três modos. No limite, ou sem nada fora da
+/// vista, não faz nada — nunca vira página sem querer; virar
+/// página fica em PageDown/PageUp, Espaço e j/k. Mesmo passo
+/// da seta ↑/↓, proporcional à largura visível.
+fn scroll_sideways_by_arrow(controller: &ViewerController, direction: f64) {
+    let adjustment = controller.widgets.scrolled.hadjustment();
+    let lower = adjustment.lower();
+    let max_value = (adjustment.upper() - adjustment.page_size()).max(lower);
+    if let Some(target) = arrow_scroll_target(
+        adjustment.value(),
+        lower,
+        max_value,
+        adjustment.page_size(),
+        direction,
+    ) {
+        adjustment.set_value(target);
     }
 }
 

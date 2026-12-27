@@ -145,6 +145,7 @@ pub(crate) fn execute(shared: &Shared, store: &mut DocumentStore, job: Job) -> O
                         job.page_index,
                         job.start,
                         job.end,
+                        job.whole_page,
                     )
                 });
             let _ = job.reply.send(result);
