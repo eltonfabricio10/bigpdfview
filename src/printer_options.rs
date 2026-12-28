@@ -1,9 +1,13 @@
-//! Opções avançadas que a impressora anuncia (`lpoptions -l`):
-//! origem do papel, tipo de papel, qualidade e o que mais a fila
-//! oferecer. O que o diálogo já tem (papel, cor, frente e verso,
-//! orientação, escala, cópias) não duplica aqui. Conhecido ganha
-//! nome simples traduzido; o resto aparece como a impressora
-//! anunciou, sem inventar tradução.
+//! Opções que a impressora anuncia (`lpoptions -l`): origem do
+//! papel, tipo de papel, qualidade e o que mais a fila oferecer.
+//! Todas as válidas aparecem, inclusive as de um valor só. O que
+//! a aba Página já controla (papel, cor, frente e verso,
+//! orientação, escala, cópias) aparece espelhado e desabilitado:
+//! visível como no qpdfview, sem um segundo controle brigando
+//! pela mesma escolha. Conhecido ganha nome simples traduzido; o
+//! resto aparece como a impressora anunciou, sem inventar
+//! tradução. Geometria interna da fila não é opção da pessoa e
+//! fica fora.
 
 use crate::i18n::{tr, trf};
 
@@ -15,6 +19,10 @@ pub struct PrinterOption {
     pub description: String,
     pub values: Vec<String>,
     pub default: String,
+    /// A aba Página já controla esta escolha: na aba da
+    /// impressora ela só espelha o valor atual, desabilitada,
+    /// e nunca viaja como opção avançada duplicada.
+    pub controlled_on_page_tab: bool,
 }
 
 /// Nome/valor que cabe num `-o nome=valor` e no arquivo de
@@ -36,9 +44,9 @@ fn normalized_name(name: &str) -> String {
         .collect()
 }
 
-/// Opção que o diálogo já cobre em controle próprio (ou que é
-/// geometria interna da fila): não entra na seção avançada.
-fn already_in_dialog(name: &str) -> bool {
+/// Opção que a aba Página já cobre em controle próprio: entra
+/// na aba da impressora só espelhada, nunca como escolha nova.
+pub fn controlled_on_page_tab(name: &str) -> bool {
     let name = normalized_name(name);
     name.contains("duplex")
         || matches!(
@@ -46,10 +54,6 @@ fn already_in_dialog(name: &str) -> bool {
             "sides"
                 | "pagesize"
                 | "media"
-                | "pageregion"
-                | "imageablearea"
-                | "paperdimension"
-                | "hwmargins"
                 | "colormodel"
                 | "printcolormode"
                 | "colormode"
@@ -66,14 +70,23 @@ fn already_in_dialog(name: &str) -> bool {
                 | "outputorder"
                 | "booklet"
                 | "mirror"
-                | "documentformat"
         )
 }
 
+/// Geometria interna/formato do trabalho: não é opção que a
+/// pessoa escolha, então nem espelhada aparece.
+fn internal_only(name: &str) -> bool {
+    matches!(
+        normalized_name(name).as_str(),
+        "pageregion" | "imageablearea" | "paperdimension" | "hwmargins" | "documentformat"
+    )
+}
+
 /// Lê a saída do `lpoptions -p <fila> -l`:
-/// `Nome/Descrição: valor *padrão valor`. Opção com menos de
-/// dois valores não é escolha e fica fora; nome/valor fora do
-/// formato seguro também (nunca vira argumento estranho).
+/// `Nome/Descrição: valor *padrão valor`. Opção de um valor só
+/// também aparece (é o que a fila oferece, como no qpdfview);
+/// nome/valor fora do formato seguro fica fora (nunca vira
+/// argumento estranho).
 pub fn parse_printer_options(output: &str) -> Vec<PrinterOption> {
     let mut options = Vec::new();
     for line in output.lines() {
@@ -84,7 +97,7 @@ pub fn parse_printer_options(output: &str) -> Vec<PrinterOption> {
             continue;
         };
         let name = name.trim();
-        if !is_safe_option_part(name) || already_in_dialog(name) {
+        if !is_safe_option_part(name) || internal_only(name) {
             continue;
         }
         let mut parsed: Vec<String> = Vec::new();
@@ -102,7 +115,7 @@ pub fn parse_printer_options(output: &str) -> Vec<PrinterOption> {
             }
             parsed.push(value.to_string());
         }
-        if parsed.len() < 2 {
+        if parsed.is_empty() {
             continue;
         }
         if default.is_empty() {
@@ -119,6 +132,7 @@ pub fn parse_printer_options(output: &str) -> Vec<PrinterOption> {
             description: description.trim().to_string(),
             values: parsed,
             default,
+            controlled_on_page_tab: controlled_on_page_tab(name),
         });
         if options.len() >= 64 {
             break;
@@ -136,6 +150,22 @@ pub fn option_label(option: &PrinterOption) -> String {
         tr("Paper type")
     } else if name.contains("printquality") || name == "quality" {
         tr("Print quality")
+    } else if name.contains("colormode") || name.contains("colormodel") {
+        tr("Color")
+    } else if name.contains("scaling") || name == "fittopage" {
+        tr("Scale")
+    } else if name.contains("duplex") || name == "sides" {
+        tr("Two-sided")
+    } else if name == "pagesize" || name == "media" {
+        tr("Paper")
+    } else if name.contains("orientation") {
+        tr("Orientation")
+    } else if name == "copies" {
+        tr("Copies")
+    } else if name == "numberup" {
+        tr("Pages per sheet")
+    } else if name == "booklet" {
+        tr("Booklet")
     } else if name.contains("resolution") {
         tr("Resolution")
     } else if name.contains("outputbin") || name.contains("outputtray") {
@@ -153,40 +183,52 @@ pub fn option_label(option: &PrinterOption) -> String {
 /// (resolução, código do fabricante e afins não se traduzem).
 pub fn value_label(value: &str) -> String {
     // Bandeja numerada: Tray1, Cassette2, Drawer3…
-    for prefix in ["Tray", "Cassette", "Drawer"] {
-        if let Some(number) = value.strip_prefix(prefix) {
+    let normalized = normalized_name(value);
+    for prefix in ["tray", "cassette", "drawer"] {
+        if let Some(number) = normalized.strip_prefix(prefix) {
             if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) {
                 return trf("Tray {number}", &[("number", number.to_string())]);
             }
         }
     }
-    match value {
-        "Auto" | "AutoSelect" | "Automatic" => tr("Automatic"),
-        "Manual" | "ManualFeed" | "MP" | "MPTray" => tr("Manual feed"),
-        "Plain" | "PlainPaper" | "NormalPaper" => tr("Plain paper"),
-        "Glossy" | "GlossyPaper" => tr("Glossy paper"),
-        "Matte" | "MattePaper" => tr("Matte paper"),
-        "Photo" | "PhotoPaper" => tr("Photo paper"),
-        "Recycled" => tr("Recycled paper"),
-        "Envelope" | "Envelopes" => tr("Envelope"),
-        "Labels" | "Label" => tr("Labels"),
-        "Cardstock" | "Thick" | "ThickPaper" => tr("Thick paper"),
-        "Thin" | "ThinPaper" => tr("Thin paper"),
-        "Transparency" => tr("Transparency"),
-        "Draft" => tr("Draft"),
-        "Normal" => tr("Normal"),
-        "High" => tr("High"),
-        "Best" => tr("Best"),
-        "Fast" => tr("Fast"),
-        "Fine" => tr("Fine"),
-        "Color" | "Colour" => tr("In color"),
-        "Grayscale" | "Greyscale" | "Gray" | "Grey" | "Monochrome" | "BlackWhite" => {
+    // Fila IPP anuncia em minúsculas com hífen (`main`,
+    // `stationery`, `auto`); PPD anuncia capitalizado. A
+    // comparação normalizada traduz os dois jeitos.
+    match normalized.as_str() {
+        "auto" | "autoselect" | "automatic" => tr("Automatic"),
+        "main" | "maintray" => tr("Main tray"),
+        "manual" | "manualfeed" | "mp" | "mptray" => tr("Manual feed"),
+        "plain" | "plainpaper" | "normalpaper" | "stationery" => tr("Plain paper"),
+        "glossy" | "glossypaper" => tr("Glossy paper"),
+        "matte" | "mattepaper" => tr("Matte paper"),
+        "photo" | "photopaper" => tr("Photo paper"),
+        "recycled" => tr("Recycled paper"),
+        "envelope" | "envelopes" => tr("Envelope"),
+        "labels" | "label" => tr("Labels"),
+        "cardstock" | "thick" | "thickpaper" => tr("Thick paper"),
+        "thin" | "thinpaper" => tr("Thin paper"),
+        "transparency" => tr("Transparency"),
+        "draft" => tr("Draft"),
+        "normal" => tr("Normal"),
+        "high" => tr("High"),
+        "best" => tr("Best"),
+        "fast" => tr("Fast"),
+        "fine" => tr("Fine"),
+        "fit" | "fittopage" => tr("Fit to page"),
+        "fill" | "fillpage" => tr("Fill page"),
+        "color" | "colour" | "rgb" | "cmyk" => tr("In color"),
+        "grayscale" | "greyscale" | "gray" | "grey" | "monochrome" | "blackwhite" | "black" => {
             tr("Grayscale")
         }
-        "None" => tr("None"),
-        "True" | "On" | "Yes" => tr("On"),
-        "False" | "Off" | "No" => tr("Off"),
-        other => other.to_string(),
+        "onesided" => tr("One side only"),
+        "twosidedlongedge" | "duplexnotumble" => tr("Two-sided (like a book)"),
+        "twosidedshortedge" | "duplextumble" => tr("Two-sided (like a pad)"),
+        "portrait" => tr("Portrait"),
+        "landscape" => tr("Landscape"),
+        "none" => tr("None"),
+        "true" | "on" | "yes" => tr("On"),
+        "false" | "off" | "no" => tr("Off"),
+        _ => value.to_string(),
     }
 }
 
@@ -197,7 +239,8 @@ pub fn clean_choices(choices: &[(String, String)]) -> Vec<(String, String)> {
     for (name, value) in choices {
         if !is_safe_option_part(name)
             || !is_safe_option_part(value)
-            || already_in_dialog(name)
+            || controlled_on_page_tab(name)
+            || internal_only(name)
             || cleaned.iter().any(|(seen, _)| seen == name)
         {
             continue;
@@ -353,36 +396,85 @@ UmaSo/Only: *Solo\n\
 Estranha/Weird: *ok valor;ruim outro\n";
 
     #[test]
-    fn announced_options_skip_what_the_dialog_already_has() {
+    fn announced_options_all_show_and_page_tab_ones_are_mirrored() {
         let options = parse_printer_options(BROTHER);
         let names: Vec<&str> = options.iter().map(|option| option.name.as_str()).collect();
-        // Papel, duplex e cor já estão no diálogo; opção de um
-        // valor só não é escolha.
+        // Todas as válidas aparecem, inclusive papel, duplex, cor
+        // e a de um valor só; quem a aba Página controla vem
+        // marcado para espelhar desabilitado, sem duplicar.
         assert_eq!(
             names,
             [
+                "PageSize",
+                "BRDuplex",
                 "BRInputSlot",
                 "BRMediaType",
                 "BRPrintQuality",
+                "ColorModel",
                 "Resolution",
                 "BRStaple",
+                "UmaSo",
                 "Estranha"
             ]
         );
-        let slot = &options[0];
+        let mirrored: Vec<&str> = options
+            .iter()
+            .filter(|option| option.controlled_on_page_tab)
+            .map(|option| option.name.as_str())
+            .collect();
+        assert_eq!(mirrored, ["PageSize", "BRDuplex", "ColorModel"]);
+        let slot = &options[2];
         assert_eq!(slot.default, "Tray1");
         assert_eq!(slot.values, ["AutoSelect", "Tray1", "Tray2", "Manual"]);
         // Valor fora do formato seguro não entra.
-        assert_eq!(options[5].values, ["ok", "outro"]);
+        assert_eq!(options[9].values, ["ok", "outro"]);
+    }
+
+    #[test]
+    fn qpdfview_ipp_options_all_show_translated() {
+        // A captura do Elton no qpdfview: fila IPP anuncia em
+        // minúsculas; cor e escala sumiam por duplicarem a aba
+        // Página e os valores escapavam da tradução.
+        let output = "media-source/Media Source: *main manual\n\
+media-type/Media Type: *stationery glossy\n\
+print-color-mode/Print Color Mode: *color monochrome\n\
+print-quality/Print Quality: draft *normal high\n\
+print-scaling/Print Scaling: *auto fit fill none\n";
+        let options = parse_printer_options(output);
+        assert_eq!(options.len(), 5);
+        let labels: Vec<String> = options.iter().map(option_label).collect();
+        assert_eq!(
+            labels,
+            [
+                "Paper source",
+                "Paper type",
+                "Color",
+                "Print quality",
+                "Scale"
+            ]
+        );
+        assert!(!options[0].controlled_on_page_tab);
+        assert!(!options[1].controlled_on_page_tab);
+        assert!(options[2].controlled_on_page_tab);
+        assert!(!options[3].controlled_on_page_tab);
+        assert!(options[4].controlled_on_page_tab);
+        assert_eq!(value_label("main"), "Main tray");
+        assert_eq!(value_label("stationery"), "Plain paper");
+        assert_eq!(value_label("color"), "In color");
+        assert_eq!(value_label("monochrome"), "Grayscale");
+        assert_eq!(value_label("normal"), "Normal");
+        assert_eq!(value_label("auto"), "Automatic");
+        assert_eq!(value_label("fit"), "Fit to page");
+        assert_eq!(value_label("fill"), "Fill page");
     }
 
     #[test]
     fn known_labels_are_simple_and_unknown_come_as_announced() {
         let options = parse_printer_options(BROTHER);
-        assert_eq!(option_label(&options[0]), "Paper source");
-        assert_eq!(option_label(&options[1]), "Paper type");
-        assert_eq!(option_label(&options[2]), "Print quality");
-        assert_eq!(option_label(&options[5]), "Weird");
+        assert_eq!(option_label(&options[2]), "Paper source");
+        assert_eq!(option_label(&options[3]), "Paper type");
+        assert_eq!(option_label(&options[4]), "Print quality");
+        assert_eq!(option_label(&options[9]), "Weird");
         assert_eq!(value_label("AutoSelect"), "Automatic");
         assert_eq!(value_label("Tray2"), "Tray 2");
         assert_eq!(value_label("Manual"), "Manual feed");
@@ -422,6 +514,8 @@ Estranha/Weird: *ok valor;ruim outro\n";
             ("BRInputSlot".to_string(), "Tray2".to_string()),
             ("BRInputSlot".to_string(), "Manual".to_string()),
             ("Duplex".to_string(), "None".to_string()),
+            ("print-color-mode".to_string(), "monochrome".to_string()),
+            ("print-scaling".to_string(), "fill".to_string()),
             ("Ruim;Nome".to_string(), "x".to_string()),
             ("BRMediaType".to_string(), "Glossy".to_string()),
         ];

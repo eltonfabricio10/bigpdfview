@@ -1344,6 +1344,9 @@ msgstr ""
 msgid "Search again"
 msgstr ""
 
+msgid "Set on the Page tab."
+msgstr ""
+
 msgid "Page"
 msgstr ""
 
@@ -1842,6 +1845,9 @@ msgstr ""
 msgid "Tray {number}"
 msgstr ""
 
+msgid "Main tray"
+msgstr ""
+
 msgid "Manual feed"
 msgstr ""
 
@@ -1888,6 +1894,9 @@ msgid "Fast"
 msgstr ""
 
 msgid "Fine"
+msgstr ""
+
+msgid "Fill page"
 msgstr ""
 
 msgid "None"

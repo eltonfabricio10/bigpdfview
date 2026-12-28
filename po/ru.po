@@ -1350,6 +1350,9 @@ msgstr "Сохранённые параметры требовали автом�
 msgid "Search again"
 msgstr "Искать снова"
 
+msgid "Set on the Page tab."
+msgstr "Задаётся на вкладке «Страница»."
+
 msgid "Page"
 msgstr "Страница"
 
@@ -1851,6 +1854,9 @@ msgstr "Сшивание"
 msgid "Tray {number}"
 msgstr "Лоток {number}"
 
+msgid "Main tray"
+msgstr "Основной лоток"
+
 msgid "Manual feed"
 msgstr "Ручная подача"
 
@@ -1898,6 +1904,9 @@ msgstr "Быстрое"
 
 msgid "Fine"
 msgstr "Тонкое"
+
+msgid "Fill page"
+msgstr "Заполнить страницу"
 
 msgid "None"
 msgstr "Нет"

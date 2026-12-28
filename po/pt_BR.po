@@ -1347,6 +1347,9 @@ msgstr "As opções lembradas pediam frente e verso automático, que esta impres
 msgid "Search again"
 msgstr "Procurar de novo"
 
+msgid "Set on the Page tab."
+msgstr "Definido na aba Página."
+
 msgid "Page"
 msgstr "Página"
 
@@ -1845,6 +1848,9 @@ msgstr "Grampeamento"
 msgid "Tray {number}"
 msgstr "Bandeja {number}"
 
+msgid "Main tray"
+msgstr "Bandeja principal"
+
 msgid "Manual feed"
 msgstr "Alimentação manual"
 
@@ -1892,6 +1898,9 @@ msgstr "Rápida"
 
 msgid "Fine"
 msgstr "Fina"
+
+msgid "Fill page"
+msgstr "Preencher a página"
 
 msgid "None"
 msgstr "Nenhum"

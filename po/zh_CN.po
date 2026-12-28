@@ -1344,6 +1344,9 @@ msgstr "记住的选项要求自动双面，但此打印机未声明支持：已
 msgid "Search again"
 msgstr "重新搜索"
 
+msgid "Set on the Page tab."
+msgstr "在“页面”选项卡中设置。"
+
 msgid "Page"
 msgstr "页面"
 
@@ -1839,6 +1842,9 @@ msgstr "装订"
 msgid "Tray {number}"
 msgstr "纸盘 {number}"
 
+msgid "Main tray"
+msgstr "主纸盒"
+
 msgid "Manual feed"
 msgstr "手动送纸"
 
@@ -1886,6 +1892,9 @@ msgstr "快速"
 
 msgid "Fine"
 msgstr "精细"
+
+msgid "Fill page"
+msgstr "填满页面"
 
 msgid "None"
 msgstr "无"

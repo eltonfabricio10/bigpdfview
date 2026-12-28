@@ -5021,8 +5021,8 @@ mod tests {
             super::printer_duplex_options(&backend, "SemDuplex"),
             Some(vec![Duplex::OneSided])
         );
-        // A mesma consulta traz as opções avançadas, sem papel
-        // nem duplex duplicados.
+        // A mesma consulta traz todas as opções anunciadas;
+        // papel e duplex vêm marcados como espelho da Página.
         let announcement =
             super::printer_announcement(&backend, "ComDuplex").expect("announcement from mock");
         let names: Vec<&str> = announcement
@@ -5030,8 +5030,14 @@ mod tests {
             .iter()
             .map(|option| option.name.as_str())
             .collect();
-        assert_eq!(names, ["BRInputSlot", "BRMediaType"]);
-        assert_eq!(announcement.options[0].default, "Tray1");
+        assert_eq!(
+            names,
+            ["PageSize", "BRDuplex", "BRInputSlot", "BRMediaType"]
+        );
+        assert!(announcement.options[0].controlled_on_page_tab);
+        assert!(announcement.options[1].controlled_on_page_tab);
+        assert!(!announcement.options[2].controlled_on_page_tab);
+        assert_eq!(announcement.options[2].default, "Tray1");
         // Fila que o CUPS não conhece: comando falha, dúvida.
         assert_eq!(super::printer_duplex_options(&backend, "Sumiu"), None);
         let _ = std::fs::remove_dir_all(&directory);

@@ -1347,6 +1347,9 @@ msgstr "Le opzioni ricordate chiedevano il fronte-retro automatico, che questa s
 msgid "Search again"
 msgstr "Cerca di nuovo"
 
+msgid "Set on the Page tab."
+msgstr "Impostato nella scheda Pagina."
+
 msgid "Page"
 msgstr "Pagina"
 
@@ -1845,6 +1848,9 @@ msgstr "Pinzatura"
 msgid "Tray {number}"
 msgstr "Vassoio {number}"
 
+msgid "Main tray"
+msgstr "Vassoio principale"
+
 msgid "Manual feed"
 msgstr "Alimentazione manuale"
 
@@ -1892,6 +1898,9 @@ msgstr "Veloce"
 
 msgid "Fine"
 msgstr "Fine"
+
+msgid "Fill page"
+msgstr "Riempi la pagina"
 
 msgid "None"
 msgstr "Nessuno"

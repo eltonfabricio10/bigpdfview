@@ -1347,6 +1347,9 @@ msgstr "Die gespeicherten Optionen verlangten automatischen Duplex, den dieser D
 msgid "Search again"
 msgstr "Erneut suchen"
 
+msgid "Set on the Page tab."
+msgstr "Auf der Registerkarte Seite eingestellt."
+
 msgid "Page"
 msgstr "Seite"
 
@@ -1845,6 +1848,9 @@ msgstr "Heften"
 msgid "Tray {number}"
 msgstr "Fach {number}"
 
+msgid "Main tray"
+msgstr "Hauptfach"
+
 msgid "Manual feed"
 msgstr "Manueller Einzug"
 
@@ -1892,6 +1898,9 @@ msgstr "Schnell"
 
 msgid "Fine"
 msgstr "Fein"
+
+msgid "Fill page"
+msgstr "Seite ausfüllen"
 
 msgid "None"
 msgstr "Keine"

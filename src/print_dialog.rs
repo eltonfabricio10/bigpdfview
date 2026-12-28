@@ -655,6 +655,11 @@ impl PrintDialog {
                     .borrow()
                     .iter()
                     .filter_map(|(option, combo)| {
+                        // Espelhada da aba Página nunca viaja de
+                        // novo: quem manda é o controle de lá.
+                        if option.controlled_on_page_tab {
+                            return None;
+                        }
                         let chosen = combo.active_id()?.to_string();
                         (chosen != option.default).then(|| (option.name.clone(), chosen))
                     })
@@ -718,6 +723,7 @@ impl PrintDialog {
     /// rótulo do botão a partir da escolha atual. Conta pura e
     /// barata: roda a cada mudança de controle, sem renderizar.
     pub(crate) fn refresh_summary(&self) {
+        self.sync_printer_option_mirrors();
         let choice = self.collect_choice();
         let validated = validate_choice(&choice, self.page_count, self.automatic_support());
         let summary = match &validated {
@@ -1010,11 +1016,152 @@ impl PrintDialog {
         self.shell.toast_overlay.add_toast(toast);
     }
 
-    /// Reconstrói a aba de opções com o que a impressora
+    /// Espelha na aba da impressora as opções que a aba Página
+    /// controla (cor, escala, papel, frente e verso…): visíveis
+    /// como a fila anunciou, desabilitadas e sempre no valor
+    /// atual da Página — um controle só manda em cada escolha.
+    fn sync_printer_option_mirrors(&self) {
+        // Espelhar não é escolha da pessoa: sem a guarda, o
+        // `set_active_id` do espelho dispara `user_changed`,
+        // que volta aqui com a lista já emprestada e trava.
+        let was_applying = self.state.flags.applying.replace(true);
+        self.sync_printer_option_mirrors_inner();
+        self.state.flags.applying.set(was_applying);
+    }
+
+    fn sync_printer_option_mirrors_inner(&self) {
+        fn normalized(text: &str) -> String {
+            text.chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .flat_map(|c| c.to_lowercase())
+                .collect()
+        }
+        let page = &self.controls.pages;
+        let sheet = &self.controls.sheet;
+        let active = |combo: &gtk::ComboBoxText| {
+            combo
+                .active_id()
+                .map(|id| id.to_string())
+                .unwrap_or_default()
+        };
+        for (option, combo) in self.controls.printer_options.combos.borrow_mut().iter_mut() {
+            if !option.controlled_on_page_tab {
+                continue;
+            }
+            let name = normalized(&option.name);
+            let candidates: Vec<String> =
+                if name.contains("colormode") || name.contains("colormodel") {
+                    if active(&sheet.color_combo) == "gray" {
+                        [
+                            "monochrome",
+                            "grayscale",
+                            "gray",
+                            "grey",
+                            "blackwhite",
+                            "black",
+                        ]
+                        .map(str::to_string)
+                        .into()
+                    } else {
+                        ["color", "colour", "rgb", "cmyk"]
+                            .map(str::to_string)
+                            .into()
+                    }
+                } else if name == "scaling" {
+                    vec![match active(&page.scale_combo).as_str() {
+                        "percent" => page.scale_spin.value_as_int().to_string(),
+                        _ => "100".into(),
+                    }]
+                } else if name.contains("scaling") {
+                    match active(&page.scale_combo).as_str() {
+                        "actual" | "percent" => ["none", "actualsize"].map(str::to_string).into(),
+                        _ => ["fit", "fittopage"].map(str::to_string).into(),
+                    }
+                } else if name == "fittopage" {
+                    vec![if active(&page.scale_combo) == "fit" {
+                        "true".into()
+                    } else {
+                        "false".into()
+                    }]
+                } else if name == "pagesize" || name == "media" {
+                    vec![active(&page.paper_combo)]
+                } else if name.contains("duplex") || name == "sides" {
+                    match active(&sheet.duplex_combo).as_str() {
+                        "long-edge" => ["two-sided-long-edge", "DuplexNoTumble"]
+                            .map(str::to_string)
+                            .into(),
+                        "short-edge" => ["two-sided-short-edge", "DuplexTumble"]
+                            .map(str::to_string)
+                            .into(),
+                        _ => ["one-sided", "None"].map(str::to_string).into(),
+                    }
+                } else if name.contains("orientation") {
+                    match active(&page.orientation_combo).as_str() {
+                        "portrait" => ["portrait", "3"].map(str::to_string).into(),
+                        "landscape" => ["landscape", "4"].map(str::to_string).into(),
+                        _ => ["auto", "automatic"].map(str::to_string).into(),
+                    }
+                } else if name == "copies" {
+                    vec![page.copies_spin.value_as_int().to_string()]
+                } else if name == "collate" {
+                    vec![if page.collate_check.is_active() {
+                        "True".into()
+                    } else {
+                        "False".into()
+                    }]
+                } else if name == "numberup" {
+                    vec![active(&sheet.per_sheet_combo)]
+                } else if name == "pageset" {
+                    vec![match active(&page.range_combo).as_str() {
+                        "odd" => "odd".into(),
+                        "even" => "even".into(),
+                        _ => "all".into(),
+                    }]
+                } else if name == "pageranges" {
+                    vec![format!(
+                        "{}-{}",
+                        page.from_spin.value_as_int(),
+                        page.to_spin.value_as_int()
+                    )]
+                } else if name == "booklet" {
+                    vec![if sheet.booklet_check.is_active() {
+                        "True".into()
+                    } else {
+                        "False".into()
+                    }]
+                } else if name == "outputorder" {
+                    vec!["normal".into()]
+                } else if name == "mirror" {
+                    vec!["False".into()]
+                } else {
+                    continue;
+                };
+            let chosen = candidates
+                .iter()
+                .find_map(|candidate| {
+                    option
+                        .values
+                        .iter()
+                        .find(|value| normalized(value) == normalized(candidate))
+                        .cloned()
+                })
+                .unwrap_or_else(|| candidates[0].clone());
+            if !option.values.contains(&chosen) {
+                combo.append(Some(&chosen), &crate::printer_options::value_label(&chosen));
+                option.values.push(chosen.clone());
+            }
+            if combo.active_id().as_deref() != Some(chosen.as_str()) {
+                combo.set_active_id(Some(&chosen));
+            }
+        }
+    }
+
+    /// Reconstrói a aba de opções com tudo que a impressora
     /// anuncia, já no valor lembrado dela (ou no padrão da
-    /// fila). Sem anúncio ou sem opção além do diálogo, o
-    /// botão da impressora fica desabilitado no lugar dele —
-    /// o seletor nunca nasce depois da abertura.
+    /// fila); a que a aba Página controla nasce espelhada e
+    /// desabilitada. Sem anúncio nenhum, o botão da impressora
+    /// fica desabilitado no lugar dele — o seletor nunca nasce
+    /// depois da abertura.
     pub(crate) fn rebuild_printer_options(
         self: &Rc<Self>,
         printer: Option<&str>,
@@ -1077,12 +1224,21 @@ impl PrintDialog {
                 .unwrap_or(&option.default);
             combo.set_active_id(Some(chosen));
             combo.set_hexpand(true);
+            // Um valor só não é escolha; espelhada da Página
+            // também não: as duas aparecem desabilitadas, como
+            // no qpdfview, sem esconder o que a fila oferece.
+            combo.set_sensitive(!option.controlled_on_page_tab && option.values.len() > 1);
+            if option.controlled_on_page_tab {
+                combo.set_tooltip_text(Some(&tr("Set on the Page tab.")));
+                label.set_tooltip_text(Some(&tr("Set on the Page tab.")));
+            }
             controls.grid.attach(&combo, 1, row, 1, 1);
             let this = self.clone();
             combo.connect_changed(move |_| this.user_changed());
             controls.combos.borrow_mut().push((option, combo));
         }
         self.state.flags.applying.set(false);
+        self.sync_printer_option_mirrors();
         controls.tabs.set_printer_available(true);
     }
 

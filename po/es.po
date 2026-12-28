@@ -1347,6 +1347,9 @@ msgstr "Las opciones recordadas pedían doble cara automática, que esta impreso
 msgid "Search again"
 msgstr "Buscar de nuevo"
 
+msgid "Set on the Page tab."
+msgstr "Se define en la pestaña Página."
+
 msgid "Page"
 msgstr "Página"
 
@@ -1845,6 +1848,9 @@ msgstr "Grapado"
 msgid "Tray {number}"
 msgstr "Bandeja {number}"
 
+msgid "Main tray"
+msgstr "Bandeja principal"
+
 msgid "Manual feed"
 msgstr "Alimentación manual"
 
@@ -1892,6 +1898,9 @@ msgstr "Rápida"
 
 msgid "Fine"
 msgstr "Fina"
+
+msgid "Fill page"
+msgstr "Rellenar la página"
 
 msgid "None"
 msgstr "Ninguno"

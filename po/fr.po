@@ -1347,6 +1347,9 @@ msgstr "Les options mémorisées demandaient le recto verso automatique, que cet
 msgid "Search again"
 msgstr "Rechercher à nouveau"
 
+msgid "Set on the Page tab."
+msgstr "Défini dans l'onglet Page."
+
 msgid "Page"
 msgstr "Page"
 
@@ -1845,6 +1848,9 @@ msgstr "Agrafage"
 msgid "Tray {number}"
 msgstr "Bac {number}"
 
+msgid "Main tray"
+msgstr "Bac principal"
+
 msgid "Manual feed"
 msgstr "Alimentation manuelle"
 
@@ -1892,6 +1898,9 @@ msgstr "Rapide"
 
 msgid "Fine"
 msgstr "Fine"
+
+msgid "Fill page"
+msgstr "Remplir la page"
 
 msgid "None"
 msgstr "Aucun"

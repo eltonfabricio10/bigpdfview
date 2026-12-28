@@ -1344,6 +1344,9 @@ msgstr "保存された設定は自動両面でしたが、このプリンター
 msgid "Search again"
 msgstr "もう一度検索"
 
+msgid "Set on the Page tab."
+msgstr "「ページ」タブで設定します。"
+
 msgid "Page"
 msgstr "ページ"
 
@@ -1839,6 +1842,9 @@ msgstr "ステープル"
 msgid "Tray {number}"
 msgstr "トレイ {number}"
 
+msgid "Main tray"
+msgstr "メイントレイ"
+
 msgid "Manual feed"
 msgstr "手差し"
 
@@ -1886,6 +1892,9 @@ msgstr "高速"
 
 msgid "Fine"
 msgstr "高精細"
+
+msgid "Fill page"
+msgstr "ページいっぱいに印刷"
 
 msgid "None"
 msgstr "なし"
