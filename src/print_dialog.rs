@@ -140,7 +140,7 @@ pub(crate) struct DestinationControls {
     pub(crate) destination_combo: gtk::ComboBoxText,
     /// Linha da descoberta: só spinner + "Procurando…"
     /// enquanto busca. Não achou/falhou é toast com a ação
-    /// "Procurar de novo" no próprio toast (pedido do Elton),
+    /// "Procurar de novo" no próprio toast (pedido registrado),
     /// nada no corpo do diálogo.
     pub(crate) discovery_box: gtk::Box,
     pub(crate) discovery_spinner: gtk::Spinner,
@@ -693,7 +693,7 @@ impl PrintDialog {
 
     /// Repintagem completa do diálogo, para nenhum resíduo de
     /// texto anterior ficar sobre o novo (pontinhos à direita
-    /// de "1 folha" ao trocar opções, relato do Elton — a
+    /// de "1 folha" ao trocar opções, relato registrado — a
     /// invalidação só na janela não resolveu na máquina dele).
     /// Invalida o conteúdo e cada texto do painel da prévia
     /// (que têm fundo opaco do tema e largura cheia, ver
@@ -754,7 +754,7 @@ impl PrintDialog {
                 } else {
                     print_path(&choice.options)
                 };
-                // Sem "Detalhes do envio" (decisão do Elton):
+                // Sem "Detalhes do envio" (decisão de produto):
                 // resumo curto e avisos de decisão, sempre
                 // visíveis, são o que a pessoa precisa.
                 let mut warnings = decision.alerts.clone();
@@ -998,7 +998,7 @@ impl PrintDialog {
 
     /// Toast da descoberta sem impressora/com erro: a ação
     /// "Procurar de novo" vai no próprio toast (pedido do
-    /// Elton), não em botão no corpo do diálogo. Tempo maior
+    /// usuário), não em botão no corpo do diálogo. Tempo maior
     /// para dar tempo de tocar.
     pub(crate) fn show_toast_with_retry(&self, message: &str) {
         let toast = adw::Toast::builder()

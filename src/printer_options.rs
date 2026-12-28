@@ -432,7 +432,7 @@ Estranha/Weird: *ok valor;ruim outro\n";
 
     #[test]
     fn qpdfview_ipp_options_all_show_translated() {
-        // A captura do Elton no qpdfview: fila IPP anuncia em
+        // A captura de produto no qpdfview: fila IPP anuncia em
         // minúsculas; cor e escala sumiam por duplicarem a aba
         // Página e os valores escapavam da tradução.
         let output = "media-source/Media Source: *main manual\n\

@@ -19,7 +19,7 @@ pub(crate) fn set_button_icon_size(button: &gtk::Button, size: i32) {
 }
 
 /// Fechar (×) pequeno e discreto das abas e dos cabeçalhos de
-/// painel (pedido do Elton: o de 24px era grande demais ali).
+/// painel (pedido registrado: o de 24px era grande demais ali).
 /// Ícone redesenhado na grade de 16px, botão de 20px — área de
 /// clique ainda confortável, hover do tema pela classe `flat`.
 pub(crate) fn small_close_button(tooltip: &str) -> gtk::Button {
@@ -61,7 +61,7 @@ fn install_close_button_css() {
 
 /// Quadro de seção das Configurações com o título respirando:
 /// o rótulo padrão do Frame nasce colado na borda esquerda
-/// (apontamento do Elton em "Visualização do documento"), então
+/// (apontamento de produto em "Visualização do documento"), então
 /// o título é um rótulo próprio, alinhado com o conteúdo (16px)
 /// e com respiro acima — entre a borda/seção anterior e o
 /// título ele também estava colado (segundo apontamento dele).
@@ -115,7 +115,7 @@ fn install_active_button_css() {
 
 /// Botão de grupo segmentado compacto (percentuais de zoom no
 /// menu Exibir): padding curto para o grupo ligado não comer a
-/// largura do menu, como pediu o Elton. A marca do ativo
+/// largura do menu, como pediu o usuário. A marca do ativo
 /// continua sendo mark_active_button.
 pub(crate) fn segment_button(label: &str) -> gtk::Button {
     install_segment_button_css();

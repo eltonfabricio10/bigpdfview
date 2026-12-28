@@ -367,7 +367,7 @@ pub(crate) fn document_outline(document: &Document) -> DocumentOutline {
 
 /// Agrupa sequência plana repetida do sumário: entradas
 /// seguidas, na mesma profundidade e apontando para a mesma
-/// página, mostram só a primeira (caso real do Elton: sumário
+/// página, mostram só a primeira (caso real de produto: sumário
 /// verso a verso, tudo na página 8, centenas de linhas para o
 /// mesmo destino). Estrutura é preservada: entrada com filhos
 /// nunca é escondida nem absorve a seguinte — capítulo com

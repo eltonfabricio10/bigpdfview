@@ -29,7 +29,7 @@ pub(crate) const MAX_RENDER_SCALE: f64 = 8.0;
 
 /// Escala do monitor quantizada para cima em passos de 1/8:
 /// renderizar um pouco maior que o necessário é barato; renderizar
-/// menor borra a página. 1,0 (monitor do Elton) continua 1,0.
+/// menor borra a página. 1,0 (monitor de produto) continua 1,0.
 pub(crate) fn quantize_device_scale(scale_factor: f64) -> f64 {
     if !scale_factor.is_finite() || scale_factor <= 1.0 {
         return 1.0;

@@ -624,7 +624,7 @@ pub(crate) fn build_exibir_group(
     doc_sensitive_items.push(fit_page_item.clone());
     // Zoom num grupo de botões segmentado e compacto, sem
     // submenu: os percentuais ligados um no outro, sem expandir
-    // pela largura do menu (pedido do Elton).
+    // pela largura do menu (pedido registrado).
     let zoom_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     zoom_row.set_margin_start(10);
     zoom_row.set_margin_end(10);
@@ -693,7 +693,7 @@ pub(crate) fn build_exibir_group(
             auxiliary_sidebar.set_visible(visible);
         },
     );
-    // Propriedades saíram do header (pedido do Elton): ficam
+    // Propriedades saíram do header (pedido registrado): ficam
     // aqui no menu, ao lado dos painéis.
     let properties_manager = ctx.tab_manager.clone();
     let properties_item = append_menu_item_with_icon(
@@ -718,7 +718,7 @@ pub(crate) fn build_exibir_group(
 }
 
 /// Grupos Ajuda (sobre) e Sair (fechar documento, sair).
-/// Configurações ficam na Seleção, como pediu o Elton.
+/// Configurações ficam na Seleção, como pediu o usuário.
 pub(crate) fn build_ajuda_sair_groups(
     ctx: &MenuContext,
     doc_sensitive_items: &mut Vec<gtk::Button>,

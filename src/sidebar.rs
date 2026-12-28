@@ -112,7 +112,7 @@ impl ThumbnailSizing {
 }
 
 /// Moldura derivada da largura da barra (contínua, sem degrau
-/// P/M/G — decisão do Elton: arrastar o divisor redimensiona a
+/// P/M/G — decisão de produto: arrastar o divisor redimensiona a
 /// miniatura junto, e sem botões −/+ sobra espaço para o título).
 /// Moldura = barra − 32 (padding do item 8 + barra de rolagem
 /// ~14 + folgas 10): na barra mínima (124) a moldura é 92, perto
@@ -267,7 +267,7 @@ pub(crate) fn note_sidebar_drag(width: i32) {
     }
     // Agrupa por quadro: arrastar dispara posição a cada pixel,
     // e redimensionar miniatura a cada evento fazia a tela
-    // tremer (relato do Elton) — o quadro usa a última largura.
+    // tremer (relato registrado) — o quadro usa a última largura.
     let schedule_resize = SIDEBAR_WIDTH.with(|state| {
         if state.resize_scheduled.get() {
             false
@@ -351,7 +351,7 @@ fn set_controller_sidebar_width(
 /// GtkListView liga centenas de itens (medido: 205 num documento
 /// de 477 páginas) e redimensionar todos a cada quadro do
 /// arrasto invalidava o layout da lista inteira e fazia a tela
-/// tremer (relato do Elton). Fora da janela, o item assume a
+/// tremer (relato registrado). Fora da janela, o item assume a
 /// moldura nova ao ligar de novo ou no repovoar do settle.
 fn resize_bound_thumbnails(thumbnail: &ThumbnailContext, bar_width: i32) {
     let Some((_, rotation, page_count, shown_sizing, _)) = thumbnail.shown.borrow().clone() else {
@@ -365,7 +365,7 @@ fn resize_bound_thumbnails(thumbnail: &ThumbnailContext, bar_width: i32) {
     // abaixo das visíveis, que ficavam sem redimensionar até o
     // settle — a miniatura descia de soquinho, enquanto ao
     // aumentar a conta incluía as visíveis e fluía (relato do
-    // Elton).
+    // usuário).
     let Some((first, last)) = thumbnail_request_range(
         adjustment.value(),
         adjustment.page_size(),
@@ -437,7 +437,7 @@ fn thumbnail_request_range(
 /// deixar o item real mais alto, e a diferença acumula página a
 /// página — lá pela página 200 a janela calculada já não cobria
 /// os itens visíveis, que ficavam só com o número até o usuário
-/// mexer na barra (relato do Elton ao trocar de aba).
+/// mexer na barra (relato registrado ao trocar de aba).
 fn effective_thumbnail_item_height(upper: f64, page_count: i32, fallback: i32) -> i32 {
     if upper > 0.0 && page_count > 0 {
         ((upper / f64::from(page_count)).round() as i32).max(1)
@@ -1287,7 +1287,7 @@ fn build_thumbnail_list(
         // o redimensionamento agrupado baixar os pedidos — e os
         // itens ligados fora da vista seguravam o mínimo da
         // barra inteira. O resultado era descer de soquinho
-        // (relato do Elton). Margens fixas de 12px de cada lado
+        // (relato registrado). Margens fixas de 12px de cada lado
         // + padding de 4px mantêm a moldura em barra − 32, como
         // o dimensionamento espera, nos dois sentidos.
         content.set_halign(gtk4::Align::Fill);
@@ -2028,7 +2028,7 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
 /// Painel de miniaturas: só a lista, sem cabeçalho. A faixa
 /// de abas em largura total já é o andar de cima; um título
 /// aqui virava segundo andar só sobre a barra, desalinhado da
-/// página (relato do Elton). Esconder é o botão da barra de
+/// página (relato registrado). Esconder é o botão da barra de
 /// título / menu Exibir. Sem botões −/+: o tamanho é a
 /// largura da barra, arrastando o divisor.
 fn build_thumbnail_panel(
@@ -2285,7 +2285,7 @@ fn build_auxiliary_sections(
     });
     let outline_section = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
     // Respiro das bordas do painel: texto e lista não colam na
-    // lateral (apontamento do Elton).
+    // lateral (apontamento de produto).
     outline_section.set_margin_start(8);
     outline_section.set_margin_end(8);
     outline_section.set_margin_top(10);

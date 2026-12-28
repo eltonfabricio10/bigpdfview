@@ -161,7 +161,7 @@ pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
     // Captura no ScrolledWindow: com Ctrl, a roda é só zoom e o
     // evento para aqui, antes do controlador de rolagem do
     // próprio ScrolledWindow — na fase de bolha sobre o canvas,
-    // a rolagem também acontecia junto (relato do Elton).
+    // a rolagem também acontecia junto (relato registrado).
     scroll_controller.set_propagation_phase(gtk::PropagationPhase::Capture);
     let scroll_zoom = Rc::downgrade(controller);
     scroll_controller.connect_scroll(move |scroll, delta_x, delta_y| {
@@ -239,7 +239,7 @@ pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
     // viewport; debounce de 300 ms para não renderizar a cada pixel
     // do arrasto da borda nem reajustar a página no meio de um
     // arrasto lento do divisor (a página pulando de escala no
-    // meio do gesto fazia a tela tremer — relato do Elton).
+    // meio do gesto fazia a tela tremer — relato registrado).
     let refit_generation = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     for adjustment in [
         controller.widgets.scrolled.vadjustment(),
@@ -259,7 +259,7 @@ pub(crate) fn wire_scroll(controller: &Rc<ViewerController>) {
                 // Divisor sendo arrastado: espera soltar. O
                 // debounce sozinho não basta num arrasto lento
                 // com pausas — a página reajustava no meio do
-                // gesto e a tela tremia (relato do Elton).
+                // gesto e a tela tremia (relato registrado).
                 if crate::sidebar::divider_dragging() {
                     return gtk::glib::ControlFlow::Continue;
                 }

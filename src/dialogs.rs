@@ -14,7 +14,7 @@ pub(crate) type MenuStyleApplier = Rc<dyn Fn(&str)>;
 /// Toast sobre a janela de Configurações: erro de validação
 /// imediata (atalho em conflito, tecla inválida) aparece onde a
 /// pessoa está olhando, não num rótulo lá embaixo da janela —
-/// apontamento do Elton. O toast da janela principal não alcança
+/// apontamento de produto. O toast da janela principal não alcança
 /// o diálogo modal, então o diálogo tem o overlay dele.
 type SettingsToast = Rc<dyn Fn(&str)>;
 
@@ -410,7 +410,7 @@ pub(crate) fn build_document_properties_dialog(
     dialog.set_child(Some(&content));
     // O primeiro valor copiável receberia o foco ao abrir e o
     // GtkLabel selecionaria o texto inteiro sozinho (relato do
-    // Elton). O foco inicial fica no Fechar — posto no `map`,
+    // usuário). O foco inicial fica no Fechar — posto no `map`,
     // porque antes de o diálogo aparecer o GTK devolve o foco
     // ao primeiro selecionável. Selecionar/copiar um valor
     // continua sendo gesto manual da pessoa.
@@ -1017,7 +1017,7 @@ fn build_view_section(settings: &AppSettings, show_toast: &SettingsToast) -> Vie
 }
 
 /// Controles da seção de atalhos: um botão por ação, que captura
-/// a combinação apertada (pedido do Elton: escolher com a própria
+/// a combinação apertada (pedido registrado: escolher com a própria
 /// tecla, não digitando o nome dela). Os valores vivem em
 /// `values`, na mesma ordem das ações, e o Salvar lê daí.
 struct ShortcutsSection {

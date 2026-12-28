@@ -277,7 +277,7 @@ pub fn normalize_recent_limit(value: usize) -> usize {
 }
 
 /// Incremento de zoom fixo: 10% por passo (tecla, botão e roda).
-/// Decisão do Elton: sem configuração, um passo só para todos.
+/// Decisão de produto: sem configuração, um passo só para todos.
 pub const ZOOM_STEP: f64 = 0.05;
 
 /// Only these theme values are accepted from the settings file (B39):

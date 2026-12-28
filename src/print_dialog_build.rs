@@ -60,7 +60,7 @@ fn ellipsize_combo(combo: &gtk::ComboBoxText) {
 /// painel da prévia (resumo, detalhes, aviso, folha) e na área
 /// da folha: cada repintura cobre a alocação inteira, então
 /// resíduo do texto anterior ("pontinhos" à direita de
-/// "1 folha" na máquina do Elton) não sobrevive fora do dano
+/// "1 folha" na máquina de produto) não sobrevive fora do dano
 /// parcial. Instalado uma vez.
 fn install_print_text_css() {
     thread_local! {
@@ -140,10 +140,10 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow, cups_available: bool)
     grid.set_hexpand(true);
     grid.set_valign(gtk::Align::Start);
     // Abas dos controles sem notebook antigo (ficou horrível,
-    // Elton): seletor segmentado limpo sobre pilha. Com
+    // usuário): seletor segmentado limpo sobre pilha. Com
     // impressão disponível ele nasce visível, antes da
     // descoberta e da sonda voltarem — aparecer depois
-    // empurrava os controles (Elton). O botão da impressora
+    // empurrava os controles (usuário). O botão da impressora
     // nasce desabilitado e habilita quando o anúncio chega;
     // sem impressão, destino é arquivo e não há seletor.
     let printer_info = gtk::Label::new(None);
@@ -296,7 +296,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow, cups_available: bool)
     preview_frame.set_child(Some(&preview_picture));
     preview_panel.append(&preview_frame);
     let preview_nav = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    // Navegação da prévia por ícone (pedido do Elton); o texto
+    // Navegação da prévia por ícone (pedido registrado); o texto
     // fica no tooltip, para quem não conhece a seta.
     let previous_sheet_button = gtk::Button::from_icon_name("bigpdfview-chevron-left-symbolic");
     previous_sheet_button.set_tooltip_text(Some(&tr("Previous sheet")));
@@ -460,7 +460,7 @@ fn build_destination_controls(
     // Descoberta de impressoras: linha enxuta sob o destino,
     // só spinner + "Procurando…" enquanto busca. Não achou/
     // falhou é toast com "Procurar de novo" no próprio toast,
-    // nada no corpo (pedido do Elton).
+    // nada no corpo (pedido registrado).
     let discovery_spinner = gtk::Spinner::new();
     discovery_spinner.set_visible(false);
     discovery_spinner.set_valign(gtk::Align::Center);
@@ -651,7 +651,7 @@ fn build_page_controls(
 
     // Margem fica onde sempre esteve (depois da escala) e a
     // rotação sobe para dividir a linha com ela (pedido do
-    // Elton): margem estreita no tamanho do número, rotação pega
+    // usuário): margem estreita no tamanho do número, rotação pega
     // o espaço que sobra, cada rótulo junto do seu controle.
     attach_label(grid, &tr("Margin (mm)"), row);
     let margin_spin = gtk::SpinButton::with_range(0.0, 25.0, 1.0);
@@ -813,7 +813,7 @@ fn build_sheet_controls(
     grid.attach(&duplex_combo, 1, row, 1, 1);
     row += 1;
 
-    // Sem nota sob o frente e verso (pedido do Elton): o
+    // Sem nota sob o frente e verso (pedido registrado): o
     // manual continua sempre na lista, sem frase embaixo.
 
     *next_row = row;

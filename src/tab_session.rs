@@ -29,7 +29,7 @@ use crate::session::{persist_session_file, session_storage_dir_for, should_resum
 
 pub(crate) const OPEN_TABS_FILE: &str = "open_tabs.txt";
 
-/// Sem teto de abas restauradas (decisão do Elton: reabrir a
+/// Sem teto de abas restauradas (decisão de produto: reabrir a
 /// última sessão "não importando o número de documentos"). A
 /// abertura de cada aba já é assíncrona e validada no serviço,
 /// então uma sessão grande não trava a janela — as abas vão

@@ -231,7 +231,7 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
             },
         );
         // Imprimir é da página onde o clique foi (pedido do
-        // Elton): o diálogo abre com ela pré-selecionada, mesmo
+        // usuário): o diálogo abre com ela pré-selecionada, mesmo
         // que outra seja a página atual no contínuo/duas
         // páginas. Clique fora de página (vão/margem) abre o
         // diálogo normal. Os outros itens não mudam.

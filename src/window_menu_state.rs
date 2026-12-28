@@ -495,7 +495,7 @@ pub(crate) fn install_menu_presentation(
 }
 
 /// Passar o mouse sobre um título só troca de menu se já houver
-/// um aberto (pedido do Elton, comportamento clássico de barra
+/// um aberto (pedido registrado, comportamento clássico de barra
 /// de menus): nada aberto, hover não abre nada — só o clique.
 fn hover_switch_target(open: Option<usize>, hovered: usize) -> Option<usize> {
     match open {

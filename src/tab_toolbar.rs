@@ -193,7 +193,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
         icon.set_pixel_size(crate::ui_helpers::ICON_PIXEL_SIZE);
         row.append(&icon);
         // Rótulo justo ao conteúdo: barra flexível, decisão do
-        // Elton — o tremor era a largura das miniaturas por
+        // usuário — o tremor era a largura das miniaturas por
         // documento deslocando as abas, não a barra de ações.
         let label = gtk::Label::new(Some(&tr("Single page")));
         row.append(&label);

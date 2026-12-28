@@ -5,7 +5,7 @@
 //! Preferências. Nome + caminho em cada linha, para homônimos de
 //! pastas diferentes não se confundirem.
 //!
-//! Layout enxuto, a pedido do Elton: ícone e textos um tanto
+//! Layout enxuto, a pedido registrado: ícone e textos um tanto
 //! menores que o padrão grande da StatusPage, e a área de recentes
 //! acompanha o conteúdo numa proporção suave: com poucos itens o
 //! quadro encolhe até eles (sem vazio enorme); com muitos, para em

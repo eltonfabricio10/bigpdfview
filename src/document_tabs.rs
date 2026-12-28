@@ -74,7 +74,7 @@ pub struct DocumentTabManager {
     /// miniaturas: a largura da barra de miniaturas é por
     /// documento, e com a faixa dentro do Notebook (à direita
     /// da barra) trocar de aba deslocava as abas junto com a
-    /// largura — o tremor relatado pelo Elton. Fora do divisor,
+    /// largura — o tremor relatado pelo usuário. Fora do divisor,
     /// a faixa não se mexe; quem muda é só a área abaixo dela.
     tab_strip: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Box>>>>,
     tab_strip_tabs: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Box>>>>,
@@ -236,7 +236,7 @@ fn remove_page(
 
 /// Valores do menu da aba (clique direito): nome do arquivo,
 /// diretório (pasta) e caminho completo — nomes decididos pelo
-/// Elton: Copiar nome, Copiar diretório, Copiar caminho.
+/// Relato: Copiar nome, Copiar diretório, Copiar caminho.
 fn tab_copy_values(path: &Path) -> (String, String, String) {
     let name = path
         .file_name()
@@ -447,7 +447,7 @@ impl DocumentTabManager {
     /// fora do divisor: a largura da barra de miniaturas é por
     /// documento, e a faixa dentro do Notebook (à direita da
     /// barra) deslocava as abas a cada troca de documento com
-    /// largura diferente — o tremor relatado pelo Elton. Aqui
+    /// largura diferente — o tremor relatado pelo usuário. Aqui
     /// a faixa não se mexe; quem muda é só a área abaixo dela,
     /// e a largura por documento continua valendo.
     /// Devolve a faixa para o layout pendurar entre a barra de
@@ -609,7 +609,7 @@ impl DocumentTabManager {
         title_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         // Largura de sempre: 20 caracteres de título, o resto
         // elipsa. O estreitamento pedido era na altura da aba,
-        // não na largura (correção do Elton).
+        // não na largura (correção de produto).
         title_label.set_width_chars(20);
         title_label.set_max_width_chars(20);
         if let Some(path) = &metadata.path {
@@ -1165,10 +1165,10 @@ mod tests {
     #[test]
     fn tab_copy_values_split_name_directory_and_path() {
         let (name, directory, full) =
-            tab_copy_values(Path::new("/home/elton/documentos/contrato.pdf"));
+            tab_copy_values(Path::new("/home/usuario/documentos/contrato.pdf"));
         assert_eq!(name, "contrato.pdf");
-        assert_eq!(directory, "/home/elton/documentos");
-        assert_eq!(full, "/home/elton/documentos/contrato.pdf");
+        assert_eq!(directory, "/home/usuario/documentos");
+        assert_eq!(full, "/home/usuario/documentos/contrato.pdf");
     }
 
     #[test]

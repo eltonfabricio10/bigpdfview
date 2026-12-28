@@ -49,7 +49,7 @@ pub(crate) struct WindowChromeParts {
 }
 
 /// Abas arredondadas originais (o desenho estilo navegador
-/// não deu certo — decisão do Elton, volta como estava),
+/// não deu certo — decisão de produto, volta como estava),
 /// instalado uma vez. Mantidos do pacote da Nova aba: botão
 /// de nova aba com hover de fundo, hover de fundo na aba
 /// inativa, linha fina azul embaixo da ativa e aba mais baixa.
@@ -134,7 +134,7 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     let header = gtk::HeaderBar::new();
     let title = gtk::Label::new(Some("BigPDFView"));
     header.set_title_widget(Some(&title));
-    // Ordem da barra de título (decisão do Elton): hambúrguer
+    // Ordem da barra de título (decisão de produto): hambúrguer
     // no início, colado nas ações, sem ícone oficial na barra
     // (o ícone da janela segue no set_icon_name acima, para
     // barra de tarefas/alt-tab), e imprimir separado dos
@@ -148,7 +148,7 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     header.pack_start(&open_button);
     let sidebar_button = action_button("bigpdfview-layout-sidebar-symbolic", &tr("Thumbnails"));
     header.pack_start(&sidebar_button);
-    // Sem botão de detalhes no header (pedido do Elton): o
+    // Sem botão de detalhes no header (pedido registrado): o
     // painel de sumário/detalhes fica no menu Exibir, com o
     // ícone das miniaturas espelhado para o lado direito.
     let print_button = action_button(
@@ -185,7 +185,7 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
     // miniaturas: dentro do Notebook ela ficava à direita da
     // barra de miniaturas, cuja largura é por documento, e
     // trocar de aba deslocava as abas junto (tremor relatado
-    // pelo Elton). O + abre o seletor de PDF direto, ligado
+    // pelo usuário). O + abre o seletor de PDF direto, ligado
     // em `build_empty_state`; a lista de abas fica no fim da
     // faixa, para trocar de documento sem caçar na faixa.
     let tab_list_button = crate::tab_list::build_tab_list_button(&tab_manager, &window);
@@ -377,7 +377,7 @@ pub(crate) fn build_layout(parts: LayoutParts<'_>) -> (gtk::Stack, gtk::Paned, g
     document_paned.set_shrink_start_child(false);
     // O painel pode encolher abaixo do mínimo do conteúdo:
     // título longo elipsa em vez de empurrar o divisor e
-    // alargar a barra sozinho (relato do Elton, sumário
+    // alargar a barra sozinho (relato registrado, sumário
     // grande medido em ~328px). Quem manda na largura é a
     // desejada, ancorada ao redimensionar e presa nos limites ao
     // arrastar — nunca o mínimo de um rótulo.
@@ -398,7 +398,7 @@ pub(crate) fn build_layout(parts: LayoutParts<'_>) -> (gtk::Stack, gtk::Paned, g
     // arrasto falhava: o gesto interno do GtkPaned reivindica a
     // sequência e cancela o nosso, a largura nova não era
     // aprendida e a âncora puxava o painel de volta — durante o
-    // arrasto, isso é a tela tremendo (relato do Elton).
+    // arrasto, isso é a tela tremendo (relato registrado).
     track_divider_drag(&document_paned);
     let auxiliary_last_total = Rc::new(Cell::new(0_i32));
     let auxiliary_for_position = auxiliary_sidebar.clone();
@@ -433,7 +433,7 @@ pub(crate) fn build_layout(parts: LayoutParts<'_>) -> (gtk::Stack, gtk::Paned, g
     // nunca durante o arrasto. Uma tentativa por total: a
     // posição alocada pode diferir do alvo pela alça/mínimos do
     // GTK, e exigir igualdade fazia a âncora tentar de novo a
-    // cada quadro, brigando com o mouse (relato do Elton).
+    // cada quadro, brigando com o mouse (relato registrado).
     let auxiliary_for_tick = auxiliary_sidebar.clone();
     let width_for_tick = auxiliary_width.clone();
     let adjusting_for_tick = auxiliary_adjusting.clone();
@@ -567,7 +567,7 @@ pub(crate) fn build_empty_state(
         toast_overlay: toast_overlay.clone(),
     };
     // Botão + depois da última aba: abre o seletor de PDF
-    // direto (decisão do Elton). Escolheu, nasce a aba com o
+    // direto (decisão de produto). Escolheu, nasce a aba com o
     // arquivo; cancelou, nenhuma aba é criada — a aba só
     // nasce com caminho escolhido, em open_paths_with_feedback.
     // A tela vazia com recentes continua existindo ao fechar
@@ -633,7 +633,7 @@ pub(crate) fn build_empty_state(
     // aba ainda está no sinal: nesse momento o `current_page`
     // do Notebook ainda aponta para a aba anterior, e ler a
     // ativa por ele invertia a barra de ações — documento sem
-    // barra, guia vazia com barra (relato do Elton). Fora do
+    // barra, guia vazia com barra (relato registrado). Fora do
     // sinal (botões, configurações), `None` lê a ativa atual.
     let update_empty_state: Rc<dyn Fn(Option<Rc<crate::app::ViewerController>>)> = Rc::new({
         let document_stack = document_stack.clone();
@@ -668,7 +668,7 @@ pub(crate) fn build_empty_state(
             // mesmo na guia vazia (só desabilitada): sumir e
             // voltar fazia a faixa de abas pular de altura a
             // cada troca documento↔Nova aba — o tremor que o
-            // Elton continuou vendo. Sem aba nenhuma, aí sim
+            // usuário continuou vendo. Sem aba nenhuma, aí sim
             // some junto com o notebook (tela vazia limpa).
             toolbar_host.set_visible(has_tabs);
             toolbar_host.set_sensitive(active_has_document);

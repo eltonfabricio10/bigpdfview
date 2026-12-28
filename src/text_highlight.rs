@@ -356,7 +356,7 @@ pub(crate) enum UndoKind {
 
 /// Foto das marcas antes da última ação, por documento na
 /// sessão da aba. Ctrl+Z restaura só ela — sem pilha profunda
-/// nem refazer, como pediu o Elton ("só a última").
+/// nem refazer, como pediu o usuário ("só a última").
 #[derive(Clone, Debug)]
 pub(crate) struct HighlightUndo {
     pub(crate) path: PathBuf,

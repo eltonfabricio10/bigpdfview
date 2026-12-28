@@ -431,7 +431,7 @@ impl ViewerController {
         // rolagem na origem, não no evento anterior. Recalcular
         // evento a evento acumulava deriva de clamp/arredondamento
         // na alternância rápida +/− e a página pulava (relato do
-        // Elton, teste de estresse).
+        // relato, teste de estresse).
         let anchor = {
             let mut slot = self.runtime.zoom_gesture_anchor.borrow_mut();
             if slot.is_none() {
@@ -1890,7 +1890,7 @@ impl ViewerController {
 /// Largura do campo de página em caracteres: os dígitos do
 /// total (102 páginas = 3), sem sobrar o espaço dos antigos
 /// botões −/+. Piso de 2 para documento curto não espremer o
-/// número, teto de 6. Barra flexível, decisão do Elton.
+/// número, teto de 6. Barra flexível, decisão de produto.
 fn page_entry_width_chars(page_count: i32) -> i32 {
     let digits = page_count.max(1).to_string().len() as i32;
     digits.clamp(2, 6)
