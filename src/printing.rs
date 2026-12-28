@@ -876,6 +876,37 @@ pub struct PrinterAnnouncement {
     pub info: crate::printer_options::PrinterSystemInfo,
 }
 
+/// Anúncios guardados da sessão, por impressora, com a mesma
+/// validade da lista de impressoras: reabrir o diálogo nesse
+/// intervalo já nasce com frente e verso e opções da
+/// impressora prontos, sem esperar a sonda voltar (o botão
+/// de opções aparecendo depois empurrava os controles).
+/// Passada a validade, sonda de novo — opção que mudou na
+/// fila aparece na abertura seguinte.
+type PrinterAnnouncementCache = Mutex<HashMap<String, (Instant, Option<PrinterAnnouncement>)>>;
+
+fn printer_announcement_cache() -> &'static PrinterAnnouncementCache {
+    static CACHE: OnceLock<PrinterAnnouncementCache> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Anúncio guardado e ainda válido: `Some` de fora é "tem
+/// guardado", o de dentro é o anúncio (`None` = a sonda
+/// anterior não descobriu nada, e isso também vale guardar
+/// pelo mesmo intervalo para não sondar a cada abertura).
+pub fn cached_printer_announcement(printer: &str) -> Option<Option<PrinterAnnouncement>> {
+    let cache = printer_announcement_cache().lock().ok()?;
+    let (fetched_at, announcement) = cache.get(printer)?;
+    (fetched_at.elapsed() < PRINTER_CACHE_TTL).then(|| announcement.clone())
+}
+
+/// Guarda o anúncio que a sonda acabou de trazer.
+pub fn remember_printer_announcement(printer: &str, announcement: Option<PrinterAnnouncement>) {
+    if let Ok(mut cache) = printer_announcement_cache().lock() {
+        cache.insert(printer.to_string(), (Instant::now(), announcement));
+    }
+}
+
 /// Roda um comando de descoberta forçando inglês, como no
 /// `lpstat`: a leitura não depende do idioma do sistema.
 fn run_discovery_command(command: &mut Command) -> Option<String> {
@@ -5004,6 +5035,30 @@ mod tests {
         // Fila que o CUPS não conhece: comando falha, dúvida.
         assert_eq!(super::printer_duplex_options(&backend, "Sumiu"), None);
         let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn printer_announcement_is_remembered_for_the_next_opening() {
+        // Reabrir o diálogo dentro da validade nasce com o
+        // anúncio pronto, sem esperar a sonda; fila nunca
+        // sondada não tem guardado, e "não descobriu nada"
+        // também fica guardado pelo mesmo intervalo.
+        let announcement = super::PrinterAnnouncement {
+            duplex: Some(vec![Duplex::OneSided, Duplex::LongEdge]),
+            options: Vec::new(),
+            info: Default::default(),
+        };
+        super::remember_printer_announcement("CacheTeste", Some(announcement.clone()));
+        assert_eq!(
+            super::cached_printer_announcement("CacheTeste"),
+            Some(Some(announcement))
+        );
+        super::remember_printer_announcement("CacheTesteVazia", None);
+        assert_eq!(
+            super::cached_printer_announcement("CacheTesteVazia"),
+            Some(None)
+        );
+        assert_eq!(super::cached_printer_announcement("CacheTesteNunca"), None);
     }
 
     #[test]

@@ -92,6 +92,7 @@ impl PrintDialog {
         if let Ok(rx) = self.state.duplex.rx.try_borrow_mut() {
             while let Ok((printer, announcement)) = rx.try_recv() {
                 self.state.duplex.pending.borrow_mut().remove(&printer);
+                crate::printing::remember_printer_announcement(&printer, announcement.clone());
                 self.state
                     .duplex
                     .cache

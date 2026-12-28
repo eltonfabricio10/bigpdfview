@@ -24,10 +24,10 @@ use crate::print_choice::{
     DialogChoice, DuplexChoice,
 };
 use crate::printing::{
-    inspect_pdf_background, inspect_pdf_page_sizes_background, paper_size_by_name, print_path,
-    print_path_for_file, print_summary, printer_announcement, Duplex, PreviewImage, PrintBackend,
-    PrintColor, PrintOptions, PrintOrientation, PrintScale, PrinterAnnouncement,
-    PrinterDiscoveryResult, SheetOrder, PAPER_SIZES,
+    cached_printer_announcement, inspect_pdf_background, inspect_pdf_page_sizes_background,
+    paper_size_by_name, print_path, print_path_for_file, print_summary, printer_announcement,
+    Duplex, PreviewImage, PrintBackend, PrintColor, PrintOptions, PrintOrientation, PrintScale,
+    PrinterAnnouncement, PrinterDiscoveryResult, SheetOrder, PAPER_SIZES,
 };
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -70,12 +70,13 @@ pub(crate) fn wrap_label(text: Option<&str>) -> gtk::Label {
 
 /// Abas dos controles sem cara de notebook antigo: seletor
 /// segmentado limpo (Página / Opções da impressora) sobre uma
-/// pilha. Sem opção anunciada, o seletor nem aparece e o
-/// diálogo é só a página principal. A prévia fica fora,
-/// sempre à direita.
+/// pilha. Com impressão disponível o seletor nasce visível,
+/// antes de qualquer sonda voltar: o botão da impressora só
+/// habilita quando o anúncio chega (ou já está guardado da
+/// abertura anterior), então nada aparece depois empurrando
+/// os controles. A prévia fica fora, sempre à direita.
 #[derive(Clone)]
 pub(crate) struct PrintTabs {
-    pub(crate) switcher: gtk::Box,
     pub(crate) stack: gtk::Stack,
     pub(crate) page_button: gtk::ToggleButton,
     pub(crate) printer_button: gtk::ToggleButton,
@@ -88,9 +89,11 @@ impl PrintTabs {
         self.printer_button.set_active(false);
     }
 
-    pub(crate) fn set_printer_visible(&self, visible: bool) {
-        self.switcher.set_visible(visible);
-        if !visible {
+    /// Habilita/desabilita o botão da impressora sem mexer na
+    /// geometria: o seletor já está na tela desde a abertura.
+    pub(crate) fn set_printer_available(&self, available: bool) {
+        self.printer_button.set_sensitive(available);
+        if !available {
             self.show_page();
         }
     }
@@ -394,7 +397,7 @@ fn show_dialog(
     // interruptor nasce desabilitado; com marcas, desligado.
     let marks = crate::text_highlight::print_marks_for(controller, &document_path);
     let notes = crate::note::print_notes_for(controller, &document_path);
-    let shell = crate::print_dialog_build::build_shell(&controller.chrome.window);
+    let shell = crate::print_dialog_build::build_shell(&controller.chrome.window, cups_available);
     let built = crate::print_dialog_build::build_controls(
         &shell,
         cups_available,
@@ -1009,8 +1012,9 @@ impl PrintDialog {
 
     /// Reconstrói a aba de opções com o que a impressora
     /// anuncia, já no valor lembrado dela (ou no padrão da
-    /// fila). Sem anúncio ou sem opção além do diálogo, a
-    /// seção some — nada de seção vazia.
+    /// fila). Sem anúncio ou sem opção além do diálogo, o
+    /// botão da impressora fica desabilitado no lugar dele —
+    /// o seletor nunca nasce depois da abertura.
     pub(crate) fn rebuild_printer_options(
         self: &Rc<Self>,
         printer: Option<&str>,
@@ -1029,7 +1033,7 @@ impl PrintDialog {
             .map(|announcement| announcement.info.rows())
             .unwrap_or_default();
         if options.is_empty() && info_rows.is_empty() {
-            controls.tabs.set_printer_visible(false);
+            controls.tabs.set_printer_available(false);
             return;
         }
         let remembered: HashMap<String, String> = printer
@@ -1079,15 +1083,16 @@ impl PrintDialog {
             controls.combos.borrow_mut().push((option, combo));
         }
         self.state.flags.applying.set(false);
-        controls.tabs.set_printer_visible(true);
+        controls.tabs.set_printer_available(true);
     }
 
     /// Consulta o que a impressora anuncia (frente e verso e
     /// opções avançadas), fora da thread da interface, com
     /// cache por impressora. Enquanto não volta, o estado é
     /// "não confirmado" (automático oferecido com aviso; o
-    /// manual sempre funciona) e a aba de opções fica oculta
-    /// — opção da impressora anterior nunca vaza para a nova.
+    /// manual sempre funciona) e o botão de opções fica
+    /// desabilitado no lugar — opção da impressora anterior
+    /// nunca vaza para a nova, e nada pula de lugar.
     pub(crate) fn update_duplex(self: &Rc<Self>, printer: Option<String>) {
         let Some(printer) = printer else {
             *self.state.duplex.supported.borrow_mut() = None;
@@ -1098,6 +1103,23 @@ impl PrintDialog {
             return;
         };
         if let Some(announcement) = self.state.duplex.cache.borrow().get(&printer).cloned() {
+            *self.state.duplex.supported.borrow_mut() =
+                announcement.as_ref().and_then(|a| a.duplex.clone());
+            self.rebuild_duplex_items(announcement.as_ref().and_then(|a| a.duplex.as_ref()));
+            self.rebuild_printer_options(Some(&printer), announcement.as_ref());
+            self.state.preview.dirty.set(true);
+            self.refresh_summary();
+            return;
+        }
+        // Anúncio guardado da abertura anterior (mesma validade
+        // da lista de impressoras): reabrir já nasce com o
+        // botão de opções habilitado, sem esperar a sonda.
+        if let Some(announcement) = cached_printer_announcement(&printer) {
+            self.state
+                .duplex
+                .cache
+                .borrow_mut()
+                .insert(printer.clone(), announcement.clone());
             *self.state.duplex.supported.borrow_mut() =
                 announcement.as_ref().and_then(|a| a.duplex.clone());
             self.rebuild_duplex_items(announcement.as_ref().and_then(|a| a.duplex.as_ref()));

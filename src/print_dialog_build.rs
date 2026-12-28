@@ -103,7 +103,7 @@ fn opaque_text(label: &gtk::Label) {
 /// Casca: janela do diálogo, grade à esquerda, prévia à direita e
 /// ações embaixo (sempre visíveis; o conteúdo rola por dentro).
 #[allow(deprecated)]
-pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
+pub(crate) fn build_shell(parent: &adw::ApplicationWindow, cups_available: bool) -> DialogShell {
     let dialog = gtk::Window::new();
     dialog.set_transient_for(Some(parent));
     dialog.set_modal(true);
@@ -140,9 +140,12 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     grid.set_hexpand(true);
     grid.set_valign(gtk::Align::Start);
     // Abas dos controles sem notebook antigo (ficou horrível,
-    // Elton): seletor segmentado limpo sobre pilha. A aba da
-    // impressora só aparece quando a fila anuncia algo além do
-    // diálogo; sem anúncio, nem o seletor aparece.
+    // Elton): seletor segmentado limpo sobre pilha. Com
+    // impressão disponível ele nasce visível, antes da
+    // descoberta e da sonda voltarem — aparecer depois
+    // empurrava os controles (Elton). O botão da impressora
+    // nasce desabilitado e habilita quando o anúncio chega;
+    // sem impressão, destino é arquivo e não há seletor.
     let printer_info = gtk::Label::new(None);
     printer_info.set_xalign(0.0);
     printer_info.set_selectable(true);
@@ -179,13 +182,14 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     page_button.set_hexpand(true);
     let printer_button = gtk::ToggleButton::with_label(&tr("Printer options"));
     printer_button.set_hexpand(true);
+    printer_button.set_sensitive(false);
     let switcher = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     switcher.add_css_class("linked");
     switcher.set_homogeneous(true);
     switcher.set_halign(gtk::Align::Fill);
     switcher.append(&page_button);
     switcher.append(&printer_button);
-    switcher.set_visible(false);
+    switcher.set_visible(cups_available);
     {
         let stack = stack.clone();
         let other = printer_button.clone();
@@ -212,7 +216,6 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
         });
     }
     let tabs = crate::print_dialog::PrintTabs {
-        switcher: switcher.clone(),
         stack: stack.clone(),
         page_button: page_button.clone(),
         printer_button: printer_button.clone(),
