@@ -349,6 +349,35 @@ pub(crate) fn execute_thumbnail(
             .get_or_open(shared, &job.path)
             .map_err(|error| crate::engine::ThumbnailError::Failed(error.to_string()))
             .and_then(|entry| {
+                // Página lembrada em disco serve de miniatura
+                // reduzida: sem decodificar a capa de novo no
+                // pool, competindo com a página principal.
+                if crate::page_cache::enabled()
+                    && !entry.encrypted
+                    && crate::page_ops::copy_allowed(&entry.document)
+                {
+                    if let (Some(dir), Some(fingerprint)) =
+                        (crate::page_cache::cache_dir(), entry.fingerprint)
+                    {
+                        if let Some(raster) = crate::page_cache::load(
+                            &dir,
+                            &job.path,
+                            fingerprint,
+                            job.page_index,
+                            job.rotation,
+                        ) {
+                            if let Some(thumbnail) = crate::engine::thumbnail_from_cached(
+                                &entry.document,
+                                &raster,
+                                job.page_index,
+                                job.rotation,
+                                job.max_edge_px,
+                            ) {
+                                return thumbnail.map_err(crate::engine::ThumbnailError::Failed);
+                            }
+                        }
+                    }
+                }
                 crate::engine::render_thumbnail(
                     &entry.document,
                     job.page_index,
@@ -433,6 +462,32 @@ fn execute_render(
         .get_or_open(shared, &request.path)
         .map_err(|error| error.to_string())
         .and_then(|entry| {
+            // Página lembrada em disco: reabrir mostra na hora,
+            // sem decodificar a imagem da capa de novo. Mesma
+            // regra do cache de OCR — documento com senha ou
+            // cópia proibida nunca grava nem carrega.
+            let remember = crate::page_cache::enabled()
+                && !entry.encrypted
+                && crate::page_ops::copy_allowed(&entry.document);
+            if remember
+                && entry
+                    .cached_raster_for(request.page_index, request.rotation)
+                    .is_none()
+            {
+                if let (Some(dir), Some(fingerprint)) =
+                    (crate::page_cache::cache_dir(), entry.fingerprint)
+                {
+                    if let Some(raster) = crate::page_cache::load(
+                        &dir,
+                        &request.path,
+                        fingerprint,
+                        request.page_index,
+                        request.rotation,
+                    ) {
+                        entry.insert_raster(raster);
+                    }
+                }
+            }
             let rendered = crate::engine::render_page(
                 &entry.document,
                 &request,
@@ -444,6 +499,15 @@ fn execute_render(
             // decodificar a imagem de novo.
             if let Ok(page) = &rendered {
                 entry.remember_raster(page);
+                // A página que a pessoa está vendo vira a
+                // lembrada em disco (fora desta thread):
+                // reabrir o documento mostra ela na hora.
+                // Pré-busca de vizinha não — ninguém pediu.
+                if remember && !request.prefetch && !request.background {
+                    if let Some(fingerprint) = entry.fingerprint {
+                        crate::page_cache::save_async(request.path.clone(), fingerprint, page);
+                    }
+                }
             }
             rendered
         });

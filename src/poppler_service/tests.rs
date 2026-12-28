@@ -1888,4 +1888,103 @@ fn bench_pdf_externo() {
         bigger.height
     );
     service.shutdown();
+
+    // Etapas da abertura num serviço novo, como na tela:
+    // validar, sumário, tamanhos e miniaturas de todas as
+    // páginas (pool). A primeira página não espera por elas —
+    // aqui é só para saber quanto cada uma custa.
+    let wake: crate::ui_dispatch::WakeFn = std::sync::Arc::new(|| {});
+    let service = service_with_owner(99);
+    let start = Instant::now();
+    let pages = service
+        .open_async(99, 1, path.clone(), None, wake.clone())
+        .recv_timeout(Duration::from_secs(15))
+        .expect("open reply")
+        .expect("open");
+    println!("validar abertura: {:?}", start.elapsed());
+    let start = Instant::now();
+    let _ = service
+        .outline(99, 1, path.clone(), wake.clone())
+        .recv_timeout(Duration::from_secs(15))
+        .expect("outline reply");
+    println!("sumário: {:?}", start.elapsed());
+    let start = Instant::now();
+    let _ = service.page_sizes_blocking(&path).expect("sizes");
+    println!("tamanhos: {:?}", start.elapsed());
+    let start = Instant::now();
+    let receivers: Vec<_> = (0..pages)
+        .map(|page| service.thumbnail(99, 1, path.clone(), page, 0, 184, wake.clone(), false))
+        .collect();
+    for receiver in receivers {
+        let _ = receiver
+            .recv_timeout(Duration::from_secs(15))
+            .expect("thumbnail reply");
+    }
+    println!("miniaturas ({pages} páginas): {:?}", start.elapsed());
+    service.shutdown();
+
+    // Página lembrada em disco: primeira abertura grava (pasta
+    // própria da medição), reabrir mostra sem decodificar.
+    let cache_dir = std::env::temp_dir().join(format!(
+        "bigpdfview-bench-page-cache-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&cache_dir);
+    std::env::set_var("BIGPDFVIEW_PAGE_CACHE_DIR", &cache_dir);
+    crate::page_cache::set_enabled(true);
+    let fit = || {
+        Some(crate::engine::FitSpec {
+            mode: crate::viewer_state::ZoomMode::FitPage,
+            viewport_width: 900,
+            viewport_height: 700,
+            layout_mode: crate::viewer_state::LayoutMode::SinglePage,
+        })
+    };
+    let service = service_with_owner(99);
+    let start = Instant::now();
+    service.request_with_fit(99, path.clone(), 0, 1.0, 1.0, 0, fit());
+    let _ = wait_page(&service, 99);
+    println!(
+        "abertura fit (grava página lembrada): {:?}",
+        start.elapsed()
+    );
+    // A gravação é fora da thread: espera o arquivo nascer.
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while crate::page_cache::total_size(&cache_dir) == 0 {
+        assert!(Instant::now() < deadline, "página lembrada não gravou");
+        thread::sleep(Duration::from_millis(2));
+    }
+    println!(
+        "página lembrada: {} bytes",
+        crate::page_cache::total_size(&cache_dir)
+    );
+    service.shutdown();
+    for i in 0..3 {
+        let service = service_with_owner(99);
+        let start = Instant::now();
+        let _ = service
+            .open_async(99, 1, path.clone(), None, wake.clone())
+            .recv_timeout(Duration::from_secs(15))
+            .expect("open reply")
+            .expect("open");
+        service.request_with_fit(99, path.clone(), 0, 1.0, 1.0, 0, fit());
+        let _ = wait_page(&service, 99);
+        println!(
+            "reabertura fit #{i} (página lembrada): {:?}",
+            start.elapsed()
+        );
+        let start = Instant::now();
+        let _ = service
+            .thumbnail(99, 1, path.clone(), 0, 0, 184, wake.clone(), false)
+            .recv_timeout(Duration::from_secs(15))
+            .expect("thumbnail reply");
+        println!(
+            "miniatura da capa #{i} (página lembrada): {:?}",
+            start.elapsed()
+        );
+        service.shutdown();
+    }
+    crate::page_cache::set_enabled(false);
+    std::env::remove_var("BIGPDFVIEW_PAGE_CACHE_DIR");
+    let _ = std::fs::remove_dir_all(&cache_dir);
 }

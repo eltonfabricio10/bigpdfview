@@ -312,6 +312,21 @@ msgstr "Недавние на главном экране:"
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "Сколько недавних документов показывается на начальном экране (по умолчанию: 50)."
 
+msgid "Remember last page shown"
+msgstr "Запоминать последнюю показанную страницу"
+
+msgid "The last page shown is remembered in the program folder, so reopening a document shows it right away. Password-protected documents and documents that forbid copying are never remembered."
+msgstr "Последняя показанная страница сохраняется в папке программы, поэтому при повторном открытии документа она появляется сразу. Документы с паролем и документы, запрещающие копирование, никогда не запоминаются."
+
+msgid "Remembered pages: {size}"
+msgstr "Запомненные страницы: {size}"
+
+msgid "Clear remembered pages"
+msgstr "Удалить запомненные страницы"
+
+msgid "Remembered pages cleared."
+msgstr "Запомненные страницы удалены."
+
 msgid "Keyboard shortcuts"
 msgstr "Сочетания клавиш"
 
@@ -2268,17 +2283,14 @@ msgstr "Откройте PDF, чтобы увидеть его свойства.
 msgid "Reading was interrupted before it finished."
 msgstr "Чтение было прервано до завершения."
 
-msgid "Hide panel"
-msgstr "Скрыть панель"
-
-msgid "Details"
-msgstr "Сведения"
-
 msgid "Hide side panel"
 msgstr "Скрыть боковую панель"
 
 msgid "Outline"
 msgstr "Оглавление"
+
+msgid "Details"
+msgstr "Сведения"
 
 msgid "PDF outline"
 msgstr "Оглавление PDF"

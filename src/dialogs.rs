@@ -485,7 +485,7 @@ pub(crate) fn build_settings_dialog(
 
     let settings_sections = gtk::Box::new(gtk::Orientation::Vertical, 18);
 
-    let view = build_view_section(&settings);
+    let view = build_view_section(&settings, &show_toast);
     settings_sections.append(&view.section);
     let ocr = crate::ocr_prefs::build_ocr_section(&settings, &show_toast);
     settings_sections.append(&ocr.section);
@@ -505,6 +505,7 @@ pub(crate) fn build_settings_dialog(
     let thumbnail_ids = view.thumbnail_ids;
     let resume_switch = view.resume_switch.clone();
     let recents_spin = view.recents_spin.clone();
+    let page_cache_switch = view.page_cache_switch.clone();
     let shortcut_buttons = shortcuts.buttons.clone();
     let shortcut_values = shortcuts.values.clone();
     let shortcut_actions = shortcuts.actions;
@@ -546,6 +547,7 @@ pub(crate) fn build_settings_dialog(
         voice_ids: voice.ids.clone(),
         resume_switch: resume_switch.clone(),
         recents_spin: recents_spin.clone(),
+        page_cache_switch: page_cache_switch.clone(),
         on_saved: on_saved.clone(),
         show_toast: show_toast.clone(),
     };
@@ -595,6 +597,7 @@ struct SettingsSave {
     voice_ids: Vec<String>,
     resume_switch: gtk::Switch,
     recents_spin: gtk::SpinButton,
+    page_cache_switch: gtk::Switch,
     on_saved: Rc<dyn Fn()>,
     show_toast: SettingsToast,
 }
@@ -619,6 +622,7 @@ fn save_settings(ctx: &SettingsSave) {
     let voice_ids_for_save = ctx.voice_ids.clone();
     let resume_switch_for_save = ctx.resume_switch.clone();
     let recents_spin_for_save = ctx.recents_spin.clone();
+    let page_cache_switch_for_save = ctx.page_cache_switch.clone();
     let on_saved_for_save = ctx.on_saved.clone();
     let show_toast_for_save = ctx.show_toast.clone();
     let layout_ids_for_save = ctx.layout_ids;
@@ -689,6 +693,7 @@ fn save_settings(ctx: &SettingsSave) {
         .map(|value| crate::ocr_language::normalize(value))
         .unwrap_or_else(|| "auto".to_string());
     next_settings.ocr_cache_enabled = ocr_cache_switch_for_save.is_active();
+    next_settings.page_cache_enabled = page_cache_switch_for_save.is_active();
     next_settings.speech_voice = voice_ids_for_save
         .get(voice_combo_for_save.selected() as usize)
         .map(|value| crate::voice::normalize_choice(value))
@@ -759,11 +764,12 @@ struct ViewSection {
     thumbnail_ids: [&'static str; 3],
     resume_switch: gtk::Switch,
     recents_spin: gtk::SpinButton,
+    page_cache_switch: gtk::Switch,
 }
 
 /// Seção "Visualização do documento": layout, tema, menu,
 /// miniaturas, reabrir último, recentes e incremento do zoom.
-fn build_view_section(settings: &AppSettings) -> ViewSection {
+fn build_view_section(settings: &AppSettings, show_toast: &SettingsToast) -> ViewSection {
     let view_section = crate::ui_helpers::section_frame(&tr("Document view"));
     let view_options = gtk::Box::new(gtk::Orientation::Vertical, 14);
     view_options.set_margin_top(16);
@@ -908,6 +914,88 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
     recents_row.append(&recents_spin);
     view_options.append(&recents_row);
 
+    // Página lembrada em disco: reabrir mostra na hora, sem
+    // decodificar a imagem da capa de novo. Desligar não apaga
+    // o que já está guardado — limpar é botão próprio.
+    let page_cache_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    let page_cache_label = gtk::Label::new(Some(&tr("Remember last page shown")));
+    page_cache_label.set_xalign(0.0);
+    page_cache_label.set_hexpand(true);
+    let page_cache_switch = gtk::Switch::new();
+    page_cache_switch.set_active(settings.page_cache_enabled);
+    page_cache_switch.set_valign(gtk::Align::Center);
+    page_cache_row.append(&page_cache_label);
+    page_cache_row.append(&page_cache_switch);
+    view_options.append(&page_cache_row);
+
+    let page_cache_hint = gtk::Label::new(Some(&tr(
+        "The last page shown is remembered in the program folder, so reopening a document shows it right away. Password-protected documents and documents that forbid copying are never remembered.",
+    )));
+    page_cache_hint.set_xalign(0.0);
+    page_cache_hint.set_wrap(true);
+    page_cache_hint.add_css_class("dim-label");
+    view_options.append(&page_cache_hint);
+
+    let page_cache_size_row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    let page_cache_size_label = gtk::Label::new(None);
+    page_cache_size_label.set_xalign(0.0);
+    page_cache_size_label.set_hexpand(true);
+    let refresh_page_cache_size = {
+        let label = page_cache_size_label.clone();
+        move || {
+            let bytes = crate::page_cache::cache_dir()
+                .map(|dir| crate::page_cache::total_size(&dir))
+                .unwrap_or(0);
+            label.set_text(&trf(
+                "Remembered pages: {size}",
+                &[("size", crate::engine::human_file_size(bytes))],
+            ));
+        }
+    };
+    refresh_page_cache_size();
+    let clear_page_cache_button = gtk::Button::with_label(&tr("Clear remembered pages"));
+    {
+        let show_toast = show_toast.clone();
+        clear_page_cache_button.connect_clicked(move |button| {
+            let Some(dir) = crate::page_cache::cache_dir() else {
+                return;
+            };
+            button.set_sensitive(false);
+            let button_done = button.clone();
+            let refresh = refresh_page_cache_size.clone();
+            let show_toast = show_toast.clone();
+            let (sender, receiver) = std::sync::mpsc::channel::<()>();
+            let receiver_slot = Rc::new(RefCell::new(Some(receiver)));
+            let slot = receiver_slot.clone();
+            let token = crate::ui_dispatch::register(Rc::new(move || {
+                let done = slot.borrow().as_ref().is_some_and(|rx| {
+                    !matches!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty))
+                });
+                if done {
+                    button_done.set_sensitive(true);
+                    refresh();
+                    show_toast(&tr("Remembered pages cleared."));
+                }
+                !done
+            }));
+            let wake = crate::ui_dispatch::wake_fn(token);
+            let spawned = std::thread::Builder::new()
+                .name("bigpdfview-page-cache".into())
+                .spawn(move || {
+                    crate::page_cache::clear(&dir);
+                    let _ = sender.send(());
+                    wake();
+                });
+            if spawned.is_err() {
+                crate::ui_dispatch::unregister(token);
+                button.set_sensitive(true);
+            }
+        });
+    }
+    page_cache_size_row.append(&page_cache_size_label);
+    page_cache_size_row.append(&clear_page_cache_button);
+    view_options.append(&page_cache_size_row);
+
     view_section.set_child(Some(&view_options));
 
     ViewSection {
@@ -924,6 +1012,7 @@ fn build_view_section(settings: &AppSettings) -> ViewSection {
         thumbnail_ids,
         resume_switch,
         recents_spin,
+        page_cache_switch,
     }
 }
 

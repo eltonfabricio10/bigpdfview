@@ -312,6 +312,21 @@ msgstr "Récents sur l'écran d'accueil :"
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "Nombre de documents récents affichés sur l’écran d’accueil (par défaut : 50)."
 
+msgid "Remember last page shown"
+msgstr "Mémoriser la dernière page affichée"
+
+msgid "The last page shown is remembered in the program folder, so reopening a document shows it right away. Password-protected documents and documents that forbid copying are never remembered."
+msgstr "La dernière page affichée est conservée dans le dossier du programme, donc rouvrir un document l'affiche aussitôt. Les documents protégés par mot de passe et ceux qui interdisent la copie ne sont jamais mémorisés."
+
+msgid "Remembered pages: {size}"
+msgstr "Pages mémorisées : {size}"
+
+msgid "Clear remembered pages"
+msgstr "Effacer les pages mémorisées"
+
+msgid "Remembered pages cleared."
+msgstr "Pages mémorisées effacées."
+
 msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
 
@@ -2261,17 +2276,14 @@ msgstr "Ouvrez un PDF pour voir ses propriétés."
 msgid "Reading was interrupted before it finished."
 msgstr "La lecture a été interrompue avant la fin."
 
-msgid "Hide panel"
-msgstr "Masquer le panneau"
-
-msgid "Details"
-msgstr "Détails"
-
 msgid "Hide side panel"
 msgstr "Masquer le panneau latéral"
 
 msgid "Outline"
 msgstr "Sommaire"
+
+msgid "Details"
+msgstr "Détails"
 
 msgid "PDF outline"
 msgstr "Sommaire du PDF"

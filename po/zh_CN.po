@@ -312,6 +312,21 @@ msgstr "主页上的最近文件："
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "主屏幕上显示的最近文档数量（默认：50）。"
 
+msgid "Remember last page shown"
+msgstr "记住最后显示的页面"
+
+msgid "The last page shown is remembered in the program folder, so reopening a document shows it right away. Password-protected documents and documents that forbid copying are never remembered."
+msgstr "最后显示的页面会保存在程序文件夹中，重新打开文档时可立即显示。受密码保护的文档和禁止复制的文档绝不会被记住。"
+
+msgid "Remembered pages: {size}"
+msgstr "已记住的页面：{size}"
+
+msgid "Clear remembered pages"
+msgstr "清除已记住的页面"
+
+msgid "Remembered pages cleared."
+msgstr "已记住的页面已清除。"
+
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
 
@@ -2254,17 +2269,14 @@ msgstr "打开 PDF 以查看其属性。"
 msgid "Reading was interrupted before it finished."
 msgstr "读取在完成前被中断。"
 
-msgid "Hide panel"
-msgstr "隐藏面板"
-
-msgid "Details"
-msgstr "详情"
-
 msgid "Hide side panel"
 msgstr "隐藏侧边栏"
 
 msgid "Outline"
 msgstr "目录"
+
+msgid "Details"
+msgstr "详情"
 
 msgid "PDF outline"
 msgstr "PDF 目录"

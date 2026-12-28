@@ -312,6 +312,21 @@ msgstr "ホーム画面の最近の項目："
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr "ホーム画面に表示する最近の文書の数（既定: 50）。"
 
+msgid "Remember last page shown"
+msgstr "最後に表示したページを記憶する"
+
+msgid "The last page shown is remembered in the program folder, so reopening a document shows it right away. Password-protected documents and documents that forbid copying are never remembered."
+msgstr "最後に表示したページはプログラムのフォルダーに保存されるため、ドキュメントを開き直すとすぐに表示されます。パスワードで保護されたドキュメントとコピーが禁止されたドキュメントは決して記憶されません。"
+
+msgid "Remembered pages: {size}"
+msgstr "記憶したページ: {size}"
+
+msgid "Clear remembered pages"
+msgstr "記憶したページを消去"
+
+msgid "Remembered pages cleared."
+msgstr "記憶したページを消去しました。"
+
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
@@ -2254,17 +2269,14 @@ msgstr "プロパティを見るには PDF を開いてください。"
 msgid "Reading was interrupted before it finished."
 msgstr "読み取りが完了前に中断されました。"
 
-msgid "Hide panel"
-msgstr "パネルを隠す"
-
-msgid "Details"
-msgstr "詳細"
-
 msgid "Hide side panel"
 msgstr "サイドパネルを隠す"
 
 msgid "Outline"
 msgstr "目次"
+
+msgid "Details"
+msgstr "詳細"
 
 msgid "PDF outline"
 msgstr "PDF の目次"

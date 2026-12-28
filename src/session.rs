@@ -252,6 +252,10 @@ pub struct AppSettings {
     /// apaga o que já está guardado — limpar é botão próprio
     /// nas Configurações).
     pub ocr_cache_enabled: bool,
+    /// Guardar a última página mostrada em disco para reabrir
+    /// mostrando na hora (padrão ligado; desligar não apaga o
+    /// que já está guardado — limpar é botão próprio).
+    pub page_cache_enabled: bool,
     /// Voz da leitura em voz alta: "auto" (segue a interface)
     /// ou locale do catálogo de vozes naturais ("pt_BR", …).
     pub speech_voice: String,
@@ -395,6 +399,7 @@ impl Default for AppSettings {
             recent_limit: DEFAULT_RECENT_LIMIT,
             ocr_language: "auto".to_string(),
             ocr_cache_enabled: true,
+            page_cache_enabled: true,
             speech_voice: "auto".to_string(),
             highlight_color: "yellow".to_string(),
         }
@@ -454,6 +459,14 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
         format!(
             "ocr_cache={}",
             if settings.ocr_cache_enabled { "1" } else { "0" }
+        ),
+        format!(
+            "page_cache={}",
+            if settings.page_cache_enabled {
+                "1"
+            } else {
+                "0"
+            }
         ),
         format!(
             "speech_voice={}",
@@ -525,6 +538,9 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
             }
             "ocr_cache" => {
                 settings.ocr_cache_enabled = value.trim() != "0";
+            }
+            "page_cache" => {
+                settings.page_cache_enabled = value.trim() != "0";
             }
             "speech_voice" => {
                 settings.speech_voice = crate::voice::normalize_choice(value);
@@ -600,7 +616,9 @@ thread_local! {
 pub fn with_current_app_settings<R>(read: impl FnOnce(&AppSettings) -> R) -> R {
     CURRENT_SETTINGS.with(|slot| {
         if slot.borrow().is_none() {
-            *slot.borrow_mut() = Some(load_app_settings());
+            let loaded = load_app_settings();
+            crate::page_cache::set_enabled(loaded.page_cache_enabled);
+            *slot.borrow_mut() = Some(loaded);
         }
         read(slot.borrow().as_ref().expect("settings just loaded"))
     })
@@ -620,6 +638,7 @@ pub fn save_current_app_settings(settings: &AppSettings) -> Result<(), String> {
     let home = env::var("HOME")
         .map_err(|_| crate::i18n::tr("Could not find your user folder to save the settings."))?;
     try_save_app_settings_for_home(Path::new(&home), settings)?;
+    crate::page_cache::set_enabled(settings.page_cache_enabled);
     CURRENT_SETTINGS.with(|slot| *slot.borrow_mut() = Some(settings.clone()));
     Ok(())
 }

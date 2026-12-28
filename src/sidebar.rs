@@ -2025,9 +2025,12 @@ pub fn build_sidebar(context: &SidebarBuildContext) -> (gtk4::Box, gtk4::Box) {
     (sidebar_root, auxiliary_sidebar)
 }
 
-/// Painel de miniaturas: título, fechar e lista. Sem botões
-/// −/+: o tamanho é a largura da barra, arrastando o divisor —
-/// sobra o espaço todo para o texto (decisão do Elton).
+/// Painel de miniaturas: só a lista, sem cabeçalho. A faixa
+/// de abas em largura total já é o andar de cima; um título
+/// aqui virava segundo andar só sobre a barra, desalinhado da
+/// página (relato do Elton). Esconder é o botão da barra de
+/// título / menu Exibir. Sem botões −/+: o tamanho é a
+/// largura da barra, arrastando o divisor.
 fn build_thumbnail_panel(
     context: &SidebarBuildContext,
     tab_manager: &Rc<RefCell<DocumentTabManager>>,
@@ -2037,29 +2040,6 @@ fn build_thumbnail_panel(
     sidebar_root.add_css_class("sidebar");
     SIDEBAR_WIDTH.with(|state| {
         *state.root.borrow_mut() = Some(sidebar_root.downgrade());
-    });
-
-    let panel_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 2);
-    panel_header.set_margin_start(12);
-    panel_header.set_margin_end(8);
-    panel_header.set_margin_top(5);
-    panel_header.set_margin_bottom(5);
-    let panel_title = gtk4::Label::new(Some(&tr("Thumbnails")));
-    panel_title.set_xalign(0.0);
-    panel_title.set_hexpand(true);
-    // Barra no mínimo: o título encurta com elipse em vez de
-    // empurrar o fechar para fora.
-    panel_title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-    panel_title.set_tooltip_text(Some(&tr("Thumbnails")));
-    panel_header.append(&panel_title);
-    let close_button = crate::ui_helpers::small_close_button(&tr("Hide panel"));
-    panel_header.append(&close_button);
-    sidebar_root.append(&panel_header);
-    sidebar_root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
-
-    let hide_sidebar = sidebar_root.clone();
-    close_button.connect_clicked(move |_| {
-        hide_sidebar.set_visible(false);
     });
 
     let (sidebar_scrolled, thumbnail_placeholder, thumbnail_context) =
@@ -2103,9 +2083,9 @@ struct AuxiliaryPanel {
     /// o GtkStackSwitcher impunha mínimo de ~134px por botão e
     /// alargava a barra para ~283px sozinho.
     switcher: gtk4::Box,
+    switcher_filler: gtk4::Box,
     outline_button: gtk4::ToggleButton,
     details_button: gtk4::ToggleButton,
-    title: gtk4::Label,
     outline_section: Rc<RefCell<Option<gtk4::Box>>>,
     outline_available: Rc<Cell<bool>>,
     outline_desired: Rc<Cell<bool>>,
@@ -2119,8 +2099,10 @@ impl AuxiliaryPanel {
         if let Some(section) = self.outline_section.borrow().as_ref() {
             self.stack.page(section).set_visible(available);
         }
-        // Seletor com uma aba só não serve para nada: some junto.
+        // Seletor com uma aba só não serve para nada: some, e o
+        // espaço dele fica para o × continuar no canto.
         self.switcher.set_visible(available);
+        self.switcher_filler.set_visible(!available);
         let show_outline = available && self.outline_desired.get();
         self.outline_button.set_active(show_outline);
         self.details_button.set_active(!show_outline);
@@ -2137,8 +2119,6 @@ impl AuxiliaryPanel {
         if self.stack.child_by_name(page).is_some() {
             self.stack.set_visible_child_name(page);
         }
-        self.title
-            .set_text(&tr(if show_outline { "Outline" } else { "Details" }));
         self.applying.set(false);
     }
 
@@ -2157,22 +2137,10 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     // valores quebram/elipsam em vez de cortar ao arrastar.
     auxiliary_sidebar.set_size_request(AUXILIARY_PANEL_WIDTH_MIN, -1);
     auxiliary_sidebar.add_css_class("sidebar");
-    let auxiliary_header = gtk4::Box::new(gtk4::Orientation::Horizontal, 4);
-    auxiliary_header.set_margin_start(10);
-    auxiliary_header.set_margin_end(6);
-    auxiliary_header.set_margin_top(5);
-    auxiliary_header.set_margin_bottom(5);
-    // Até saber se o documento tem sumário, o painel é Detalhes.
-    let auxiliary_title = gtk4::Label::new(Some(&tr("Details")));
-    auxiliary_title.set_xalign(0.0);
-    auxiliary_title.set_hexpand(true);
-    auxiliary_title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-    auxiliary_title.set_width_chars(1);
-    auxiliary_header.append(&auxiliary_title);
+    // Sem título em cima: o conteúdo começa alinhado com a
+    // página, como as miniaturas — o seletor Sumário/Detalhes
+    // já nomeia o painel, e o × mora na linha dele, embaixo.
     let auxiliary_close = crate::ui_helpers::small_close_button(&tr("Hide side panel"));
-    auxiliary_header.append(&auxiliary_close);
-    auxiliary_sidebar.append(&auxiliary_header);
-    auxiliary_sidebar.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
     let hide_auxiliary_sidebar = auxiliary_sidebar.clone();
     auxiliary_close.connect_clicked(move |_| hide_auxiliary_sidebar.set_visible(false));
     let auxiliary_scrolled = gtk4::ScrolledWindow::new();
@@ -2195,10 +2163,6 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     auxiliary_switcher.add_css_class("linked");
     auxiliary_switcher.set_halign(gtk4::Align::Fill);
     auxiliary_switcher.set_hexpand(true);
-    auxiliary_switcher.set_margin_start(8);
-    auxiliary_switcher.set_margin_end(8);
-    auxiliary_switcher.set_margin_top(6);
-    auxiliary_switcher.set_margin_bottom(10);
     auxiliary_switcher.set_visible(false);
     let switcher_button = |label: &str| {
         let button = gtk4::ToggleButton::new();
@@ -2215,14 +2179,26 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     details_button.set_group(Some(&outline_button));
     auxiliary_switcher.append(&outline_button);
     auxiliary_switcher.append(&details_button);
-    auxiliary_sidebar.append(&auxiliary_switcher);
+    // Linha de baixo do painel: seletor (quando há sumário) e
+    // o × no canto. Sem sumário, o espaço vazio segura o ×.
+    let auxiliary_bottom = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+    auxiliary_bottom.set_margin_start(8);
+    auxiliary_bottom.set_margin_end(6);
+    auxiliary_bottom.set_margin_top(6);
+    auxiliary_bottom.set_margin_bottom(8);
+    let switcher_filler = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+    switcher_filler.set_hexpand(true);
+    auxiliary_bottom.append(&auxiliary_switcher);
+    auxiliary_bottom.append(&switcher_filler);
+    auxiliary_bottom.append(&auxiliary_close);
+    auxiliary_sidebar.append(&auxiliary_bottom);
 
     let panel = AuxiliaryPanel {
         stack: auxiliary_stack.clone(),
         switcher: auxiliary_switcher,
+        switcher_filler,
         outline_button: outline_button.clone(),
         details_button: details_button.clone(),
-        title: auxiliary_title.clone(),
         outline_section: Rc::new(RefCell::new(None)),
         outline_available: Rc::new(Cell::new(false)),
         outline_desired: Rc::new(Cell::new(true)),
@@ -2245,8 +2221,7 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     }
     // Troca feita pela pessoa no seletor vira a escolha lembrada;
     // troca programática (sumário sumiu/apareceu) não apaga a
-    // escolha. O título acompanha a página visível.
-    let title_for_stack = auxiliary_title.downgrade();
+    // escolha.
     let available_for_stack = panel.outline_available.clone();
     let desired_for_stack = panel.outline_desired.clone();
     let applying_for_stack = panel.applying.clone();
@@ -2254,9 +2229,6 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
         let show_outline = stack.visible_child_name().as_deref() == Some("outline");
         if !applying_for_stack.get() && available_for_stack.get() {
             desired_for_stack.set(show_outline);
-        }
-        if let Some(title) = title_for_stack.upgrade() {
-            title.set_text(&tr(if show_outline { "Outline" } else { "Details" }));
         }
     });
 

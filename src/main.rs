@@ -24,6 +24,7 @@ mod ocr_language;
 mod ocr_prefs;
 mod ocr_ui;
 mod open_flow;
+mod page_cache;
 mod page_geometry;
 mod page_interaction;
 mod page_ops;

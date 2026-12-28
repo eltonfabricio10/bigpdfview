@@ -26,6 +26,7 @@ src/ocr_language.rs
 src/ocr_prefs.rs
 src/ocr_ui.rs
 src/open_flow.rs
+src/page_cache.rs
 src/page_geometry.rs
 src/page_interaction.rs
 src/page_ops.rs

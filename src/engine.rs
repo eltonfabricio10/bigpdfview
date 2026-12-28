@@ -397,6 +397,46 @@ fn group_repeated_outline_entries(entries: Vec<OutlineEntry>) -> Vec<OutlineEntr
     grouped
 }
 
+/// Miniatura a partir do raster guardado (página lembrada em
+/// disco), reduzindo os pixels: a capa não decodifica de novo
+/// só para a miniatura. `None` se o raster é de outra
+/// página/rotação ou menor que a miniatura pedida.
+pub(crate) fn thumbnail_from_cached(
+    document: &Document,
+    cached: &CachedRaster,
+    page_index: i32,
+    rotation: i32,
+    max_edge_px: i32,
+) -> Option<Result<ThumbnailImage, String>> {
+    let page = document.page(page_index)?;
+    let (page_width_points, page_height_points) = page.size();
+    let rotation = normalize_rotation(rotation);
+    let (rotated_width, rotated_height) =
+        rotated_page_dimensions(page_width_points, page_height_points, rotation);
+    let scale = thumbnail_scale(rotated_width, rotated_height, max_edge_px).ok()?;
+    if !cached.serves(page_index, rotation, scale) {
+        return None;
+    }
+    let width = (rotated_width * scale).ceil().max(1.0) as i32;
+    let height = (rotated_height * scale).ceil().max(1.0) as i32;
+    Some(
+        crate::pixel_buffer::downscale_pixels(
+            &cached.pixels,
+            cached.width,
+            cached.height,
+            cached.stride,
+            width,
+            height,
+        )
+        .map(|(stride, pixels)| ThumbnailImage {
+            width,
+            height,
+            stride,
+            pixels,
+        }),
+    )
+}
+
 /// Miniatura de uma página do documento aberto, em pixels.
 pub(crate) fn render_thumbnail(
     document: &Document,

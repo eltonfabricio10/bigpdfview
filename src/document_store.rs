@@ -80,19 +80,25 @@ impl OpenDocument {
     /// não substitui o original de escala maior; o mais antigo
     /// sai quando o teto estoura.
     pub(crate) fn remember_raster(&mut self, page: &crate::engine::RenderedPage) {
-        if let Some(position) = self.cached_rasters.iter().position(|raster| {
-            raster.page_index == page.page_index && raster.rotation == page.rotation
+        if let Some(raster) = CachedRaster::from_rendered(page) {
+            self.insert_raster(raster);
+        }
+    }
+
+    /// Guarda um raster pronto (renderizado ou vindo da página
+    /// lembrada em disco) com as mesmas regras de teto.
+    pub(crate) fn insert_raster(&mut self, raster: CachedRaster) {
+        if let Some(position) = self.cached_rasters.iter().position(|cached| {
+            cached.page_index == raster.page_index && cached.rotation == raster.rotation
         }) {
-            if self.cached_rasters[position].scale >= page.scale {
-                let raster = self.cached_rasters.remove(position);
-                self.cached_rasters.push(raster);
+            if self.cached_rasters[position].scale >= raster.scale {
+                let cached = self.cached_rasters.remove(position);
+                self.cached_rasters.push(cached);
                 return;
             }
             self.cached_rasters.remove(position);
         }
-        if let Some(raster) = CachedRaster::from_rendered(page) {
-            self.cached_rasters.push(raster);
-        }
+        self.cached_rasters.push(raster);
         while self.cached_rasters.len() > 1
             && self
                 .cached_rasters

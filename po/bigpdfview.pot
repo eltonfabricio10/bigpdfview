@@ -309,6 +309,21 @@ msgstr ""
 msgid "How many recent documents appear on the home screen (default: 50)."
 msgstr ""
 
+msgid "Remember last page shown"
+msgstr ""
+
+msgid "The last page shown is remembered in the program folder, so reopening a document shows it right away. Password-protected documents and documents that forbid copying are never remembered."
+msgstr ""
+
+msgid "Remembered pages: {size}"
+msgstr ""
+
+msgid "Clear remembered pages"
+msgstr ""
+
+msgid "Remembered pages cleared."
+msgstr ""
+
 msgid "Keyboard shortcuts"
 msgstr ""
 
@@ -2258,16 +2273,13 @@ msgstr ""
 msgid "Reading was interrupted before it finished."
 msgstr ""
 
-msgid "Hide panel"
-msgstr ""
-
-msgid "Details"
-msgstr ""
-
 msgid "Hide side panel"
 msgstr ""
 
 msgid "Outline"
+msgstr ""
+
+msgid "Details"
 msgstr ""
 
 msgid "PDF outline"
