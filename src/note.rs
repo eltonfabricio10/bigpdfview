@@ -269,14 +269,27 @@ pub(crate) fn balloon_rect(anchor: (f64, f64)) -> (f64, f64, f64, f64) {
 pub(crate) fn note_at_canvas(controller: &ViewerController, canvas: (f64, f64)) -> Option<Note> {
     ensure_loaded(controller);
     let path = controller.runtime.state.borrow().path.clone()?;
-    let notes = {
+    // Sem clonar a lista inteira a cada movimento do mouse:
+    // só a anotação atingida é clonada, no fim.
+    let notes: Vec<(i32, f64, f64)> = {
         let daily = controller.runtime.daily.borrow();
         if daily.notes_path.as_deref() != Some(path.as_path()) {
             return None;
         }
-        daily.notes.clone()
+        daily
+            .notes
+            .iter()
+            .map(|note| (note.page_index, note.x, note.y))
+            .collect()
     };
-    for note in notes {
+    for (index, (page_index, note_x, note_y)) in notes.into_iter().enumerate() {
+        let note = Note {
+            id: 0,
+            page_index,
+            x: note_x,
+            y: note_y,
+            text: String::new(),
+        };
         let Some(dest) = crate::page_paint::page_dest_rect(
             controller,
             note.page_index,
@@ -309,10 +322,16 @@ pub(crate) fn note_at_canvas(controller: &ViewerController, canvas: (f64, f64)) 
             && canvas.1 >= rect.1
             && canvas.1 <= rect.1 + rect.3
         {
-            return Some(note);
+            return controller.runtime.daily.borrow().notes.get(index).cloned();
         }
     }
     None
+}
+
+thread_local! {
+    /// Um editor por vez: dois popovers de anotação abertos
+    /// juntos disputam o foco e o programa parece travado.
+    static EDITOR_OPEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Editor da anotação: balão sobre a página com texto, salvar,
@@ -330,6 +349,12 @@ pub(crate) fn show_editor(
         return;
     };
     ensure_loaded(controller);
+    if EDITOR_OPEN.with(|open| open.replace(true)) {
+        return;
+    }
+    // Tooltip do balão fora antes do editor: tooltip e popover
+    // juntos também disputam a entrada.
+    controller.widgets.area.set_tooltip_text(None);
     let view = gtk4::TextView::new();
     view.set_wrap_mode(gtk4::WrapMode::WordChar);
     view.set_top_margin(6);
@@ -387,7 +412,10 @@ pub(crate) fn show_editor(
         1,
         1,
     )));
-    popover.connect_closed(|popover| popover.unparent());
+    popover.connect_closed(|popover| {
+        EDITOR_OPEN.with(|open| open.set(false));
+        popover.unparent();
+    });
 
     let close = {
         let popover = popover.downgrade();
@@ -435,8 +463,18 @@ pub(crate) fn show_editor(
             }
         });
     }
-    popover.popup();
-    view.grab_focus();
+    // Abre no próximo giro da interface: quem chamou pode ser o
+    // menu de contexto ainda fechando ou o fim do arrasto do
+    // clique no balão. Popup imediato nesses momentos segurava
+    // a entrada e o programa parecia travado.
+    gtk4::glib::idle_add_local_once(move || {
+        if popover.parent().is_none() {
+            EDITOR_OPEN.with(|open| open.set(false));
+            return;
+        }
+        popover.popup();
+        view.grab_focus();
+    });
 }
 
 fn save_note(

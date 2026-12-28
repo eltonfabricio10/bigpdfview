@@ -515,7 +515,11 @@ fn update_hover(controller: &ViewerController, canvas: (f64, f64)) {
             .area
             .set_cursor_from_name(Some("pointer"));
         let preview: String = note.text.chars().take(120).collect();
-        controller.widgets.area.set_tooltip_text(Some(&preview));
+        // Só quando muda: repôr o tooltip a cada movimento do
+        // mouse reinicia o temporizador dele sem parar.
+        if controller.widgets.area.tooltip_text().as_deref() != Some(preview.as_str()) {
+            controller.widgets.area.set_tooltip_text(Some(&preview));
+        }
         return;
     }
     let Some((page_index, point)) = page_at_canvas(controller, canvas) else {

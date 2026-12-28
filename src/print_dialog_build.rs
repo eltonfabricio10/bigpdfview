@@ -139,55 +139,90 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     grid.set_column_spacing(10);
     grid.set_hexpand(true);
     grid.set_valign(gtk::Align::Start);
-    // Abas dos controles (pedido do Elton, referência
-    // Página/Opções/Avançado): principal e "Opções da
-    // impressora", esta só quando a fila anuncia algo além do
-    // diálogo. Seção recolhida carregava o diálogo.
-    let notebook = gtk::Notebook::new();
-    notebook.set_hexpand(true);
-    notebook.set_valign(gtk::Align::Start);
-    notebook.append_page(&grid, Some(&gtk::Label::new(Some(&tr("Page")))));
-    // Informação da impressora fixa no topo da aba; as opções
-    // rolam embaixo quando são muitas.
+    // Abas dos controles sem notebook antigo (ficou horrível,
+    // Elton): seletor segmentado limpo sobre pilha. A aba da
+    // impressora só aparece quando a fila anuncia algo além do
+    // diálogo; sem anúncio, nem o seletor aparece.
     let printer_info = gtk::Label::new(None);
     printer_info.set_xalign(0.0);
     printer_info.set_selectable(true);
     printer_info.set_wrap(true);
-    printer_info.set_margin_top(6);
-    printer_info.set_margin_start(6);
-    printer_info.set_margin_end(6);
+    printer_info.set_margin_top(12);
+    printer_info.set_margin_start(12);
+    printer_info.set_margin_end(12);
+    printer_info.set_margin_bottom(12);
+    let info_card = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    info_card.add_css_class("card");
+    info_card.append(&printer_info);
     let printer_options_grid = gtk::Grid::new();
     printer_options_grid.set_row_spacing(8);
     printer_options_grid.set_column_spacing(12);
-    printer_options_grid.set_margin_top(6);
-    printer_options_grid.set_margin_start(6);
-    printer_options_grid.set_margin_end(6);
     printer_options_grid.set_valign(gtk::Align::Start);
     let printer_options_scroll = gtk::ScrolledWindow::new();
     printer_options_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
     printer_options_scroll.set_child(Some(&printer_options_grid));
     printer_options_scroll.set_vexpand(true);
-    let printer_options_page = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    printer_options_page.append(&printer_info);
+    let printer_options_page = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    printer_options_page.append(&info_card);
     printer_options_page.append(&printer_options_scroll);
-    notebook.append_page(
-        &printer_options_page,
-        Some(&gtk::Label::new(Some(&tr("Printer options")))),
-    );
-    printer_options_page.set_visible(false);
-    // Trocar de aba redesenha a página inteira: a informação
-    // da impressora nasce com a aba oculta e não pode ficar
-    // sem pintar quando a aba abre.
-    notebook.connect_switch_page(|notebook, page, _| {
-        notebook.queue_resize();
-        page.queue_resize();
-        notebook.queue_draw();
-        page.queue_draw();
-        if let Some(root) = notebook.root() {
-            root.queue_draw();
-        }
-    });
-    content.append(&notebook);
+
+    let stack = gtk::Stack::new();
+    stack.set_transition_type(gtk::StackTransitionType::None);
+    stack.set_hexpand(true);
+    stack.set_valign(gtk::Align::Start);
+    stack.add_named(&grid, Some("page"));
+    stack.add_named(&printer_options_page, Some("printer"));
+    stack.set_visible_child_name("page");
+
+    let page_button = gtk::ToggleButton::with_label(&tr("Page"));
+    page_button.set_active(true);
+    page_button.set_hexpand(true);
+    let printer_button = gtk::ToggleButton::with_label(&tr("Printer options"));
+    printer_button.set_hexpand(true);
+    let switcher = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    switcher.add_css_class("linked");
+    switcher.set_homogeneous(true);
+    switcher.set_halign(gtk::Align::Fill);
+    switcher.append(&page_button);
+    switcher.append(&printer_button);
+    switcher.set_visible(false);
+    {
+        let stack = stack.clone();
+        let other = printer_button.clone();
+        page_button.connect_toggled(move |button| {
+            if button.is_active() {
+                other.set_active(false);
+                stack.set_visible_child_name("page");
+            } else if !other.is_active() {
+                button.set_active(true);
+            }
+        });
+    }
+    {
+        let stack = stack.clone();
+        let other = page_button.clone();
+        printer_button.connect_toggled(move |button| {
+            if button.is_active() {
+                other.set_active(false);
+                stack.set_visible_child_name("printer");
+                stack.queue_draw();
+            } else if !other.is_active() {
+                button.set_active(true);
+            }
+        });
+    }
+    let tabs = crate::print_dialog::PrintTabs {
+        switcher: switcher.clone(),
+        stack: stack.clone(),
+        page_button: page_button.clone(),
+        printer_button: printer_button.clone(),
+    };
+    let controls_column = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    controls_column.set_hexpand(true);
+    controls_column.set_valign(gtk::Align::Start);
+    controls_column.append(&switcher);
+    controls_column.append(&stack);
+    content.append(&controls_column);
 
     let preview_panel = gtk::Box::new(gtk::Orientation::Vertical, 8);
     // Largura fixa do painel: resumo/aviso com texto mais longo
@@ -323,9 +358,8 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     DialogShell {
         dialog,
         content,
-        notebook,
+        tabs,
         grid,
-        printer_options_page,
         printer_info,
         printer_options_grid,
         preview: PreviewWidgets {
@@ -388,8 +422,7 @@ pub(crate) fn build_controls(
             pages,
             sheet,
             printer_options: PrinterOptionControls {
-                notebook: shell.notebook.clone(),
-                page: shell.printer_options_page.clone(),
+                tabs: shell.tabs.clone(),
                 info: shell.printer_info.clone(),
                 grid: shell.printer_options_grid.clone(),
                 combos: Rc::new(RefCell::new(Vec::new())),

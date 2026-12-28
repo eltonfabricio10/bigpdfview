@@ -325,12 +325,13 @@ where
         content.append(&key);
     }
     item.set_child(Some(&content));
-    item.connect_clicked(move |_| on_click());
-    // Item de menu fecha o menu: sem isso o popover fica aberto
-    // sobre o documento depois do clique. Fecha todos os
+    // Item de menu fecha o menu ANTES da ação: abrir outro
+    // popover (editor de anotação) ou diálogo com o menu ainda
+    // segurando o foco deixava dois popovers disputando a
+    // entrada e o programa parecia travado. Fecha todos os
     // popovers ancestrais — item do submenu de recentes fecha o
     // submenu e o menu principal juntos.
-    item.connect_clicked(|button| {
+    item.connect_clicked(move |button| {
         let mut ancestor = button.clone().upcast::<gtk::Widget>();
         while let Some(parent) = ancestor.parent() {
             if let Ok(popover) = parent.clone().downcast::<gtk::Popover>() {
@@ -338,6 +339,7 @@ where
             }
             ancestor = parent;
         }
+        on_click();
     });
     menu_box.append(&item);
     item

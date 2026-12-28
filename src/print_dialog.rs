@@ -68,16 +68,40 @@ pub(crate) fn wrap_label(text: Option<&str>) -> gtk::Label {
     label
 }
 
+/// Abas dos controles sem cara de notebook antigo: seletor
+/// segmentado limpo (Página / Opções da impressora) sobre uma
+/// pilha. Sem opção anunciada, o seletor nem aparece e o
+/// diálogo é só a página principal. A prévia fica fora,
+/// sempre à direita.
+#[derive(Clone)]
+pub(crate) struct PrintTabs {
+    pub(crate) switcher: gtk::Box,
+    pub(crate) stack: gtk::Stack,
+    pub(crate) page_button: gtk::ToggleButton,
+    pub(crate) printer_button: gtk::ToggleButton,
+}
+
+impl PrintTabs {
+    pub(crate) fn show_page(&self) {
+        self.stack.set_visible_child_name("page");
+        self.page_button.set_active(true);
+        self.printer_button.set_active(false);
+    }
+
+    pub(crate) fn set_printer_visible(&self, visible: bool) {
+        self.switcher.set_visible(visible);
+        if !visible {
+            self.show_page();
+        }
+    }
+}
+
 /// Casca do diálogo: janela, grade de controles e ações.
 pub(crate) struct DialogShell {
     pub(crate) dialog: gtk::Window,
     pub(crate) content: gtk::Box,
-    /// Abas dos controles: principal e "Opções da impressora"
-    /// (esta só aparece quando a fila anuncia opção além do
-    /// diálogo). A prévia fica fora, sempre à direita.
-    pub(crate) notebook: gtk::Notebook,
+    pub(crate) tabs: PrintTabs,
     pub(crate) grid: gtk::Grid,
-    pub(crate) printer_options_page: gtk::Box,
     pub(crate) printer_info: gtk::Label,
     pub(crate) printer_options_grid: gtk::Grid,
     pub(crate) preview: PreviewWidgets,
@@ -158,8 +182,7 @@ pub(crate) struct SheetControls {
 /// Aba "Opções da impressora": o que a fila anuncia além dos
 /// controles do diálogo, montada quando a sonda volta.
 pub(crate) struct PrinterOptionControls {
-    pub(crate) notebook: gtk::Notebook,
-    pub(crate) page: gtk::Box,
+    pub(crate) tabs: PrintTabs,
     pub(crate) info: gtk::Label,
     pub(crate) grid: gtk::Grid,
     pub(crate) combos: Rc<RefCell<Vec<(crate::printer_options::PrinterOption, gtk::ComboBoxText)>>>,
@@ -1006,8 +1029,7 @@ impl PrintDialog {
             .map(|announcement| announcement.info.rows())
             .unwrap_or_default();
         if options.is_empty() && info_rows.is_empty() {
-            controls.page.set_visible(false);
-            controls.notebook.set_current_page(Some(0));
+            controls.tabs.set_printer_visible(false);
             return;
         }
         let remembered: HashMap<String, String> = printer
@@ -1033,6 +1055,9 @@ impl PrintDialog {
             .join("\n");
         controls.info.set_markup(&info_text);
         controls.info.set_visible(!info_rows.is_empty());
+        if let Some(card) = controls.info.parent() {
+            card.set_visible(!info_rows.is_empty());
+        }
         for (row, option) in options.into_iter().enumerate() {
             let row = row as i32;
             let label = gtk::Label::new(Some(&crate::printer_options::option_label(&option)));
@@ -1054,7 +1079,7 @@ impl PrintDialog {
             controls.combos.borrow_mut().push((option, combo));
         }
         self.state.flags.applying.set(false);
-        controls.page.set_visible(true);
+        controls.tabs.set_printer_visible(true);
     }
 
     /// Consulta o que a impressora anuncia (frente e verso e
