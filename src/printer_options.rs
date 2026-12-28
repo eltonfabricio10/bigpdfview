@@ -210,106 +210,6 @@ pub fn clean_choices(choices: &[(String, String)]) -> Vec<(String, String)> {
     cleaned
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // Saída fiel de fila PPD (Brother) misturada com IPP.
-    const BROTHER: &str = "\
-PageSize/Media Size: *A4 Letter Legal\n\
-BRDuplex/Two-Sided: DuplexTumble *DuplexNoTumble None\n\
-BRInputSlot/Paper Source: AutoSelect *Tray1 Tray2 Manual\n\
-BRMediaType/Media Type: *Plain Glossy Envelope\n\
-BRPrintQuality/Print Quality: Draft *Normal High\n\
-ColorModel/Color Mode: Gray *RGB\n\
-Resolution/Resolution: 300dpi *600dpi 1200dpi\n\
-BRStaple/Staple: *None TopLeft\n\
-UmaSo/Only: *Solo\n\
-Estranha/Weird: *ok valor;ruim outro\n";
-
-    #[test]
-    fn announced_options_skip_what_the_dialog_already_has() {
-        let options = parse_printer_options(BROTHER);
-        let names: Vec<&str> = options.iter().map(|option| option.name.as_str()).collect();
-        // Papel, duplex e cor já estão no diálogo; opção de um
-        // valor só não é escolha.
-        assert_eq!(
-            names,
-            [
-                "BRInputSlot",
-                "BRMediaType",
-                "BRPrintQuality",
-                "Resolution",
-                "BRStaple",
-                "Estranha"
-            ]
-        );
-        let slot = &options[0];
-        assert_eq!(slot.default, "Tray1");
-        assert_eq!(slot.values, ["AutoSelect", "Tray1", "Tray2", "Manual"]);
-        // Valor fora do formato seguro não entra.
-        assert_eq!(options[5].values, ["ok", "outro"]);
-    }
-
-    #[test]
-    fn known_labels_are_simple_and_unknown_come_as_announced() {
-        let options = parse_printer_options(BROTHER);
-        assert_eq!(option_label(&options[0]), "Paper source");
-        assert_eq!(option_label(&options[1]), "Paper type");
-        assert_eq!(option_label(&options[2]), "Print quality");
-        assert_eq!(option_label(&options[5]), "Weird");
-        assert_eq!(value_label("AutoSelect"), "Automatic");
-        assert_eq!(value_label("Tray2"), "Tray 2");
-        assert_eq!(value_label("Manual"), "Manual feed");
-        assert_eq!(value_label("Plain"), "Plain paper");
-        assert_eq!(value_label("600dpi"), "600dpi");
-        assert_eq!(value_label("TopLeft"), "TopLeft");
-    }
-
-    #[test]
-    fn system_info_is_read_in_plain_language() {
-        let output = "printer Escritorio is idle.  enabled since today\n\
-\tDescription: Brother DCP-L2540DW\n\
-\tLocation: Sala de estudos\n\
-\tConnection: ipp://192.168.0.10:631/ipp/print\n\
-\tInterface: /etc/cups/ppd/Brother_DCP-L2540DW.ppd\n";
-        let info = parse_printer_system_info(output, "Escritorio");
-        assert_eq!(info.model.as_deref(), Some("Brother DCP-L2540DW"));
-        assert_eq!(info.state.as_deref(), Some("Ready"));
-        assert_eq!(info.location.as_deref(), Some("Sala de estudos"));
-        assert_eq!(info.address.as_deref(), Some("192.168.0.10"));
-        assert_eq!(info.driver.as_deref(), Some("Brother DCP L2540DW"));
-        // USB sem série, driverless e descrição = nome da fila.
-        let usb = "printer Casa now printing Casa-9.  enabled since today\n\
-\tDescription: Casa\n\
-\tConnection: usb://Brother/DCP-L2540DW?serial=XYZ\n\
-\tInterface: everywhere\n";
-        let info = parse_printer_system_info(usb, "Casa");
-        assert_eq!(info.model, None);
-        assert_eq!(info.state.as_deref(), Some("Printing"));
-        assert_eq!(info.address.as_deref(), Some("Brother DCP-L2540DW"));
-        assert_eq!(info.driver.as_deref(), Some("Built-in (no driver needed)"));
-    }
-
-    #[test]
-    fn choices_are_cleaned_before_sending() {
-        let choices = vec![
-            ("BRInputSlot".to_string(), "Tray2".to_string()),
-            ("BRInputSlot".to_string(), "Manual".to_string()),
-            ("Duplex".to_string(), "None".to_string()),
-            ("Ruim;Nome".to_string(), "x".to_string()),
-            ("BRMediaType".to_string(), "Glossy".to_string()),
-        ];
-        assert_eq!(
-            clean_choices(&choices),
-            [
-                ("BRInputSlot".to_string(), "Tray2".to_string()),
-                ("BRMediaType".to_string(), "Glossy".to_string()),
-            ]
-        );
-    }
-}
-
 /// O que o sistema sabe da impressora além das opções: modelo,
 /// estado, localização, endereço e driver, em linguagem simples.
 /// Campo que o sistema não anuncia fica fora.
@@ -433,4 +333,104 @@ pub fn parse_printer_system_info(output: &str, printer: &str) -> PrinterSystemIn
         info.model = None;
     }
     info
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Saída fiel de fila PPD (Brother) misturada com IPP.
+    const BROTHER: &str = "\
+PageSize/Media Size: *A4 Letter Legal\n\
+BRDuplex/Two-Sided: DuplexTumble *DuplexNoTumble None\n\
+BRInputSlot/Paper Source: AutoSelect *Tray1 Tray2 Manual\n\
+BRMediaType/Media Type: *Plain Glossy Envelope\n\
+BRPrintQuality/Print Quality: Draft *Normal High\n\
+ColorModel/Color Mode: Gray *RGB\n\
+Resolution/Resolution: 300dpi *600dpi 1200dpi\n\
+BRStaple/Staple: *None TopLeft\n\
+UmaSo/Only: *Solo\n\
+Estranha/Weird: *ok valor;ruim outro\n";
+
+    #[test]
+    fn announced_options_skip_what_the_dialog_already_has() {
+        let options = parse_printer_options(BROTHER);
+        let names: Vec<&str> = options.iter().map(|option| option.name.as_str()).collect();
+        // Papel, duplex e cor já estão no diálogo; opção de um
+        // valor só não é escolha.
+        assert_eq!(
+            names,
+            [
+                "BRInputSlot",
+                "BRMediaType",
+                "BRPrintQuality",
+                "Resolution",
+                "BRStaple",
+                "Estranha"
+            ]
+        );
+        let slot = &options[0];
+        assert_eq!(slot.default, "Tray1");
+        assert_eq!(slot.values, ["AutoSelect", "Tray1", "Tray2", "Manual"]);
+        // Valor fora do formato seguro não entra.
+        assert_eq!(options[5].values, ["ok", "outro"]);
+    }
+
+    #[test]
+    fn known_labels_are_simple_and_unknown_come_as_announced() {
+        let options = parse_printer_options(BROTHER);
+        assert_eq!(option_label(&options[0]), "Paper source");
+        assert_eq!(option_label(&options[1]), "Paper type");
+        assert_eq!(option_label(&options[2]), "Print quality");
+        assert_eq!(option_label(&options[5]), "Weird");
+        assert_eq!(value_label("AutoSelect"), "Automatic");
+        assert_eq!(value_label("Tray2"), "Tray 2");
+        assert_eq!(value_label("Manual"), "Manual feed");
+        assert_eq!(value_label("Plain"), "Plain paper");
+        assert_eq!(value_label("600dpi"), "600dpi");
+        assert_eq!(value_label("TopLeft"), "TopLeft");
+    }
+
+    #[test]
+    fn system_info_is_read_in_plain_language() {
+        let output = "printer Escritorio is idle.  enabled since today\n\
+\tDescription: Brother DCP-L2540DW\n\
+\tLocation: Sala de estudos\n\
+\tConnection: ipp://192.168.0.10:631/ipp/print\n\
+\tInterface: /etc/cups/ppd/Brother_DCP-L2540DW.ppd\n";
+        let info = parse_printer_system_info(output, "Escritorio");
+        assert_eq!(info.model.as_deref(), Some("Brother DCP-L2540DW"));
+        assert_eq!(info.state.as_deref(), Some("Ready"));
+        assert_eq!(info.location.as_deref(), Some("Sala de estudos"));
+        assert_eq!(info.address.as_deref(), Some("192.168.0.10"));
+        assert_eq!(info.driver.as_deref(), Some("Brother DCP L2540DW"));
+        // USB sem série, driverless e descrição = nome da fila.
+        let usb = "printer Casa now printing Casa-9.  enabled since today\n\
+\tDescription: Casa\n\
+\tConnection: usb://Brother/DCP-L2540DW?serial=XYZ\n\
+\tInterface: everywhere\n";
+        let info = parse_printer_system_info(usb, "Casa");
+        assert_eq!(info.model, None);
+        assert_eq!(info.state.as_deref(), Some("Printing"));
+        assert_eq!(info.address.as_deref(), Some("Brother DCP-L2540DW"));
+        assert_eq!(info.driver.as_deref(), Some("Built-in (no driver needed)"));
+    }
+
+    #[test]
+    fn choices_are_cleaned_before_sending() {
+        let choices = vec![
+            ("BRInputSlot".to_string(), "Tray2".to_string()),
+            ("BRInputSlot".to_string(), "Manual".to_string()),
+            ("Duplex".to_string(), "None".to_string()),
+            ("Ruim;Nome".to_string(), "x".to_string()),
+            ("BRMediaType".to_string(), "Glossy".to_string()),
+        ];
+        assert_eq!(
+            clean_choices(&choices),
+            [
+                ("BRInputSlot".to_string(), "Tray2".to_string()),
+                ("BRMediaType".to_string(), "Glossy".to_string()),
+            ]
+        );
+    }
 }
