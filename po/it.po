@@ -150,6 +150,9 @@ msgstr "Rimuovi dai preferiti"
 msgid "Select all on page"
 msgstr "Seleziona tutto nella pagina"
 
+msgid "Add note here"
+msgstr "Aggiungi nota qui"
+
 msgid "Open link"
 msgstr "Apri collegamento"
 
@@ -372,9 +375,6 @@ msgstr "Questa combinazione è già usata da \"{action}\". Scegline un’altra."
 msgid "The document is already open; showing its tab."
 msgstr "Il documento è già aperto; mostro la sua scheda."
 
-msgid "New tab"
-msgstr "Nuova scheda"
-
 msgid "Document"
 msgstr "Documento"
 
@@ -480,6 +480,9 @@ msgstr "Questa pagina ha una dimensione che il programma non può usare."
 msgid "Section"
 msgstr "Sezione"
 
+msgid "%m/%d/%Y at %I:%M %p"
+msgstr "%d/%m/%Y alle %H:%M"
+
 msgid "Title"
 msgstr "Titolo"
 
@@ -489,11 +492,20 @@ msgstr "Autore"
 msgid "Subject"
 msgstr "Oggetto"
 
+msgid "Keywords"
+msgstr "Parole chiave"
+
 msgid "Created by"
 msgstr "Creato da"
 
 msgid "Produced by"
 msgstr "Prodotto da"
+
+msgid "Created"
+msgstr "Creato il"
+
+msgid "Modified"
+msgstr "Modificato il"
 
 msgid "Pages"
 msgstr "Pagine"
@@ -503,6 +515,15 @@ msgstr "Dimensione della pagina"
 
 msgid "PDF version"
 msgstr "Versione PDF"
+
+msgid "Protected"
+msgstr "Protetto"
+
+msgid "Yes"
+msgstr "Sì"
+
+msgid "No"
+msgstr "No"
 
 msgid "File size"
 msgstr "Dimensione del file"
@@ -763,6 +784,12 @@ msgstr "Evidenziare il testo"
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that printing); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
 msgstr "Fai clic sul pennello nella barra degli strumenti e scegli un colore dai cerchi che si aprono (o il cerchio arcobaleno per un colore personalizzato), poi trascina sul testo per dipingerlo come con un evidenziatore. Trascinare con il tasto destro con il pennello cancella; Esc esce dalla modalità pennello. Selezionare un brano e premere Ctrl+H (o Segna testo nel menu del clic destro) lo segna anche, e segnare un brano già segnato rimuove il segno. I segni vivono solo nel programma, mai nel PDF: riaprire il documento li mostra di nuovo, e la stampa esce senza di loro a meno che tu attivi Stampa segni nella finestra di stampa (disattivato per impostazione predefinita, solo per quella stampa); la copia esce senza di loro. Il pulsante gomma accanto al pennello rimuove ogni segno dal documento, dopo aver chiesto. Ctrl+Z annulla l'ultima azione di segnatura."
 
+msgid "Notes"
+msgstr "Note"
+
+msgid "Right-click the page and choose Add note here: a balloon stays at that point with your text. Click the balloon to read, edit or delete the note. Notes live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print notes in the print dialog (off by default, only for that printing)."
+msgstr "Fai clic destro sulla pagina e scegli Aggiungi nota qui: un fumetto resta in quel punto con il tuo testo. Fai clic sul fumetto per leggere, modificare o eliminare la nota. Le note vivono solo nel programma, mai nel PDF: riaprendo il documento si vedono di nuovo, e la stampa esce senza di loro salvo attivare Stampa note nella finestra di stampa (disattivato per impostazione predefinita, solo per quella stampa)."
+
 msgid "Favorite pages"
 msgstr "Pagine preferite"
 
@@ -837,6 +864,39 @@ msgstr "Vista specchiata (solo a schermo — la stampa usa l'originale)."
 
 msgid "Mirroring off."
 msgstr "Specchiamento disattivato."
+
+msgid "The note is on screen, but could not be saved for this document."
+msgstr "La nota è sullo schermo, ma non è stato possibile salvarla per questo documento."
+
+msgid "Open a PDF before adding a note."
+msgstr "Apri un PDF prima di aggiungere una nota."
+
+msgid "Note"
+msgstr "Nota"
+
+msgid "The note stays in the program, never in the PDF."
+msgstr "La nota vive solo nel programma, mai nel PDF."
+
+msgid "Delete note"
+msgstr "Elimina nota"
+
+msgid "Save note"
+msgstr "Salva nota"
+
+msgid "Empty note not saved."
+msgstr "Nota vuota non salvata."
+
+msgid "Too many notes in this document."
+msgstr "Troppe note in questo documento."
+
+msgid "Note saved. It stays in the program, never in the PDF."
+msgstr "Nota salvata. Vive solo nel programma, mai nel PDF."
+
+msgid "Note updated."
+msgstr "Nota aggiornata."
+
+msgid "Note deleted."
+msgstr "Nota eliminata."
 
 msgid "Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual."
 msgstr "Il riconoscimento del testo non è installato su questo computer. Installa il riconoscimento del testo per la tua lingua dal negozio di programmi del tuo sistema, poi torna qui e riprova. Il documento resta aperto come al solito."
@@ -1010,6 +1070,9 @@ msgstr "Impossibile riaprire {filename}; la sua scheda è stata saltata."
 
 msgid "Opening of {filename} cancelled."
 msgstr "Apertura di {filename} annullata."
+
+msgid "New tab"
+msgstr "Nuova scheda"
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
 msgstr "Testo selezionato dalle pagine {first} a {last}. Premi Ctrl+C per copiare."
@@ -1269,6 +1332,12 @@ msgstr "Le opzioni ricordate chiedevano il fronte-retro automatico, che questa s
 msgid "Search again"
 msgstr "Cerca di nuovo"
 
+msgid "Page"
+msgstr "Pagina"
+
+msgid "Printer options"
+msgstr "Opzioni della stampante"
+
 msgid "Sheet preview"
 msgstr "Anteprima del foglio"
 
@@ -1277,9 +1346,6 @@ msgstr "Foglio precedente"
 
 msgid "Next sheet"
 msgstr "Foglio successivo"
-
-msgid "Sending details"
-msgstr "Dettagli di invio"
 
 msgid "Destination"
 msgstr "Destinazione"
@@ -1400,6 +1466,15 @@ msgstr "Disegna i segni sul testo sopra le pagine stampate, solo in questa stamp
 
 msgid "No marks in this document."
 msgstr "Nessun segno in questo documento."
+
+msgid "Print notes"
+msgstr "Stampa note"
+
+msgid "Paints the notes over the printed pages, only in this printing. The PDF is not changed."
+msgstr "Dipinge le note sulle pagine stampate, solo in questa stampa. Il PDF non viene cambiato."
+
+msgid "No notes in this document."
+msgstr "Nessuna nota in questo documento."
 
 msgid "Two-sided"
 msgstr "Fronte-retro"
@@ -1689,6 +1764,9 @@ msgstr "dimensione di ogni pagina"
 msgid "text marks"
 msgstr "segni di testo"
 
+msgid "notes"
+msgstr "note"
+
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "Con la rotazione, il foglio gira insieme al contenuto; controlla la direzione sul primo foglio."
 
@@ -1730,6 +1808,108 @@ msgstr "Impossibile preparare il testo selezionato da stampare: {error}"
 
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "Impossibile preparare ora il testo selezionato da stampare. Riprova tra un momento."
+
+msgid "Paper source"
+msgstr "Origine della carta"
+
+msgid "Paper type"
+msgstr "Tipo di carta"
+
+msgid "Print quality"
+msgstr "Qualità di stampa"
+
+msgid "Resolution"
+msgstr "Risoluzione"
+
+msgid "Output tray"
+msgstr "Vassoio di uscita"
+
+msgid "Stapling"
+msgstr "Pinzatura"
+
+msgid "Tray {number}"
+msgstr "Vassoio {number}"
+
+msgid "Manual feed"
+msgstr "Alimentazione manuale"
+
+msgid "Plain paper"
+msgstr "Carta normale"
+
+msgid "Glossy paper"
+msgstr "Carta lucida"
+
+msgid "Matte paper"
+msgstr "Carta opaca"
+
+msgid "Photo paper"
+msgstr "Carta fotografica"
+
+msgid "Recycled paper"
+msgstr "Carta riciclata"
+
+msgid "Envelope"
+msgstr "Busta"
+
+msgid "Labels"
+msgstr "Etichette"
+
+msgid "Thick paper"
+msgstr "Carta spessa"
+
+msgid "Thin paper"
+msgstr "Carta sottile"
+
+msgid "Transparency"
+msgstr "Lucido"
+
+msgid "Draft"
+msgstr "Bozza"
+
+msgid "High"
+msgstr "Alta"
+
+msgid "Best"
+msgstr "Migliore"
+
+msgid "Fast"
+msgstr "Veloce"
+
+msgid "Fine"
+msgstr "Fine"
+
+msgid "None"
+msgstr "Nessuno"
+
+msgid "On"
+msgstr "Attivo"
+
+msgid "Off"
+msgstr "Disattivo"
+
+msgid "Model"
+msgstr "Modello"
+
+msgid "State"
+msgstr "Stato"
+
+msgid "Location"
+msgstr "Posizione"
+
+msgid "Address"
+msgstr "Indirizzo"
+
+msgid "Driver"
+msgstr "Driver"
+
+msgid "Built-in (no driver needed)"
+msgstr "Integrato (nessun driver)"
+
+msgid "Paused"
+msgstr "In pausa"
+
+msgid "Ready"
+msgstr "Pronta"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "La stampa non è disponibile su questo computer. Puoi comunque salvare il documento come file PDF."
@@ -2194,9 +2374,6 @@ msgstr "Aumenta zoom"
 
 msgid "Width"
 msgstr "Larghezza"
-
-msgid "Page"
-msgstr "Pagina"
 
 msgid "Switch between single page, continuous and two pages"
 msgstr "Passa tra pagina singola, continuo e due pagine"

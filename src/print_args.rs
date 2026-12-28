@@ -229,6 +229,11 @@ pub fn lp_arguments_with(
             if reverse_output { "reverse" } else { "normal" }
         ),
     );
+    // Opções avançadas da impressora, escolhidas na seção
+    // recolhida: nome=valor como a fila anunciou.
+    for (name, value) in &options.printer_options {
+        option(&mut args, format!("{name}={value}"));
+    }
     args.push(path.to_string_lossy().into_owned());
     args
 }
@@ -368,6 +373,23 @@ mod tests {
         assert!(args.contains("media=A4"), "{args}");
         assert!(args.contains("-n 1"), "{args}");
         assert!(args.contains("outputorder=normal"), "{args}");
+    }
+
+    #[test]
+    fn advanced_printer_options_are_sent_as_announced() {
+        let options = PrintOptions {
+            printer_options: vec![
+                ("BRInputSlot".to_string(), "Tray2".to_string()),
+                ("BRMediaType".to_string(), "Glossy".to_string()),
+                // Duplicado do diálogo nunca sai duas vezes.
+                ("Duplex".to_string(), "None".to_string()),
+            ],
+            ..PrintOptions::default()
+        };
+        let args = joined(&options);
+        assert!(args.contains("-o BRInputSlot=Tray2"), "{args}");
+        assert!(args.contains("-o BRMediaType=Glossy"), "{args}");
+        assert!(!args.contains("Duplex=None"), "{args}");
     }
 
     #[test]

@@ -329,15 +329,15 @@ pub(crate) fn properties_dialog_size(
         .iter()
         .map(|(_, value)| {
             let extra_lines = (value.chars().count() / 45).min(3) as i32;
-            26 + extra_lines * 18
+            30 + extra_lines * 18
         })
         .sum();
     // Margens, espaçamentos e botão Fechar.
     let wanted = rows_height + 96;
     let height_cap = if parent_height > 0 {
-        (parent_height - 64).clamp(280, 520)
+        (parent_height - 64).clamp(280, 640)
     } else {
-        520
+        640
     };
     (width, wanted.clamp(280, height_cap))
 }
@@ -415,8 +415,12 @@ pub(crate) fn build_document_properties_dialog(
     // ao primeiro selecionável. Selecionar/copiar um valor
     // continua sendo gesto manual da pessoa.
     let close_for_focus = close_button.clone();
+    let scrolled_for_top = scrolled.clone();
     dialog.connect_map(move |_| {
         close_for_focus.grab_focus();
+        // O foco no Fechar fazia a área de linhas rolar até o
+        // fim, escondendo os primeiros campos ao abrir.
+        scrolled_for_top.vadjustment().set_value(0.0);
     });
     dialog
 }

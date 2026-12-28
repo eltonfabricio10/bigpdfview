@@ -25,9 +25,9 @@ use crate::print_choice::{
 };
 use crate::printing::{
     inspect_pdf_background, inspect_pdf_page_sizes_background, paper_size_by_name, print_path,
-    print_path_for_file, print_summary, printer_duplex_options, Duplex, PreviewImage, PrintBackend,
-    PrintColor, PrintOptions, PrintOrientation, PrintScale, PrinterDiscoveryResult, SheetOrder,
-    PAPER_SIZES,
+    print_path_for_file, print_summary, printer_announcement, Duplex, PreviewImage, PrintBackend,
+    PrintColor, PrintOptions, PrintOrientation, PrintScale, PrinterAnnouncement,
+    PrinterDiscoveryResult, SheetOrder, PAPER_SIZES,
 };
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -72,7 +72,14 @@ pub(crate) fn wrap_label(text: Option<&str>) -> gtk::Label {
 pub(crate) struct DialogShell {
     pub(crate) dialog: gtk::Window,
     pub(crate) content: gtk::Box,
+    /// Abas dos controles: principal e "Opções da impressora"
+    /// (esta só aparece quando a fila anuncia opção além do
+    /// diálogo). A prévia fica fora, sempre à direita.
+    pub(crate) notebook: gtk::Notebook,
     pub(crate) grid: gtk::Grid,
+    pub(crate) printer_options_page: gtk::Box,
+    pub(crate) printer_info: gtk::Label,
+    pub(crate) printer_options_grid: gtk::Grid,
     pub(crate) preview: PreviewWidgets,
     /// Toasts do próprio diálogo (modal: o toast da janela
     /// principal ficaria atrás dele). Aviso transitório mora
@@ -98,10 +105,6 @@ pub(crate) struct PreviewWidgets {
     pub(crate) next_sheet_button: gtk::Button,
     pub(crate) error_label: gtk::Label,
     pub(crate) summary_label: gtk::Label,
-    /// "Detalhes do envio" recolhido: motivo e notas do caminho,
-    /// para quem quiser saber — fora do caminho de quem só imprime.
-    pub(crate) details_expander: gtk::Expander,
-    pub(crate) details_label: gtk::Label,
     pub(crate) warning_label: gtk::Label,
 }
 
@@ -146,15 +149,27 @@ pub(crate) struct SheetControls {
     /// "Imprimir marcas": desligado por padrão, só neste
     /// trabalho, nunca lembrado por impressora.
     pub(crate) marks_check: gtk::CheckButton,
+    pub(crate) notes_check: gtk::CheckButton,
     pub(crate) margin_spin: gtk::SpinButton,
     pub(crate) duplex_combo: gtk::ComboBoxText,
     pub(crate) rotation_combo: gtk::ComboBoxText,
+}
+
+/// Aba "Opções da impressora": o que a fila anuncia além dos
+/// controles do diálogo, montada quando a sonda volta.
+pub(crate) struct PrinterOptionControls {
+    pub(crate) notebook: gtk::Notebook,
+    pub(crate) page: gtk::Box,
+    pub(crate) info: gtk::Label,
+    pub(crate) grid: gtk::Grid,
+    pub(crate) combos: Rc<RefCell<Vec<(crate::printer_options::PrinterOption, gtk::ComboBoxText)>>>,
 }
 
 pub(crate) struct DialogControls {
     pub(crate) destination: DestinationControls,
     pub(crate) pages: PageControls,
     pub(crate) sheet: SheetControls,
+    pub(crate) printer_options: PrinterOptionControls,
 }
 
 /// Acorde por evento do diálogo (descoberta, duplex, tamanhos e
@@ -196,15 +211,16 @@ pub(crate) struct TouchFlags {
 pub(crate) struct DuplexState {
     /// None = não deu para confirmar; Some(lista) = anunciado.
     pub(crate) supported: Rc<RefCell<Option<Vec<Duplex>>>>,
-    pub(crate) cache: Rc<RefCell<HashMap<String, Option<Vec<Duplex>>>>>,
-    pub(crate) tx: mpsc::Sender<(String, Option<Vec<Duplex>>)>,
+    pub(crate) cache: Rc<RefCell<HashMap<String, Option<PrinterAnnouncement>>>>,
+    pub(crate) tx: mpsc::Sender<(String, Option<PrinterAnnouncement>)>,
     pub(crate) rx: DuplexProbeReceiver,
     pub(crate) pending: Rc<RefCell<HashSet<String>>>,
 }
 
 /// Tamanhos reais das páginas e proteção do documento, lidos em
 /// segundo plano ao abrir (decide o caminho de salvar/imprimir).
-pub(crate) type DuplexProbeReceiver = Rc<RefCell<mpsc::Receiver<(String, Option<Vec<Duplex>>)>>>;
+pub(crate) type DuplexProbeReceiver =
+    Rc<RefCell<mpsc::Receiver<(String, Option<PrinterAnnouncement>)>>>;
 
 pub(crate) struct DocumentProbe {
     pub(crate) page_sizes: Rc<RefCell<Option<PageSizes>>>,
@@ -237,6 +253,7 @@ pub(crate) struct PrintDialog {
     /// o diálogo é modal, marca não muda por baixo dele).
     /// Vazio = interruptor desabilitado.
     pub(crate) marks: Vec<crate::printing::PrintMark>,
+    pub(crate) notes: Vec<crate::printing::PrintNote>,
     /// Vista espelhada na tela: a impressão sai original e o
     /// diálogo avisa (nunca espelha em silêncio nem finge).
     pub(crate) mirrored_view: bool,
@@ -353,14 +370,16 @@ fn show_dialog(
     // Foto das marcas deste documento: sem marcas, o
     // interruptor nasce desabilitado; com marcas, desligado.
     let marks = crate::text_highlight::print_marks_for(controller, &document_path);
+    let notes = crate::note::print_notes_for(controller, &document_path);
     let shell = crate::print_dialog_build::build_shell(&controller.chrome.window);
     let built = crate::print_dialog_build::build_controls(
-        &shell.grid,
+        &shell,
         cups_available,
         &document_path,
         page_count,
         current_page,
         !marks.is_empty(),
+        !notes.is_empty(),
         document_rotation,
         default_file_dir.as_deref(),
     );
@@ -394,6 +413,7 @@ fn show_dialog(
         page_count,
         current_page,
         marks,
+        notes,
         mirrored_view,
         backend,
         cups_available,
@@ -431,7 +451,7 @@ impl DialogState {
                 crate::ui_dispatch::wake(token.load(std::sync::atomic::Ordering::Relaxed))
             })
         };
-        let (duplex_tx, duplex_rx) = mpsc::channel::<(String, Option<Vec<Duplex>>)>();
+        let (duplex_tx, duplex_rx) = mpsc::channel::<(String, Option<PrinterAnnouncement>)>();
         let (page_sizes_tx, page_sizes_rx) = mpsc::channel::<(PageSizes, bool)>();
         Self {
             file_path,
@@ -600,8 +620,27 @@ impl PrintDialog {
                 // viajam nas opções; ligado, compõe sobre as
                 // páginas e a prévia mostra o mesmo.
                 print_marks: self.controls.sheet.marks_check.is_active() && !self.marks.is_empty(),
+                // Só o diferente do padrão da fila viaja: no
+                // padrão, quem decide é a impressora.
+                printer_options: self
+                    .controls
+                    .printer_options
+                    .combos
+                    .borrow()
+                    .iter()
+                    .filter_map(|(option, combo)| {
+                        let chosen = combo.active_id()?.to_string();
+                        (chosen != option.default).then(|| (option.name.clone(), chosen))
+                    })
+                    .collect(),
                 marks: if self.controls.sheet.marks_check.is_active() {
                     self.marks.clone()
+                } else {
+                    Vec::new()
+                },
+                print_notes: self.controls.sheet.notes_check.is_active() && !self.notes.is_empty(),
+                notes: if self.controls.sheet.notes_check.is_active() {
+                    self.notes.clone()
                 } else {
                     Vec::new()
                 },
@@ -637,7 +676,6 @@ impl PrintDialog {
             self.shell.preview.sheet_label.clone().upcast(),
             self.shell.preview.error_label.clone().upcast(),
             self.shell.preview.summary_label.clone().upcast(),
-            self.shell.preview.details_label.clone().upcast(),
             self.shell.preview.warning_label.clone().upcast(),
         ];
         for widget in &widgets {
@@ -684,14 +722,9 @@ impl PrintDialog {
                 } else {
                     print_path(&choice.options)
                 };
-                let mut details_text = decision.reason.clone();
-                for note in &decision.notes {
-                    details_text.push_str(&format!("\n{note}"));
-                }
-                set_label_text(&self.shell.preview.details_label, &details_text);
-                self.shell.preview.details_expander.set_visible(true);
-                // Avisos que exigem decisão ficam sempre visíveis,
-                // nunca recolhidos nos detalhes.
+                // Sem "Detalhes do envio" (decisão do Elton):
+                // resumo curto e avisos de decisão, sempre
+                // visíveis, são o que a pessoa precisa.
                 let mut warnings = decision.alerts.clone();
                 if let Ok(validated) = &validated {
                     warnings.extend(choice_warnings(&choice, validated));
@@ -744,7 +777,6 @@ impl PrintDialog {
                         &[("error", error.clone())],
                     ),
                 );
-                self.shell.preview.details_expander.set_visible(false);
                 self.shell.preview.warning_label.set_visible(false);
                 set_label_text(&self.shell.preview.sheet_label, &tr("Sheet –"));
                 self.shell
@@ -952,27 +984,106 @@ impl PrintDialog {
         self.shell.toast_overlay.add_toast(toast);
     }
 
-    /// Consulta o frente e verso anunciado pela impressora, fora da
-    /// thread da interface, com cache por impressora. Enquanto não
-    /// volta, o estado é "não confirmado" (automático oferecido com
-    /// aviso; o manual sempre funciona).
-    pub(crate) fn update_duplex(&self, printer: Option<String>) {
+    /// Reconstrói a aba de opções com o que a impressora
+    /// anuncia, já no valor lembrado dela (ou no padrão da
+    /// fila). Sem anúncio ou sem opção além do diálogo, a
+    /// seção some — nada de seção vazia.
+    pub(crate) fn rebuild_printer_options(
+        self: &Rc<Self>,
+        printer: Option<&str>,
+        announcement: Option<&PrinterAnnouncement>,
+    ) {
+        let controls = &self.controls.printer_options;
+        while let Some(child) = controls.grid.first_child() {
+            controls.grid.remove(&child);
+        }
+        controls.info.set_text("");
+        controls.combos.borrow_mut().clear();
+        let options = announcement
+            .map(|announcement| announcement.options.clone())
+            .unwrap_or_default();
+        let info_rows = announcement
+            .map(|announcement| announcement.info.rows())
+            .unwrap_or_default();
+        if options.is_empty() && info_rows.is_empty() {
+            controls.page.set_visible(false);
+            controls.notebook.set_current_page(Some(0));
+            return;
+        }
+        let remembered: HashMap<String, String> = printer
+            .and_then(|printer| self.remembered_by_printer.get(printer))
+            .map(|remembered| remembered.printer_options.iter().cloned().collect())
+            .unwrap_or_default();
+        self.state.flags.applying.set(true);
+        // Modelo, estado, localização, endereço e driver no
+        // topo da aba, em linguagem simples; as opções vêm
+        // depois, separadas.
+        // Um rótulo só, criado com o diálogo: só o texto muda
+        // quando o anúncio chega, e pinta sempre.
+        let info_text = info_rows
+            .iter()
+            .map(|(label, value)| {
+                format!(
+                    "<b>{}:</b>  {}",
+                    gtk::glib::markup_escape_text(label),
+                    gtk::glib::markup_escape_text(value)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        controls.info.set_markup(&info_text);
+        controls.info.set_visible(!info_rows.is_empty());
+        for (row, option) in options.into_iter().enumerate() {
+            let row = row as i32;
+            let label = gtk::Label::new(Some(&crate::printer_options::option_label(&option)));
+            label.set_halign(gtk::Align::Start);
+            controls.grid.attach(&label, 0, row, 1, 1);
+            let combo = gtk::ComboBoxText::new();
+            for value in &option.values {
+                combo.append(Some(value), &crate::printer_options::value_label(value));
+            }
+            let chosen = remembered
+                .get(&option.name)
+                .filter(|value| option.values.contains(value))
+                .unwrap_or(&option.default);
+            combo.set_active_id(Some(chosen));
+            combo.set_hexpand(true);
+            controls.grid.attach(&combo, 1, row, 1, 1);
+            let this = self.clone();
+            combo.connect_changed(move |_| this.user_changed());
+            controls.combos.borrow_mut().push((option, combo));
+        }
+        self.state.flags.applying.set(false);
+        controls.page.set_visible(true);
+    }
+
+    /// Consulta o que a impressora anuncia (frente e verso e
+    /// opções avançadas), fora da thread da interface, com
+    /// cache por impressora. Enquanto não volta, o estado é
+    /// "não confirmado" (automático oferecido com aviso; o
+    /// manual sempre funciona) e a aba de opções fica oculta
+    /// — opção da impressora anterior nunca vaza para a nova.
+    pub(crate) fn update_duplex(self: &Rc<Self>, printer: Option<String>) {
         let Some(printer) = printer else {
             *self.state.duplex.supported.borrow_mut() = None;
             self.rebuild_duplex_items(None);
+            self.rebuild_printer_options(None, None);
             self.state.preview.dirty.set(true);
             self.refresh_summary();
             return;
         };
-        if let Some(supported) = self.state.duplex.cache.borrow().get(&printer).cloned() {
-            *self.state.duplex.supported.borrow_mut() = supported.clone();
-            self.rebuild_duplex_items(supported.as_ref());
+        if let Some(announcement) = self.state.duplex.cache.borrow().get(&printer).cloned() {
+            *self.state.duplex.supported.borrow_mut() =
+                announcement.as_ref().and_then(|a| a.duplex.clone());
+            self.rebuild_duplex_items(announcement.as_ref().and_then(|a| a.duplex.as_ref()));
+            self.rebuild_printer_options(Some(&printer), announcement.as_ref());
             self.state.preview.dirty.set(true);
             self.refresh_summary();
             return;
         }
         *self.state.duplex.supported.borrow_mut() = None;
         self.rebuild_duplex_items(None);
+        self.rebuild_printer_options(Some(&printer), None);
         self.state.preview.dirty.set(true);
         self.refresh_summary();
         if !self
@@ -991,8 +1102,8 @@ impl PrintDialog {
         let spawned = thread::Builder::new()
             .name("bigpdfview-printer-duplex".into())
             .spawn(move || {
-                let supported = printer_duplex_options(&backend, &printer_for_thread);
-                let _ = tx.send((printer_for_thread, supported));
+                let announcement = printer_announcement(&backend, &printer_for_thread);
+                let _ = tx.send((printer_for_thread, announcement));
                 wake();
             });
         if spawned.is_err() {

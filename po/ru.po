@@ -150,6 +150,9 @@ msgstr "Убрать из избранного"
 msgid "Select all on page"
 msgstr "Выделить всё на странице"
 
+msgid "Add note here"
+msgstr "Добавить заметку сюда"
+
 msgid "Open link"
 msgstr "Открыть ссылку"
 
@@ -372,9 +375,6 @@ msgstr "Эта комбинация уже используется действ
 msgid "The document is already open; showing its tab."
 msgstr "Документ уже открыт; показана его вкладка."
 
-msgid "New tab"
-msgstr "Новая вкладка"
-
 msgid "Document"
 msgstr "Документ"
 
@@ -480,6 +480,9 @@ msgstr "У этой страницы размер, который програм
 msgid "Section"
 msgstr "Раздел"
 
+msgid "%m/%d/%Y at %I:%M %p"
+msgstr "%d.%m.%Y в %H:%M"
+
 msgid "Title"
 msgstr "Заголовок"
 
@@ -489,11 +492,20 @@ msgstr "Автор"
 msgid "Subject"
 msgstr "Тема"
 
+msgid "Keywords"
+msgstr "Ключевые слова"
+
 msgid "Created by"
 msgstr "Создано в"
 
 msgid "Produced by"
 msgstr "Произведено в"
+
+msgid "Created"
+msgstr "Создано"
+
+msgid "Modified"
+msgstr "Изменено"
 
 msgid "Pages"
 msgstr "Страниц"
@@ -503,6 +515,15 @@ msgstr "Размер страницы"
 
 msgid "PDF version"
 msgstr "Версия PDF"
+
+msgid "Protected"
+msgstr "Защищено"
+
+msgid "Yes"
+msgstr "Да"
+
+msgid "No"
+msgstr "Нет"
 
 msgid "File size"
 msgstr "Размер файла"
@@ -765,6 +786,12 @@ msgstr "Отметка текста"
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that printing); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
 msgstr "Нажмите кисть на панели инструментов и выберите цвет из открывшихся кружков (или радужный кружок для своего цвета), затем проведите по тексту, чтобы закрасить его, как маркером. Правое перетаскивание кистью стирает; Esc выходит из режима кисти. Выделение отрывка и нажатие Ctrl+H (или «Отметить текст» в меню правой кнопки) тоже отмечает его, а отметка уже отмеченного отрывка снимает отметку. Отметки живут только в программе, никогда в PDF: при повторном открытии документа они снова видны, а печать выходит без них, если не включить «Печатать отметки» в диалоге печати (по умолчанию выключено, только для этой печати); копирование выходит без них. Кнопка ластика рядом с кистью удаляет все отметки из документа после вопроса. Ctrl+Z отменяет последнее действие с отметками."
 
+msgid "Notes"
+msgstr "Заметки"
+
+msgid "Right-click the page and choose Add note here: a balloon stays at that point with your text. Click the balloon to read, edit or delete the note. Notes live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print notes in the print dialog (off by default, only for that printing)."
+msgstr "Щёлкните правой кнопкой по странице и выберите «Добавить заметку сюда»: в этой точке останется облачко с вашим текстом. Щёлкните по облачку, чтобы прочитать, изменить или удалить заметку. Заметки живут только в программе, никогда в PDF: при повторном открытии документа они снова видны, а печать выходит без них, если не включить «Печатать заметки» в диалоге печати (по умолчанию выключено, только для этой печати)."
+
 msgid "Favorite pages"
 msgstr "Избранные страницы"
 
@@ -839,6 +866,39 @@ msgstr "Отражённый вид (только на экране — печа
 
 msgid "Mirroring off."
 msgstr "Отражение выключено."
+
+msgid "The note is on screen, but could not be saved for this document."
+msgstr "Заметка на экране, но не удалось сохранить её для этого документа."
+
+msgid "Open a PDF before adding a note."
+msgstr "Откройте PDF, прежде чем добавлять заметку."
+
+msgid "Note"
+msgstr "Заметка"
+
+msgid "The note stays in the program, never in the PDF."
+msgstr "Заметка живёт только в программе, никогда в PDF."
+
+msgid "Delete note"
+msgstr "Удалить заметку"
+
+msgid "Save note"
+msgstr "Сохранить заметку"
+
+msgid "Empty note not saved."
+msgstr "Пустая заметка не сохранена."
+
+msgid "Too many notes in this document."
+msgstr "Слишком много заметок в этом документе."
+
+msgid "Note saved. It stays in the program, never in the PDF."
+msgstr "Заметка сохранена. Она живёт только в программе, никогда в PDF."
+
+msgid "Note updated."
+msgstr "Заметка обновлена."
+
+msgid "Note deleted."
+msgstr "Заметка удалена."
 
 msgid "Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual."
 msgstr "Распознавание текста не установлено на этом компьютере. Установите распознавание текста для вашего языка из магазина программ вашей системы, затем вернитесь сюда и попробуйте снова. Документ останется открытым, как обычно."
@@ -1013,6 +1073,9 @@ msgstr "Не удалось снова открыть {filename}; его вкл�
 
 msgid "Opening of {filename} cancelled."
 msgstr "Открытие {filename} отменено."
+
+msgid "New tab"
+msgstr "Новая вкладка"
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
 msgstr "Выделен текст со страниц {first}–{last}. Нажмите Ctrl+C, чтобы скопировать."
@@ -1272,6 +1335,12 @@ msgstr "Сохранённые параметры требовали автом�
 msgid "Search again"
 msgstr "Искать снова"
 
+msgid "Page"
+msgstr "Страница"
+
+msgid "Printer options"
+msgstr "Параметры принтера"
+
 msgid "Sheet preview"
 msgstr "Предпросмотр листа"
 
@@ -1280,9 +1349,6 @@ msgstr "Предыдущий лист"
 
 msgid "Next sheet"
 msgstr "Следующий лист"
-
-msgid "Sending details"
-msgstr "Сведения об отправке"
 
 msgid "Destination"
 msgstr "Назначение"
@@ -1403,6 +1469,15 @@ msgstr "Рисует отметки на тексте поверх напеча�
 
 msgid "No marks in this document."
 msgstr "В этом документе нет отметок."
+
+msgid "Print notes"
+msgstr "Печатать заметки"
+
+msgid "Paints the notes over the printed pages, only in this printing. The PDF is not changed."
+msgstr "Рисует заметки поверх напечатанных страниц, только при этой печати. PDF не изменяется."
+
+msgid "No notes in this document."
+msgstr "В этом документе нет заметок."
 
 msgid "Two-sided"
 msgstr "Двусторонняя печать"
@@ -1695,6 +1770,9 @@ msgstr "размер каждой страницы"
 msgid "text marks"
 msgstr "отметки текста"
 
+msgid "notes"
+msgstr "заметки"
+
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "При повороте лист поворачивается вместе с содержимым; проверьте направление на первом листе."
 
@@ -1736,6 +1814,108 @@ msgstr "Не удалось подготовить выделенный текс
 
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "Сейчас не удалось подготовить выделенный текст к печати. Попробуйте ещё раз через минуту."
+
+msgid "Paper source"
+msgstr "Источник бумаги"
+
+msgid "Paper type"
+msgstr "Тип бумаги"
+
+msgid "Print quality"
+msgstr "Качество печати"
+
+msgid "Resolution"
+msgstr "Разрешение"
+
+msgid "Output tray"
+msgstr "Выходной лоток"
+
+msgid "Stapling"
+msgstr "Сшивание"
+
+msgid "Tray {number}"
+msgstr "Лоток {number}"
+
+msgid "Manual feed"
+msgstr "Ручная подача"
+
+msgid "Plain paper"
+msgstr "Обычная бумага"
+
+msgid "Glossy paper"
+msgstr "Глянцевая бумага"
+
+msgid "Matte paper"
+msgstr "Матовая бумага"
+
+msgid "Photo paper"
+msgstr "Фотобумага"
+
+msgid "Recycled paper"
+msgstr "Переработанная бумага"
+
+msgid "Envelope"
+msgstr "Конверт"
+
+msgid "Labels"
+msgstr "Этикетки"
+
+msgid "Thick paper"
+msgstr "Плотная бумага"
+
+msgid "Thin paper"
+msgstr "Тонкая бумага"
+
+msgid "Transparency"
+msgstr "Плёнка"
+
+msgid "Draft"
+msgstr "Черновик"
+
+msgid "High"
+msgstr "Высокое"
+
+msgid "Best"
+msgstr "Лучшее"
+
+msgid "Fast"
+msgstr "Быстрое"
+
+msgid "Fine"
+msgstr "Тонкое"
+
+msgid "None"
+msgstr "Нет"
+
+msgid "On"
+msgstr "Вкл."
+
+msgid "Off"
+msgstr "Выкл."
+
+msgid "Model"
+msgstr "Модель"
+
+msgid "State"
+msgstr "Состояние"
+
+msgid "Location"
+msgstr "Расположение"
+
+msgid "Address"
+msgstr "Адрес"
+
+msgid "Driver"
+msgstr "Драйвер"
+
+msgid "Built-in (no driver needed)"
+msgstr "Встроенный (драйвер не нужен)"
+
+msgid "Paused"
+msgstr "Пауза"
+
+msgid "Ready"
+msgstr "Готова"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "Печать недоступна на этом компьютере. Вы по-прежнему можете сохранить документ как файл PDF."
@@ -2201,9 +2381,6 @@ msgstr "Увеличить масштаб"
 
 msgid "Width"
 msgstr "Ширина"
-
-msgid "Page"
-msgstr "Страница"
 
 msgid "Switch between single page, continuous and two pages"
 msgstr "Переключать между одной страницей, непрерывным режимом и двумя страницами"

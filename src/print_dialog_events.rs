@@ -88,15 +88,15 @@ impl PrintDialog {
         }
     }
 
-    fn drain_duplex(&self) {
+    fn drain_duplex(self: &Rc<Self>) {
         if let Ok(rx) = self.state.duplex.rx.try_borrow_mut() {
-            while let Ok((printer, supported)) = rx.try_recv() {
+            while let Ok((printer, announcement)) = rx.try_recv() {
                 self.state.duplex.pending.borrow_mut().remove(&printer);
                 self.state
                     .duplex
                     .cache
                     .borrow_mut()
-                    .insert(printer.clone(), supported.clone());
+                    .insert(printer.clone(), announcement.clone());
                 let selected = self
                     .controls
                     .destination
@@ -104,8 +104,12 @@ impl PrintDialog {
                     .active_id()
                     .and_then(|id| id.strip_prefix("printer:").map(str::to_string));
                 if selected.as_deref() == Some(printer.as_str()) {
-                    *self.state.duplex.supported.borrow_mut() = supported.clone();
-                    self.rebuild_duplex_items(supported.as_ref());
+                    *self.state.duplex.supported.borrow_mut() =
+                        announcement.as_ref().and_then(|a| a.duplex.clone());
+                    self.rebuild_duplex_items(
+                        announcement.as_ref().and_then(|a| a.duplex.as_ref()),
+                    );
+                    self.rebuild_printer_options(Some(&printer), announcement.as_ref());
                     self.state.preview.dirty.set(true);
                     self.refresh_summary();
                 }
@@ -212,7 +216,12 @@ impl PrintDialog {
                     options.rotation,
                     sheet,
                 ) + if options.booklet { "|livreto" } else { "" }
-                    + if options.print_marks { "|marcas" } else { "" };
+                    + if options.print_marks { "|marcas" } else { "" }
+                    + if options.print_notes {
+                        "|anotacoes"
+                    } else {
+                        ""
+                    };
                 let already = self.state.preview.last_key.borrow().as_deref() == Some(&key)
                     && (self.shell.preview.surface.borrow().is_some()
                         || self.state.preview.rx.borrow().is_some());

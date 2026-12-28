@@ -187,6 +187,17 @@ pub struct PrintMark {
     pub rgba: (f32, f32, f32, f32),
 }
 
+/// Uma anotação do programa para compor sobre a página
+/// impressa: ponto sem rotação e texto. Só dentro de um
+/// trabalho com "Imprimir anotações" ligado — nunca no PDF.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PrintNote {
+    pub page_index: i32,
+    pub x: f64,
+    pub y: f64,
+    pub text: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct PrintOptions {
     /// Intervalo personalizado, 1-based e inclusivo. `None` = todas.
@@ -261,9 +272,21 @@ pub struct PrintOptions {
     /// original direto ao CUPS não tem as marcas — e a prévia
     /// mostra o mesmo que sai. O PDF não é tocado.
     pub print_marks: bool,
+    /// Opções avançadas anunciadas pela impressora e escolhidas
+    /// na seção recolhida do diálogo (origem, tipo de papel,
+    /// qualidade…), só as diferentes do padrão da fila. Viajam
+    /// como `-o nome=valor` no envio; salvar como PDF ignora.
+    pub printer_options: Vec<(String, String)>,
     /// Marcas do documento no momento de abrir o diálogo;
     /// vazias (ou `print_marks` desligado) saem na normalização.
     pub marks: Vec<PrintMark>,
+    /// Imprimir as anotações do programa, só neste trabalho
+    /// (desligado por padrão, nunca lembrado). Ligado força a
+    /// composição local, igual às marcas.
+    pub print_notes: bool,
+    /// Anotações do documento ao abrir o diálogo; vazias (ou
+    /// desligado) saem na normalização.
+    pub notes: Vec<PrintNote>,
 }
 
 impl PrintOptions {
@@ -314,6 +337,19 @@ impl PrintOptions {
         } else {
             normalized.marks.clear();
         }
+        if normalized.print_notes {
+            normalized.notes.retain(|note| {
+                note.page_index >= 0
+                    && note.x.is_finite()
+                    && note.y.is_finite()
+                    && !note.text.trim().is_empty()
+            });
+            normalized.print_notes = !normalized.notes.is_empty();
+        } else {
+            normalized.notes.clear();
+        }
+        normalized.printer_options =
+            crate::printer_options::clean_choices(&normalized.printer_options);
         if normalized.booklet {
             normalized.pages_per_sheet = 2;
             normalized.sheet_order = SheetOrder::RowsFirst;
@@ -354,7 +390,10 @@ impl Default for PrintOptions {
             document_encrypted: false,
             respect_copy_permission: false,
             print_marks: false,
+            printer_options: Vec::new(),
             marks: Vec::new(),
+            print_notes: false,
+            notes: Vec::new(),
         }
     }
 }
@@ -826,31 +865,72 @@ pub fn discover_printers_async(
     printer_discovery_cache().request(force_refresh, wake, move || list_printers(&backend))
 }
 
-/// Valores de frente e verso que a impressora anuncia (`lpoptions -l`).
-/// `None` = não foi possível descobrir (o CUPS decide na hora do envio).
-pub fn printer_duplex_options(backend: &PrintBackend, printer: &str) -> Option<Vec<Duplex>> {
-    // Como no lpstat: procura de novo se não existia na detecção, e
-    // força o inglês para a saída não depender do idioma do sistema.
-    // Bloqueia até DISCOVERY_TIMEOUT — chamar fora da thread da
-    // interface.
-    let lpoptions = backend
+/// O que a impressora anuncia numa consulta só: frente e
+/// verso, opções da aba "Opções da impressora" e o que o
+/// sistema sabe dela (modelo, estado, localização, endereço,
+/// driver).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrinterAnnouncement {
+    pub duplex: Option<Vec<Duplex>>,
+    pub options: Vec<crate::printer_options::PrinterOption>,
+    pub info: crate::printer_options::PrinterSystemInfo,
+}
+
+/// Roda um comando de descoberta forçando inglês, como no
+/// `lpstat`: a leitura não depende do idioma do sistema.
+fn run_discovery_command(command: &mut Command) -> Option<String> {
+    command
+        .env("LC_ALL", "C")
+        .env("LANG", "C")
+        .env("LC_MESSAGES", "C")
+        .env("LANGUAGE", "C");
+    let cancel = AtomicBool::new(false);
+    let output = run_command_with_timeout(command, DISCOVERY_TIMEOUT, &cancel).ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// Anúncio da impressora (`lpoptions -l` + `lpstat -l`).
+/// `None` = nada deu para descobrir (o CUPS decide no envio).
+/// Bloqueia até o tempo limite — chamar fora da interface.
+pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<PrinterAnnouncement> {
+    let options_text = backend
         .lpoptions
         .clone()
-        .or_else(|| find_in_path("lpoptions"))?;
-    let mut command = Command::new(lpoptions);
-    command
-        .arg("-p")
-        .arg(printer)
-        .arg("-l")
-        .env("LC_ALL", "C")
-        .env("LANG", "C");
-    let cancel = AtomicBool::new(false);
-    let output = run_command_with_timeout(&mut command, DISCOVERY_TIMEOUT, &cancel).ok()?;
-    if !output.status.success() {
+        .or_else(|| find_in_path("lpoptions"))
+        .and_then(|lpoptions| {
+            run_discovery_command(Command::new(lpoptions).arg("-p").arg(printer).arg("-l"))
+        });
+    let info_text = backend
+        .lpstat
+        .clone()
+        .or_else(|| find_in_path("lpstat"))
+        .and_then(|lpstat| {
+            run_discovery_command(Command::new(lpstat).arg("-l").arg("-p").arg(printer))
+        });
+    if options_text.is_none() && info_text.is_none() {
         return None;
     }
-    let text = String::from_utf8_lossy(&output.stdout);
-    parse_duplex_options(&text)
+    Some(PrinterAnnouncement {
+        duplex: options_text.as_deref().and_then(parse_duplex_options),
+        options: options_text
+            .as_deref()
+            .map(crate::printer_options::parse_printer_options)
+            .unwrap_or_default(),
+        info: info_text
+            .as_deref()
+            .map(|text| crate::printer_options::parse_printer_system_info(text, printer))
+            .unwrap_or_default(),
+    })
+}
+
+/// Valores de frente e verso que a impressora anuncia (`lpoptions -l`).
+/// `None` = não foi possível descobrir (o CUPS decide na hora do envio).
+#[cfg(test)]
+pub fn printer_duplex_options(backend: &PrintBackend, printer: &str) -> Option<Vec<Duplex>> {
+    printer_announcement(backend, printer).and_then(|announcement| announcement.duplex)
 }
 
 /// Valores de frente e verso anunciados na saída do `lpoptions -l`.
@@ -938,6 +1018,7 @@ pub fn print_to_file_is_plain_copy(
         || options.preserve_page_sizes
         || options.manual_duplex_pass.is_some()
         || options.print_marks
+        || options.print_notes
     {
         return false;
     }
@@ -2069,6 +2150,8 @@ fn print_pdf_inner(
         fallback_options.document_encrypted = false;
         // As marcas já estão compostas no arquivo gerado.
         fallback_options.print_marks = false;
+        fallback_options.print_notes = false;
+        fallback_options.notes.clear();
         fallback_options.marks.clear();
         fallback_options.orientation = match rendered_info.uniform_landscape {
             Some(true) => PrintOrientation::Landscape,
@@ -2200,6 +2283,8 @@ fn print_manual_pass(
         fallback_options.document_encrypted = false;
         // As marcas já estão compostas no arquivo gerado.
         fallback_options.print_marks = false;
+        fallback_options.print_notes = false;
+        fallback_options.notes.clear();
         fallback_options.marks.clear();
         fallback_options.orientation = match rendered_info.uniform_landscape {
             Some(true) => PrintOrientation::Landscape,
@@ -2732,8 +2817,115 @@ fn draw_page_into_rect(
             let _ = context.fill();
         }
     }
+    // Anotações sobre a página, nas mesmas coordenadas sem
+    // rotação: balão amarelo no ponto e texto ao lado, em
+    // caixa clara presa aos limites da página. Em cinza, o
+    // amarelo vira o cinza dele.
+    if options.print_notes {
+        for note in options
+            .notes
+            .iter()
+            .filter(|note| note.page_index == page_index)
+        {
+            paint_print_note(context, note, page_width, page_height, options.color);
+        }
+    }
     let _ = context.restore();
     Ok(())
+}
+
+/// Balão + texto de uma anotação na folha composta. Texto
+/// quebra em linhas de até ~170 pt, no máximo 8 linhas.
+fn paint_print_note(
+    context: &cairo::Context,
+    note: &PrintNote,
+    page_width: f64,
+    page_height: f64,
+    color: PrintColor,
+) {
+    let gray = color == PrintColor::Grayscale;
+    let (br, bg, bb) = if gray {
+        (0.92, 0.92, 0.92)
+    } else {
+        (1.0, 0.95, 0.75)
+    };
+    context.select_font_face("Sans", cairo::FontSlant::Normal, cairo::FontWeight::Normal);
+    context.set_font_size(9.0);
+    let max_width = 170.0_f64.min((page_width - 24.0).max(60.0));
+    let mut lines: Vec<String> = Vec::new();
+    for paragraph in note.text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            let candidate = if line.is_empty() {
+                word.to_string()
+            } else {
+                format!("{line} {word}")
+            };
+            let width = context
+                .text_extents(&candidate)
+                .map(|extents| extents.width())
+                .unwrap_or(max_width);
+            if width > max_width && !line.is_empty() {
+                lines.push(std::mem::take(&mut line));
+                line = word.to_string();
+            } else {
+                line = candidate;
+            }
+            if lines.len() >= 8 {
+                break;
+            }
+        }
+        if !line.is_empty() && lines.len() < 8 {
+            lines.push(line);
+        }
+        if lines.len() >= 8 {
+            break;
+        }
+    }
+    if lines.is_empty() {
+        return;
+    }
+    let text_width = lines
+        .iter()
+        .map(|line| {
+            context
+                .text_extents(line)
+                .map(|extents| extents.width())
+                .unwrap_or(0.0)
+        })
+        .fold(0.0_f64, f64::max);
+    let box_width = text_width + 12.0;
+    let box_height = lines.len() as f64 * 11.5 + 10.0;
+    // Caixa à direita do ponto; sem espaço, à esquerda; sempre
+    // dentro da página.
+    let mut box_x = note.x + 14.0;
+    if box_x + box_width > page_width - 6.0 {
+        box_x = note.x - box_width - 6.0;
+    }
+    box_x = box_x.clamp(6.0, (page_width - box_width - 6.0).max(6.0));
+    let box_y = (note.y - 12.0).clamp(6.0, (page_height - box_height - 6.0).max(6.0));
+    context.set_source_rgba(br, bg, bb, 0.95);
+    context.rectangle(box_x, box_y, box_width, box_height);
+    let _ = context.fill_preserve();
+    context.set_source_rgba(0.35, 0.28, 0.05, 0.9);
+    context.set_line_width(0.8);
+    let _ = context.stroke();
+    context.set_source_rgba(0.12, 0.12, 0.12, 1.0);
+    for (index, line) in lines.iter().enumerate() {
+        context.move_to(box_x + 6.0, box_y + 14.0 + index as f64 * 11.5);
+        let _ = context.show_text(line);
+    }
+    // Balãozinho no ponto anotado.
+    context.set_source_rgba(
+        if gray { 0.85 } else { 1.0 },
+        if gray { 0.85 } else { 0.87 },
+        if gray { 0.85 } else { 0.30 },
+        1.0,
+    );
+    context.rectangle(note.x + 1.0, note.y - 11.0, 12.0, 10.0);
+    let _ = context.fill_preserve();
+    context.set_source_rgba(0.35, 0.28, 0.05, 0.9);
+    let _ = context.stroke();
 }
 
 /// Tamanho do raster em cinza de uma página. Impressão
@@ -3035,7 +3227,7 @@ mod tests {
         needs_raster, orientation_requested_value, parse_lpstat_names, parse_lpstat_printers,
         print_to_file, print_to_file_is_plain_copy, render_for_printing, render_print_preview,
         run_command_with_timeout, sheet_grid, DiscoveryError, Duplex, ManualPassKind, PageSet,
-        PaperSize, PreviewImage, PrintBackend, PrintColor, PrintMark, PrintOptions,
+        PaperSize, PreviewImage, PrintBackend, PrintColor, PrintMark, PrintNote, PrintOptions,
         PrintOrientation, PrintPathKind, PrintScale, PrintService, PrinterDiscoveryCache,
         PrinterInfo, TemporaryPdf, DEFAULT_JOB_TIMEOUT, DEFAULT_LP_TIMEOUT, MAX_QUEUED_PRINT_JOBS,
         PRINTER_CACHE_TTL,
@@ -3974,6 +4166,62 @@ mod tests {
     }
 
     #[test]
+    fn print_notes_compose_only_when_turned_on() {
+        let source = PdfFixture::create();
+        let note = PrintNote {
+            page_index: 0,
+            x: 100.0,
+            y: 200.0,
+            text: "lembrar de conferir este trecho com calma".to_string(),
+        };
+        let yellowish = |image: &PreviewImage| {
+            image
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|pixel| {
+                    pixel[2] > 240 && pixel[1] > 220 && pixel[0] > 150 && pixel[0] < 220
+                })
+                .count()
+        };
+        let off = render_print_preview(
+            &source.0 .0,
+            &PrintOptions {
+                notes: vec![note.clone()],
+                ..PrintOptions::default()
+            },
+            400,
+        )
+        .expect("preview without notes");
+        assert_eq!(yellowish(&off), 0, "desligado não compõe anotação");
+        let on_options = PrintOptions {
+            print_notes: true,
+            notes: vec![note],
+            ..PrintOptions::default()
+        };
+        assert!(crate::print_plan::needs_raster(&on_options));
+        assert!(!print_to_file_is_plain_copy(&on_options, None));
+        let on = render_print_preview(&source.0 .0, &on_options, 400).expect("preview with notes");
+        assert!(
+            yellowish(&on) > 200,
+            "anotação na folha: {}",
+            yellowish(&on)
+        );
+        let normalized = PrintOptions {
+            notes: vec![PrintNote {
+                page_index: 0,
+                x: 1.0,
+                y: 1.0,
+                text: "x".to_string(),
+            }],
+            ..PrintOptions::default()
+        }
+        .normalized();
+        assert!(!normalized.print_notes && normalized.notes.is_empty());
+    }
+
+    #[test]
     fn preview_sheet_turns_with_orientation_and_booklet() {
         // A folha da prévia acompanha a orientação: retrato em
         // pé, paisagem e livreto deitados, automática segue a
@@ -4723,7 +4971,7 @@ mod tests {
             &directory,
             "lpoptions",
             "case \"$*\" in\n\
-             *ComDuplex*) printf 'PageSize/Media Size: *A4\\nBRDuplex/Two-Sided: *None DuplexNoTumble DuplexTumble\\n' ;;\n\
+             *ComDuplex*) printf 'PageSize/Media Size: *A4\\nBRDuplex/Two-Sided: *None DuplexNoTumble DuplexTumble\\nBRInputSlot/Paper Source: AutoSelect *Tray1 Manual\\nBRMediaType/Media Type: *Plain Glossy\\n' ;;\n\
              *SemDuplex*) printf 'PageSize/Media Size: *A4\\nsides/Two-Sided Printing: *one-sided\\n' ;;\n\
              *) exit 1 ;;\n\
              esac",
@@ -4742,6 +4990,17 @@ mod tests {
             super::printer_duplex_options(&backend, "SemDuplex"),
             Some(vec![Duplex::OneSided])
         );
+        // A mesma consulta traz as opções avançadas, sem papel
+        // nem duplex duplicados.
+        let announcement =
+            super::printer_announcement(&backend, "ComDuplex").expect("announcement from mock");
+        let names: Vec<&str> = announcement
+            .options
+            .iter()
+            .map(|option| option.name.as_str())
+            .collect();
+        assert_eq!(names, ["BRInputSlot", "BRMediaType"]);
+        assert_eq!(announcement.options[0].default, "Tray1");
         // Fila que o CUPS não conhece: comando falha, dúvida.
         assert_eq!(super::printer_duplex_options(&backend, "Sumiu"), None);
         let _ = std::fs::remove_dir_all(&directory);

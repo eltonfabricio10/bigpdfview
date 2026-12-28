@@ -313,7 +313,19 @@ pub(crate) fn install(controller: &Rc<ViewerController>) {
                 // Clique: link embaixo segue; senão limpa a seleção.
                 controller.runtime.daily.borrow_mut().selection = None;
                 controller.widgets.area.queue_draw();
-                if let Some(target) = link_target_at(&controller, page_index, selection.start) {
+                if let Some(note) = crate::note::note_at_canvas(&controller, canvas) {
+                    // Clique no balão abre a anotação para ler,
+                    // editar ou apagar.
+                    crate::note::show_editor(
+                        &controller,
+                        canvas,
+                        note.page_index,
+                        (note.x, note.y),
+                        Some(note),
+                    );
+                } else if let Some(target) =
+                    link_target_at(&controller, page_index, selection.start)
+                {
                     activate_link(&controller, target);
                 }
             }
@@ -436,6 +448,15 @@ fn brush_fetch_if_moved(controller: &Rc<ViewerController>) {
 /// é da página onde o clique foi, mesmo no contínuo com outra
 /// página sendo a atual). Fora de qualquer página (vão entre
 /// páginas, margem da área), `None`.
+/// Página e ponto dela sob um ponto do canvas (anotação nova
+/// nasce onde o clique foi).
+pub(crate) fn page_point_at_canvas(
+    controller: &ViewerController,
+    canvas: (f64, f64),
+) -> Option<(i32, (f64, f64))> {
+    page_at_canvas(controller, canvas)
+}
+
 pub(crate) fn page_index_at_canvas(
     controller: &ViewerController,
     canvas: (f64, f64),
@@ -486,6 +507,15 @@ fn update_hover(controller: &ViewerController, canvas: (f64, f64)) {
         }
         crate::text_highlight::set_brush_cursor(controller);
         controller.widgets.area.set_tooltip_text(None);
+        return;
+    }
+    if let Some(note) = crate::note::note_at_canvas(controller, canvas) {
+        controller
+            .widgets
+            .area
+            .set_cursor_from_name(Some("pointer"));
+        let preview: String = note.text.chars().take(120).collect();
+        controller.widgets.area.set_tooltip_text(Some(&preview));
         return;
     }
     let Some((page_index, point)) = page_at_canvas(controller, canvas) else {
@@ -633,6 +663,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
     crate::ocr_ui::refresh_banner(controller);
     crate::ocr_ui::maybe_load_ocr_cache(controller);
     crate::text_highlight::ensure_loaded(controller);
+    crate::note::ensure_loaded(controller);
     for page_index in visible_pages(controller) {
         let already = {
             let daily = controller.runtime.daily.borrow();
@@ -679,6 +710,7 @@ pub(crate) fn on_page_presented(controller: &Rc<ViewerController>) {
                         crate::ocr_ui::refresh_banner(&controller);
                         crate::ocr_ui::maybe_load_ocr_cache(&controller);
                         crate::text_highlight::ensure_loaded(&controller);
+                        crate::note::ensure_loaded(&controller);
                         controller.widgets.area.queue_draw();
                     }
                     false

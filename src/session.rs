@@ -79,6 +79,9 @@ pub struct RememberedPrintOptions {
     pub margin_mm: f64,
     /// `"rows"` ou `"columns"`.
     pub sheet_order: String,
+    /// Opções avançadas anunciadas pela impressora, só as
+    /// diferentes do padrão da fila (`nome=valor` do CUPS).
+    pub printer_options: Vec<(String, String)>,
 }
 
 impl Default for RememberedPrintOptions {
@@ -96,6 +99,7 @@ impl Default for RememberedPrintOptions {
             booklet: false,
             margin_mm: 0.0,
             sheet_order: "rows".to_string(),
+            printer_options: Vec::new(),
         }
     }
 }
@@ -135,6 +139,7 @@ impl RememberedPrintOptions {
         if !matches!(self.sheet_order.as_str(), "rows" | "columns") {
             self.sheet_order = defaults.sheet_order;
         }
+        self.printer_options = crate::printer_options::clean_choices(&self.printer_options);
         self
     }
 
@@ -142,7 +147,7 @@ impl RememberedPrintOptions {
         let options = self.clone().normalized();
         format!(
             "paper={};orientation={};scale={};percent={};color={};duplex={};\
-             per_sheet={};booklet={};margin_mm={};order={}",
+             per_sheet={};booklet={};margin_mm={};order={};extra={}",
             options.paper,
             options.orientation,
             options.scale,
@@ -152,7 +157,13 @@ impl RememberedPrintOptions {
             options.pages_per_sheet,
             u8::from(options.booklet),
             options.margin_mm,
-            options.sheet_order
+            options.sheet_order,
+            options
+                .printer_options
+                .iter()
+                .map(|(name, value)| format!("{name}:{value}"))
+                .collect::<Vec<_>>()
+                .join("|")
         )
     }
 
@@ -185,6 +196,13 @@ impl RememberedPrintOptions {
                     }
                 }
                 "order" => options.sheet_order = field_value.trim().to_string(),
+                "extra" => {
+                    options.printer_options = field_value
+                        .split('|')
+                        .filter_map(|pair| pair.split_once(':'))
+                        .map(|(name, value)| (name.trim().to_string(), value.trim().to_string()))
+                        .collect();
+                }
                 _ => {}
             }
         }
@@ -1603,6 +1621,10 @@ mod tests {
             booklet: true,
             margin_mm: 5.0,
             sheet_order: "columns".to_string(),
+            printer_options: vec![
+                ("BRInputSlot".to_string(), "Tray2".to_string()),
+                ("BRMediaType".to_string(), "Glossy".to_string()),
+            ],
         };
         let settings = AppSettings {
             print_options_by_printer: HashMap::from([

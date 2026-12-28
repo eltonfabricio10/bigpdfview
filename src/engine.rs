@@ -636,11 +636,45 @@ unsafe fn outline_entry_from_iter(
     })
 }
 
-pub(crate) fn document_properties(document: &Document, path: &Path) -> Vec<(String, String)> {
-    let fallback_title = path
-        .file_name()
-        .map(|name| name.to_string_lossy().to_string())
-        .unwrap_or_else(|| crate::i18n::tr("PDF document"));
+/// Palavras-chave como o PDF guarda ("a,b, c") viram lista
+/// legível ("a, b, c"), sem item vazio nem repetido.
+fn clean_keywords(raw: &str) -> Option<String> {
+    let mut seen: Vec<&str> = Vec::new();
+    for part in raw.split([',', ';']) {
+        let part = part.trim();
+        if !part.is_empty() && !seen.contains(&part) {
+            seen.push(part);
+        }
+    }
+    if seen.is_empty() {
+        None
+    } else {
+        Some(seen.join(", "))
+    }
+}
+
+/// Data do documento no fuso de quem lê, legível ("03/11/2026
+/// às 12:48" em pt_BR). O formato é traduzível para cada idioma
+/// ordenar dia/mês/ano do seu jeito.
+fn readable_date(unix_seconds: i64) -> Option<String> {
+    if unix_seconds <= 0 {
+        return None;
+    }
+    let local = gtk4::glib::DateTime::from_unix_utc(unix_seconds)
+        .ok()?
+        .to_local()
+        .ok()?;
+    local
+        .format(&crate::i18n::tr("%m/%d/%Y at %I:%M %p"))
+        .ok()
+        .map(|text| text.to_string())
+}
+
+pub(crate) fn document_properties(
+    document: &Document,
+    path: &Path,
+    protected: bool,
+) -> Vec<(String, String)> {
     let text = |value: Option<gtk4::glib::GString>| {
         value
             .map(|value| value.to_string())
@@ -659,20 +693,41 @@ pub(crate) fn document_properties(document: &Document, path: &Path) -> Vec<(Stri
             None => format!("{width_mm:.0} × {height_mm:.0} mm"),
         }
     });
+    // Criador e produtor iguais (Canva/Canva) viram uma linha só;
+    // campo vazio não aparece, como no resto da lista.
+    let creator = text(document.creator());
+    let producer = text(document.producer()).filter(|producer| Some(producer) != creator.as_ref());
     let mut properties: Vec<(String, String)> = [
-        (
-            crate::i18n::tr("Title"),
-            text(document.title()).or(Some(fallback_title)),
-        ),
+        (crate::i18n::tr("Title"), text(document.title())),
         (crate::i18n::tr("Author"), text(document.author())),
         (crate::i18n::tr("Subject"), text(document.subject())),
-        (crate::i18n::tr("Created by"), text(document.creator())),
-        (crate::i18n::tr("Produced by"), text(document.producer())),
+        (
+            crate::i18n::tr("Keywords"),
+            text(document.keywords()).and_then(|raw| clean_keywords(&raw)),
+        ),
+        (crate::i18n::tr("Created by"), creator),
+        (crate::i18n::tr("Produced by"), producer),
+        (
+            crate::i18n::tr("Created"),
+            readable_date(document.creation_date()),
+        ),
+        (
+            crate::i18n::tr("Modified"),
+            readable_date(document.modification_date()),
+        ),
         (crate::i18n::tr("Pages"), Some(page_count.to_string())),
         (crate::i18n::tr("Page size"), page_size),
         (
             crate::i18n::tr("PDF version"),
             text(document.pdf_version_string()),
+        ),
+        (
+            crate::i18n::tr("Protected"),
+            Some(if protected {
+                crate::i18n::tr("Yes")
+            } else {
+                crate::i18n::tr("No")
+            }),
         ),
     ]
     .into_iter()
@@ -1010,8 +1065,8 @@ fn choose_render_scale(
 #[cfg(test)]
 mod tests {
     use super::{
-        group_repeated_outline_entries, normalize_rotation, thumbnail_scale, CachedRaster,
-        OutlineEntry,
+        clean_keywords, group_repeated_outline_entries, normalize_rotation, readable_date,
+        thumbnail_scale, CachedRaster, OutlineEntry,
     };
 
     fn entry(title: &str, page_index: Option<i32>, depth: u32) -> OutlineEntry {
@@ -1133,6 +1188,21 @@ mod tests {
         // Outra página/rotação nunca reusa.
         assert!(!raster.serves(1, 0, 0.2));
         assert!(!raster.serves(0, 90, 0.2));
+    }
+
+    #[test]
+    fn keywords_are_cleaned_and_dates_are_readable() {
+        assert_eq!(
+            clean_keywords("DAGmO-pS1f8,BAE8pfwCWMQ").as_deref(),
+            Some("DAGmO-pS1f8, BAE8pfwCWMQ")
+        );
+        assert_eq!(clean_keywords(" a ; b, a ,, ").as_deref(), Some("a, b"));
+        assert_eq!(clean_keywords(" , ; "), None);
+        // Data legível no fuso local, nunca a forma crua do PDF.
+        let shown = readable_date(1_793_701_731).expect("readable date");
+        assert!(shown.contains("2026"), "{shown}");
+        assert!(!shown.contains("UTC"), "{shown}");
+        assert_eq!(readable_date(-1), None);
     }
 
     #[test]

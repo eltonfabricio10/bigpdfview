@@ -92,6 +92,10 @@ pub struct DailyState {
     /// Foto das marcas antes da última ação (Ctrl+Z desfaz só
     /// ela; sem pilha profunda nem refazer).
     pub highlight_undo: Option<crate::text_highlight::HighlightUndo>,
+    /// Anotações só no programa deste documento (nunca no PDF).
+    pub notes: Vec<crate::note::Note>,
+    /// Documento das anotações carregadas.
+    pub notes_path: Option<PathBuf>,
     /// Leitura em voz alta em andamento nesta aba.
     pub speech: Option<crate::speech::SpeechHandle>,
 }
@@ -110,6 +114,8 @@ impl DailyState {
         self.brush_active = false;
         self.brush_stroke = None;
         self.highlight_undo = None;
+        self.notes.clear();
+        self.notes_path = None;
         self.region_drag = None;
         self.zoom_return = None;
         if let Some(speech) = self.speech.take() {

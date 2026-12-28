@@ -794,6 +794,9 @@ pub fn raster_reasons(options: &PrintOptions) -> Vec<String> {
     if options.print_marks {
         reasons.push(tr("text marks"));
     }
+    if options.print_notes {
+        reasons.push(tr("notes"));
+    }
     reasons
 }
 

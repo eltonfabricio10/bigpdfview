@@ -19,6 +19,7 @@ src/main.rs
 src/main_menu.rs
 src/main_menu_groups.rs
 src/navigation.rs
+src/note.rs
 src/ocr.rs
 src/ocr_cache.rs
 src/ocr_language.rs
@@ -45,6 +46,7 @@ src/print_file.rs
 src/print_flow.rs
 src/print_plan.rs
 src/print_selection.rs
+src/printer_options.rs
 src/printing.rs
 src/recent_documents.rs
 src/rendering.rs

@@ -148,6 +148,13 @@ impl PrintDialog {
             let this = self.clone();
             self.controls
                 .sheet
+                .notes_check
+                .connect_toggled(move |_| this.user_changed());
+        }
+        {
+            let this = self.clone();
+            self.controls
+                .sheet
                 .booklet_check
                 .connect_toggled(move |check| {
                     let booklet = check.is_active();
@@ -186,7 +193,7 @@ impl PrintDialog {
 
     /// Troca de destino: arquivo mostra caminho, impressora aplica
     /// opções lembradas e atualiza o duplex.
-    fn on_destination_changed(&self, combo: &gtk::ComboBoxText) {
+    fn on_destination_changed(self: &Rc<Self>, combo: &gtk::ComboBoxText) {
         let by_program = self.state.flags.applying.get();
         if !by_program {
             self.state.flags.destination_touched.set(true);

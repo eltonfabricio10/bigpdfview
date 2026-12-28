@@ -10,7 +10,7 @@ use crate::i18n::{tr, trf};
 use crate::print_choice::DuplexChoice;
 use crate::print_dialog::{
     attach_label, wrap_label, DestinationControls, DialogControls, DialogShell, PageControls,
-    PreviewWidgets, SheetControls,
+    PreviewWidgets, PrinterOptionControls, SheetControls,
 };
 use crate::printing::PAPER_SIZES;
 use adw::prelude::*;
@@ -139,7 +139,55 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     grid.set_column_spacing(10);
     grid.set_hexpand(true);
     grid.set_valign(gtk::Align::Start);
-    content.append(&grid);
+    // Abas dos controles (pedido do Elton, referência
+    // Página/Opções/Avançado): principal e "Opções da
+    // impressora", esta só quando a fila anuncia algo além do
+    // diálogo. Seção recolhida carregava o diálogo.
+    let notebook = gtk::Notebook::new();
+    notebook.set_hexpand(true);
+    notebook.set_valign(gtk::Align::Start);
+    notebook.append_page(&grid, Some(&gtk::Label::new(Some(&tr("Page")))));
+    // Informação da impressora fixa no topo da aba; as opções
+    // rolam embaixo quando são muitas.
+    let printer_info = gtk::Label::new(None);
+    printer_info.set_xalign(0.0);
+    printer_info.set_selectable(true);
+    printer_info.set_wrap(true);
+    printer_info.set_margin_top(6);
+    printer_info.set_margin_start(6);
+    printer_info.set_margin_end(6);
+    let printer_options_grid = gtk::Grid::new();
+    printer_options_grid.set_row_spacing(8);
+    printer_options_grid.set_column_spacing(12);
+    printer_options_grid.set_margin_top(6);
+    printer_options_grid.set_margin_start(6);
+    printer_options_grid.set_margin_end(6);
+    printer_options_grid.set_valign(gtk::Align::Start);
+    let printer_options_scroll = gtk::ScrolledWindow::new();
+    printer_options_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    printer_options_scroll.set_child(Some(&printer_options_grid));
+    printer_options_scroll.set_vexpand(true);
+    let printer_options_page = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    printer_options_page.append(&printer_info);
+    printer_options_page.append(&printer_options_scroll);
+    notebook.append_page(
+        &printer_options_page,
+        Some(&gtk::Label::new(Some(&tr("Printer options")))),
+    );
+    printer_options_page.set_visible(false);
+    // Trocar de aba redesenha a página inteira: a informação
+    // da impressora nasce com a aba oculta e não pode ficar
+    // sem pintar quando a aba abre.
+    notebook.connect_switch_page(|notebook, page, _| {
+        notebook.queue_resize();
+        page.queue_resize();
+        notebook.queue_draw();
+        page.queue_draw();
+        if let Some(root) = notebook.root() {
+            root.queue_draw();
+        }
+    });
+    content.append(&notebook);
 
     let preview_panel = gtk::Box::new(gtk::Orientation::Vertical, 8);
     // Largura fixa do painel: resumo/aviso com texto mais longo
@@ -234,19 +282,6 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     summary_label.set_max_width_chars(34);
     summary_label.add_css_class("heading");
     preview_panel.append(&summary_label);
-    // Detalhes do envio recolhidos: motivo e notas só para quem
-    // abrir. O resumo curto e os avisos que exigem decisão ficam
-    // sempre visíveis, acima/abaixo daqui.
-    let details_label = wrap_label(None);
-    full_width_text(&details_label);
-    details_label.set_max_width_chars(34);
-    details_label.add_css_class("dim-label");
-    details_label.add_css_class("caption");
-    details_label.set_margin_top(4);
-    let details_expander = gtk::Expander::new(Some(&tr("Sending details")));
-    details_expander.set_child(Some(&details_label));
-    details_expander.set_expanded(false);
-    preview_panel.append(&details_expander);
     let warning_label = wrap_label(None);
     full_width_text(&warning_label);
     warning_label.set_max_width_chars(34);
@@ -288,7 +323,11 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     DialogShell {
         dialog,
         content,
+        notebook,
         grid,
+        printer_options_page,
+        printer_info,
+        printer_options_grid,
         preview: PreviewWidgets {
             picture: preview_picture,
             surface: preview_surface,
@@ -297,8 +336,6 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
             next_sheet_button,
             error_label: preview_error_label,
             summary_label,
-            details_expander,
-            details_label,
             warning_label,
         },
         toast_overlay,
@@ -316,15 +353,17 @@ pub(crate) struct BuiltControls {
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_controls(
-    grid: &gtk::Grid,
+    shell: &DialogShell,
     cups_available: bool,
     document_path: &Path,
     page_count: u32,
     current_page: u32,
     has_marks: bool,
+    has_notes: bool,
     document_rotation: i32,
     default_file_dir: Option<&Path>,
 ) -> BuiltControls {
+    let grid = &shell.grid;
     let mut row = 0;
     let (destination, file_path, default_file_name) = build_destination_controls(
         grid,
@@ -335,12 +374,26 @@ pub(crate) fn build_controls(
     );
     let (pages, margin_spin, rotation_combo) =
         build_page_controls(grid, &mut row, page_count, current_page, document_rotation);
-    let sheet = build_sheet_controls(grid, &mut row, margin_spin, rotation_combo, has_marks);
+    let sheet = build_sheet_controls(
+        grid,
+        &mut row,
+        margin_spin,
+        rotation_combo,
+        has_marks,
+        has_notes,
+    );
     BuiltControls {
         controls: DialogControls {
             destination,
             pages,
             sheet,
+            printer_options: PrinterOptionControls {
+                notebook: shell.notebook.clone(),
+                page: shell.printer_options_page.clone(),
+                info: shell.printer_info.clone(),
+                grid: shell.printer_options_grid.clone(),
+                combos: Rc::new(RefCell::new(Vec::new())),
+            },
         },
         file_path,
         default_file_name,
@@ -619,6 +672,7 @@ fn build_sheet_controls(
     margin_spin: gtk::SpinButton,
     rotation_combo: gtk::ComboBoxText,
     has_marks: bool,
+    has_notes: bool,
 ) -> SheetControls {
     let mut row = *next_row;
     // Páginas por folha e ordem são a mesma configuração (N-up):
@@ -685,7 +739,22 @@ fn build_sheet_controls(
         marks_label.set_tooltip_text(Some(&tr("No marks in this document.")));
         marks_check.set_tooltip_text(Some(&tr("No marks in this document.")));
     }
-    grid.attach(&marks_check, 1, row, 1, 1);
+    // Imprimir anotações: mesmo trato das marcas, na mesma
+    // linha para o diálogo não crescer.
+    let notes_check = gtk::CheckButton::with_label(&tr("Print notes"));
+    notes_check.set_active(false);
+    notes_check.set_sensitive(has_notes);
+    if has_notes {
+        notes_check.set_tooltip_text(Some(&tr(
+            "Paints the notes over the printed pages, only in this printing. The PDF is not changed.",
+        )));
+    } else {
+        notes_check.set_tooltip_text(Some(&tr("No notes in this document.")));
+    }
+    let marks_notes_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    marks_notes_row.append(&marks_check);
+    marks_notes_row.append(&notes_check);
+    grid.attach(&marks_notes_row, 1, row, 1, 1);
     row += 1;
 
     attach_label(grid, &tr("Two-sided"), row);
@@ -718,6 +787,7 @@ fn build_sheet_controls(
         booklet_check,
         color_combo,
         marks_check,
+        notes_check,
         margin_spin,
         duplex_combo,
         rotation_combo,

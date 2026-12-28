@@ -150,6 +150,9 @@ msgstr "从收藏中移除"
 msgid "Select all on page"
 msgstr "选择本页全部"
 
+msgid "Add note here"
+msgstr "在此添加注释"
+
 msgid "Open link"
 msgstr "打开链接"
 
@@ -372,9 +375,6 @@ msgstr "此组合已被 \"{action}\" 使用。请选择其他组合。"
 msgid "The document is already open; showing its tab."
 msgstr "该文档已经打开，正在显示其标签页。"
 
-msgid "New tab"
-msgstr "新标签页"
-
 msgid "Document"
 msgstr "文档"
 
@@ -480,6 +480,9 @@ msgstr "此页面的大小是程序无法使用的。"
 msgid "Section"
 msgstr "章节"
 
+msgid "%m/%d/%Y at %I:%M %p"
+msgstr "%Y/%m/%d %H:%M"
+
 msgid "Title"
 msgstr "标题"
 
@@ -489,11 +492,20 @@ msgstr "作者"
 msgid "Subject"
 msgstr "主题"
 
+msgid "Keywords"
+msgstr "关键词"
+
 msgid "Created by"
 msgstr "创建程序"
 
 msgid "Produced by"
 msgstr "生成程序"
+
+msgid "Created"
+msgstr "创建日期"
+
+msgid "Modified"
+msgstr "修改日期"
 
 msgid "Pages"
 msgstr "页数"
@@ -503,6 +515,15 @@ msgstr "页面大小"
 
 msgid "PDF version"
 msgstr "PDF 版本"
+
+msgid "Protected"
+msgstr "受保护"
+
+msgid "Yes"
+msgstr "是"
+
+msgid "No"
+msgstr "否"
 
 msgid "File size"
 msgstr "文件大小"
@@ -761,6 +782,12 @@ msgstr "标记文本"
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that printing); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
 msgstr "点击工具栏中的画笔，从打开的圆圈中选择一种颜色（或彩虹圆圈用于自定义颜色），然后在文字上拖动，像荧光笔一样涂抹。用画笔右键拖动可擦除；Esc 可退出画笔模式。选中一段并按 Ctrl+H（或右键菜单中的“标记文字”）也会标记它，标记已标记的段落会取消标记。标记只存在于程序中，从不在 PDF 中：重新打开文档会再次显示它们，打印时不会出现，除非您在打印对话框中打开“打印标记”（默认关闭，仅用于那次打印）；复制时也不会出现。画笔旁边的橡皮擦按钮会在询问后删除文档中的所有标记。Ctrl+Z 可撤销上一次标记操作。"
 
+msgid "Notes"
+msgstr "注释"
+
+msgid "Right-click the page and choose Add note here: a balloon stays at that point with your text. Click the balloon to read, edit or delete the note. Notes live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print notes in the print dialog (off by default, only for that printing)."
+msgstr "右键单击页面并选择“在此添加注释”：该处会留下一个带你文字的气泡。单击气泡可阅读、编辑或删除注释。注释只保存在程序中，绝不写入 PDF：重新打开文档会再次显示，打印时不带注释，除非在打印对话框中打开“打印注释”（默认关闭，仅本次打印）。"
+
 msgid "Favorite pages"
 msgstr "收藏页"
 
@@ -835,6 +862,39 @@ msgstr "镜像视图（仅屏幕显示——打印使用原页）。"
 
 msgid "Mirroring off."
 msgstr "镜像已关闭。"
+
+msgid "The note is on screen, but could not be saved for this document."
+msgstr "注释在屏幕上，但无法为此文档保存。"
+
+msgid "Open a PDF before adding a note."
+msgstr "请先打开一个 PDF 再添加注释。"
+
+msgid "Note"
+msgstr "注释"
+
+msgid "The note stays in the program, never in the PDF."
+msgstr "注释只保存在程序中，绝不写入 PDF。"
+
+msgid "Delete note"
+msgstr "删除注释"
+
+msgid "Save note"
+msgstr "保存注释"
+
+msgid "Empty note not saved."
+msgstr "空注释未保存。"
+
+msgid "Too many notes in this document."
+msgstr "此文档注释过多。"
+
+msgid "Note saved. It stays in the program, never in the PDF."
+msgstr "注释已保存。它只保存在程序中，绝不写入 PDF。"
+
+msgid "Note updated."
+msgstr "注释已更新。"
+
+msgid "Note deleted."
+msgstr "注释已删除。"
 
 msgid "Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual."
 msgstr "此计算机上未安装文字识别。请从系统的软件商店安装适用于您的语言的文字识别，然后回到这里重试。文档会照常保持打开。"
@@ -1007,6 +1067,9 @@ msgstr "无法重新打开 {filename}；已跳过其标签页。"
 
 msgid "Opening of {filename} cancelled."
 msgstr "打开 {filename} 已取消。"
+
+msgid "New tab"
+msgstr "新标签页"
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
 msgstr "已选择第 {first} 页到第 {last} 页的文本。按 Ctrl+C 复制。"
@@ -1266,6 +1329,12 @@ msgstr "记住的选项要求自动双面，但此打印机未声明支持：已
 msgid "Search again"
 msgstr "重新搜索"
 
+msgid "Page"
+msgstr "页面"
+
+msgid "Printer options"
+msgstr "打印机选项"
+
 msgid "Sheet preview"
 msgstr "纸张预览"
 
@@ -1274,9 +1343,6 @@ msgstr "上一张"
 
 msgid "Next sheet"
 msgstr "下一张"
-
-msgid "Sending details"
-msgstr "发送详情"
 
 msgid "Destination"
 msgstr "目标"
@@ -1397,6 +1463,15 @@ msgstr "在打印的页面上绘制文字标记，仅用于本次打印。PDF �
 
 msgid "No marks in this document."
 msgstr "本文档中没有标记。"
+
+msgid "Print notes"
+msgstr "打印注释"
+
+msgid "Paints the notes over the printed pages, only in this printing. The PDF is not changed."
+msgstr "仅在本次打印中把注释画在打印页上。PDF 不会被修改。"
+
+msgid "No notes in this document."
+msgstr "此文档没有注释。"
 
 msgid "Two-sided"
 msgstr "双面"
@@ -1683,6 +1758,9 @@ msgstr "每页大小"
 msgid "text marks"
 msgstr "文本标记"
 
+msgid "notes"
+msgstr "注释"
+
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "旋转时纸张随内容一起转动；请在第一张上确认方向。"
 
@@ -1724,6 +1802,108 @@ msgstr "无法准备要打印的所选文本：{error}"
 
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "现在无法准备要打印的所选文本。请稍后再试。"
+
+msgid "Paper source"
+msgstr "纸张来源"
+
+msgid "Paper type"
+msgstr "纸张类型"
+
+msgid "Print quality"
+msgstr "打印质量"
+
+msgid "Resolution"
+msgstr "分辨率"
+
+msgid "Output tray"
+msgstr "出纸盘"
+
+msgid "Stapling"
+msgstr "装订"
+
+msgid "Tray {number}"
+msgstr "纸盘 {number}"
+
+msgid "Manual feed"
+msgstr "手动送纸"
+
+msgid "Plain paper"
+msgstr "普通纸"
+
+msgid "Glossy paper"
+msgstr "光面纸"
+
+msgid "Matte paper"
+msgstr "哑面纸"
+
+msgid "Photo paper"
+msgstr "相纸"
+
+msgid "Recycled paper"
+msgstr "再生纸"
+
+msgid "Envelope"
+msgstr "信封"
+
+msgid "Labels"
+msgstr "标签"
+
+msgid "Thick paper"
+msgstr "厚纸"
+
+msgid "Thin paper"
+msgstr "薄纸"
+
+msgid "Transparency"
+msgstr "透明胶片"
+
+msgid "Draft"
+msgstr "草稿"
+
+msgid "High"
+msgstr "高"
+
+msgid "Best"
+msgstr "最佳"
+
+msgid "Fast"
+msgstr "快速"
+
+msgid "Fine"
+msgstr "精细"
+
+msgid "None"
+msgstr "无"
+
+msgid "On"
+msgstr "开"
+
+msgid "Off"
+msgstr "关"
+
+msgid "Model"
+msgstr "型号"
+
+msgid "State"
+msgstr "状态"
+
+msgid "Location"
+msgstr "位置"
+
+msgid "Address"
+msgstr "地址"
+
+msgid "Driver"
+msgstr "驱动程序"
+
+msgid "Built-in (no driver needed)"
+msgstr "内置（无需驱动）"
+
+msgid "Paused"
+msgstr "已暂停"
+
+msgid "Ready"
+msgstr "就绪"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "此计算机上无法打印。您仍然可以将文档保存为 PDF 文件。"
@@ -2187,9 +2367,6 @@ msgstr "放大"
 
 msgid "Width"
 msgstr "宽度"
-
-msgid "Page"
-msgstr "页面"
 
 msgid "Switch between single page, continuous and two pages"
 msgstr "在单页、连续和双页之间切换"

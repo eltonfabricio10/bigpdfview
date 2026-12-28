@@ -150,6 +150,9 @@ msgstr "お気に入りから削除"
 msgid "Select all on page"
 msgstr "ページ内をすべて選択"
 
+msgid "Add note here"
+msgstr "ここにメモを追加"
+
 msgid "Open link"
 msgstr "リンクを開く"
 
@@ -372,9 +375,6 @@ msgstr "この組み合わせはすでに \"{action}\" で使われています�
 msgid "The document is already open; showing its tab."
 msgstr "その文書はすでに開いています。そのタブを表示しています。"
 
-msgid "New tab"
-msgstr "新しいタブ"
-
 msgid "Document"
 msgstr "文書"
 
@@ -480,6 +480,9 @@ msgstr "このページのサイズはプログラムで使えません。"
 msgid "Section"
 msgstr "セクション"
 
+msgid "%m/%d/%Y at %I:%M %p"
+msgstr "%Y/%m/%d %H:%M"
+
 msgid "Title"
 msgstr "タイトル"
 
@@ -489,11 +492,20 @@ msgstr "作成者"
 msgid "Subject"
 msgstr "件名"
 
+msgid "Keywords"
+msgstr "キーワード"
+
 msgid "Created by"
 msgstr "作成アプリケーション"
 
 msgid "Produced by"
 msgstr "生成アプリケーション"
+
+msgid "Created"
+msgstr "作成日時"
+
+msgid "Modified"
+msgstr "更新日時"
 
 msgid "Pages"
 msgstr "ページ数"
@@ -503,6 +515,15 @@ msgstr "ページサイズ"
 
 msgid "PDF version"
 msgstr "PDF バージョン"
+
+msgid "Protected"
+msgstr "保護"
+
+msgid "Yes"
+msgstr "はい"
+
+msgid "No"
+msgstr "いいえ"
 
 msgid "File size"
 msgstr "ファイルサイズ"
@@ -761,6 +782,12 @@ msgstr "テキストにマーク"
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that printing); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
 msgstr "ツールバーのブラシをクリックし、開いた丸から色を選んで（自分の色には虹の丸）、文字の上をドラッグしてマーカーのように塗ってください。ブラシで右ドラッグすると消えます。Esc でブラシモードを抜けます。部分を選んで Ctrl+H を押す（または右クリックメニューの「文字に印を付ける」）ことでも印が付き、印の付いた部分に印を付けると消えます。印はプログラムの中だけにあり、PDF の中には決してありません。文書を開き直すと再び表示され、印刷ダイアログで「印を印刷」をオンにしない限り（既定ではオフ、その印刷だけ）、印刷には出ません。コピーにも出ません。ブラシの横の消しゴムボタンは、確認の後、文書のすべての印を取り除きます。Ctrl+Z は最後の印付けを取り消します。"
 
+msgid "Notes"
+msgstr "メモ"
+
+msgid "Right-click the page and choose Add note here: a balloon stays at that point with your text. Click the balloon to read, edit or delete the note. Notes live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print notes in the print dialog (off by default, only for that printing)."
+msgstr "ページを右クリックして「ここにメモを追加」を選ぶと、その場所にテキスト入りの吹き出しが残ります。吹き出しをクリックするとメモを読んだり編集したり削除したりできます。メモはプログラムの中だけにあり、PDF には決して入りません。文書を開き直すと再び表示され、印刷には出ません。印刷ダイアログで「メモを印刷」をオンにした場合だけ出ます（既定はオフ、その印刷だけ）。"
+
 msgid "Favorite pages"
 msgstr "お気に入りページ"
 
@@ -835,6 +862,39 @@ msgstr "反転表示（画面のみ——印刷は元のページです）。"
 
 msgid "Mirroring off."
 msgstr "反転を解除しました。"
+
+msgid "The note is on screen, but could not be saved for this document."
+msgstr "メモは画面にありますが、この文書用に保存できませんでした。"
+
+msgid "Open a PDF before adding a note."
+msgstr "メモを追加する前に PDF を開いてください。"
+
+msgid "Note"
+msgstr "メモ"
+
+msgid "The note stays in the program, never in the PDF."
+msgstr "メモはプログラムの中だけにあり、PDF には決して入りません。"
+
+msgid "Delete note"
+msgstr "メモを削除"
+
+msgid "Save note"
+msgstr "メモを保存"
+
+msgid "Empty note not saved."
+msgstr "空のメモは保存されませんでした。"
+
+msgid "Too many notes in this document."
+msgstr "この文書のメモが多すぎます。"
+
+msgid "Note saved. It stays in the program, never in the PDF."
+msgstr "メモを保存しました。プログラムの中だけにあり、PDF には決して入りません。"
+
+msgid "Note updated."
+msgstr "メモを更新しました。"
+
+msgid "Note deleted."
+msgstr "メモを削除しました。"
 
 msgid "Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual."
 msgstr "このコンピューターには文字認識が入っていません。システムのソフトウェアストアからあなたの言語の文字認識を入れて、ここに戻ってもう一度試してください。文書はいつも通り開いたままです。"
@@ -1007,6 +1067,9 @@ msgstr "{filename} を再度開けませんでした。タブはスキップさ�
 
 msgid "Opening of {filename} cancelled."
 msgstr "{filename} を開く処理をキャンセルしました。"
+
+msgid "New tab"
+msgstr "新しいタブ"
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
 msgstr "{first} ページから {last} ページまでのテキストを選択しました。Ctrl+C を押してコピーしてください。"
@@ -1266,6 +1329,12 @@ msgstr "保存された設定は自動両面でしたが、このプリンター
 msgid "Search again"
 msgstr "もう一度検索"
 
+msgid "Page"
+msgstr "ページ"
+
+msgid "Printer options"
+msgstr "プリンターのオプション"
+
 msgid "Sheet preview"
 msgstr "用紙のプレビュー"
 
@@ -1274,9 +1343,6 @@ msgstr "前の用紙"
 
 msgid "Next sheet"
 msgstr "次の用紙"
-
-msgid "Sending details"
-msgstr "送信の詳細"
 
 msgid "Destination"
 msgstr "出力先"
@@ -1397,6 +1463,15 @@ msgstr "印刷されたページの上にテキストの印を描きます。こ
 
 msgid "No marks in this document."
 msgstr "この文書にマークはありません。"
+
+msgid "Print notes"
+msgstr "メモを印刷"
+
+msgid "Paints the notes over the printed pages, only in this printing. The PDF is not changed."
+msgstr "この印刷だけ、印刷ページの上にメモを描きます。PDF は変更されません。"
+
+msgid "No notes in this document."
+msgstr "この文書にメモはありません。"
 
 msgid "Two-sided"
 msgstr "両面"
@@ -1683,6 +1758,9 @@ msgstr "各ページのサイズ"
 msgid "text marks"
 msgstr "テキストマーク"
 
+msgid "notes"
+msgstr "メモ"
+
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr "回転では用紙も内容と一緒に回ります。最初の1枚で向きを確認してください。"
 
@@ -1724,6 +1802,108 @@ msgstr "選択したテキストを印刷用に準備できませんでした：
 
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "今は選択したテキストを印刷用に準備できませんでした。少し待ってからもう一度お試しください。"
+
+msgid "Paper source"
+msgstr "給紙方法"
+
+msgid "Paper type"
+msgstr "用紙の種類"
+
+msgid "Print quality"
+msgstr "印刷品質"
+
+msgid "Resolution"
+msgstr "解像度"
+
+msgid "Output tray"
+msgstr "排紙トレイ"
+
+msgid "Stapling"
+msgstr "ステープル"
+
+msgid "Tray {number}"
+msgstr "トレイ {number}"
+
+msgid "Manual feed"
+msgstr "手差し"
+
+msgid "Plain paper"
+msgstr "普通紙"
+
+msgid "Glossy paper"
+msgstr "光沢紙"
+
+msgid "Matte paper"
+msgstr "マット紙"
+
+msgid "Photo paper"
+msgstr "写真用紙"
+
+msgid "Recycled paper"
+msgstr "再生紙"
+
+msgid "Envelope"
+msgstr "封筒"
+
+msgid "Labels"
+msgstr "ラベル"
+
+msgid "Thick paper"
+msgstr "厚紙"
+
+msgid "Thin paper"
+msgstr "薄紙"
+
+msgid "Transparency"
+msgstr "OHPフィルム"
+
+msgid "Draft"
+msgstr "ドラフト"
+
+msgid "High"
+msgstr "高"
+
+msgid "Best"
+msgstr "最高"
+
+msgid "Fast"
+msgstr "高速"
+
+msgid "Fine"
+msgstr "高精細"
+
+msgid "None"
+msgstr "なし"
+
+msgid "On"
+msgstr "オン"
+
+msgid "Off"
+msgstr "オフ"
+
+msgid "Model"
+msgstr "モデル"
+
+msgid "State"
+msgstr "状態"
+
+msgid "Location"
+msgstr "場所"
+
+msgid "Address"
+msgstr "アドレス"
+
+msgid "Driver"
+msgstr "ドライバー"
+
+msgid "Built-in (no driver needed)"
+msgstr "内蔵（ドライバー不要）"
+
+msgid "Paused"
+msgstr "一時停止中"
+
+msgid "Ready"
+msgstr "準備完了"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "このコンピューターでは印刷できません。文書を PDF ファイルとして保存はまだできます。"
@@ -2187,9 +2367,6 @@ msgstr "ズームイン"
 
 msgid "Width"
 msgstr "幅"
-
-msgid "Page"
-msgstr "ページ"
 
 msgid "Switch between single page, continuous and two pages"
 msgstr "1 ページ、連続、2 ページを切り替え"

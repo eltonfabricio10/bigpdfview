@@ -238,7 +238,8 @@ fn execute_properties(
                     cached.clone()
                 }
                 None => {
-                    let properties = crate::engine::document_properties(&entry.document, &path);
+                    let properties =
+                        crate::engine::document_properties(&entry.document, &path, entry.encrypted);
                     entry.properties = Some(properties.clone());
                     properties
                 }

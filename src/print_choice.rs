@@ -286,6 +286,7 @@ pub(crate) fn remembered_from_choice(choice: &DialogChoice) -> RememberedPrintOp
         pages_per_sheet: options.pages_per_sheet,
         booklet: options.booklet,
         margin_mm: options.margin_mm,
+        printer_options: options.printer_options.clone(),
         sheet_order: match options.sheet_order {
             SheetOrder::RowsFirst => "rows",
             SheetOrder::ColumnsFirst => "columns",

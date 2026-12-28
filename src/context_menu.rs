@@ -59,6 +59,28 @@ fn append_select_page_item(controller: &Rc<ViewerController>, menu_box: &gtk::Bo
     );
 }
 
+/// "Adicionar anotação aqui": balão nasce no ponto do clique,
+/// guardado só no programa.
+fn append_add_note_item(controller: &Rc<ViewerController>, menu_box: &gtk::Box, x: f64, y: f64) {
+    let Some((page_index, point)) =
+        crate::page_interaction::page_point_at_canvas(controller, (x, y))
+    else {
+        return;
+    };
+    let weak = Rc::downgrade(controller);
+    append_menu_item_full(
+        menu_box,
+        Some("bigpdfview-info-circle-symbolic"),
+        &tr("Add note here"),
+        None,
+        move || {
+            if let Some(controller) = weak.upgrade() {
+                crate::note::show_editor(&controller, (x, y), page_index, point, None);
+            }
+        },
+    );
+}
+
 fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
     let shortcuts = crate::session::current_app_settings().shortcuts;
     let key = |action: &str| shortcuts.get(action).map(String::as_str);
@@ -119,6 +141,7 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
         // da página onde o clique foi (no menu normal e no
         // Ctrl+A, selecionar tudo é o documento inteiro).
         append_select_page_item(controller, &menu_box, x, y);
+        append_add_note_item(controller, &menu_box, x, y);
         let weak = Rc::downgrade(controller);
         append_menu_item_full(
             &menu_box,
@@ -173,6 +196,7 @@ fn show(controller: &Rc<ViewerController>, x: f64, y: f64) {
     } else {
         // Contexto página: enxuto, o resto mora nos menus.
         append_select_page_item(controller, &menu_box, x, y);
+        append_add_note_item(controller, &menu_box, x, y);
         let is_favorite = crate::bookmark::current_page_is_favorite(controller);
         let weak = Rc::downgrade(controller);
         append_menu_item_full(

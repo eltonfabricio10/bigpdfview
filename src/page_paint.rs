@@ -244,6 +244,83 @@ fn selection_and_link(
             paint_rect(mark.rect, gdk::RGBA::new(r, g, b, a));
         }
     }
+    // Balões de anotação só no programa, sobre as marcas:
+    // tamanho fixo de tela, rabo no ponto anotado, acompanhando
+    // zoom/rotação/espelho/modo pela mesma transformação.
+    if daily.notes_path.as_deref() == Some(path) {
+        for note in daily
+            .notes
+            .iter()
+            .filter(|note| note.page_index == page_index)
+        {
+            let displayed = crate::selection::page_rect_to_displayed(
+                (note.x, note.y, 0.0, 0.0),
+                page_width,
+                page_height,
+                rotation,
+                mirrored,
+            );
+            let anchor = (dest.0 + displayed.0 * scale, dest.1 + displayed.1 * scale);
+            let (bx, by, bw, bh) = crate::note::balloon_rect(anchor);
+            let bounds = rect(bx - 4.0, by - 4.0, bw + 8.0, bh + 12.0);
+            let context = snapshot.append_cairo(&bounds);
+            // Cairo do snapshot usa as coordenadas dele; o
+            // retângulo só recorta.
+            // Rabo até o ponto anotado.
+            context.set_source_rgba(0.98, 0.80, 0.20, 1.0);
+            context.move_to(bx + 3.0, by + bh - 2.0);
+            context.line_to(anchor.0, anchor.1);
+            context.line_to(bx + 11.0, by + bh - 2.0);
+            context.close_path();
+            let _ = context.fill();
+            // Corpo arredondado amarelo com borda escura.
+            let radius = 6.0;
+            context.new_sub_path();
+            context.arc(
+                bx + bw - radius,
+                by + radius,
+                radius,
+                -std::f64::consts::FRAC_PI_2,
+                0.0,
+            );
+            context.arc(
+                bx + bw - radius,
+                by + bh - radius,
+                radius,
+                0.0,
+                std::f64::consts::FRAC_PI_2,
+            );
+            context.arc(
+                bx + radius,
+                by + bh - radius,
+                radius,
+                std::f64::consts::FRAC_PI_2,
+                std::f64::consts::PI,
+            );
+            context.arc(
+                bx + radius,
+                by + radius,
+                radius,
+                std::f64::consts::PI,
+                1.5 * std::f64::consts::PI,
+            );
+            context.close_path();
+            context.set_source_rgba(1.0, 0.87, 0.30, 1.0);
+            let _ = context.fill_preserve();
+            context.set_source_rgba(0.35, 0.28, 0.05, 0.9);
+            context.set_line_width(1.2);
+            let _ = context.stroke();
+            // Linhinhas do texto dentro do balão.
+            context.set_source_rgba(0.35, 0.28, 0.05, 0.85);
+            context.set_line_width(1.6);
+            for (index, line_width) in [14.0, 10.0].iter().enumerate() {
+                let y = by + 7.0 + index as f64 * 6.0;
+                context.move_to(bx + 5.0, y);
+                context.line_to(bx + 5.0 + line_width, y);
+                let _ = context.stroke();
+            }
+        }
+    }
     // Pincelada em andamento não pinta a seleção interna: ela
     // é só o trecho arrastado, e o retângulo bruto dela virava
     // uma área de seleção sobre a página. Quem aparece é só a

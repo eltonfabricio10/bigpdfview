@@ -147,6 +147,9 @@ msgstr ""
 msgid "Select all on page"
 msgstr ""
 
+msgid "Add note here"
+msgstr ""
+
 msgid "Open link"
 msgstr ""
 
@@ -369,9 +372,6 @@ msgstr ""
 msgid "The document is already open; showing its tab."
 msgstr ""
 
-msgid "New tab"
-msgstr ""
-
 msgid "Document"
 msgstr ""
 
@@ -477,6 +477,9 @@ msgstr ""
 msgid "Section"
 msgstr ""
 
+msgid "%m/%d/%Y at %I:%M %p"
+msgstr ""
+
 msgid "Title"
 msgstr ""
 
@@ -486,10 +489,19 @@ msgstr ""
 msgid "Subject"
 msgstr ""
 
+msgid "Keywords"
+msgstr ""
+
 msgid "Created by"
 msgstr ""
 
 msgid "Produced by"
+msgstr ""
+
+msgid "Created"
+msgstr ""
+
+msgid "Modified"
 msgstr ""
 
 msgid "Pages"
@@ -499,6 +511,15 @@ msgid "Page size"
 msgstr ""
 
 msgid "PDF version"
+msgstr ""
+
+msgid "Protected"
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+msgid "No"
 msgstr ""
 
 msgid "File size"
@@ -760,6 +781,12 @@ msgstr ""
 msgid "Click the brush in the toolbar and pick a color from the circles that open (or the rainbow circle for a custom color), then drag over the text to paint it like a highlighter. Right-drag with the brush erases; Esc leaves brush mode. Selecting a passage and pressing Ctrl+H (or Mark text in the right-click menu) also marks it, and marking a marked passage removes it. Marks live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print marks in the print dialog (off by default, only for that printing); copying comes out without them. The eraser button beside the brush removes every mark from the document, after asking. Ctrl+Z undoes the last marking action."
 msgstr ""
 
+msgid "Notes"
+msgstr ""
+
+msgid "Right-click the page and choose Add note here: a balloon stays at that point with your text. Click the balloon to read, edit or delete the note. Notes live only in the program, never in the PDF: reopening the document shows them again, and printing comes out without them unless you turn on Print notes in the print dialog (off by default, only for that printing)."
+msgstr ""
+
 msgid "Favorite pages"
 msgstr ""
 
@@ -833,6 +860,39 @@ msgid "Mirrored view (screen only — printing uses the original)."
 msgstr ""
 
 msgid "Mirroring off."
+msgstr ""
+
+msgid "The note is on screen, but could not be saved for this document."
+msgstr ""
+
+msgid "Open a PDF before adding a note."
+msgstr ""
+
+msgid "Note"
+msgstr ""
+
+msgid "The note stays in the program, never in the PDF."
+msgstr ""
+
+msgid "Delete note"
+msgstr ""
+
+msgid "Save note"
+msgstr ""
+
+msgid "Empty note not saved."
+msgstr ""
+
+msgid "Too many notes in this document."
+msgstr ""
+
+msgid "Note saved. It stays in the program, never in the PDF."
+msgstr ""
+
+msgid "Note updated."
+msgstr ""
+
+msgid "Note deleted."
 msgstr ""
 
 msgid "Text recognition is not installed on this computer. Install text recognition for your language from your system's software store, then come back here and try again. The document stays open as usual."
@@ -1006,6 +1066,9 @@ msgid "Could not reopen {filename}; its tab was skipped."
 msgstr ""
 
 msgid "Opening of {filename} cancelled."
+msgstr ""
+
+msgid "New tab"
 msgstr ""
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
@@ -1266,6 +1329,12 @@ msgstr ""
 msgid "Search again"
 msgstr ""
 
+msgid "Page"
+msgstr ""
+
+msgid "Printer options"
+msgstr ""
+
 msgid "Sheet preview"
 msgstr ""
 
@@ -1273,9 +1342,6 @@ msgid "Previous sheet"
 msgstr ""
 
 msgid "Next sheet"
-msgstr ""
-
-msgid "Sending details"
 msgstr ""
 
 msgid "Destination"
@@ -1396,6 +1462,15 @@ msgid "Paints the text marks over the printed pages, only in this printing. The 
 msgstr ""
 
 msgid "No marks in this document."
+msgstr ""
+
+msgid "Print notes"
+msgstr ""
+
+msgid "Paints the notes over the printed pages, only in this printing. The PDF is not changed."
+msgstr ""
+
+msgid "No notes in this document."
 msgstr ""
 
 msgid "Two-sided"
@@ -1686,6 +1761,9 @@ msgstr ""
 msgid "text marks"
 msgstr ""
 
+msgid "notes"
+msgstr ""
+
 msgid "With rotation, the sheet turns along with the content; check the direction on the first sheet."
 msgstr ""
 
@@ -1726,6 +1804,108 @@ msgid "Could not prepare the selected text to print: {error}"
 msgstr ""
 
 msgid "Could not prepare the selected text to print. Try again in a moment."
+msgstr ""
+
+msgid "Paper source"
+msgstr ""
+
+msgid "Paper type"
+msgstr ""
+
+msgid "Print quality"
+msgstr ""
+
+msgid "Resolution"
+msgstr ""
+
+msgid "Output tray"
+msgstr ""
+
+msgid "Stapling"
+msgstr ""
+
+msgid "Tray {number}"
+msgstr ""
+
+msgid "Manual feed"
+msgstr ""
+
+msgid "Plain paper"
+msgstr ""
+
+msgid "Glossy paper"
+msgstr ""
+
+msgid "Matte paper"
+msgstr ""
+
+msgid "Photo paper"
+msgstr ""
+
+msgid "Recycled paper"
+msgstr ""
+
+msgid "Envelope"
+msgstr ""
+
+msgid "Labels"
+msgstr ""
+
+msgid "Thick paper"
+msgstr ""
+
+msgid "Thin paper"
+msgstr ""
+
+msgid "Transparency"
+msgstr ""
+
+msgid "Draft"
+msgstr ""
+
+msgid "High"
+msgstr ""
+
+msgid "Best"
+msgstr ""
+
+msgid "Fast"
+msgstr ""
+
+msgid "Fine"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Model"
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Location"
+msgstr ""
+
+msgid "Address"
+msgstr ""
+
+msgid "Driver"
+msgstr ""
+
+msgid "Built-in (no driver needed)"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "Ready"
 msgstr ""
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
@@ -2190,9 +2370,6 @@ msgid "Zoom in"
 msgstr ""
 
 msgid "Width"
-msgstr ""
-
-msgid "Page"
 msgstr ""
 
 msgid "Switch between single page, continuous and two pages"
