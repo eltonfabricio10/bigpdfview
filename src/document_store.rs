@@ -80,6 +80,17 @@ impl OpenDocument {
     /// não substitui o original de escala maior; o mais antigo
     /// sai quando o teto estoura.
     pub(crate) fn remember_raster(&mut self, page: &crate::engine::RenderedPage) {
+        // Verifica antes de copiar os pixels. Reabrir ou reduzir uma
+        // página já guardada não precisa alocar outro raster inteiro.
+        if let Some(position) = self.cached_rasters.iter().position(|cached| {
+            cached.page_index == page.page_index
+                && cached.rotation == page.rotation
+                && cached.scale >= page.scale
+        }) {
+            let cached = self.cached_rasters.remove(position);
+            self.cached_rasters.push(cached);
+            return;
+        }
         if let Some(raster) = CachedRaster::from_rendered(page) {
             self.insert_raster(raster);
         }

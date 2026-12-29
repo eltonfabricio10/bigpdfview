@@ -2818,9 +2818,11 @@ fn draw_page_into_rect(
             page,
             page_width,
             page_height,
-            // Fator pontos-da-página -> pixels exibidos na prévia;
-            // na impressão, None = raster de 300 dpi de sempre.
-            preview_scale.map(|preview| scale * preview),
+            // Na folha final, uma página reduzida precisa de menos
+            // pixels. Mantém até 300 dpi no tamanho impresso.
+            preview_scale
+                .map(|preview| scale * preview)
+                .or_else(|| (scale < 1.0).then_some(scale * GRAYSCALE_DPI / 72.0)),
         )?,
     }
     // Marcas de texto sobre a página já desenhada, nas mesmas
@@ -3019,10 +3021,7 @@ fn paint_raster_grayscale(
     )?;
     for row in pixels.chunks_mut(stride as usize).take(height_px as usize) {
         for pixel in row.as_chunks_mut::<4>().0 {
-            let luma = (0.299 * f64::from(pixel[2])
-                + 0.587 * f64::from(pixel[1])
-                + 0.114 * f64::from(pixel[0]))
-            .round() as u8;
+            let luma = grayscale_luma(pixel[2], pixel[1], pixel[0]);
             pixel[0] = luma;
             pixel[1] = luma;
             pixel[2] = luma;
@@ -3071,6 +3070,11 @@ fn paint_page_grayscale(
     Ok(())
 }
 
+/// Luminância BT.601 arredondada, sem ponto flutuante por pixel.
+fn grayscale_luma(red: u8, green: u8, blue: u8) -> u8 {
+    ((299 * u32::from(red) + 587 * u32::from(green) + 114 * u32::from(blue) + 500) / 1000) as u8
+}
+
 /// Converte os pixels de um `ImageSurface` ARGB32 para escala de cinza.
 ///
 /// Os dados são BGRA pré-multiplicados em little-endian (x86_64/aarch64):
@@ -3081,10 +3085,7 @@ fn convert_image_to_grayscale(image: &mut ImageSurface) -> Result<(), String> {
     let mut data = image.data().map_err(|error| cairo_error_message(&error))?;
     for row in data.chunks_mut(stride).take(height) {
         for pixel in row.as_chunks_mut::<4>().0 {
-            let blue = pixel[0] as f64;
-            let green = pixel[1] as f64;
-            let red = pixel[2] as f64;
-            let luma = (0.299 * red + 0.587 * green + 0.114 * blue).round() as u8;
+            let luma = grayscale_luma(pixel[2], pixel[1], pixel[0]);
             pixel[0] = luma;
             pixel[1] = luma;
             pixel[2] = luma;
@@ -3289,6 +3290,25 @@ mod tests {
         // Página gigante na impressão continua no teto de 4096.
         let (width, height) = super::grayscale_raster_size(100_000.0, 100_000.0, None);
         assert!(width <= 4096 && height <= 4096);
+    }
+
+    #[test]
+    fn reduced_grayscale_pages_use_output_resolution() {
+        let full = super::grayscale_raster_size(595.0, 842.0, None);
+        let half =
+            super::grayscale_raster_size(595.0, 842.0, Some(0.5 * super::GRAYSCALE_DPI / 72.0));
+        assert_eq!(half, (1240, 1755));
+        assert!(i64::from(half.0) * i64::from(half.1) < i64::from(full.0) * i64::from(full.1));
+    }
+
+    #[test]
+    fn grayscale_luminance_preserves_neutrals() {
+        for value in 0..=255 {
+            assert_eq!(super::grayscale_luma(value, value, value), value);
+        }
+        assert_eq!(super::grayscale_luma(255, 0, 0), 76);
+        assert_eq!(super::grayscale_luma(0, 255, 0), 150);
+        assert_eq!(super::grayscale_luma(0, 0, 255), 29);
     }
 
     #[test]

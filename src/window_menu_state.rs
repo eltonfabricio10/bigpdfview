@@ -154,9 +154,13 @@ fn subscribe_active_tab(
     let active_search_host = search_host.clone();
     let menu_shortcut_labels = shortcut_labels.clone();
     let observed_doc_controllers = Rc::new(RefCell::new(std::collections::HashSet::<u64>::new()));
+    // A abertura termina depois da troca de aba. Só a aba ativa pode
+    // atualizar a sensibilidade dos controles compartilhados.
+    let active_controller_id = Rc::new(std::cell::Cell::new(None));
     tab_manager
         .borrow()
         .subscribe_active_controller(move |controller| {
+            active_controller_id.set(Some(controller.runtime.id));
             // Lembrar a última aba: trocar de aba atualiza qual
             // documento reabre na próxima vez.
             if let Some(path) = controller.runtime.state.borrow().path.clone() {
@@ -174,7 +178,8 @@ fn subscribe_active_tab(
             controller.sync_print_button();
             active_search_host
                 .set_visible(has_document && controller.widgets.search_bar.is_visible());
-            active_toolbar_host.set_sensitive(has_document);
+            active_toolbar_host
+                .set_sensitive(has_document || controller.runtime.opening.borrow().is_some());
             for item in doc_sensitive_items.iter() {
                 item.set_sensitive(has_document);
             }
@@ -206,16 +211,25 @@ fn subscribe_active_tab(
                 });
             }
             if observed_doc_controllers.borrow_mut().insert(controller_id) {
-                let state = Rc::downgrade(&controller.runtime.state);
+                let weak_controller = Rc::downgrade(&controller);
+                let active_id = active_controller_id.clone();
+                let controller_id = controller.runtime.id;
+                let toolbar_host = active_toolbar_host.clone();
                 // B42: os itens dependentes de documento atualizam a
                 // cada mudança de estado, não só ao trocar de aba —
                 // senão ficavam desabilitados após o primeiro abrir.
                 let doc_sensitive_items = doc_sensitive_items.clone();
                 controller.subscribe_state_changes(move || {
-                    let Some(state) = state.upgrade() else {
+                    if active_id.get() != Some(controller_id) {
+                        return;
+                    }
+                    let Some(controller) = weak_controller.upgrade() else {
                         return;
                     };
-                    let has_document = state.borrow().path.is_some();
+                    let has_document = controller.runtime.state.borrow().path.is_some();
+                    toolbar_host.set_sensitive(
+                        has_document || controller.runtime.opening.borrow().is_some(),
+                    );
                     for item in doc_sensitive_items.iter() {
                         item.set_sensitive(has_document);
                     }

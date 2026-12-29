@@ -458,6 +458,8 @@ fn execute_render(
     // render de verdade aparece no stderr para conferir.
     let debug_renders = std::env::var_os("BIGPDFVIEW_DEBUG_RENDERS").is_some();
     let render_started = std::time::Instant::now();
+    let mut disk_cache_fingerprint = None;
+    let mut loaded_disk_scale = None;
     let result = store
         .get_or_open(shared, &request.path)
         .map_err(|error| error.to_string())
@@ -484,6 +486,7 @@ fn execute_render(
                         request.page_index,
                         request.rotation,
                     ) {
+                        loaded_disk_scale = Some(raster.scale);
                         entry.insert_raster(raster);
                     }
                 }
@@ -503,9 +506,13 @@ fn execute_render(
                 // lembrada em disco (fora desta thread):
                 // reabrir o documento mostra ela na hora.
                 // Pré-busca de vizinha não — ninguém pediu.
-                if remember && !request.prefetch && !request.background {
+                if remember
+                    && !request.prefetch
+                    && !request.background
+                    && !loaded_disk_scale.is_some_and(|scale| scale >= page.scale * 0.97)
+                {
                     if let Some(fingerprint) = entry.fingerprint {
-                        crate::page_cache::save_async(request.path.clone(), fingerprint, page);
+                        disk_cache_fingerprint = Some(fingerprint);
                     }
                 }
             }
@@ -544,6 +551,18 @@ fn execute_render(
     };
     if let Some(response) = delivery {
         shared.route_event(owner, ServiceEvent::Render(response));
+    }
+    // Entrega a página antes de copiar pixels para a gravação em disco.
+    // O raster em memória já foi guardado acima; não decodifica de novo.
+    if let Some(fingerprint) = disk_cache_fingerprint {
+        if let Some(raster) = store
+            .documents
+            .iter()
+            .find(|entry| entry.path == request.path && entry.fingerprint == Some(fingerprint))
+            .and_then(|entry| entry.cached_raster_for(request.page_index, request.rotation))
+        {
+            crate::page_cache::save_async(request.path.clone(), fingerprint, raster);
+        }
     }
 }
 

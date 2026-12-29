@@ -182,24 +182,12 @@ pub(crate) fn load(
 /// ~1 MB não pode segurar a próxima página. Mesma página em
 /// escala igual ou maior já guardada não regrava (zoom menor
 /// não substitui o raster maior).
-pub(crate) fn save_async(
-    document_path: PathBuf,
-    fingerprint: (u128, u64),
-    page: &crate::engine::RenderedPage,
-) {
+pub(crate) fn save_async(document_path: PathBuf, fingerprint: (u128, u64), page: &CachedRaster) {
     if page.pixels.len() > MAX_PIXEL_BYTES || page.pixels.is_empty() {
         return;
     }
     let Some(dir) = cache_dir() else { return };
-    let raster = CachedRaster {
-        page_index: page.page_index,
-        rotation: page.rotation,
-        scale: page.scale,
-        width: page.width,
-        height: page.height,
-        stride: page.stride,
-        pixels: page.pixels.clone(),
-    };
+    let raster = page.clone();
     let _ = std::thread::Builder::new()
         .name("bigpdfview-page-cache".into())
         .spawn(move || {
