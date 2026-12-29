@@ -182,6 +182,14 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
             return false;
         }
 
+        // Verifica antes de remover a versão existente. Uma cobrança
+        // externa pode ter reduzido o espaço desde a última inserção.
+        let effective_limit = self.byte_limit.min(self.budget.allowance(self.bytes_used));
+        if bytes > effective_limit {
+            self.rejected = self.rejected.saturating_add(1);
+            return false;
+        }
+
         if let Some(old) = self.entries.remove(&key) {
             self.bytes_used -= old.bytes;
             self.budget.adjust(-(old.bytes as isize));
@@ -192,12 +200,7 @@ impl<K: Eq + Hash + Clone, V> LruCache<K, V> {
         // Despeja o menos usado daqui até caber; se nem vazio couber
         // (outras abas segurando o orçamento), recusa a entrada em vez
         // de estourar o teto somado.
-        let effective_limit = self.byte_limit.min(self.budget.allowance(self.bytes_used));
-        if bytes > effective_limit {
-            self.rejected = self.rejected.saturating_add(1);
-            return false;
-        }
-        while bytes > effective_limit - self.bytes_used {
+        while self.bytes_used.saturating_add(bytes) > effective_limit {
             let Some(oldest_key) = self
                 .entries
                 .iter()
@@ -321,6 +324,29 @@ mod tests {
 
         assert_eq!(cache.bytes_used(), 6);
         assert_eq!(cache.get(&"page"), Some(&2));
+    }
+
+    #[test]
+    fn external_charge_can_reduce_allowance_below_existing_bytes() {
+        let budget = MemoryBudget::new(100);
+        let mut cache = LruCache::with_budget(100, budget.clone());
+        assert!(cache.insert("a", 1, 60));
+        let _charge = super::BudgetCharge::with_budget(budget.clone(), 70);
+        // O cache deve despejar entradas até caber, sem subtração negativa.
+        assert!(cache.insert("b", 2, 20));
+        assert_eq!(cache.peek(&"a"), None);
+        assert_eq!(budget.used(), 90);
+    }
+
+    #[test]
+    fn rejected_replacement_preserves_existing_entry() {
+        let budget = MemoryBudget::new(100);
+        let mut cache = LruCache::with_budget(100, budget.clone());
+        assert!(cache.insert("a", 1, 40));
+        let _charge = super::BudgetCharge::with_budget(budget.clone(), 50);
+        assert!(!cache.insert("a", 2, 60));
+        assert_eq!(cache.peek(&"a"), Some(&1));
+        assert_eq!(budget.used(), 90);
     }
 
     #[test]

@@ -151,6 +151,7 @@ pub(crate) fn action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon_name);
     set_button_icon_size(&button, ICON_PIXEL_SIZE);
     button.set_tooltip_text(Some(tooltip));
+    button.update_property(&[gtk::accessible::Property::Label(tooltip)]);
     button.set_has_frame(false);
     button
 }

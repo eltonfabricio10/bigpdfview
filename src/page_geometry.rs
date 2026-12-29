@@ -19,10 +19,10 @@ use crate::layout::{
 pub(crate) struct GeometryKey {
     pub sizes_generation: u64,
     pub page_count: i32,
-    pub scale_milli: u32,
+    pub scale_bits: u64,
     pub rotation: i32,
-    pub fallback_width_milli: u32,
-    pub fallback_height_milli: u32,
+    pub fallback_width_bits: u64,
+    pub fallback_height_bits: u64,
 }
 
 impl GeometryKey {
@@ -37,10 +37,12 @@ impl GeometryKey {
         Self {
             sizes_generation,
             page_count,
-            scale_milli: (scale.max(0.0) * 1000.0).round() as u32,
+            // A geometria usa os valores completos. Arredondar só a chave
+            // reutilizava medidas de outro zoom perto do limite de pixel.
+            scale_bits: scale.to_bits(),
             rotation: crate::viewer_state::normalize_rotation(rotation),
-            fallback_width_milli: (fallback_width_points.max(0.0) * 1000.0).round() as u32,
-            fallback_height_milli: (fallback_height_points.max(0.0) * 1000.0).round() as u32,
+            fallback_width_bits: fallback_width_points.to_bits(),
+            fallback_height_bits: fallback_height_points.to_bits(),
         }
     }
 }
@@ -225,6 +227,8 @@ mod tests {
         assert_eq!(base, GeometryKey::new(7, 477, 1.25, 360, 612.0, 792.0));
         assert_ne!(base, GeometryKey::new(8, 477, 1.25, 0, 612.0, 792.0));
         assert_ne!(base, GeometryKey::new(7, 477, 1.5, 0, 612.0, 792.0));
+        assert_ne!(base, GeometryKey::new(7, 477, 1.2501, 0, 612.0, 792.0));
+        assert_ne!(base, GeometryKey::new(7, 477, 1.25, 0, 612.0001, 792.0));
         assert_ne!(base, GeometryKey::new(7, 477, 1.25, 90, 612.0, 792.0));
         assert_ne!(base, GeometryKey::new(7, 476, 1.25, 0, 612.0, 792.0));
     }

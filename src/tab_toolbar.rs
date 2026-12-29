@@ -118,6 +118,7 @@ pub(crate) fn build_toolbar_part() -> ToolbarPart {
     // as setas anterior/próxima vizinhas. Número centralizado e
     // largura pelos dígitos do total (sync em set_page_entry_value).
     let page_entry = gtk::Entry::new();
+    page_entry.update_property(&[gtk::accessible::Property::Label(&tr("Page"))]);
     page_entry.set_sensitive(false);
     gtk::prelude::EditableExt::set_alignment(&page_entry, 0.5);
     page_entry.set_input_purpose(gtk::InputPurpose::Number);

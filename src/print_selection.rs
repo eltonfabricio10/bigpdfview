@@ -173,23 +173,9 @@ fn wrap_lines(text: &str, max_width: f64, measure: impl Fn(&str) -> f64) -> Vec<
             }
             // Palavra sozinha maior que a linha: parte por
             // caracteres até caber.
-            let mut rest = word;
-            while measure(rest) > max_width {
-                let mut cut = rest.len();
-                while cut > 0 && measure(&rest[..cut]) > max_width {
-                    cut = rest[..cut]
-                        .char_indices()
-                        .last()
-                        .map(|(i, _)| i)
-                        .unwrap_or(0);
-                }
-                if cut == 0 {
-                    break;
-                }
-                lines.push(rest[..cut].to_string());
-                rest = &rest[cut..];
-            }
-            current = rest.to_string();
+            let mut parts = split_word(word, max_width, &measure);
+            current = parts.pop().unwrap_or_default();
+            lines.extend(parts);
         }
         if !current.is_empty() {
             lines.push(current);
@@ -199,6 +185,44 @@ fn wrap_lines(text: &str, max_width: f64, measure: impl Fn(&str) -> f64) -> Vec<
         lines.pop();
     }
     lines
+}
+
+/// Procura um prefixo que caiba sem medir e copiar repetidamente uma
+/// palavra inteira muito longa. Os cortes sempre respeitam limites UTF-8.
+fn split_word(word: &str, max_width: f64, measure: &impl Fn(&str) -> f64) -> Vec<String> {
+    let mut boundaries: Vec<usize> = word.char_indices().map(|(index, _)| index).collect();
+    boundaries.push(word.len());
+    let count = boundaries.len() - 1;
+    let mut parts = Vec::new();
+    let mut start = 0;
+    while start < count {
+        let remaining = count - start;
+        let mut low = 1;
+        let mut high = 1;
+        // Cresce até encontrar um prefixo que não cabe.
+        while high < remaining
+            && measure(&word[boundaries[start]..boundaries[start + high]]) <= max_width
+        {
+            low = high;
+            high = high.saturating_mul(2).min(remaining);
+        }
+        if measure(&word[boundaries[start]..boundaries[start + high]]) <= max_width {
+            low = high;
+        } else {
+            while low + 1 < high {
+                let middle = low + (high - low) / 2;
+                if measure(&word[boundaries[start]..boundaries[start + middle]]) <= max_width {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
+            }
+        }
+        // Mesmo um caractere maior que a linha precisa avançar.
+        parts.push(word[boundaries[start]..boundaries[start + low]].to_string());
+        start += low;
+    }
+    parts
 }
 
 /// PDF A4 só com o texto, uma página atrás da outra. Devolve o
@@ -260,6 +284,15 @@ mod tests {
         let lines = wrap_lines("abcdefghij kl", 40.0, measure);
         assert_eq!(lines, ["abcd", "efgh", "ij", "kl"]);
         assert!(lines.iter().all(|line| measure(line) <= 40.0));
+    }
+
+    #[test]
+    fn long_unicode_word_is_split_without_losing_characters() {
+        let word = "á界".repeat(5000);
+        let lines = wrap_lines(&word, 40.0, measure);
+        assert_eq!(lines.concat(), word);
+        assert!(lines.iter().all(|line| measure(line) <= 40.0));
+        assert_eq!(wrap_lines("界界", 0.0, measure), ["界", "界"]);
     }
 
     #[test]
