@@ -2292,9 +2292,6 @@ msgstr "Откройте PDF, чтобы увидеть его свойства.
 msgid "Reading was interrupted before it finished."
 msgstr "Чтение было прервано до завершения."
 
-msgid "Hide side panel"
-msgstr "Скрыть боковую панель"
-
 msgid "Outline"
 msgstr "Оглавление"
 
