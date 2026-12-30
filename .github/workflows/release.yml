@@ -1,12 +1,3 @@
-# Lançamento: sobe a versão sozinho, tagueia, compila o
-# binário aqui no GitHub, grava o sha256 do tarball binário no
-# PKGBUILD, cria o GitHub Release com o tarball binário + .sha256
-# e publica o pacote único bigpdfview no AUR (instala sem compilar
-# na máquina do usuário). Disparo automático: push na main que
-# passar na CI lança patch sozinho. Manual continua em
-# Actions -> Lançamento (patch/minor/major). Os commits que este
-# workflow empurra usam o token do Actions, que não dispara
-# workflow novo, então não há laço de lançamento.
 name: Lançamento
 
 on:
@@ -32,8 +23,6 @@ permissions:
 
 jobs:
   release:
-    # Automático só depois de CI verde vinda de push na main
-    # (PR verde não lança). Manual sempre roda.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -43,9 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Sempre a ponta atual da main: se outro push entrou
-          # enquanto a CI rodava, o bump parte dele e o push do
-          # lançamento continua fast-forward.
           ref: main
           fetch-depth: 0
 
@@ -56,19 +42,11 @@ jobs:
             libgtk-4-dev libadwaita-1-dev libpoppler-glib-dev librsvg2-bin \
             libcairo2-dev pkg-config
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - name: Rust estável
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Cache do Cargo
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-
+        uses: Swatinem/rust-cache@v2
 
       - name: Subir a versão, commitar e taguear
         id: bump

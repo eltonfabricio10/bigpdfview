@@ -24,6 +24,24 @@ permissions:
   contents: read
 
 jobs:
+  # Job rápido: falha em segundos sem instalar GTK4 nem baixar cache
+  lint-rapido:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Traduções completas
+        run: python3 scripts/update-translations.py --check
+
+      - name: Rust estável (apenas rustfmt)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Formatação
+        run: cargo fmt --check
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -37,26 +55,13 @@ jobs:
             libgtk-4-dev libadwaita-1-dev libpoppler-glib-dev librsvg2-bin \
             libcairo2-dev pkg-config
 
-      - name: Rust estável com fmt e clippy
+      - name: Rust estável com clippy
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: clippy
 
       - name: Cache do Cargo
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-
-
-      - name: Traduções completas
-        run: python3 scripts/update-translations.py --check
-
-      - name: Formatação
-        run: cargo fmt --check
+        uses: Swatinem/rust-cache@v2
 
       - name: Clippy (sem warnings)
         run: cargo clippy --locked --all-targets -- -D warnings
