@@ -2278,9 +2278,6 @@ msgstr "打开 PDF 以查看其属性。"
 msgid "Reading was interrupted before it finished."
 msgstr "读取在完成前被中断。"
 
-msgid "Hide side panel"
-msgstr "隐藏侧边栏"
-
 msgid "Outline"
 msgstr "目录"
 
