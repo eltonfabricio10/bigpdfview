@@ -2278,9 +2278,6 @@ msgstr "プロパティを見るには PDF を開いてください。"
 msgid "Reading was interrupted before it finished."
 msgstr "読み取りが完了前に中断されました。"
 
-msgid "Hide side panel"
-msgstr "サイドパネルを隠す"
-
 msgid "Outline"
 msgstr "目次"
 
