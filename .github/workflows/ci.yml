@@ -1,5 +1,5 @@
-# CI enxuta: formatação, clippy e testes. Sem matriz nem release
-# aqui (lançamento é o workflow "Lançamento", manual).
+# CI enxuta e otimizada: lint rápido em paralelo com clippy/testes.
+# Sem matriz nem release aqui (lançamento é o workflow "Lançamento").
 name: CI
 
 on:
@@ -23,8 +23,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  # Job rápido: falha em segundos sem instalar GTK4 nem baixar cache
+  # Job rápido: falha em segundos sem instalar GTK4/Poppler nem baixar cache.
   lint-rapido:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -45,15 +48,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
     steps:
       - uses: actions/checkout@v7
 
-      - name: Dependências de sistema (GTK4/libadwaita/Poppler/Cairo)
+      - name: Dependências de sistema (GTK4/libadwaita/Poppler/Cairo + lld)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             libgtk-4-dev libadwaita-1-dev libpoppler-glib-dev librsvg2-bin \
-            libcairo2-dev pkg-config
+            libcairo2-dev pkg-config lld clang
 
       - name: Rust estável com clippy
         uses: dtolnay/rust-toolchain@stable
@@ -62,6 +67,8 @@ jobs:
 
       - name: Cache do Cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
       - name: Clippy (sem warnings)
         run: cargo clippy --locked --all-targets -- -D warnings
