@@ -302,6 +302,7 @@ where
     item.set_hexpand(true);
     item.set_has_frame(false);
     item.add_css_class("flat");
+    item.set_cursor_from_name(Some("pointer"));
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     content.set_halign(gtk::Align::Fill);
     content.set_hexpand(true);

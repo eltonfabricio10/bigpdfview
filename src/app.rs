@@ -793,15 +793,21 @@ impl ViewerController {
         self.widgets.ocr_banner.set_visible(false);
         self.set_render_spinner(false);
         self.set_print_spinner(false);
-        self.chrome
-            .print_button
-            .set_icon_name("bigpdfview-printer-symbolic");
-        self.chrome
-            .print_button
-            .set_tooltip_text(Some(&crate::i18n::tr(
-                "Send the current PDF to the printer",
-            )));
-        self.chrome.toolbar_host.set_sensitive(false);
+        self.widgets.toolbar.set_sensitive(false);
+        // Fechar ou cancelar uma aba em segundo plano não pode alterar
+        // os controles compartilhados da aba que continua aberta.
+        if self.is_active_tab() {
+            self.chrome
+                .print_button
+                .set_icon_name("bigpdfview-printer-symbolic");
+            self.chrome
+                .print_button
+                .set_tooltip_text(Some(&crate::i18n::tr(
+                    "Send the current PDF to the printer",
+                )));
+            self.chrome.print_button.set_sensitive(false);
+            self.chrome.title.set_text("BigPDFView");
+        }
         self.runtime.sticky_status_page.set(None);
         self.widgets.search_previous_button.set_sensitive(false);
         self.widgets.search_next_button.set_sensitive(false);
@@ -809,9 +815,7 @@ impl ViewerController {
         self.widgets.page_indicator.set_visible_child_name("empty");
         self.sync_page_nav_buttons(0, 0);
         self.widgets.zoom_button.set_sensitive(false);
-        self.chrome.print_button.set_sensitive(false);
         self.set_page_total("–");
-        self.chrome.title.set_text("BigPDFView");
         self.sync_layout_toggle_label();
         self.sync_mirror_button();
         self.sync_highlight_button();
@@ -1175,7 +1179,7 @@ impl ViewerController {
                 // Barra fica no lugar, só desabilitada: sumir
                 // fazia a faixa de abas pular na troca.
                 self.chrome.toolbar_host.set_visible(true);
-                self.chrome.toolbar_host.set_sensitive(false);
+                self.widgets.toolbar.set_sensitive(false);
                 self.chrome.search_host.set_visible(false);
                 self.chrome.print_button.set_sensitive(false);
             }
@@ -1217,6 +1221,7 @@ impl ViewerController {
     }
 
     pub(crate) fn open_document_validated(&self, path: PathBuf) {
+        self.widgets.toolbar.set_sensitive(true);
         if self.is_active_tab() {
             remember_last_document(&path);
         }
@@ -1235,7 +1240,6 @@ impl ViewerController {
             // A aba é criada antes de o documento abrir: o hook de aba
             // ativa viu "sem documento" e desabilitou a toolbar.
             self.chrome.toolbar_host.set_visible(true);
-            self.chrome.toolbar_host.set_sensitive(true);
             let filename = path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
@@ -1285,16 +1289,17 @@ impl ViewerController {
                     saved.sidebar_width,
                     default_sidebar_width,
                 );
-                // Lembrando por documento: página, layout, rotação e
-                // modo de zoom. Em modo fit, a escala salva é só o
-                // ponto de partida; a apresentação reajusta para o
-                // tamanho atual da janela.
+                // Lembrando por documento: página, zoom (escala e
+                // modo), rotação e espelhamento. Em modo fit, a
+                // escala salva é só o ponto de partida; a
+                // apresentação reajusta para o tamanho atual da
+                // janela. Em modo manual, o zoom escolhido é
+                // preservado em vez de cair no ajuste padrão.
                 state.page_index = saved.page_index.max(0);
                 state.scale = crate::viewer_state::sanitize_scale(saved.scale);
-                // Modo de visualização configurado nas Preferências
-                // manda: layout e ajuste não voltam ao que o
-                // documento tinha da última vez. Página, escala e
-                // rotação lembradas continuam valendo.
+                state.zoom_mode = ZoomMode::from_str(&saved.zoom_mode);
+                // O layout configurado nas Preferências continua
+                // valendo ao abrir o documento.
                 state.rotation = crate::viewer_state::normalize_rotation(saved.rotation);
                 state.mirrored = saved.mirrored;
             }
@@ -1332,9 +1337,10 @@ impl ViewerController {
         self.set_page_entry_value(page_index.saturating_add(1));
         self.request_render(path, page_index, scale, rotation);
         self.notify_state_changed();
-        // Keyboard shortcuts live on the drawing area: give it focus so
-        // PageDown, +/- and the other keys work right after opening.
-        self.widgets.area.grab_focus();
+        // Abertura em segundo plano não deve roubar o foco da aba ativa.
+        if self.is_active_tab() {
+            self.widgets.area.grab_focus();
+        }
     }
 
     pub(crate) fn navigate_to(&self, page_index: i32) {

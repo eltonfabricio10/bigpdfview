@@ -33,6 +33,7 @@ pub(crate) fn small_close_button(tooltip: &str) -> gtk::Button {
     button.add_css_class("bigpdfview-close-button");
     button.set_size_request(20, 20);
     button.set_valign(gtk::Align::Center);
+    button.set_cursor_from_name(Some("pointer"));
     button
 }
 
@@ -153,7 +154,23 @@ pub(crate) fn action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
     button.set_tooltip_text(Some(tooltip));
     button.update_property(&[gtk::accessible::Property::Label(tooltip)]);
     button.set_has_frame(false);
+    button.set_cursor_from_name(Some("pointer"));
     button
+}
+
+/// Aplica o cursor de mão em todos os botões da subárvore GTK.
+pub(crate) fn apply_pointer_cursors(root: &gtk::Widget) {
+    if root.is::<gtk::Button>()
+        || root.is::<gtk::MenuButton>()
+        || root.is::<gtk::CheckButton>()
+    {
+        root.set_cursor_from_name(Some("pointer"));
+    }
+    let mut child = root.first_child();
+    while let Some(current) = child {
+        apply_pointer_cursors(&current);
+        child = current.next_sibling();
+    }
 }
 
 /// Faixa da cor atual do marca-texto embaixo do pincel: cor

@@ -181,6 +181,7 @@ fn rebuild_tab_list(
         close_all_tabs(&manager, &window);
     });
     list_box.append(&close_row);
+    crate::ui_helpers::apply_pointer_cursors(list_box.upcast_ref());
     if let Some(row) = active_row {
         row.grab_focus();
     }

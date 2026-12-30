@@ -54,7 +54,6 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         menu_popover,
         header,
         title,
-        sidebar_button,
         open_button,
         print_button,
         toolbar_host,
@@ -128,10 +127,6 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         &last_directory,
         &toast_overlay,
     );
-    let sidebar_toggle = sidebar.clone();
-    sidebar_button.connect_clicked(move |_| {
-        crate::main_menu::toggle_sidebar_visibility(&sidebar_toggle);
-    });
 
     crate::window_parts::install_main_menu(&crate::window_parts::MenuInstall {
         tab_manager: tab_manager.clone(),
@@ -160,6 +155,7 @@ pub(crate) fn build_ui(app: &adw::Application) -> Option<Rc<ViewerController>> {
         &poppler,
         &printer,
     );
+    crate::ui_helpers::apply_pointer_cursors(shell.upcast_ref());
     toast_overlay.set_child(Some(&shell));
     window.set_content(Some(&toast_overlay));
     // Sessão de abas por último, com menu/barra/miniaturas já

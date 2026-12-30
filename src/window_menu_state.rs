@@ -169,17 +169,24 @@ fn subscribe_active_tab(
             if let Some(current_toolbar) = active_toolbar_host.first_child() {
                 active_toolbar_host.remove(&current_toolbar);
             }
+            crate::ui_helpers::apply_pointer_cursors(controller.widgets.toolbar.upcast_ref());
             active_toolbar_host.append(&controller.widgets.toolbar);
             if let Some(current_search_bar) = active_search_host.first_child() {
                 active_search_host.remove(&current_search_bar);
             }
+            crate::ui_helpers::apply_pointer_cursors(controller.widgets.search_bar.upcast_ref());
             active_search_host.append(&controller.widgets.search_bar);
             let has_document = controller.runtime.state.borrow().path.is_some();
+            let active_has_document =
+                has_document || controller.runtime.opening.borrow().is_some();
             controller.sync_print_button();
             active_search_host
                 .set_visible(has_document && controller.widgets.search_bar.is_visible());
-            active_toolbar_host
-                .set_sensitive(has_document || controller.runtime.opening.borrow().is_some());
+            // Keep the shared host sensitive so unparenting a tab's
+            // toolbar never leaves it stuck with INSENSITIVE in GTK4;
+            // only each tab's own toolbar toggles sensitivity.
+            active_toolbar_host.set_sensitive(true);
+            controller.widgets.toolbar.set_sensitive(active_has_document);
             for item in doc_sensitive_items.iter() {
                 item.set_sensitive(has_document);
             }
@@ -227,9 +234,10 @@ fn subscribe_active_tab(
                         return;
                     };
                     let has_document = controller.runtime.state.borrow().path.is_some();
-                    toolbar_host.set_sensitive(
-                        has_document || controller.runtime.opening.borrow().is_some(),
-                    );
+                    let active_has_document =
+                        has_document || controller.runtime.opening.borrow().is_some();
+                    toolbar_host.set_sensitive(true);
+                    controller.widgets.toolbar.set_sensitive(active_has_document);
                     for item in doc_sensitive_items.iter() {
                         item.set_sensitive(has_document);
                     }

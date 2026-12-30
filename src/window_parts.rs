@@ -36,7 +36,6 @@ pub(crate) struct WindowChromeParts {
     pub(crate) menu_popover: gtk::Popover,
     pub(crate) header: gtk::HeaderBar,
     pub(crate) title: gtk::Label,
-    pub(crate) sidebar_button: gtk::Button,
     pub(crate) open_button: gtk::Button,
     pub(crate) print_button: gtk::Button,
     pub(crate) toolbar_host: gtk::Box,
@@ -86,15 +85,43 @@ fn install_tab_css() {
                box-shadow: inset 0 -2px @accent_bg_color; } \
              .bigpdfview-tab-strip box.bigpdfview-tab.bigpdfview-tab-active:hover { \
                background-color: alpha(@window_fg_color, 0.13); } \
-             .bigpdfview-tab-strip button.bigpdfview-new-tab-button { \
+             .bigpdfview-tab-strip button.bigpdfview-new-tab-button, \
+             .bigpdfview-tab-strip button.bigpdfview-tab-nav-button { \
                min-width: 22px; min-height: 22px; padding: 2px; \
                background-color: transparent; \
                border: none; box-shadow: none; \
                border-radius: 9999px; } \
-             .bigpdfview-tab-strip button.bigpdfview-new-tab-button:hover { \
+             .bigpdfview-tab-strip button.bigpdfview-new-tab-button:hover, \
+             .bigpdfview-tab-strip button.bigpdfview-tab-nav-button:hover { \
                background-color: alpha(@window_fg_color, 0.10); } \
-             .bigpdfview-tab-strip button.bigpdfview-new-tab-button:active { \
-               background-color: alpha(@window_fg_color, 0.16); }",
+             .bigpdfview-tab-strip button.bigpdfview-new-tab-button:active, \
+             .bigpdfview-tab-strip button.bigpdfview-tab-nav-button:active { \
+               background-color: alpha(@window_fg_color, 0.16); } \
+             box.bigpdfview-sidebar-edge-tab { \
+               background-color: @window_bg_color; \
+               border: 1px solid alpha(@window_fg_color, 0.22); \
+               box-shadow: none; } \
+             box.bigpdfview-sidebar-edge-tab.left { \
+               border-left: none; \
+               border-radius: 0 7px 7px 0; } \
+             box.bigpdfview-sidebar-edge-tab.right { \
+               border-right: none; \
+               border-radius: 7px 0 0 7px; } \
+             box.bigpdfview-sidebar-edge-tab:hover { \
+               background-color: mix(@window_bg_color, @window_fg_color, 0.14); \
+               border-color: alpha(@window_fg_color, 0.34); } \
+             box.bigpdfview-sidebar-edge-tab:active { \
+               background-color: mix(@window_bg_color, @window_fg_color, 0.22); \
+               border-color: alpha(@window_fg_color, 0.42); } \
+             button.bigpdfview-sidebar-edge-toggle { \
+               min-width: 20px; min-height: 36px; padding: 0; \
+               background-color: transparent; \
+               color: @window_fg_color; \
+               border: none; \
+               box-shadow: none; } \
+             button.bigpdfview-sidebar-edge-toggle:hover, \
+             button.bigpdfview-sidebar-edge-toggle:active { \
+               background-color: transparent; }",
         );
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
@@ -146,11 +173,9 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
 
     let open_button = action_button("bigpdfview-folder-open-symbolic", &tr("Open PDF"));
     header.pack_start(&open_button);
-    let sidebar_button = action_button("bigpdfview-layout-sidebar-symbolic", &tr("Thumbnails"));
-    header.pack_start(&sidebar_button);
-    // Sem botão de detalhes no header (pedido registrado): o
-    // painel de sumário/detalhes fica no menu Exibir, com o
-    // ícone das miniaturas espelhado para o lado direito.
+    // Sem botões de painéis laterais no header: expandir e
+    // recolher ficam nas bordas das próprias barras (<< / >>) e
+    // no menu Exibir.
     let print_button = action_button(
         "bigpdfview-printer-symbolic",
         &tr("Send the current PDF to the default printer"),
@@ -198,7 +223,6 @@ pub(crate) fn build_chrome(app: &adw::Application) -> WindowChromeParts {
         menu_popover,
         header,
         title,
-        sidebar_button,
         open_button,
         print_button,
         toolbar_host,
@@ -369,8 +393,90 @@ pub(crate) fn build_layout(parts: LayoutParts<'_>) -> (gtk::Stack, gtk::Paned, g
     document_stack.set_vexpand(true);
     document_stack.add_named(notebook, Some("document"));
 
+    let document_overlay = gtk::Overlay::new();
+    document_overlay.set_hexpand(true);
+    document_overlay.set_vexpand(true);
+    document_overlay.set_child(Some(&document_stack));
+
+    let make_edge_toggle = |panel: &gtk::Box,
+                            side_class: &str,
+                            halign: gtk::Align,
+                            collapse_icon: &'static str,
+                            expand_icon: &'static str,
+                            collapse_tooltip: String,
+                            expand_tooltip: String| {
+        let tab = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        tab.add_css_class("bigpdfview-sidebar-edge-tab");
+        tab.add_css_class(side_class);
+        tab.set_halign(halign);
+        tab.set_valign(gtk::Align::Start);
+        tab.set_margin_top(6);
+
+        let button = gtk::Button::new();
+        button.add_css_class("bigpdfview-sidebar-edge-toggle");
+        // Keep the clickable button clear of GtkPaned's invisible
+        // resize handle while the outer box stays flush with the divider.
+        if halign == gtk::Align::Start {
+            button.set_margin_start(6);
+            button.set_margin_end(2);
+        } else {
+            button.set_margin_start(2);
+            button.set_margin_end(6);
+        }
+        button.set_focus_on_click(false);
+        button.set_cursor_from_name(Some("pointer"));
+        let sync = {
+            let button = button.clone();
+            let collapse_tooltip = collapse_tooltip.clone();
+            let expand_tooltip = expand_tooltip.clone();
+            move |visible: bool| {
+                let icon_name = if visible { collapse_icon } else { expand_icon };
+                let image = gtk::Image::from_icon_name(icon_name);
+                image.set_pixel_size(14);
+                button.set_child(Some(&image));
+                button.set_tooltip_text(Some(if visible {
+                    &collapse_tooltip
+                } else {
+                    &expand_tooltip
+                }));
+            }
+        };
+        sync(panel.is_visible());
+        {
+            let panel = panel.clone();
+            button.connect_clicked(move |_| {
+                panel.set_visible(!panel.is_visible());
+            });
+        }
+        panel.connect_visible_notify(move |panel| {
+            sync(panel.is_visible());
+        });
+        tab.append(&button);
+        tab
+    };
+    let left_edge_toggle = make_edge_toggle(
+        sidebar,
+        "left",
+        gtk::Align::Start,
+        "bigpdfview-chevrons-left-symbolic",
+        "bigpdfview-chevrons-right-symbolic",
+        tr("Hide thumbnails"),
+        tr("Show thumbnails"),
+    );
+    let right_edge_toggle = make_edge_toggle(
+        auxiliary_sidebar,
+        "right",
+        gtk::Align::End,
+        "bigpdfview-chevrons-right-symbolic",
+        "bigpdfview-chevrons-left-symbolic",
+        tr("Hide outline and details"),
+        tr("Show outline and details"),
+    );
+    document_overlay.add_overlay(&left_edge_toggle);
+    document_overlay.add_overlay(&right_edge_toggle);
+
     let document_paned = gtk::Paned::new(gtk::Orientation::Horizontal);
-    document_paned.set_start_child(Some(&document_stack));
+    document_paned.set_start_child(Some(&document_overlay));
     document_paned.set_end_child(Some(auxiliary_sidebar));
     document_paned.set_resize_start_child(true);
     document_paned.set_resize_end_child(false);
@@ -458,12 +564,19 @@ pub(crate) fn build_layout(parts: LayoutParts<'_>) -> (gtk::Stack, gtk::Paned, g
         }
         gtk::glib::ControlFlow::Continue
     });
-    // Reabrir o painel ancora de novo mesmo com o mesmo total.
+    // Reabrir o painel ancora de novo mesmo com o mesmo total;
+    // ocultar força relayout/repintura limpa para não deixar
+    // restos de texto do painel na área da página.
     let anchored_for_visible = anchored_total.clone();
+    let paned_for_aux_visible = document_paned.clone();
+    let overlay_for_aux_visible = document_overlay.clone();
     auxiliary_sidebar.connect_visible_notify(move |panel| {
         if panel.is_visible() {
             anchored_for_visible.set(None);
         }
+        paned_for_aux_visible.queue_resize();
+        paned_for_aux_visible.queue_draw();
+        overlay_for_aux_visible.queue_draw();
     });
     // Painel auxiliar também respeita a escolha: mostrar/ocultar
     // pelo menu ou pelo × fica gravado para a próxima abertura.
@@ -671,7 +784,17 @@ pub(crate) fn build_empty_state(
             // usuário continuou vendo. Sem aba nenhuma, aí sim
             // some junto com o notebook (tela vazia limpa).
             toolbar_host.set_visible(has_tabs);
-            toolbar_host.set_sensitive(active_has_document);
+            // Keep the shared host sensitive while tabs exist so GTK4
+            // does not leave an outgoing tab's toolbar stuck with
+            // INSENSITIVE when it is removed during a tab switch.
+            if !has_tabs {
+                toolbar_host.set_sensitive(false);
+            } else {
+                toolbar_host.set_sensitive(true);
+                if let Some(controller) = active.as_ref() {
+                    controller.widgets.toolbar.set_sensitive(active_has_document);
+                }
+            }
         }
     });
     tab_manager.borrow().subscribe_tabs_changed({

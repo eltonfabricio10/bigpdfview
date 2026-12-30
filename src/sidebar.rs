@@ -2083,7 +2083,7 @@ struct AuxiliaryPanel {
     /// o GtkStackSwitcher impunha mínimo de ~134px por botão e
     /// alargava a barra para ~283px sozinho.
     switcher: gtk4::Box,
-    switcher_filler: gtk4::Box,
+    bottom: gtk4::Box,
     outline_button: gtk4::ToggleButton,
     details_button: gtk4::ToggleButton,
     outline_section: Rc<RefCell<Option<gtk4::Box>>>,
@@ -2099,10 +2099,10 @@ impl AuxiliaryPanel {
         if let Some(section) = self.outline_section.borrow().as_ref() {
             self.stack.page(section).set_visible(available);
         }
-        // Seletor com uma aba só não serve para nada: some, e o
-        // espaço dele fica para o × continuar no canto.
+        // Seletor com uma aba só não serve para nada: sem o ×, a
+        // barra de baixo inteira some junto com ele.
         self.switcher.set_visible(available);
-        self.switcher_filler.set_visible(!available);
+        self.bottom.set_visible(available);
         let show_outline = available && self.outline_desired.get();
         self.outline_button.set_active(show_outline);
         self.details_button.set_active(!show_outline);
@@ -2136,13 +2136,11 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     // Largura mínima legível do sumário/detalhes: títulos e
     // valores quebram/elipsam em vez de cortar ao arrastar.
     auxiliary_sidebar.set_size_request(AUXILIARY_PANEL_WIDTH_MIN, -1);
+    auxiliary_sidebar.set_overflow(gtk4::Overflow::Hidden);
     auxiliary_sidebar.add_css_class("sidebar");
     // Sem título em cima: o conteúdo começa alinhado com a
-    // página, como as miniaturas — o seletor Sumário/Detalhes
-    // já nomeia o painel, e o × mora na linha dele, embaixo.
-    let auxiliary_close = crate::ui_helpers::small_close_button(&tr("Hide side panel"));
-    let hide_auxiliary_sidebar = auxiliary_sidebar.clone();
-    auxiliary_close.connect_clicked(move |_| hide_auxiliary_sidebar.set_visible(false));
+    // página, como as miniaturas — recolher/expandir fica na
+    // borda do painel (>> / <<).
     let auxiliary_scrolled = gtk4::ScrolledWindow::new();
     auxiliary_scrolled.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
     auxiliary_scrolled.set_vexpand(true);
@@ -2179,24 +2177,20 @@ fn build_auxiliary_shell() -> (gtk4::Box, AuxiliaryPanel) {
     details_button.set_group(Some(&outline_button));
     auxiliary_switcher.append(&outline_button);
     auxiliary_switcher.append(&details_button);
-    // Linha de baixo do painel: seletor (quando há sumário) e
-    // o × no canto. Sem sumário, o espaço vazio segura o ×.
+    // Linha de baixo do painel: seletor (só aparece quando há sumário).
     let auxiliary_bottom = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
     auxiliary_bottom.set_margin_start(8);
-    auxiliary_bottom.set_margin_end(6);
+    auxiliary_bottom.set_margin_end(8);
     auxiliary_bottom.set_margin_top(6);
     auxiliary_bottom.set_margin_bottom(8);
-    let switcher_filler = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-    switcher_filler.set_hexpand(true);
+    auxiliary_bottom.set_visible(false);
     auxiliary_bottom.append(&auxiliary_switcher);
-    auxiliary_bottom.append(&switcher_filler);
-    auxiliary_bottom.append(&auxiliary_close);
     auxiliary_sidebar.append(&auxiliary_bottom);
 
     let panel = AuxiliaryPanel {
         stack: auxiliary_stack.clone(),
         switcher: auxiliary_switcher,
-        switcher_filler,
+        bottom: auxiliary_bottom,
         outline_button: outline_button.clone(),
         details_button: details_button.clone(),
         outline_section: Rc::new(RefCell::new(None)),

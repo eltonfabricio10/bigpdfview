@@ -79,6 +79,8 @@ pub struct DocumentTabManager {
     tab_strip: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Box>>>>,
     tab_strip_tabs: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Box>>>>,
     tab_strip_scrolled: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::ScrolledWindow>>>>,
+    tab_strip_prev: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Button>>>>,
+    tab_strip_next: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Button>>>>,
     tab_strip_rebuild_scheduled: Rc<Cell<bool>>,
 }
 
@@ -331,6 +333,10 @@ impl DocumentTabManager {
             Rc::new(RefCell::new(None));
         let tab_strip_scrolled: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::ScrolledWindow>>>> =
             Rc::new(RefCell::new(None));
+        let tab_strip_prev: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Button>>>> =
+            Rc::new(RefCell::new(None));
+        let tab_strip_next: Rc<RefCell<Option<gtk4::glib::WeakRef<gtk4::Button>>>> =
+            Rc::new(RefCell::new(None));
         let tab_strip_rebuild_scheduled = Rc::new(Cell::new(false));
         let weak_controllers: Weak<RefCell<HashMap<usize, Rc<ViewerController>>>> =
             Rc::downgrade(&controllers);
@@ -351,6 +357,8 @@ impl DocumentTabManager {
             tab_strip: tab_strip.clone(),
             tab_strip_tabs: tab_strip_tabs.clone(),
             tab_strip_scrolled: tab_strip_scrolled.clone(),
+            tab_strip_prev: tab_strip_prev.clone(),
+            tab_strip_next: tab_strip_next.clone(),
             tab_strip_rebuild_scheduled: tab_strip_rebuild_scheduled.clone(),
         };
         notebook.connect_switch_page(move |notebook, page, page_num| {
@@ -393,6 +401,8 @@ impl DocumentTabManager {
             tab_strip: tab_strip.clone(),
             tab_strip_tabs: tab_strip_tabs.clone(),
             tab_strip_scrolled: tab_strip_scrolled.clone(),
+            tab_strip_prev: tab_strip_prev.clone(),
+            tab_strip_next: tab_strip_next.clone(),
             tab_strip_rebuild_scheduled: tab_strip_rebuild_scheduled.clone(),
         };
         notebook.connect_page_reordered(move |notebook, _, _| {
@@ -414,6 +424,8 @@ impl DocumentTabManager {
             tab_strip,
             tab_strip_tabs,
             tab_strip_scrolled,
+            tab_strip_prev,
+            tab_strip_next,
             tab_strip_rebuild_scheduled,
         }
     }
@@ -433,6 +445,8 @@ impl DocumentTabManager {
             tab_strip: Rc::new(RefCell::new(None)),
             tab_strip_tabs: Rc::new(RefCell::new(None)),
             tab_strip_scrolled: Rc::new(RefCell::new(None)),
+            tab_strip_prev: Rc::new(RefCell::new(None)),
+            tab_strip_next: Rc::new(RefCell::new(None)),
             tab_strip_rebuild_scheduled: Rc::new(Cell::new(false)),
         }
     }
@@ -465,6 +479,37 @@ impl DocumentTabManager {
         scrolled.set_policy(gtk4::PolicyType::External, gtk4::PolicyType::Never);
         scrolled.set_propagate_natural_width(true);
         scrolled.set_child(Some(&tabs_box));
+
+        const TAB_SCROLL_STEP: f64 = 200.0;
+        let nav_button = |icon_name: &str, tooltip: &str, direction: f64| {
+            let button = gtk4::Button::from_icon_name(icon_name);
+            if let Some(image) = button
+                .child()
+                .and_then(|child| child.downcast::<gtk4::Image>().ok())
+            {
+                image.set_pixel_size(16);
+            }
+            button.set_has_frame(false);
+            button.set_focus_on_click(false);
+            button.set_tooltip_text(Some(tooltip));
+            button.set_valign(gtk4::Align::Center);
+            button.set_size_request(22, 22);
+            button.add_css_class("flat");
+            button.add_css_class("bigpdfview-tab-nav-button");
+            button.set_cursor_from_name(Some("pointer"));
+            button.set_sensitive(false);
+            let scrolled = scrolled.clone();
+            button.connect_clicked(move |_| {
+                let adj = scrolled.hadjustment();
+                let max = (adj.upper() - adj.page_size()).max(0.0);
+                let next = (adj.value() + direction * TAB_SCROLL_STEP).clamp(0.0, max);
+                adj.set_value(next);
+            });
+            button
+        };
+
+        let prev_button = nav_button("bigpdfview-chevron-left-symbolic", &tr("Previous tab"), -1.0);
+        strip.append(&prev_button);
         strip.append(&scrolled);
 
         // Botão + discreto logo após a última aba: abre o
@@ -484,6 +529,7 @@ impl DocumentTabManager {
         plus.set_size_request(22, 22);
         plus.add_css_class("flat");
         plus.add_css_class("bigpdfview-new-tab-button");
+        plus.set_cursor_from_name(Some("pointer"));
         plus.connect_clicked(move |_| {
             if let Some(action) = action_slot.borrow().clone() {
                 action();
@@ -494,12 +540,39 @@ impl DocumentTabManager {
         let spacer = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
         spacer.set_hexpand(true);
         strip.append(&spacer);
+        let next_button = nav_button("bigpdfview-chevron-right-symbolic", &tr("Next tab"), 1.0);
+        strip.append(&next_button);
         tab_list_button.set_valign(gtk4::Align::Center);
         strip.append(tab_list_button);
+
+        // Mantém as setas habilitadas apenas enquanto houver
+        // abas ocultas fora da vista naquela direção.
+        let sync_scroll_buttons = {
+            let prev = prev_button.clone();
+            let next = next_button.clone();
+            let scrolled = scrolled.clone();
+            move || {
+                let adj = scrolled.hadjustment();
+                let max = (adj.upper() - adj.page_size()).max(0.0);
+                prev.set_sensitive(adj.value() > 0.5);
+                next.set_sensitive(adj.value() + 0.5 < max);
+            }
+        };
+        let adj = scrolled.hadjustment();
+        {
+            let sync = sync_scroll_buttons.clone();
+            adj.connect_changed(move |_| sync());
+        }
+        {
+            let sync = sync_scroll_buttons.clone();
+            adj.connect_value_changed(move |_| sync());
+        }
 
         *self.tab_strip.borrow_mut() = Some(strip.downgrade());
         *self.tab_strip_tabs.borrow_mut() = Some(tabs_box.downgrade());
         *self.tab_strip_scrolled.borrow_mut() = Some(scrolled.downgrade());
+        *self.tab_strip_prev.borrow_mut() = Some(prev_button.downgrade());
+        *self.tab_strip_next.borrow_mut() = Some(next_button.downgrade());
         self.schedule_tab_strip_rebuild();
         strip
     }
@@ -552,7 +625,33 @@ impl DocumentTabManager {
         }
         // Sem aba nenhuma a faixa some junto do Notebook (tela
         // vazia limpa); com aba, fica sempre no mesmo lugar.
-        strip.set_visible(should_show_tabs(self.tabs.borrow().len() as u32));
+        let tab_count = self.tabs.borrow().len() as u32;
+        strip.set_visible(should_show_tabs(tab_count));
+        if let Some(scrolled) = self
+            .tab_strip_scrolled
+            .borrow()
+            .as_ref()
+            .and_then(|weak| weak.upgrade())
+        {
+            let adj = scrolled.hadjustment();
+            let max = (adj.upper() - adj.page_size()).max(0.0);
+            if let Some(prev) = self
+                .tab_strip_prev
+                .borrow()
+                .as_ref()
+                .and_then(|weak| weak.upgrade())
+            {
+                prev.set_sensitive(adj.value() > 0.5);
+            }
+            if let Some(next) = self
+                .tab_strip_next
+                .borrow()
+                .as_ref()
+                .and_then(|weak| weak.upgrade())
+            {
+                next.set_sensitive(adj.value() + 0.5 < max);
+            }
+        }
         // Aba ativa fora da vista (muitas abas): rola a faixa
         // até ela depois do layout assentar.
         if let (Some(button), Some(scrolled)) = (
@@ -639,6 +738,7 @@ impl DocumentTabManager {
         let button = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
         button.append(&label_box);
         button.add_css_class("bigpdfview-tab");
+        button.set_cursor_from_name(Some("pointer"));
         if active {
             button.add_css_class("bigpdfview-tab-active");
         }
