@@ -2285,9 +2285,6 @@ msgstr "Abra um PDF para ver suas propriedades."
 msgid "Reading was interrupted before it finished."
 msgstr "A leitura foi interrompida antes de terminar."
 
-msgid "Hide side panel"
-msgstr "Ocultar painel auxiliar"
-
 msgid "Outline"
 msgstr "Sumário"
 
