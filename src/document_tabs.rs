@@ -508,7 +508,11 @@ impl DocumentTabManager {
             button
         };
 
-        let prev_button = nav_button("bigpdfview-chevron-left-symbolic", &tr("Previous tab"), -1.0);
+        let prev_button = nav_button(
+            "bigpdfview-chevron-left-symbolic",
+            &tr("Previous tab"),
+            -1.0,
+        );
         strip.append(&prev_button);
         strip.append(&scrolled);
 

@@ -792,7 +792,10 @@ pub(crate) fn build_empty_state(
             } else {
                 toolbar_host.set_sensitive(true);
                 if let Some(controller) = active.as_ref() {
-                    controller.widgets.toolbar.set_sensitive(active_has_document);
+                    controller
+                        .widgets
+                        .toolbar
+                        .set_sensitive(active_has_document);
                 }
             }
         }

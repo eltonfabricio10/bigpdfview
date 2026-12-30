@@ -177,8 +177,7 @@ fn subscribe_active_tab(
             crate::ui_helpers::apply_pointer_cursors(controller.widgets.search_bar.upcast_ref());
             active_search_host.append(&controller.widgets.search_bar);
             let has_document = controller.runtime.state.borrow().path.is_some();
-            let active_has_document =
-                has_document || controller.runtime.opening.borrow().is_some();
+            let active_has_document = has_document || controller.runtime.opening.borrow().is_some();
             controller.sync_print_button();
             active_search_host
                 .set_visible(has_document && controller.widgets.search_bar.is_visible());
@@ -186,7 +185,10 @@ fn subscribe_active_tab(
             // toolbar never leaves it stuck with INSENSITIVE in GTK4;
             // only each tab's own toolbar toggles sensitivity.
             active_toolbar_host.set_sensitive(true);
-            controller.widgets.toolbar.set_sensitive(active_has_document);
+            controller
+                .widgets
+                .toolbar
+                .set_sensitive(active_has_document);
             for item in doc_sensitive_items.iter() {
                 item.set_sensitive(has_document);
             }
@@ -237,7 +239,10 @@ fn subscribe_active_tab(
                     let active_has_document =
                         has_document || controller.runtime.opening.borrow().is_some();
                     toolbar_host.set_sensitive(true);
-                    controller.widgets.toolbar.set_sensitive(active_has_document);
+                    controller
+                        .widgets
+                        .toolbar
+                        .set_sensitive(active_has_document);
                     for item in doc_sensitive_items.iter() {
                         item.set_sensitive(has_document);
                     }

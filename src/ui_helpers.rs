@@ -160,10 +160,7 @@ pub(crate) fn action_button(icon_name: &str, tooltip: &str) -> gtk::Button {
 
 /// Aplica o cursor de mão em todos os botões da subárvore GTK.
 pub(crate) fn apply_pointer_cursors(root: &gtk::Widget) {
-    if root.is::<gtk::Button>()
-        || root.is::<gtk::MenuButton>()
-        || root.is::<gtk::CheckButton>()
-    {
+    if root.is::<gtk::Button>() || root.is::<gtk::MenuButton>() || root.is::<gtk::CheckButton>() {
         root.set_cursor_from_name(Some("pointer"));
     }
     let mut child = root.first_child();
