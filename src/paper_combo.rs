@@ -6,7 +6,9 @@
 //! todos os dropdowns do diálogo usam o mesmo: botão + lista
 //! própria, os dois na largura do item mais largo medido pelo
 //! texto real (pedido do usuário: seletor sem cortar nem
-//! sobrar), rolando por dentro com teto de 320px.
+//! sobrar), rolando por dentro com teto de 320px. A seta
+//! fica ao lado do maior item: campo é maior texto + respiro
+//! + seta logo depois, sem sobra atrás dela.
 
 use crate::printing::PaperSize;
 use adw::prelude::*;
@@ -39,6 +41,11 @@ impl PrintCombo {
         let label = gtk::Label::new(None);
         label.set_xalign(0.0);
         label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        // Rótulo expande até a largura do maior item (ver
+        // `sync_width`), empurrando a seta para logo depois
+        // dele: sem isso a seta colava no texto curto atual
+        // ("A4") e sobrava campo vazio atrás dela.
+        label.set_hexpand(true);
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         row.append(&label);
         row.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
@@ -183,9 +190,11 @@ impl PrintCombo {
     /// Campo e leque na largura do maior item, medido pelo
     /// texto real na fonte do tema — sem cortar nem sobrar
     /// (pedido do usuário). O campo mede o botão inteiro com
-    /// o maior texto dentro (respiro e seta do tema entram na
-    /// conta); o leque mede a lista inteira (margem das
-    /// linhas entra). Lista nova, fila nova ou fonte real ao
+    /// o maior texto dentro: maior texto + respiro + seta
+    /// logo depois, e o rótulo expandido segura a seta nesse
+    /// lugar mesmo com texto curto escolhido; o leque mede a
+    /// lista inteira (margem das linhas entra). Lista nova,
+    /// fila nova ou fonte real ao
     /// aparecer: mede de novo.
     fn sync_width(&self) {
         let widest = {
