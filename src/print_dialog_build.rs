@@ -544,6 +544,13 @@ fn build_destination_controls(
     )
 }
 
+/// Largura dos campos do intervalo em caracteres: os dígitos
+/// do total de páginas (6 = 1, 102 = 3), teto de 6.
+fn range_spin_width_chars(page_count: u32) -> i32 {
+    let digits = page_count.max(1).to_string().len() as i32;
+    digits.clamp(1, 6)
+}
+
 /// Aba Página: intervalo, cópias, agrupar, papel, orientação,
 /// escala, margem e rotação.
 fn build_page_controls(
@@ -575,16 +582,19 @@ fn build_page_controls(
 
     // Da página e até a página são a mesma configuração (o
     // intervalo): os dois campos na mesma linha, cada rótulo
-    // junto do seu campo, dividindo a largura por igual. A
-    // linha inteira só aparece no intervalo personalizado —
+    // junto do seu campo. Campo justo nos dígitos do total
+    // (6 páginas = 1 dígito, 102 = 3), sem esticar na coluna.
+    // A linha inteira só aparece no intervalo personalizado —
     // escondidos os quatro widgets, a caixa vazia colapsa.
+    let range_width = range_spin_width_chars(page_count);
     let from_label = attach_label(grid, &tr("From page"), row);
     from_label.set_visible(false);
     let from_spin = gtk::SpinButton::with_range(1.0, f64::from(page_count), 1.0);
     from_spin.set_value(1.0);
     from_spin.set_sensitive(false);
     from_spin.set_visible(false);
-    from_spin.set_hexpand(true);
+    from_spin.set_width_chars(range_width);
+    from_spin.set_max_width_chars(range_width);
     let to_label = gtk::Label::new(Some(&tr("To page")));
     to_label.set_valign(gtk::Align::Center);
     to_label.set_visible(false);
@@ -592,7 +602,8 @@ fn build_page_controls(
     to_spin.set_value(f64::from(page_count));
     to_spin.set_sensitive(false);
     to_spin.set_visible(false);
-    to_spin.set_hexpand(true);
+    to_spin.set_width_chars(range_width);
+    to_spin.set_max_width_chars(range_width);
     let range_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     range_row.append(&from_spin);
     range_row.append(&to_label);
@@ -855,7 +866,15 @@ fn build_sheet_controls(
 
 #[cfg(test)]
 mod tests {
-    use super::{sheet_rect, PREVIEW_HEIGHT, PREVIEW_WIDTH};
+    use super::{range_spin_width_chars, sheet_rect, PREVIEW_HEIGHT, PREVIEW_WIDTH};
+
+    #[test]
+    fn range_fields_follow_total_digits() {
+        assert_eq!(range_spin_width_chars(6), 1);
+        assert_eq!(range_spin_width_chars(65), 2);
+        assert_eq!(range_spin_width_chars(102), 3);
+        assert_eq!(range_spin_width_chars(12_345), 5);
+    }
 
     #[test]
     fn sheet_turns_with_the_chosen_orientation_inside_the_fixed_frame() {
