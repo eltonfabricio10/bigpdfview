@@ -426,6 +426,12 @@ msgstr "Копировать путь"
 msgid "Path copied."
 msgstr "Путь скопирован."
 
+msgid "Previous tab"
+msgstr "Предыдущая вкладка"
+
+msgid "Next tab"
+msgstr "Следующая вкладка"
+
 msgid "Close tab"
 msgstr "Закрыть вкладку"
 
@@ -740,12 +746,6 @@ msgstr "Масштаб области"
 
 msgid "Back from region zoom"
 msgstr "Вернуться из масштаба области"
-
-msgid "Next tab"
-msgstr "Следующая вкладка"
-
-msgid "Previous tab"
-msgstr "Предыдущая вкладка"
 
 msgid "Search and text"
 msgstr "Поиск и текст"
@@ -1752,8 +1752,8 @@ msgstr[0] "{count} пустая страница в конце"
 msgstr[1] "{count} пустые страницы в конце"
 msgstr[2] "{count} пустых страниц в конце"
 
-msgid "front {front} · back {back}"
-msgstr "лицевая {front} · оборот {back}"
+msgid "front pass {front} · back pass {back} (same sheets)"
+msgstr "проход лицевая сторона {front} · проход оборотная сторона {back} (те же листы)"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "Напечатайте эту сторону: это один лист, без обратной стороны, которую нужно переворачивать."
@@ -1907,6 +1907,12 @@ msgstr "Тонкое"
 
 msgid "Fill page"
 msgstr "Заполнить страницу"
+
+msgid "Face up"
+msgstr "Лицевой стороной вверх"
+
+msgid "Face down"
+msgstr "Лицевой стороной вниз"
 
 msgid "None"
 msgstr "Нет"

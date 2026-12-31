@@ -426,6 +426,12 @@ msgstr "パスをコピー"
 msgid "Path copied."
 msgstr "パスをコピーしました。"
 
+msgid "Previous tab"
+msgstr "前のタブ"
+
+msgid "Next tab"
+msgstr "次のタブ"
+
 msgid "Close tab"
 msgstr "タブを閉じる"
 
@@ -736,12 +742,6 @@ msgstr "領域を拡大"
 
 msgid "Back from region zoom"
 msgstr "領域拡大から戻る"
-
-msgid "Next tab"
-msgstr "次のタブ"
-
-msgid "Previous tab"
-msgstr "前のタブ"
 
 msgid "Search and text"
 msgstr "検索とテキスト"
@@ -1740,8 +1740,8 @@ msgid "{count} blank page at the end"
 msgid_plural "{count} blank pages at the end"
 msgstr[0] "末尾に白紙{count}ページ"
 
-msgid "front {front} · back {back}"
-msgstr "表 {front} · 裏 {back}"
+msgid "front pass {front} · back pass {back} (same sheets)"
+msgstr "表の印刷 {front} · 裏の印刷 {back}（同じ用紙）"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "この面を印刷してください。1 枚で、裏返す裏面がありません。"
@@ -1895,6 +1895,12 @@ msgstr "高精細"
 
 msgid "Fill page"
 msgstr "ページいっぱいに印刷"
+
+msgid "Face up"
+msgstr "表向き"
+
+msgid "Face down"
+msgstr "裏向き"
 
 msgid "None"
 msgstr "なし"

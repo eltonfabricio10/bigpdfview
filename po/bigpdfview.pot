@@ -423,6 +423,12 @@ msgstr ""
 msgid "Path copied."
 msgstr ""
 
+msgid "Previous tab"
+msgstr ""
+
+msgid "Next tab"
+msgstr ""
+
 msgid "Close tab"
 msgstr ""
 
@@ -734,12 +740,6 @@ msgid "Zoom into region"
 msgstr ""
 
 msgid "Back from region zoom"
-msgstr ""
-
-msgid "Next tab"
-msgstr ""
-
-msgid "Previous tab"
 msgstr ""
 
 msgid "Search and text"
@@ -1743,7 +1743,7 @@ msgid_plural "{count} blank pages at the end"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "front {front} · back {back}"
+msgid "front pass {front} · back pass {back} (same sheets)"
 msgstr ""
 
 msgid "Print this side: it is a single sheet, with no back to flip."
@@ -1897,6 +1897,12 @@ msgid "Fine"
 msgstr ""
 
 msgid "Fill page"
+msgstr ""
+
+msgid "Face up"
+msgstr ""
+
+msgid "Face down"
 msgstr ""
 
 msgid "None"
@@ -2280,9 +2286,6 @@ msgid "Open a PDF to see its properties."
 msgstr ""
 
 msgid "Reading was interrupted before it finished."
-msgstr ""
-
-msgid "Hide side panel"
 msgstr ""
 
 msgid "Outline"

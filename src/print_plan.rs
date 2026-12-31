@@ -405,9 +405,11 @@ impl PrintSummary {
     }
 
     /// Resumo escaneável em uma ou duas linhas, partes separadas
-    /// por "·": "26 páginas · 7 folhas · livreto, dobrar ao meio
-    /// · frente 7 folhas, verso 7 folhas". Sem parágrafo: quem
-    /// imprime bate o olho e confere páginas, folhas e passadas.
+    /// por "·": "102 páginas · 51 folhas · passada da frente
+    /// 51 folhas · passada do verso 51 folhas (as mesmas
+    /// folhas)". Frente e verso são passadas sobre as mesmas
+    /// folhas físicas — dizer só "frente 51 · verso 51" fazia
+    /// parecer 102 folhas de papel.
     pub fn describe(&self) -> String {
         let pages = ntr(
             "{count} page",
@@ -446,7 +448,7 @@ impl PrintSummary {
         }
         if self.passes > 1 {
             parts.push(trf(
-                "front {front} · back {back}",
+                "front pass {front} · back pass {back} (same sheets)",
                 &[
                     (
                         "front",

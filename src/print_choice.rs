@@ -244,17 +244,34 @@ pub(crate) fn choice_warnings(choice: &DialogChoice, validated: &ValidatedChoice
     warnings
 }
 
-/// Lado da folha composta na prévia do manual: folhas alternam
-/// frente/verso. Fora do manual, não há lado para dizer.
-pub(crate) fn preview_sheet_side(manual: bool, sheet_index: u32) -> Option<String> {
-    if !manual {
+/// Lado da folha composta na prévia frente e verso: lados
+/// alternam frente/verso. Um lado só, não há lado para dizer.
+pub(crate) fn preview_sheet_side(two_sided: bool, side_index: u32) -> Option<String> {
+    if !two_sided {
         return None;
     }
-    Some(if sheet_index.is_multiple_of(2) {
+    Some(if side_index.is_multiple_of(2) {
         tr("front")
     } else {
         tr("back")
     })
+}
+
+/// Folha física mostrada na prévia: a prévia anda lado a lado
+/// (102 lados no frente e verso de 102 páginas), mas folha de
+/// papel são 51 — o rótulo diz a folha física e o lado dela,
+/// nunca "folha 1 de 102". Ímpar: 103 lados, 52 folhas, a
+/// última só com frente. Um lado só: lado é folha.
+pub(crate) fn preview_physical_sheet(
+    two_sided: bool,
+    side_index: u32,
+    composed_sides: u32,
+) -> (u32, u32) {
+    if two_sided {
+        (side_index / 2 + 1, composed_sides.div_ceil(2).max(1))
+    } else {
+        (side_index + 1, composed_sides.max(1))
+    }
 }
 
 /// Converte a escolha para a memória por impressora. Intervalo,
@@ -408,7 +425,10 @@ mod tests {
         let validated = validate_choice(&choice, 5, None).expect("manual range");
         let text = validated.summary.describe();
         assert!(text.contains("3 pages · 2 sheets"), "{text}");
-        assert!(text.contains("front 2 sheets · back 1 sheet"), "{text}");
+        assert!(
+            text.contains("front pass 2 sheets · back pass 1 sheet (same sheets)"),
+            "{text}"
+        );
     }
 
     #[test]
@@ -436,6 +456,45 @@ mod tests {
         assert_eq!(remembered.scale, "fit");
         // A estrutura lembrada não tem onde guardar intervalo nem
         // cópias: repetir a escolha não repete páginas nem cópias.
+    }
+
+    #[test]
+    fn manual_summary_counts_physical_sheets_and_passes() {
+        // 102 páginas frente e verso manual: 51 folhas de
+        // papel, passada da frente e do verso nas mesmas 51.
+        let mut choice = choice();
+        choice.duplex = DuplexChoice::Manual;
+        let validated = validate_choice(&choice, 102, None).expect("manual 102");
+        let text = validated.summary.describe();
+        assert!(text.contains("102 pages · 51 sheets"), "{text}");
+        assert!(
+            text.contains("front pass 51 sheets · back pass 51 sheets (same sheets)"),
+            "{text}"
+        );
+        // Ímpar: 103 páginas, 52 folhas, verso com 51 (a última
+        // folha fica só com a frente).
+        let validated = validate_choice(&choice, 103, None).expect("manual 103");
+        let text = validated.summary.describe();
+        assert!(text.contains("103 pages · 52 sheets"), "{text}");
+        assert!(
+            text.contains("front pass 52 sheets · back pass 51 sheets (same sheets)"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn preview_counts_physical_sheet_not_side() {
+        // 102 lados = 51 folhas: lado 0 é frente da folha 1,
+        // lado 101 é verso da folha 51.
+        assert_eq!(preview_physical_sheet(true, 0, 102), (1, 51));
+        assert_eq!(preview_physical_sheet(true, 1, 102), (1, 51));
+        assert_eq!(preview_physical_sheet(true, 101, 102), (51, 51));
+        // Ímpar: 103 lados = 52 folhas, último lado é a frente
+        // da folha 52.
+        assert_eq!(preview_physical_sheet(true, 102, 103), (52, 52));
+        assert_eq!(preview_sheet_side(true, 102).as_deref(), Some("front"));
+        // Um lado só: lado é folha.
+        assert_eq!(preview_physical_sheet(false, 4, 26), (5, 26));
     }
 
     #[test]

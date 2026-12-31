@@ -1,13 +1,14 @@
 //! Opções que a impressora anuncia (`lpoptions -l`): origem do
 //! papel, tipo de papel, qualidade e o que mais a fila oferecer.
 //! Todas as válidas aparecem, inclusive as de um valor só. O que
-//! a aba Página já controla (papel, cor, frente e verso,
-//! orientação, escala, cópias) aparece espelhado e desabilitado:
+//! o diálogo já controla (na aba Página: papel, cor, frente e
+//! verso, cópias; na aba de opções: orientação, escala e afins)
+//! aparece espelhado e desabilitado:
 //! visível como no qpdfview, sem um segundo controle brigando
 //! pela mesma escolha. Conhecido ganha nome simples traduzido; o
 //! resto aparece como a impressora anunciou, sem inventar
-//! tradução. Geometria interna da fila não é opção da pessoa e
-//! fica fora.
+//! tradução. Nada filtrado: até geometria interna da fila
+//! aparece, desabilitada e nunca enviada.
 
 use crate::i18n::{tr, trf};
 
@@ -19,10 +20,11 @@ pub struct PrinterOption {
     pub description: String,
     pub values: Vec<String>,
     pub default: String,
-    /// A aba Página já controla esta escolha: na aba da
-    /// impressora ela só espelha o valor atual, desabilitada,
+    /// O diálogo já controla esta escolha (aba Página ou
+    /// controles menos usados da aba de opções): na lista
+    /// anunciada ela só espelha o valor atual, desabilitada,
     /// e nunca viaja como opção avançada duplicada.
-    pub controlled_on_page_tab: bool,
+    pub controlled_in_dialog: bool,
 }
 
 /// Nome/valor que cabe num `-o nome=valor` e no arquivo de
@@ -44,9 +46,9 @@ fn normalized_name(name: &str) -> String {
         .collect()
 }
 
-/// Opção que a aba Página já cobre em controle próprio: entra
-/// na aba da impressora só espelhada, nunca como escolha nova.
-pub fn controlled_on_page_tab(name: &str) -> bool {
+/// Opção que o diálogo já cobre em controle próprio: entra
+/// na lista anunciada só espelhada, nunca como escolha nova.
+pub fn controlled_in_dialog(name: &str) -> bool {
     let name = normalized_name(name);
     name.contains("duplex")
         || matches!(
@@ -73,8 +75,9 @@ pub fn controlled_on_page_tab(name: &str) -> bool {
         )
 }
 
-/// Geometria interna/formato do trabalho: não é opção que a
-/// pessoa escolha, então nem espelhada aparece.
+/// Geometria interna/formato do trabalho: aparece como tudo
+/// que a fila anuncia, mas desabilitada e nunca enviada —
+/// quem decide é a fila, não a pessoa.
 fn internal_only(name: &str) -> bool {
     matches!(
         normalized_name(name).as_str(),
@@ -83,21 +86,32 @@ fn internal_only(name: &str) -> bool {
 }
 
 /// Lê a saída do `lpoptions -p <fila> -l`:
-/// `Nome/Descrição: valor *padrão valor`. Opção de um valor só
-/// também aparece (é o que a fila oferece, como no qpdfview);
-/// nome/valor fora do formato seguro fica fora (nunca vira
-/// argumento estranho).
+/// `Nome/Descrição: valor *padrão valor`. Nada filtrado:
+/// duplicada do diálogo, valor único, geometria interna e
+/// nome/valor fora do formato seguro aparecem também — os
+/// que não podem viajar como `-o nome=valor` nascem
+/// desabilitados (controlados), nunca escondidos.
 pub fn parse_printer_options(output: &str) -> Vec<PrinterOption> {
     let mut options = Vec::new();
     for line in output.lines() {
-        let Some((name, rest)) = line.split_once('/') else {
-            continue;
-        };
-        let Some((description, values)) = rest.split_once(':') else {
-            continue;
+        // Com descrição (`Nome/Descrição: valores`) ou sem
+        // (`Nome: valores`).
+        let (name, description, values) = match line.split_once('/') {
+            Some((name, rest)) => match rest.split_once(':') {
+                Some((description, values)) => (name, description, values),
+                None => continue,
+            },
+            None => match line.split_once(':') {
+                Some((name, values)) => (name, "", values),
+                None => continue,
+            },
         };
         let name = name.trim();
-        if !is_safe_option_part(name) || internal_only(name) {
+        if name.is_empty()
+            || options
+                .iter()
+                .any(|option: &PrinterOption| option.name == name)
+        {
             continue;
         }
         let mut parsed: Vec<String> = Vec::new();
@@ -107,7 +121,7 @@ pub fn parse_printer_options(output: &str) -> Vec<PrinterOption> {
                 Some(value) => (true, value),
                 None => (false, raw),
             };
-            if !is_safe_option_part(value) || parsed.iter().any(|seen| seen == value) {
+            if value.is_empty() || parsed.iter().any(|seen| seen == value) {
                 continue;
             }
             if is_default {
@@ -115,28 +129,21 @@ pub fn parse_printer_options(output: &str) -> Vec<PrinterOption> {
             }
             parsed.push(value.to_string());
         }
-        if parsed.is_empty() {
-            continue;
-        }
         if default.is_empty() {
-            default = parsed[0].clone();
+            default = parsed.first().cloned().unwrap_or_default();
         }
-        if options
-            .iter()
-            .any(|option: &PrinterOption| option.name == name)
-        {
-            continue;
-        }
+        // Só viaja escolha segura e da pessoa: interna da fila
+        // ou fora do formato seguro aparece desabilitada.
+        let sendable = is_safe_option_part(name)
+            && !internal_only(name)
+            && parsed.iter().all(|value| is_safe_option_part(value));
         options.push(PrinterOption {
             name: name.to_string(),
             description: description.trim().to_string(),
             values: parsed,
             default,
-            controlled_on_page_tab: controlled_on_page_tab(name),
+            controlled_in_dialog: controlled_in_dialog(name) || !sendable,
         });
-        if options.len() >= 64 {
-            break;
-        }
     }
     options
 }
@@ -225,6 +232,8 @@ pub fn value_label(value: &str) -> String {
         "twosidedshortedge" | "duplextumble" => tr("Two-sided (like a pad)"),
         "portrait" => tr("Portrait"),
         "landscape" => tr("Landscape"),
+        "faceup" => tr("Face up"),
+        "facedown" => tr("Face down"),
         "none" => tr("None"),
         "true" | "on" | "yes" => tr("On"),
         "false" | "off" | "no" => tr("Off"),
@@ -239,16 +248,13 @@ pub fn clean_choices(choices: &[(String, String)]) -> Vec<(String, String)> {
     for (name, value) in choices {
         if !is_safe_option_part(name)
             || !is_safe_option_part(value)
-            || controlled_on_page_tab(name)
+            || controlled_in_dialog(name)
             || internal_only(name)
             || cleaned.iter().any(|(seen, _)| seen == name)
         {
             continue;
         }
         cleaned.push((name.clone(), value.clone()));
-        if cleaned.len() >= 32 {
-            break;
-        }
     }
     cleaned
 }
@@ -367,15 +373,85 @@ pub fn parse_printer_system_info(output: &str, printer: &str) -> PrinterSystemIn
             _ => {}
         }
     }
-    // Descrição igual ao nome da fila não acrescenta modelo.
-    if info
-        .model
-        .as_deref()
-        .is_some_and(|model| model.eq_ignore_ascii_case(printer))
-    {
-        info.model = None;
+    // Modelo sempre que anunciado, mesmo igual ao nome da fila:
+    // sumir com a linha fazia a segunda impressora parecer sem
+    // modelo na aba de opções.
+    info
+}
+
+/// Atributos da fila (`lpoptions -p <fila>`, sem `-l`):
+/// `printer-make-and-model='...' printer-location='...'
+/// device-uri=... printer-state=3`. É a fonte que anuncia o
+/// modelo em qualquer fila, padrão ou não; completa o que o
+/// `lpstat -l` não trouxe.
+pub fn parse_printer_attributes(output: &str) -> PrinterSystemInfo {
+    let mut info = PrinterSystemInfo::default();
+    for (key, value) in attribute_pairs(output) {
+        let value = value.trim();
+        if value.is_empty() {
+            continue;
+        }
+        match key.as_str() {
+            "printer-make-and-model" => info.model = Some(value.to_string()),
+            "printer-info" => {
+                info.model.get_or_insert_with(|| value.to_string());
+            }
+            "printer-location" => info.location = Some(value.to_string()),
+            "device-uri" => info.address = readable_address(value),
+            "printer-state" => {
+                info.state = match value {
+                    "3" => Some(tr("Ready")),
+                    "4" => Some(tr("Printing")),
+                    "5" => Some(tr("Paused")),
+                    _ => None,
+                }
+            }
+            _ => {}
+        }
     }
     info
+}
+
+/// Pares `chave=valor` com valor entre aspas simples quando tem
+/// espaço (formato do `lpoptions` sem `-l`).
+fn attribute_pairs(output: &str) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    let mut rest = output.trim();
+    while let Some((key, after)) = rest.split_once('=') {
+        let key = key.trim().rsplit(char::is_whitespace).next().unwrap_or("");
+        let after = after.trim_start();
+        let (value, tail) = if let Some(quoted) = after.strip_prefix('\'') {
+            match quoted.split_once('\'') {
+                Some((value, tail)) => (value, tail),
+                None => (quoted, ""),
+            }
+        } else {
+            match after.split_once(char::is_whitespace) {
+                Some((value, tail)) => (value, tail),
+                None => (after, ""),
+            }
+        };
+        if !key.is_empty() {
+            pairs.push((key.to_string(), value.to_string()));
+        }
+        rest = tail.trim_start();
+        if rest.is_empty() {
+            break;
+        }
+    }
+    pairs
+}
+
+impl PrinterSystemInfo {
+    /// Completa os campos que faltam com outra fonte anunciada,
+    /// sem trocar o que já veio.
+    pub fn fill_missing(&mut self, other: PrinterSystemInfo) {
+        self.model = self.model.take().or(other.model);
+        self.state = self.state.take().or(other.state);
+        self.location = self.location.take().or(other.location);
+        self.address = self.address.take().or(other.address);
+        self.driver = self.driver.take().or(other.driver);
+    }
 }
 
 #[cfg(test)]
@@ -396,12 +472,12 @@ UmaSo/Only: *Solo\n\
 Estranha/Weird: *ok valor;ruim outro\n";
 
     #[test]
-    fn announced_options_all_show_and_page_tab_ones_are_mirrored() {
+    fn announced_options_all_show_and_dialog_ones_are_mirrored() {
         let options = parse_printer_options(BROTHER);
         let names: Vec<&str> = options.iter().map(|option| option.name.as_str()).collect();
-        // Todas as válidas aparecem, inclusive papel, duplex, cor
-        // e a de um valor só; quem a aba Página controla vem
-        // marcado para espelhar desabilitado, sem duplicar.
+        // Todas aparecem, inclusive papel, duplex, cor e a de
+        // um valor só; quem o diálogo controla vem marcado
+        // para espelhar desabilitado, sem duplicar.
         assert_eq!(
             names,
             [
@@ -419,15 +495,56 @@ Estranha/Weird: *ok valor;ruim outro\n";
         );
         let mirrored: Vec<&str> = options
             .iter()
-            .filter(|option| option.controlled_on_page_tab)
+            .filter(|option| option.controlled_in_dialog)
             .map(|option| option.name.as_str())
             .collect();
-        assert_eq!(mirrored, ["PageSize", "BRDuplex", "ColorModel"]);
+        assert_eq!(mirrored, ["PageSize", "BRDuplex", "ColorModel", "Estranha"]);
         let slot = &options[2];
         assert_eq!(slot.default, "Tray1");
         assert_eq!(slot.values, ["AutoSelect", "Tray1", "Tray2", "Manual"]);
-        // Valor fora do formato seguro não entra.
-        assert_eq!(options[9].values, ["ok", "outro"]);
+        // Valor fora do formato seguro aparece também, com a
+        // opção desabilitada (nunca viaja no envio).
+        assert_eq!(options[9].values, ["ok", "valor;ruim", "outro"]);
+        assert!(options[9].controlled_in_dialog);
+    }
+
+    #[test]
+    fn nothing_announced_is_filtered_out() {
+        // Geometria interna, formato do trabalho, sem descrição
+        // e sem valor: tudo aparece; o que não pode viajar
+        // nasce desabilitado.
+        let output = "PageRegion/Page Region: *A4 Letter\n\
+ImageableArea/Imageable Area: *0 0 595 842\n\
+document-format/Document Format: *application/pdf text/plain\n\
+SemDescricao: *um dois\n\
+SemValor/Vazio:\n";
+        let options = parse_printer_options(output);
+        let names: Vec<&str> = options.iter().map(|option| option.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "PageRegion",
+                "ImageableArea",
+                "document-format",
+                "SemDescricao",
+                "SemValor"
+            ]
+        );
+        assert!(options[0].controlled_in_dialog);
+        assert!(options[1].controlled_in_dialog);
+        assert!(options[2].controlled_in_dialog);
+        assert_eq!(options[2].values, ["application/pdf", "text/plain"]);
+        assert!(!options[3].controlled_in_dialog);
+        assert!(options[4].values.is_empty());
+        // E nada disso vaza para o envio.
+        let choices: Vec<(String, String)> = options
+            .iter()
+            .map(|option| (option.name.clone(), option.default.clone()))
+            .collect();
+        assert_eq!(
+            clean_choices(&choices),
+            [("SemDescricao".to_string(), "um".to_string())]
+        );
     }
 
     #[test]
@@ -453,11 +570,11 @@ print-scaling/Print Scaling: *auto fit fill none\n";
                 "Scale"
             ]
         );
-        assert!(!options[0].controlled_on_page_tab);
-        assert!(!options[1].controlled_on_page_tab);
-        assert!(options[2].controlled_on_page_tab);
-        assert!(!options[3].controlled_on_page_tab);
-        assert!(options[4].controlled_on_page_tab);
+        assert!(!options[0].controlled_in_dialog);
+        assert!(!options[1].controlled_in_dialog);
+        assert!(options[2].controlled_in_dialog);
+        assert!(!options[3].controlled_in_dialog);
+        assert!(options[4].controlled_in_dialog);
         assert_eq!(value_label("main"), "Main tray");
         assert_eq!(value_label("stationery"), "Plain paper");
         assert_eq!(value_label("color"), "In color");
@@ -496,16 +613,39 @@ print-scaling/Print Scaling: *auto fit fill none\n";
         assert_eq!(info.location.as_deref(), Some("Sala de estudos"));
         assert_eq!(info.address.as_deref(), Some("192.168.0.10"));
         assert_eq!(info.driver.as_deref(), Some("Brother DCP L2540DW"));
-        // USB sem série, driverless e descrição = nome da fila.
+        // USB sem série, driverless e descrição = nome da fila:
+        // modelo aparece mesmo assim, sempre que anunciado.
         let usb = "printer Casa now printing Casa-9.  enabled since today\n\
 \tDescription: Casa\n\
 \tConnection: usb://Brother/DCP-L2540DW?serial=XYZ\n\
 \tInterface: everywhere\n";
         let info = parse_printer_system_info(usb, "Casa");
-        assert_eq!(info.model, None);
+        assert_eq!(info.model.as_deref(), Some("Casa"));
         assert_eq!(info.state.as_deref(), Some("Printing"));
         assert_eq!(info.address.as_deref(), Some("Brother DCP-L2540DW"));
         assert_eq!(info.driver.as_deref(), Some("Built-in (no driver needed)"));
+    }
+
+    #[test]
+    fn attributes_announce_model_for_any_queue() {
+        // Segunda impressora, não a padrão: o `lpstat -l` trouxe
+        // só o estado; os atributos anunciam modelo, localização,
+        // endereço e estado, e completam sem trocar o que veio.
+        let attributes = "copies=1 device-uri=ipp://192.168.0.20:631/ipp/print \
+finishings=3 printer-info='HP LaserJet Pro' printer-is-accepting-jobs=true \
+printer-location='Quarto' printer-make-and-model='HP LaserJet Pro M404dn' \
+printer-state=3 printer-state-reasons=none";
+        let mut info =
+            parse_printer_system_info("printer Segunda is idle.  enabled since today\n", "Segunda");
+        assert_eq!(info.model, None);
+        info.fill_missing(parse_printer_attributes(attributes));
+        assert_eq!(info.model.as_deref(), Some("HP LaserJet Pro M404dn"));
+        assert_eq!(info.state.as_deref(), Some("Ready"));
+        assert_eq!(info.location.as_deref(), Some("Quarto"));
+        assert_eq!(info.address.as_deref(), Some("192.168.0.20"));
+        // Bandeja de saída traduzida nos dois jeitos de anunciar.
+        assert_eq!(value_label("FaceUp"), "Face up");
+        assert_eq!(value_label("face-down"), "Face down");
     }
 
     #[test]

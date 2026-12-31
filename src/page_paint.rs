@@ -131,21 +131,20 @@ fn draw_page(
     path: &Path,
     page_index: i32,
     dest: (f64, f64, f64, f64),
-    shadow: bool,
 ) -> bool {
     let display_scale = controller.display_scale();
     let rotation = controller.runtime.state.borrow().rotation;
     let (x, y, width, height) = dest;
-    if shadow {
-        fill(
-            snapshot,
-            gdk::RGBA::new(0.0, 0.0, 0.0, 0.12),
-            x + 4.0,
-            y + 6.0,
-            width,
-            height,
-        );
-    }
+    // Sombra da folha em todos os modos (contínuo, página única
+    // e duas páginas): mesma folha, mesmo acabamento.
+    fill(
+        snapshot,
+        gdk::RGBA::new(0.0, 0.0, 0.0, 0.12),
+        x + 4.0,
+        y + 6.0,
+        width,
+        height,
+    );
     let image = page_image(controller, path, page_index, display_scale, rotation);
     let mirrored = controller.runtime.state.borrow().mirrored;
     match &image {
@@ -486,7 +485,7 @@ fn paint_continuous(
     let end = (last + 1).clamp(0, page_count - 1);
     for page_index in start..=end {
         let dest = geometry.page_rect(page_index, width);
-        draw_page(snapshot, controller, path, page_index, dest, true);
+        draw_page(snapshot, controller, path, page_index, dest);
     }
 }
 
@@ -532,7 +531,6 @@ fn paint_single_or_two(
             path,
             *page_index,
             (x, y, page_width, page_height),
-            false,
         );
         x += page_width + gutter;
     }

@@ -941,8 +941,25 @@ pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<Pri
         .and_then(|lpstat| {
             run_discovery_command(Command::new(lpstat).arg("-l").arg("-p").arg(printer))
         });
-    if options_text.is_none() && info_text.is_none() {
+    // Atributos da fila: anunciam o modelo em qualquer fila,
+    // padrão ou segunda impressora, mesmo quando o `lpstat -l`
+    // só traz o estado.
+    let attributes_text = backend
+        .lpoptions
+        .clone()
+        .or_else(|| find_in_path("lpoptions"))
+        .and_then(|lpoptions| {
+            run_discovery_command(Command::new(lpoptions).arg("-p").arg(printer))
+        });
+    if options_text.is_none() && info_text.is_none() && attributes_text.is_none() {
         return None;
+    }
+    let mut info = info_text
+        .as_deref()
+        .map(|text| crate::printer_options::parse_printer_system_info(text, printer))
+        .unwrap_or_default();
+    if let Some(attributes) = attributes_text.as_deref() {
+        info.fill_missing(crate::printer_options::parse_printer_attributes(attributes));
     }
     Some(PrinterAnnouncement {
         duplex: options_text.as_deref().and_then(parse_duplex_options),
@@ -950,10 +967,7 @@ pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<Pri
             .as_deref()
             .map(crate::printer_options::parse_printer_options)
             .unwrap_or_default(),
-        info: info_text
-            .as_deref()
-            .map(|text| crate::printer_options::parse_printer_system_info(text, printer))
-            .unwrap_or_default(),
+        info,
     })
 }
 
@@ -5054,12 +5068,63 @@ mod tests {
             names,
             ["PageSize", "BRDuplex", "BRInputSlot", "BRMediaType"]
         );
-        assert!(announcement.options[0].controlled_on_page_tab);
-        assert!(announcement.options[1].controlled_on_page_tab);
-        assert!(!announcement.options[2].controlled_on_page_tab);
+        assert!(announcement.options[0].controlled_in_dialog);
+        assert!(announcement.options[1].controlled_in_dialog);
+        assert!(!announcement.options[2].controlled_in_dialog);
         assert_eq!(announcement.options[2].default, "Tray1");
         // Fila que o CUPS não conhece: comando falha, dúvida.
         assert_eq!(super::printer_duplex_options(&backend, "Sumiu"), None);
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn announcement_shows_model_switching_between_two_queues() {
+        // Duas filas dublê: a padrão anuncia modelo no
+        // `lpstat -l`; a segunda, não — o modelo dela vem dos
+        // atributos. Trocar de fila mostra o modelo de cada uma.
+        let directory = temp_work_dir("duas-filas");
+        let lpoptions = write_mock_lp(
+            &directory,
+            "lpoptions",
+            "case \"$*\" in\n\
+             *Padrao*-l*) printf 'PageSize/Media Size: *A4\\nOutputBin/Output Tray: *FaceDown FaceUp\\n' ;;\n\
+             *Segunda*-l*) printf 'PageSize/Media Size: *A4\\nOutputBin/Output Tray: *FaceUp FaceDown\\n' ;;\n\
+             *Padrao*) printf \"printer-make-and-model='Brother DCP-L2540DW' printer-state=3\\n\" ;;\n\
+             *Segunda*) printf \"printer-make-and-model='HP LaserJet Pro M404dn' printer-state=3 device-uri=ipp://192.168.0.20:631/ipp/print\\n\" ;;\n\
+             *) exit 1 ;;\n\
+             esac",
+        );
+        let lpstat = write_mock_lp(
+            &directory,
+            "lpstat",
+            "case \"$*\" in\n\
+             *Padrao*) printf 'printer Padrao is idle.  enabled since today\\n\\tDescription: Brother DCP-L2540DW\\n' ;;\n\
+             *Segunda*) printf 'printer Segunda is idle.  enabled since today\\n' ;;\n\
+             *) exit 1 ;;\n\
+             esac",
+        );
+        let backend = PrintBackend {
+            lp: None,
+            lpstat: Some(lpstat),
+            lpoptions: Some(lpoptions),
+            cancel: None,
+        };
+        let padrao = super::printer_announcement(&backend, "Padrao").expect("padrão");
+        assert_eq!(padrao.info.model.as_deref(), Some("Brother DCP-L2540DW"));
+        assert_eq!(padrao.info.state.as_deref(), Some("Ready"));
+        let segunda = super::printer_announcement(&backend, "Segunda").expect("segunda");
+        assert_eq!(
+            segunda.info.model.as_deref(),
+            Some("HP LaserJet Pro M404dn")
+        );
+        assert_eq!(segunda.info.state.as_deref(), Some("Ready"));
+        assert_eq!(segunda.info.address.as_deref(), Some("192.168.0.20"));
+        // Bandeja de saída anunciada nas duas, valor traduzido.
+        assert_eq!(segunda.options[1].default, "FaceUp");
+        assert_eq!(
+            crate::printer_options::value_label(&segunda.options[1].default),
+            "Face up"
+        );
         let _ = std::fs::remove_dir_all(&directory);
     }
 

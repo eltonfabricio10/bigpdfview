@@ -426,6 +426,12 @@ msgstr "Copiar ruta"
 msgid "Path copied."
 msgstr "Ruta copiada."
 
+msgid "Previous tab"
+msgstr "Pestaña anterior"
+
+msgid "Next tab"
+msgstr "Pestaña siguiente"
+
 msgid "Close tab"
 msgstr "Cerrar pestaña"
 
@@ -738,12 +744,6 @@ msgstr "Acercar región"
 
 msgid "Back from region zoom"
 msgstr "Volver del zoom de región"
-
-msgid "Next tab"
-msgstr "Pestaña siguiente"
-
-msgid "Previous tab"
-msgstr "Pestaña anterior"
 
 msgid "Search and text"
 msgstr "Búsqueda y texto"
@@ -1746,8 +1746,8 @@ msgid_plural "{count} blank pages at the end"
 msgstr[0] "{count} página en blanco al final"
 msgstr[1] "{count} páginas en blanco al final"
 
-msgid "front {front} · back {back}"
-msgstr "frente {front} · reverso {back}"
+msgid "front pass {front} · back pass {back} (same sheets)"
+msgstr "pasada frente {front} · pasada dorso {back} (las mismas hojas)"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "Imprime esta cara: es una hoja única, sin reverso que voltear."
@@ -1901,6 +1901,12 @@ msgstr "Fina"
 
 msgid "Fill page"
 msgstr "Rellenar la página"
+
+msgid "Face up"
+msgstr "Cara hacia arriba"
+
+msgid "Face down"
+msgstr "Cara hacia abajo"
 
 msgid "None"
 msgstr "Ninguno"

@@ -426,6 +426,12 @@ msgstr "复制路径"
 msgid "Path copied."
 msgstr "路径已复制。"
 
+msgid "Previous tab"
+msgstr "上一个标签页"
+
+msgid "Next tab"
+msgstr "下一个标签页"
+
 msgid "Close tab"
 msgstr "关闭标签页"
 
@@ -736,12 +742,6 @@ msgstr "放大区域"
 
 msgid "Back from region zoom"
 msgstr "从区域放大返回"
-
-msgid "Next tab"
-msgstr "下一个标签页"
-
-msgid "Previous tab"
-msgstr "上一个标签页"
 
 msgid "Search and text"
 msgstr "搜索和文本"
@@ -1740,8 +1740,8 @@ msgid "{count} blank page at the end"
 msgid_plural "{count} blank pages at the end"
 msgstr[0] "末尾 {count} 页空白"
 
-msgid "front {front} · back {back}"
-msgstr "正面 {front} · 背面 {back}"
+msgid "front pass {front} · back pass {back} (same sheets)"
+msgstr "正面打印 {front} · 背面打印 {back}（同一批纸）"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "打印这一面：它是单张，没有背面需要翻转。"
@@ -1895,6 +1895,12 @@ msgstr "精细"
 
 msgid "Fill page"
 msgstr "填满页面"
+
+msgid "Face up"
+msgstr "正面朝上"
+
+msgid "Face down"
+msgstr "正面朝下"
 
 msgid "None"
 msgstr "无"

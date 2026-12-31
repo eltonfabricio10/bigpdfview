@@ -426,6 +426,12 @@ msgstr "Pfad kopieren"
 msgid "Path copied."
 msgstr "Pfad kopiert."
 
+msgid "Previous tab"
+msgstr "Vorherige Registerkarte"
+
+msgid "Next tab"
+msgstr "Nächste Registerkarte"
+
 msgid "Close tab"
 msgstr "Registerkarte schließen"
 
@@ -738,12 +744,6 @@ msgstr "Auf Bereich zoomen"
 
 msgid "Back from region zoom"
 msgstr "Vom Bereichszoom zurück"
-
-msgid "Next tab"
-msgstr "Nächste Registerkarte"
-
-msgid "Previous tab"
-msgstr "Vorherige Registerkarte"
 
 msgid "Search and text"
 msgstr "Suche und Text"
@@ -1746,8 +1746,8 @@ msgid_plural "{count} blank pages at the end"
 msgstr[0] "{count} Leerseite am Ende"
 msgstr[1] "{count} Leerseiten am Ende"
 
-msgid "front {front} · back {back}"
-msgstr "Vorderseite {front} · Rückseite {back}"
+msgid "front pass {front} · back pass {back} (same sheets)"
+msgstr "Durchgang Vorderseite {front} · Durchgang Rückseite {back} (dieselben Blätter)"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "Drucken Sie diese Seite: Es ist ein einzelnes Blatt, ohne Rückseite zum Umdrehen."
@@ -1901,6 +1901,12 @@ msgstr "Fein"
 
 msgid "Fill page"
 msgstr "Seite ausfüllen"
+
+msgid "Face up"
+msgstr "Vorderseite oben"
+
+msgid "Face down"
+msgstr "Vorderseite unten"
 
 msgid "None"
 msgstr "Keine"

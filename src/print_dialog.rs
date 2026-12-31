@@ -20,8 +20,8 @@
 use crate::app::ViewerController;
 use crate::i18n::{tr, trf};
 use crate::print_choice::{
-    choice_warnings, clicked_page_selection, page_selection, preview_sheet_side, validate_choice,
-    DialogChoice, DuplexChoice,
+    choice_warnings, clicked_page_selection, page_selection, preview_physical_sheet,
+    preview_sheet_side, validate_choice, DialogChoice, DuplexChoice,
 };
 use crate::printing::{
     cached_printer_announcement, inspect_pdf_background, inspect_pdf_page_sizes_background,
@@ -68,44 +68,13 @@ pub(crate) fn wrap_label(text: Option<&str>) -> gtk::Label {
     label
 }
 
-/// Abas dos controles sem cara de notebook antigo: seletor
-/// segmentado limpo (Página / Opções da impressora) sobre uma
-/// pilha. Com impressão disponível o seletor nasce visível,
-/// antes de qualquer sonda voltar: o botão da impressora só
-/// habilita quando o anúncio chega (ou já está guardado da
-/// abertura anterior), então nada aparece depois empurrando
-/// os controles. A prévia fica fora, sempre à direita.
-#[derive(Clone)]
-pub(crate) struct PrintTabs {
-    pub(crate) stack: gtk::Stack,
-    pub(crate) page_button: gtk::ToggleButton,
-    pub(crate) printer_button: gtk::ToggleButton,
-}
-
-impl PrintTabs {
-    pub(crate) fn show_page(&self) {
-        self.stack.set_visible_child_name("page");
-        self.page_button.set_active(true);
-        self.printer_button.set_active(false);
-    }
-
-    /// Habilita/desabilita o botão da impressora sem mexer na
-    /// geometria: o seletor já está na tela desde a abertura.
-    pub(crate) fn set_printer_available(&self, available: bool) {
-        self.printer_button.set_sensitive(available);
-        if !available {
-            self.show_page();
-        }
-    }
-}
-
 /// Casca do diálogo: janela, grade de controles e ações.
 pub(crate) struct DialogShell {
     pub(crate) dialog: gtk::Window,
     pub(crate) content: gtk::Box,
-    pub(crate) tabs: PrintTabs,
     pub(crate) grid: gtk::Grid,
     pub(crate) printer_info: gtk::Label,
+    /// Anunciadas pela impressora, reconstruídas a cada sonda.
     pub(crate) printer_options_grid: gtk::Grid,
     pub(crate) preview: PreviewWidgets,
     /// Toasts do próprio diálogo (modal: o toast da janela
@@ -185,7 +154,6 @@ pub(crate) struct SheetControls {
 /// Aba "Opções da impressora": o que a fila anuncia além dos
 /// controles do diálogo, montada quando a sonda volta.
 pub(crate) struct PrinterOptionControls {
-    pub(crate) tabs: PrintTabs,
     pub(crate) info: gtk::Label,
     pub(crate) grid: gtk::Grid,
     pub(crate) combos: Rc<RefCell<Vec<(crate::printer_options::PrinterOption, gtk::ComboBoxText)>>>,
@@ -397,7 +365,7 @@ fn show_dialog(
     // interruptor nasce desabilitado; com marcas, desligado.
     let marks = crate::text_highlight::print_marks_for(controller, &document_path);
     let notes = crate::note::print_notes_for(controller, &document_path);
-    let shell = crate::print_dialog_build::build_shell(&controller.chrome.window, cups_available);
+    let shell = crate::print_dialog_build::build_shell(&controller.chrome.window);
     let built = crate::print_dialog_build::build_controls(
         &shell,
         cups_available,
@@ -655,9 +623,9 @@ impl PrintDialog {
                     .borrow()
                     .iter()
                     .filter_map(|(option, combo)| {
-                        // Espelhada da aba Página nunca viaja de
+                        // Espelhada do diálogo nunca viaja de
                         // novo: quem manda é o controle de lá.
-                        if option.controlled_on_page_tab {
+                        if option.controlled_in_dialog {
                             return None;
                         }
                         let chosen = combo.active_id()?.to_string();
@@ -771,24 +739,27 @@ impl PrintDialog {
                     .preview
                     .warning_label
                     .set_visible(!warnings.is_empty());
-                let sheet = self.state.preview.sheet_index.get() + 1;
-                let sheet_text = match preview_sheet_side(
-                    choice.duplex.is_manual(),
-                    self.state.preview.sheet_index.get(),
-                ) {
-                    Some(side) => trf(
-                        "Sheet {sheet} of {total} ({side})",
-                        &[
-                            ("sheet", sheet.to_string()),
-                            ("total", total.to_string()),
-                            ("side", side),
-                        ],
-                    ),
-                    None => trf(
-                        "Sheet {sheet} of {total}",
-                        &[("sheet", sheet.to_string()), ("total", total.to_string())],
-                    ),
-                };
+                // A prévia anda lado a lado; o rótulo conta a
+                // folha física (102 lados frente e verso são
+                // 51 folhas) e diz o lado dela.
+                let two_sided = choice.duplex != DuplexChoice::OneSided;
+                let (sheet, physical_total) =
+                    preview_physical_sheet(two_sided, self.state.preview.sheet_index.get(), total);
+                let sheet_text =
+                    match preview_sheet_side(two_sided, self.state.preview.sheet_index.get()) {
+                        Some(side) => trf(
+                            "Sheet {sheet} of {total} ({side})",
+                            &[
+                                ("sheet", sheet.to_string()),
+                                ("total", physical_total.to_string()),
+                                ("side", side),
+                            ],
+                        ),
+                        None => trf(
+                            "Sheet {sheet} of {total}",
+                            &[("sheet", sheet.to_string()), ("total", total.to_string())],
+                        ),
+                    };
                 set_label_text(&self.shell.preview.sheet_label, &sheet_text);
                 self.shell
                     .preview
@@ -1016,7 +987,7 @@ impl PrintDialog {
         self.shell.toast_overlay.add_toast(toast);
     }
 
-    /// Espelha na aba da impressora as opções que a aba Página
+    /// Espelha na lista anunciada as opções que o diálogo
     /// controla (cor, escala, papel, frente e verso…): visíveis
     /// como a fila anunciou, desabilitadas e sempre no valor
     /// atual da Página — um controle só manda em cada escolha.
@@ -1045,7 +1016,7 @@ impl PrintDialog {
                 .unwrap_or_default()
         };
         for (option, combo) in self.controls.printer_options.combos.borrow_mut().iter_mut() {
-            if !option.controlled_on_page_tab {
+            if !option.controlled_in_dialog {
                 continue;
             }
             let name = normalized(&option.name);
@@ -1156,12 +1127,12 @@ impl PrintDialog {
         }
     }
 
-    /// Reconstrói a aba de opções com tudo que a impressora
-    /// anuncia, já no valor lembrado dela (ou no padrão da
-    /// fila); a que a aba Página controla nasce espelhada e
-    /// desabilitada. Sem anúncio nenhum, o botão da impressora
-    /// fica desabilitado no lugar dele — o seletor nunca nasce
-    /// depois da abertura.
+    /// Reconstrói a lista anunciada na aba de opções com tudo
+    /// que a impressora anuncia — nada filtrado: duplicada do
+    /// diálogo e valor único aparecem também, espelhados e
+    /// desabilitados — já no valor lembrado dela (ou no padrão
+    /// da fila). Sem anúncio nenhum, a aba continua com os
+    /// menos usados do diálogo; só cartão e lista somem.
     pub(crate) fn rebuild_printer_options(
         self: &Rc<Self>,
         printer: Option<&str>,
@@ -1180,7 +1151,12 @@ impl PrintDialog {
             .map(|announcement| announcement.info.rows())
             .unwrap_or_default();
         if options.is_empty() && info_rows.is_empty() {
-            controls.tabs.set_printer_available(false);
+            // Sem anúncio a aba continua: os menos usados do
+            // diálogo moram nela. Só o cartão some.
+            controls.info.set_visible(false);
+            if let Some(card) = controls.info.parent() {
+                card.set_visible(false);
+            }
             return;
         }
         let remembered: HashMap<String, String> = printer
@@ -1224,13 +1200,16 @@ impl PrintDialog {
                 .unwrap_or(&option.default);
             combo.set_active_id(Some(chosen));
             combo.set_hexpand(true);
-            // Um valor só não é escolha; espelhada da Página
+            // Um valor só não é escolha; espelhada do diálogo
             // também não: as duas aparecem desabilitadas, como
             // no qpdfview, sem esconder o que a fila oferece.
-            combo.set_sensitive(!option.controlled_on_page_tab && option.values.len() > 1);
-            if option.controlled_on_page_tab {
-                combo.set_tooltip_text(Some(&tr("Set on the Page tab.")));
-                label.set_tooltip_text(Some(&tr("Set on the Page tab.")));
+            combo.set_sensitive(!option.controlled_in_dialog && option.values.len() > 1);
+            if crate::printer_options::controlled_in_dialog(&option.name) {
+                // Tudo sobre a folha mora na aba Página: a
+                // duplicada anunciada só espelha o valor dela.
+                let hint = tr("Set on the Page tab.");
+                combo.set_tooltip_text(Some(&hint));
+                label.set_tooltip_text(Some(&hint));
             }
             controls.grid.attach(&combo, 1, row, 1, 1);
             let this = self.clone();
@@ -1239,16 +1218,15 @@ impl PrintDialog {
         }
         self.state.flags.applying.set(false);
         self.sync_printer_option_mirrors();
-        controls.tabs.set_printer_available(true);
     }
 
     /// Consulta o que a impressora anuncia (frente e verso e
     /// opções avançadas), fora da thread da interface, com
     /// cache por impressora. Enquanto não volta, o estado é
     /// "não confirmado" (automático oferecido com aviso; o
-    /// manual sempre funciona) e o botão de opções fica
-    /// desabilitado no lugar — opção da impressora anterior
-    /// nunca vaza para a nova, e nada pula de lugar.
+    /// manual sempre funciona) e a lista anunciada fica vazia
+    /// — opção da impressora anterior nunca vaza para a nova,
+    /// e nada pula de lugar.
     pub(crate) fn update_duplex(self: &Rc<Self>, printer: Option<String>) {
         let Some(printer) = printer else {
             *self.state.duplex.supported.borrow_mut() = None;
@@ -1268,8 +1246,8 @@ impl PrintDialog {
             return;
         }
         // Anúncio guardado da abertura anterior (mesma validade
-        // da lista de impressoras): reabrir já nasce com o
-        // botão de opções habilitado, sem esperar a sonda.
+        // da lista de impressoras): reabrir já nasce com a
+        // lista anunciada, sem esperar a sonda.
         if let Some(announcement) = cached_printer_announcement(&printer) {
             self.state
                 .duplex

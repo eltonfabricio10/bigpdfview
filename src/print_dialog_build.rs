@@ -103,7 +103,7 @@ fn opaque_text(label: &gtk::Label) {
 /// Casca: janela do diálogo, grade à esquerda, prévia à direita e
 /// ações embaixo (sempre visíveis; o conteúdo rola por dentro).
 #[allow(deprecated)]
-pub(crate) fn build_shell(parent: &adw::ApplicationWindow, cups_available: bool) -> DialogShell {
+pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     let dialog = gtk::Window::new();
     dialog.set_transient_for(Some(parent));
     dialog.set_modal(true);
@@ -140,12 +140,17 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow, cups_available: bool)
     grid.set_hexpand(true);
     grid.set_valign(gtk::Align::Start);
     // Abas dos controles sem notebook antigo (ficou horrível,
-    // usuário): seletor segmentado limpo sobre pilha. Com
-    // impressão disponível ele nasce visível, antes da
+    // usuário): seletor segmentado limpo sobre pilha. Nasce
+    // visível e habilitado desde a abertura, antes da
     // descoberta e da sonda voltarem — aparecer depois
-    // empurrava os controles (usuário). O botão da impressora
-    // nasce desabilitado e habilita quando o anúncio chega;
-    // sem impressão, destino é arquivo e não há seletor.
+    // empurrava os controles (usuário). Divisão aprovada pelo
+    // usuário: aba Página guarda tudo sobre a folha (destino,
+    // páginas, cópias, agrupar, papel, orientação, escala,
+    // margem, rotação, páginas por folha, ordem, livreto,
+    // cor, frente e verso, marcas/anotações); aba de opções
+    // guarda tudo da máquina (modelo/estado/localização/
+    // endereço/driver e tudo que a impressora anunciar, com
+    // duplicada da Página espelhada e desabilitada).
     let printer_info = gtk::Label::new(None);
     printer_info.set_xalign(0.0);
     printer_info.set_selectable(true);
@@ -157,23 +162,40 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow, cups_available: bool)
     let info_card = gtk::Box::new(gtk::Orientation::Vertical, 0);
     info_card.add_css_class("card");
     info_card.append(&printer_info);
+    // Só aparece quando a sonda traz modelo/estado/etc.
+    info_card.set_visible(false);
     let printer_options_grid = gtk::Grid::new();
     printer_options_grid.set_row_spacing(8);
     printer_options_grid.set_column_spacing(12);
     printer_options_grid.set_valign(gtk::Align::Start);
+    // A aba inteira rola por dentro: cartão da impressora e
+    // anunciadas, sem esticar o diálogo.
+    let printer_options_column = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    printer_options_column.append(&info_card);
+    printer_options_column.append(&printer_options_grid);
     let printer_options_scroll = gtk::ScrolledWindow::new();
     printer_options_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-    printer_options_scroll.set_child(Some(&printer_options_grid));
+    printer_options_scroll.set_propagate_natural_height(false);
+    printer_options_scroll.set_child(Some(&printer_options_column));
     printer_options_scroll.set_vexpand(true);
     let printer_options_page = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    printer_options_page.append(&info_card);
+    printer_options_page.set_vexpand(true);
     printer_options_page.append(&printer_options_scroll);
 
     let stack = gtk::Stack::new();
     stack.set_transition_type(gtk::StackTransitionType::None);
     stack.set_hexpand(true);
-    stack.set_valign(gtk::Align::Start);
-    stack.add_named(&grid, Some("page"));
+    // Altura cheia do diálogo: a aba de opções rola por
+    // dentro dela, sem ficar cortada na metade.
+    stack.set_vexpand(true);
+    // Página rola por dentro: todos os controles da folha sem
+    // empurrar a prévia nem esticar o diálogo.
+    let page_scroll = gtk::ScrolledWindow::new();
+    page_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    page_scroll.set_propagate_natural_height(false);
+    page_scroll.set_child(Some(&grid));
+    page_scroll.set_vexpand(true);
+    stack.add_named(&page_scroll, Some("page"));
     stack.add_named(&printer_options_page, Some("printer"));
     stack.set_visible_child_name("page");
 
@@ -182,14 +204,12 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow, cups_available: bool)
     page_button.set_hexpand(true);
     let printer_button = gtk::ToggleButton::with_label(&tr("Printer options"));
     printer_button.set_hexpand(true);
-    printer_button.set_sensitive(false);
     let switcher = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     switcher.add_css_class("linked");
     switcher.set_homogeneous(true);
     switcher.set_halign(gtk::Align::Fill);
     switcher.append(&page_button);
     switcher.append(&printer_button);
-    switcher.set_visible(cups_available);
     {
         let stack = stack.clone();
         let other = printer_button.clone();
@@ -215,14 +235,9 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow, cups_available: bool)
             }
         });
     }
-    let tabs = crate::print_dialog::PrintTabs {
-        stack: stack.clone(),
-        page_button: page_button.clone(),
-        printer_button: printer_button.clone(),
-    };
     let controls_column = gtk::Box::new(gtk::Orientation::Vertical, 12);
     controls_column.set_hexpand(true);
-    controls_column.set_valign(gtk::Align::Start);
+    controls_column.set_vexpand(true);
     controls_column.append(&switcher);
     controls_column.append(&stack);
     content.append(&controls_column);
@@ -361,7 +376,6 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow, cups_available: bool)
     DialogShell {
         dialog,
         content,
-        tabs,
         grid,
         printer_info,
         printer_options_grid,
@@ -388,6 +402,13 @@ pub(crate) struct BuiltControls {
     pub(crate) default_file_name: String,
 }
 
+/// Grade da aba Página e a próxima linha livre dela: tudo
+/// sobre a folha mora aqui; a aba de opções é só da máquina.
+struct ControlGrids<'a> {
+    page: &'a gtk::Grid,
+    page_row: i32,
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_controls(
     shell: &DialogShell,
@@ -409,11 +430,14 @@ pub(crate) fn build_controls(
         document_path,
         default_file_dir,
     );
+    let mut grids = ControlGrids {
+        page: grid,
+        page_row: row,
+    };
     let (pages, margin_spin, rotation_combo) =
-        build_page_controls(grid, &mut row, page_count, current_page, document_rotation);
+        build_page_controls(&mut grids, page_count, current_page, document_rotation);
     let sheet = build_sheet_controls(
-        grid,
-        &mut row,
+        &mut grids,
         margin_spin,
         rotation_combo,
         has_marks,
@@ -425,7 +449,6 @@ pub(crate) fn build_controls(
             pages,
             sheet,
             printer_options: PrinterOptionControls {
-                tabs: shell.tabs.clone(),
                 info: shell.printer_info.clone(),
                 grid: shell.printer_options_grid.clone(),
                 combos: Rc::new(RefCell::new(Vec::new())),
@@ -527,15 +550,16 @@ fn build_destination_controls(
     )
 }
 
-/// Intervalo, cópias, papel, orientação, escala e margem.
+/// Aba Página: intervalo, cópias, agrupar, papel, orientação,
+/// escala, margem e rotação.
 fn build_page_controls(
-    grid: &gtk::Grid,
-    next_row: &mut i32,
+    grids: &mut ControlGrids,
     page_count: u32,
     current_page: u32,
     document_rotation: i32,
 ) -> (PageControls, gtk::SpinButton, gtk::ComboBoxText) {
-    let mut row = *next_row;
+    let grid = grids.page;
+    let mut row = grids.page_row;
     let range_combo = gtk::ComboBoxText::new();
     ellipsize_combo(&range_combo);
     range_combo.append(Some("all"), &tr("All pages"));
@@ -649,9 +673,8 @@ fn build_page_controls(
     grid.attach(&scale_row, 1, row, 1, 1);
     row += 1;
 
-    // Margem fica onde sempre esteve (depois da escala) e a
-    // rotação sobe para dividir a linha com ela (pedido do
-    // usuário): margem estreita no tamanho do número, rotação pega
+    // Margem depois da escala, rotação dividindo a linha com
+    // ela: margem estreita no tamanho do número, rotação pega
     // o espaço que sobra, cada rótulo junto do seu controle.
     attach_label(grid, &tr("Margin (mm)"), row);
     let margin_spin = gtk::SpinButton::with_range(0.0, 25.0, 1.0);
@@ -678,7 +701,7 @@ fn build_page_controls(
     grid.attach(&margin_rotation_row, 1, row, 1, 1);
     row += 1;
 
-    *next_row = row;
+    grids.page_row = row;
     (
         PageControls {
             range_combo,
@@ -699,18 +722,19 @@ fn build_page_controls(
     )
 }
 
-/// Páginas por folha, ordem, cor e frente e verso. Margem e
+/// Aba Página: páginas por folha, ordem, livreto, cor,
+/// marcas/anotações e frente e verso. Margem e
 /// rotação já foram montadas na linha delas, acima; chegam aqui
 /// só para entrar no `SheetControls`.
 fn build_sheet_controls(
-    grid: &gtk::Grid,
-    next_row: &mut i32,
+    grids: &mut ControlGrids,
     margin_spin: gtk::SpinButton,
     rotation_combo: gtk::ComboBoxText,
     has_marks: bool,
     has_notes: bool,
 ) -> SheetControls {
-    let mut row = *next_row;
+    let grid = grids.page;
+    let mut row = grids.page_row;
     // Páginas por folha e ordem são a mesma configuração (N-up):
     // os dois dropdowns na mesma linha, rótulo uma vez só à
     // esquerda e o da ordem junto do segundo dropdown. O número
@@ -816,7 +840,7 @@ fn build_sheet_controls(
     // Sem nota sob o frente e verso (pedido registrado): o
     // manual continua sempre na lista, sem frase embaixo.
 
-    *next_row = row;
+    grids.page_row = row;
     SheetControls {
         per_sheet_combo,
         order_combo,

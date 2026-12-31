@@ -508,6 +508,31 @@ fn install_thumbnail_highlight_css() {
     });
 }
 
+/// Retângulo da folha dentro da moldura da miniatura: a página
+/// renderizada ajustada (sem corte) na área interna, centrada,
+/// na proporção da própria página. A folha branca desenhada é
+/// este retângulo — página fora da proporção da moldura não
+/// ganha borda branca inventada nas laterais nem em cima/baixo.
+fn thumbnail_page_rect(
+    frame_width: f64,
+    frame_height: f64,
+    surface_width: f64,
+    surface_height: f64,
+) -> (f64, f64, f64, f64) {
+    let margin = 6.0;
+    let inner_width = (frame_width - margin * 2.0).max(1.0);
+    let inner_height = (frame_height - margin * 2.0).max(1.0);
+    let scale = (inner_width / surface_width.max(1.0)).min(inner_height / surface_height.max(1.0));
+    let width = surface_width.max(1.0) * scale;
+    let height = surface_height.max(1.0) * scale;
+    (
+        margin + (inner_width - width) / 2.0,
+        margin + (inner_height - height) / 2.0,
+        width,
+        height,
+    )
+}
+
 fn draw_thumbnail(
     context: &gtk4::cairo::Context,
     width: i32,
@@ -527,6 +552,19 @@ fn draw_thumbnail(
     let page_margin = 6.0;
     let page_width = frame_width - (page_margin * 2.0);
     let page_height = frame_height - (page_margin * 2.0);
+    // A folha é o retângulo da página renderizada, na proporção
+    // dela — nunca a moldura inteira. A moldura tem proporção
+    // fixa (perto de A4); página mais alta/estreita que ela
+    // (capa do poemas, 1057×1687 pt) ganhava borda branca
+    // lateral inventada que a tela principal não tem.
+    let sheet = surface.map(|thumbnail| {
+        thumbnail_page_rect(
+            frame_width,
+            frame_height,
+            f64::from(thumbnail.width()),
+            f64::from(thumbnail.height()),
+        )
+    });
     // Sem imagem ainda: folha cinza clara com o número da página,
     // nunca branco piscando nem imagem de outra página.
     if surface.is_none() {
@@ -534,7 +572,9 @@ fn draw_thumbnail(
     } else {
         context.set_source_rgb(1.0, 1.0, 1.0);
     }
-    context.rectangle(page_margin, page_margin, page_width, page_height);
+    let (sheet_x, sheet_y, sheet_width, sheet_height) =
+        sheet.unwrap_or((page_margin, page_margin, page_width, page_height));
+    context.rectangle(sheet_x, sheet_y, sheet_width, sheet_height);
     let _ = context.fill_preserve();
     context.set_source_rgba(0.0, 0.0, 0.0, 0.2);
     context.set_line_width(1.0);
@@ -554,15 +594,12 @@ fn draw_thumbnail(
         return;
     };
     let surface_width = f64::from(thumbnail.width());
-    let surface_height = f64::from(thumbnail.height());
     // Sem teto de 1.0: durante o arrasto a imagem atual amplia
     // (um pouco borrada) até o settle pedir o render no tamanho
     // novo; no tamanho assentado a superfície já vem maior.
-    let scale = (page_width / surface_width).min(page_height / surface_height);
-    let draw_width = surface_width * scale;
-    let draw_height = surface_height * scale;
-    let draw_x = page_margin + ((page_width - draw_width) / 2.0);
-    let draw_y = page_margin + ((page_height - draw_height) / 2.0);
+    // A imagem preenche a folha exatamente: sem sobra branca.
+    let scale = sheet_width / surface_width.max(1.0);
+    let (draw_x, draw_y, draw_width) = (sheet_x, sheet_y, sheet_width);
 
     context.save().ok();
     if mirrored {
@@ -2444,9 +2481,9 @@ fn subscribe_sidebar_updates(
 mod tests {
     use super::{
         auxiliary_paned_position, auxiliary_panel_width, effective_thumbnail_item_height,
-        outline_current_index, sidebar_drag_width, thumbnail_is_current, thumbnail_page_visible,
-        thumbnail_request_range, thumbnail_retry_counts, thumbnail_retry_delay,
-        thumbnail_retry_shows_reason, thumbnail_sizing_for_width,
+        outline_current_index, sidebar_drag_width, thumbnail_is_current, thumbnail_page_rect,
+        thumbnail_page_visible, thumbnail_request_range, thumbnail_retry_counts,
+        thumbnail_retry_delay, thumbnail_retry_shows_reason, thumbnail_sizing_for_width,
     };
 
     #[test]
@@ -2534,6 +2571,27 @@ mod tests {
         assert!(turned.frame_height < turned.frame_width);
         assert_eq!(thumbnail_sizing_for_width(172, 270), turned);
         assert_eq!(thumbnail_sizing_for_width(172, 180), upright);
+    }
+
+    #[test]
+    fn thumbnail_sheet_matches_page_aspect_without_invented_border() {
+        // Capa do poemas: página 1057,5×1687,5 pt (mais alta que
+        // a moldura ~A4). A folha é a página ajustada pela
+        // altura, centrada — largura menor que a área interna,
+        // sem sobra branca desenhada ao redor da imagem.
+        let (x, y, width, height) = thumbnail_page_rect(140.0, 195.0, 1057.5, 1687.5);
+        assert!((height - 183.0).abs() < 0.01, "altura {height}");
+        assert!((width / height - 1057.5 / 1687.5).abs() < 0.001);
+        assert!(width < 128.0, "largura {width}");
+        assert!((x - (140.0 - width) / 2.0).abs() < 0.01);
+        assert!((y - 6.0).abs() < 0.01);
+        // Página deitada: ajusta pela largura, centrada na
+        // altura, mesma regra sem borda inventada.
+        let (x, y, width, height) = thumbnail_page_rect(140.0, 101.0, 1687.5, 1057.5);
+        assert!((width - 128.0).abs() < 0.01, "largura {width}");
+        assert!((width / height - 1687.5 / 1057.5).abs() < 0.001);
+        assert!((x - 6.0).abs() < 0.01);
+        assert!((y - (101.0 - height) / 2.0).abs() < 0.01);
     }
 
     #[test]
