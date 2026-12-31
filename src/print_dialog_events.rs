@@ -204,13 +204,15 @@ impl PrintDialog {
                 // re-renderizam a mesma prévia (a descoberta de
                 // impressoras e o duplex chegando também não).
                 let key = format!(
-                    "{:?}|{:?}|{:?}|{:?}|{:?}|{}|{}|{:?}|{}|{:?}|{}|{}",
+                    "{:?}|{:?}|{:?}|{:?}|{:?}|{}|{:.1}x{:.1}|{}|{:?}|{}|{:?}|{}|{}",
                     self.document_path,
                     options.page_range,
                     options.page_set,
                     options.orientation,
                     options.scale,
-                    options.paper.name,
+                    options.paper.media,
+                    options.paper.width_points,
+                    options.paper.height_points,
                     options.margin_mm,
                     options.sheet_order,
                     options.pages_per_sheet,

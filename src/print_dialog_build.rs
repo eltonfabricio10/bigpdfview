@@ -633,6 +633,26 @@ fn build_page_controls(
     grid.attach(&paper_combo, 1, row, 1, 1);
     row += 1;
 
+    // Papel personalizado: largura e altura em milímetros na
+    // linha logo abaixo do formato, só quando ele é o
+    // escolhido. Nasce escondida (A4 não tem medida a digitar).
+    let custom_paper_width_spin = gtk::SpinButton::with_range(10.0, 2000.0, 1.0);
+    custom_paper_width_spin.set_value(210.0);
+    custom_paper_width_spin.set_digits(1);
+    custom_paper_width_spin.set_size_request(96, -1);
+    let custom_paper_height_spin = gtk::SpinButton::with_range(10.0, 2000.0, 1.0);
+    custom_paper_height_spin.set_value(297.0);
+    custom_paper_height_spin.set_digits(1);
+    custom_paper_height_spin.set_size_request(96, -1);
+    let custom_paper_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    custom_paper_row.append(&gtk::Label::new(Some(&tr("Width (mm)"))));
+    custom_paper_row.append(&custom_paper_width_spin);
+    custom_paper_row.append(&gtk::Label::new(Some(&tr("Height (mm)"))));
+    custom_paper_row.append(&custom_paper_height_spin);
+    custom_paper_row.set_visible(false);
+    grid.attach(&custom_paper_row, 1, row, 1, 1);
+    row += 1;
+
     attach_label(grid, &tr("Orientation"), row);
     let orientation_combo = gtk::ComboBoxText::new();
     ellipsize_combo(&orientation_combo);
@@ -707,6 +727,9 @@ fn build_page_controls(
             copies_spin,
             collate_check,
             paper_combo,
+            custom_paper_row,
+            custom_paper_width_spin,
+            custom_paper_height_spin,
             orientation_combo,
             scale_combo,
             scale_percent_label,

@@ -9,7 +9,7 @@
 
 use std::borrow::Cow;
 
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::printer_options::PrinterOption;
 use crate::printing::PaperSize;
 
@@ -103,10 +103,43 @@ fn dimensions_in_name(media: &str) -> Option<(f64, f64)> {
     None
 }
 
+/// Variante sem borda anunciada: `A4.Borderless`,
+/// `iso_a4-borderless_210x297mm`, `Letter (Borderless)`.
+pub fn is_borderless_media(media: &str) -> bool {
+    normalized(media).contains("borderless")
+}
+
+pub fn is_borderless_paper(paper: &PaperSize) -> bool {
+    is_borderless_media(&paper.media) || is_borderless_media(&paper.name)
+}
+
+/// Nome anunciado sem o marcador sem borda, para achar o
+/// formato base e as dimensões dele.
+fn without_borderless(media: &str) -> String {
+    let lower = media.to_ascii_lowercase();
+    let Some(start) = lower.find("borderless") else {
+        return media.trim().to_string();
+    };
+    let mut head = media[..start].trim_end_matches(['.', '_', '-', ' ', '(']);
+    if head.is_empty() {
+        head = "";
+    }
+    let tail = media[start + "borderless".len()..].trim_start_matches(['.', '_', '-', ' ', ')']);
+    match (head.is_empty(), tail.is_empty()) {
+        (true, _) => tail.to_string(),
+        (_, true) => head.to_string(),
+        // IPP: iso_a4-borderless_210x297mm -> iso_a4_210x297mm.
+        _ => format!("{head}_{tail}"),
+    }
+}
+
 /// Nome simples a partir do anunciado: tira prefixo IPP
 /// (`iso_`, `na_`, `oe_`, `jpn_`, `asme_`, `custom_`) e o
 /// sufixo de dimensões, e casa com o catálogo quando dá.
 fn simple_name(media: &str) -> String {
+    if is_borderless_media(media) {
+        return format!("{} Borderless", simple_name(&without_borderless(media)));
+    }
     let mut base = media;
     for prefix in ["iso_", "na_", "oe_", "jpn_", "asme_", "custom_", "prc_"] {
         if let Some(rest) = base.to_ascii_lowercase().strip_prefix(prefix) {
@@ -133,16 +166,181 @@ fn simple_name(media: &str) -> String {
     base.replace(['_', '-'], " ")
 }
 
+/// Formato personalizado anunciado como modelo, sem medida:
+/// `Custom.WIDTHxHEIGHT` (PPD/CUPS) e variantes com unidade
+/// ou separador IPP. Quem escolhe digita largura e altura.
+pub fn is_custom_paper_template(media: &str) -> bool {
+    let lower = media.trim().to_ascii_lowercase();
+    lower.starts_with("custom") && lower.contains("width") && lower.contains("height")
+}
+
+/// Personalizado em qualquer forma: modelo aguardando medida
+/// ou medida concreta já embutida no nome anunciado/lembrado
+/// (`Custom.100x150mm`, `custom_100x150mm`).
+pub fn is_custom_paper(media: &str) -> bool {
+    is_custom_paper_template(media)
+        || media.trim().eq_ignore_ascii_case("custom")
+        || custom_paper_dimensions(media).is_some()
+}
+
+/// Medida concreta de um personalizado, em milímetros.
+/// Sem unidade depois de `Custom.` a sintaxe do CUPS lê
+/// pontos; com unidade, ela manda. Modelo com WIDTH/HEIGHT
+/// não tem medida e devolve `None`.
+pub fn custom_paper_dimensions(media: &str) -> Option<(f64, f64)> {
+    let stripped = without_borderless(media);
+    let media = stripped.trim();
+    let lower = media.to_ascii_lowercase();
+    let rest = lower.strip_prefix("custom")?;
+    let rest = rest.strip_prefix(['.', '_', '-']).unwrap_or(rest);
+    if rest.contains("width") || rest.contains("height") {
+        return None;
+    }
+    let (width, height) = rest.split_once('x')?;
+    let (height, factor_mm) = if let Some(height) = height.strip_suffix("mm") {
+        (height, 1.0)
+    } else if let Some(height) = height.strip_suffix("cm") {
+        (height, 10.0)
+    } else if let Some(height) = height.strip_suffix("in") {
+        (height, 25.4)
+    } else if let Some(height) = height.strip_suffix("pt") {
+        (height, 25.4 / 72.0)
+    } else if media.starts_with("Custom.") || lower.starts_with("custom.") {
+        (height, 25.4 / 72.0)
+    } else {
+        return None;
+    };
+    let width = width.parse::<f64>().ok()? * factor_mm;
+    let height = height.parse::<f64>().ok()? * factor_mm;
+    (width > 0.0 && height > 0.0).then_some((width, height))
+}
+
+fn format_dimension(value: f64) -> String {
+    let rounded = (value * 10.0).round() / 10.0;
+    if (rounded.fract()).abs() < f64::EPSILON {
+        format!("{rounded:.0}")
+    } else {
+        format!("{rounded:.1}")
+    }
+}
+
+/// Papel personalizado pronto para prévia e envio a partir do
+/// nome anunciado e da medida digitada em milímetros. O
+/// modelo `Custom.WIDTHxHEIGHT` vira `Custom.<largura>x
+/// <altura>mm` (sintaxe customizada do CUPS); modelo com
+/// unidade anunciada mantém a unidade dela.
+pub fn custom_paper(template: &str, width_mm: f64, height_mm: f64) -> PaperSize {
+    let width_mm = if width_mm.is_finite() {
+        width_mm.clamp(10.0, 2000.0)
+    } else {
+        210.0
+    };
+    let height_mm = if height_mm.is_finite() {
+        height_mm.clamp(10.0, 2000.0)
+    } else {
+        297.0
+    };
+    let lower = without_borderless(template).to_ascii_lowercase();
+    let mut media = if is_custom_paper_template(template) {
+        let (width, height) = if lower.ends_with("in") {
+            (width_mm / 25.4, height_mm / 25.4)
+        } else if lower.ends_with("cm") {
+            (width_mm / 10.0, height_mm / 10.0)
+        } else if lower.ends_with("pt") {
+            (width_mm * MM, height_mm * MM)
+        } else {
+            (width_mm, height_mm)
+        };
+        let mut media = template.trim().to_string();
+        // Troca sem depender da caixa dos marcadores.
+        for (placeholder, value) in [
+            ("WIDTH", format_dimension(width)),
+            ("HEIGHT", format_dimension(height)),
+        ] {
+            if let Some(start) = media.to_ascii_uppercase().find(placeholder) {
+                media.replace_range(start..start + placeholder.len(), &value);
+            }
+        }
+        if !(lower.ends_with("mm")
+            || lower.ends_with("cm")
+            || lower.ends_with("in")
+            || lower.ends_with("pt"))
+        {
+            // Unidade antes do marcador sem borda:
+            // Custom.100x150mm.Borderless, nunca ...Borderlessmm.
+            if let Some(start) = media.to_ascii_lowercase().find("borderless") {
+                let insert = media[..start].trim_end_matches(['.', '_', '-', ' ']).len();
+                media.insert_str(insert, "mm");
+            } else {
+                media.push_str("mm");
+            }
+        }
+        media
+    } else if let Some((_, _)) = custom_paper_dimensions(template) {
+        // Medida editada sobre um nome concreto anunciado:
+        // mantém prefixo e unidade, troca só os números.
+        let separator = if template.contains('_') { '_' } else { '.' };
+        let suffix = ["mm", "cm", "in", "pt"]
+            .into_iter()
+            .find(|suffix| lower.ends_with(suffix))
+            .unwrap_or("mm");
+        let (width, height) = match suffix {
+            "cm" => (width_mm / 10.0, height_mm / 10.0),
+            "in" => (width_mm / 25.4, height_mm / 25.4),
+            "pt" => (width_mm * MM, height_mm * MM),
+            _ => (width_mm, height_mm),
+        };
+        format!(
+            "Custom{separator}{}x{}{suffix}",
+            format_dimension(width),
+            format_dimension(height)
+        )
+    } else {
+        format!(
+            "Custom.{}x{}mm",
+            format_dimension(width_mm),
+            format_dimension(height_mm)
+        )
+    };
+    if is_borderless_media(template) && !is_borderless_media(&media) {
+        media.push_str(".Borderless");
+    }
+    PaperSize {
+        name: if is_borderless_media(template) {
+            Cow::Borrowed("Custom Borderless")
+        } else {
+            Cow::Borrowed("Custom")
+        },
+        media: Cow::Owned(media),
+        width_points: width_mm * MM,
+        height_points: height_mm * MM,
+    }
+}
+
 /// Um formato anunciado vira papel utilizável: nome simples,
 /// nome exato da fila para o envio e dimensões do catálogo
 /// ou do próprio nome. Sem dimensão conhecida, A4 de
 /// referência para a prévia — o envio continua com o nome
 /// exato que a impressora anunciou.
 pub fn paper_from_media(media: &str) -> PaperSize {
+    if is_custom_paper(media) {
+        let (width_mm, height_mm) = custom_paper_dimensions(media).unwrap_or((210.0, 297.0));
+        return PaperSize {
+            name: if is_borderless_media(media) {
+                Cow::Borrowed("Custom Borderless")
+            } else {
+                Cow::Borrowed("Custom")
+            },
+            media: Cow::Owned(media.trim().to_string()),
+            width_points: width_mm * MM,
+            height_points: height_mm * MM,
+        };
+    }
     let name = simple_name(media);
+    let base_name = name.strip_suffix(" Borderless").unwrap_or(&name);
     let known = KNOWN_PAPERS
         .iter()
-        .find(|known| normalized(&known.name) == normalized(&name));
+        .find(|known| normalized(&known.name) == normalized(base_name));
     let (width_points, height_points) = dimensions_in_name(media)
         .or_else(|| known.map(|known| (known.width_points, known.height_points)))
         .unwrap_or((210.0 * MM, 297.0 * MM));
@@ -157,7 +355,17 @@ pub fn paper_from_media(media: &str) -> PaperSize {
 /// Rótulo do formato na tela: conhecido traduzido, resto
 /// como o nome simples anunciado.
 pub fn paper_label(paper: &PaperSize) -> String {
+    if let Some(base) = paper.name.strip_suffix(" Borderless") {
+        let base_paper = PaperSize {
+            name: Cow::Owned(base.to_string()),
+            media: Cow::Borrowed(""),
+            width_points: paper.width_points,
+            height_points: paper.height_points,
+        };
+        return trf("{paper} borderless", &[("paper", paper_label(&base_paper))]);
+    }
     match paper.name.as_ref() {
+        "Custom" => tr("Custom"),
         "Letter" => tr("Letter"),
         "Legal" => tr("Legal"),
         "Executive" => tr("Executive"),
@@ -178,18 +386,45 @@ pub fn paper_label(paper: &PaperSize) -> String {
 }
 
 /// Formatos que a impressora anuncia (opção PageSize/media
-/// do `lpoptions -l`), todos, na ordem anunciada, com o
-/// padrão da fila. `None` = a fila não anunciou formatos.
+/// do `lpoptions -l`), todos, com o padrão da fila. A ordem
+/// anunciada manda, mas variante sem borda agrupa logo
+/// depois do formato base dela (normal antes de sem borda),
+/// em vez de ficar espalhada no fim da lista. `None` = a
+/// fila não anunciou formatos.
 pub fn announced_papers(options: &[PrinterOption]) -> Option<(Vec<PaperSize>, String)> {
     let option = options.iter().find(|option| {
         matches!(normalized(&option.name).as_str(), "pagesize" | "media")
             && !option.values.is_empty()
     })?;
-    let mut papers: Vec<PaperSize> = Vec::new();
+    let mut groups: Vec<(String, Vec<PaperSize>)> = Vec::new();
     for value in &option.values {
-        if !papers.iter().any(|paper| paper.media.as_ref() == value) {
-            papers.push(paper_from_media(value));
+        if groups
+            .iter()
+            .flat_map(|(_, papers)| papers)
+            .any(|paper| paper.media.as_ref() == value)
+        {
+            continue;
         }
+        let paper = paper_from_media(value);
+        let base = paper
+            .name
+            .strip_suffix(" Borderless")
+            .unwrap_or(&paper.name);
+        let key = format!(
+            "{}|{:.0}x{:.0}",
+            normalized(base),
+            paper.width_points,
+            paper.height_points
+        );
+        match groups.iter_mut().find(|(group_key, _)| *group_key == key) {
+            Some((_, papers)) => papers.push(paper),
+            None => groups.push((key, vec![paper])),
+        }
+    }
+    let mut papers: Vec<PaperSize> = Vec::new();
+    for (_, mut group) in groups {
+        group.sort_by_key(is_borderless_paper);
+        papers.extend(group);
     }
     Some((papers, option.default.clone()))
 }
@@ -207,6 +442,10 @@ pub fn choose_paper<'a>(
             paper.media.eq_ignore_ascii_case(wanted)
                 || normalized(&paper.name) == normalized(wanted)
                 || normalized(&paper.media) == normalized(wanted)
+                // Medida personalizada lembrada casa com o
+                // modelo que a fila anuncia: a medida mora nos
+                // campos, o modelo é a entrada da lista.
+                || (is_custom_paper(wanted) && is_custom_paper(&paper.media))
         })
     };
     remembered
@@ -262,6 +501,95 @@ mod tests {
             choose_paper(&papers, Some("A3"), Some(&default)).map(|paper| paper.name.as_ref()),
             Some("Letter")
         );
+    }
+
+    #[test]
+    fn custom_template_becomes_simple_name_with_typed_size() {
+        // O modelo da captura: nome simples, sem medida até
+        // digitar; prévia de referência em A4.
+        let announced =
+            parse_printer_options("PageSize/Media Size: *A4 Letter Custom.WIDTHxHEIGHT\n");
+        let (papers, default) = announced_papers(&announced).expect("papers");
+        assert_eq!(default, "A4");
+        assert_eq!(papers[2].name, "Custom");
+        assert_eq!(papers[2].media, "Custom.WIDTHxHEIGHT");
+        assert!(is_custom_paper_template(&papers[2].media));
+        assert_eq!(custom_paper_dimensions(&papers[2].media), None);
+
+        // Digitado 100×150 mm: envio na sintaxe do CUPS e
+        // dimensões da prévia na medida certa.
+        let paper = custom_paper(&papers[2].media, 100.0, 150.0);
+        assert_eq!(paper.name, "Custom");
+        assert_eq!(paper.media, "Custom.100x150mm");
+        assert!((paper.width_points - 100.0 * MM).abs() < 0.01);
+        assert!((paper.height_points - 150.0 * MM).abs() < 0.01);
+        assert_eq!(custom_paper_dimensions(&paper.media), Some((100.0, 150.0)));
+
+        // Lembrado concreto casa com o modelo anunciado da
+        // fila (memória por impressora), e unidade anunciada
+        // é mantida no envio.
+        assert_eq!(
+            choose_paper(&papers, Some("Custom.100x150mm"), Some(&default))
+                .map(|paper| paper.media.as_ref()),
+            Some("Custom.WIDTHxHEIGHT")
+        );
+        assert_eq!(
+            custom_paper("Custom.WIDTHxHEIGHTin", 101.6, 152.4).media,
+            "Custom.4x6in"
+        );
+        let (width, height) = custom_paper_dimensions("Custom.288x432").expect("points");
+        assert!((width - 101.6).abs() < 0.01 && (height - 152.4).abs() < 0.01);
+    }
+
+    #[test]
+    fn borderless_variants_group_after_their_base_paper() {
+        // Sem borda espalhado no fim, como as filas anunciam:
+        // agrupa logo depois do base, normal antes.
+        let announced = parse_printer_options(
+            "PageSize/Media Size: *A4 Letter Legal A4.Borderless \
+             Letter.Borderless Custom.WIDTHxHEIGHT\n",
+        );
+        let (papers, _) = announced_papers(&announced).expect("papers");
+        let media: Vec<&str> = papers.iter().map(|paper| paper.media.as_ref()).collect();
+        assert_eq!(
+            media,
+            [
+                "A4",
+                "A4.Borderless",
+                "Letter",
+                "Letter.Borderless",
+                "Legal",
+                "Custom.WIDTHxHEIGHT"
+            ]
+        );
+        // Nome simples e dimensões do base; envio exato.
+        assert_eq!(papers[1].name, "A4 Borderless");
+        assert!((papers[1].width_points - 210.0 * MM).abs() < 0.01);
+        assert_eq!(papers[3].name, "Letter Borderless");
+        assert!((papers[3].height_points - 11.0 * IN).abs() < 0.01);
+        assert!(is_borderless_paper(&papers[1]));
+
+        // IPP com hífen e dimensões no nome.
+        let ipp = paper_from_media("iso_a4-borderless_210x297mm");
+        assert_eq!(ipp.name, "A4 Borderless");
+        assert_eq!(ipp.media, "iso_a4-borderless_210x297mm");
+        assert!((ipp.height_points - 297.0 * MM).abs() < 0.01);
+
+        // Sem borda não tem margem na prévia nem no envio.
+        let mut options = crate::printing::PrintOptions {
+            paper: papers[1].clone(),
+            margin_mm: 10.0,
+            ..Default::default()
+        };
+        assert_eq!(options.normalized().margin_mm, 0.0);
+        options.paper = papers[0].clone();
+        assert_eq!(options.normalized().margin_mm, 10.0);
+
+        // Personalizado sem borda mantém o marcador no envio.
+        let custom = custom_paper("Custom.WIDTHxHEIGHT.Borderless", 100.0, 150.0);
+        assert_eq!(custom.name, "Custom Borderless");
+        assert_eq!(custom.media, "Custom.100x150mm.Borderless");
+        assert_eq!(custom_paper_dimensions(&custom.media), Some((100.0, 150.0)));
     }
 
     #[test]

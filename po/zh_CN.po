@@ -1194,6 +1194,12 @@ msgstr "正在加载文档…"
 msgid "Open a PDF to start reading"
 msgstr "打开一个 PDF 开始阅读"
 
+msgid "{paper} borderless"
+msgstr "{paper} 无边距"
+
+msgid "Custom"
+msgstr "自定义"
+
 msgid "Executive"
 msgstr "行政版"
 
@@ -1452,6 +1458,12 @@ msgstr "分组：整份文档，然后下一份（1、2、3、1、2、3）。不
 msgid "Paper"
 msgstr "纸张"
 
+msgid "Width (mm)"
+msgstr "宽度 (mm)"
+
+msgid "Height (mm)"
+msgstr "高度 (mm)"
+
 msgid "Orientation"
 msgstr "方向"
 
@@ -1469,9 +1481,6 @@ msgstr "缩放比例"
 
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "适合页面（放大或缩小）"
-
-msgid "Custom"
-msgstr "自定义"
 
 msgid "Margin (mm)"
 msgstr "边距 (mm)"

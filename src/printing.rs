@@ -303,6 +303,12 @@ impl PrintOptions {
         });
         normalized.copies = normalized.copies.max(1);
         normalized.margin_mm = normalized.margin_mm.clamp(0.0, 50.0);
+        // Papel sem borda é folha até a beirada: margem
+        // escolhida não entra na prévia nem no envio (o valor
+        // continua lembrado para o formato normal).
+        if crate::paper_sizes::is_borderless_paper(&normalized.paper) {
+            normalized.margin_mm = 0.0;
+        }
         normalized.pages_per_sheet = match normalized.pages_per_sheet {
             1 | 2 | 4 | 6 | 9 | 16 => normalized.pages_per_sheet,
             other => {

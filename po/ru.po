@@ -1200,6 +1200,12 @@ msgstr "Загрузка документа…"
 msgid "Open a PDF to start reading"
 msgstr "Откройте PDF, чтобы начать чтение"
 
+msgid "{paper} borderless"
+msgstr "{paper} без полей"
+
+msgid "Custom"
+msgstr "Произвольный"
+
 msgid "Executive"
 msgstr "Executive"
 
@@ -1458,6 +1464,12 @@ msgstr "Сгруппировано: весь документ, затем сле
 msgid "Paper"
 msgstr "Бумага"
 
+msgid "Width (mm)"
+msgstr "Ширина (мм)"
+
+msgid "Height (mm)"
+msgstr "Высота (мм)"
+
 msgid "Orientation"
 msgstr "Ориентация"
 
@@ -1475,9 +1487,6 @@ msgstr "Масштаб"
 
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "По размеру страницы (увеличивает или уменьшает)"
-
-msgid "Custom"
-msgstr "Произвольный"
 
 msgid "Margin (mm)"
 msgstr "Поле (мм)"

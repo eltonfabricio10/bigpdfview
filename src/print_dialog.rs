@@ -130,6 +130,11 @@ pub(crate) struct PageControls {
     pub(crate) copies_spin: gtk::SpinButton,
     pub(crate) collate_check: gtk::CheckButton,
     pub(crate) paper_combo: gtk::ComboBoxText,
+    /// Medida do papel personalizado: só aparece quando o
+    /// formato escolhido é o personalizado anunciado.
+    pub(crate) custom_paper_row: gtk::Box,
+    pub(crate) custom_paper_width_spin: gtk::SpinButton,
+    pub(crate) custom_paper_height_spin: gtk::SpinButton,
     pub(crate) orientation_combo: gtk::ComboBoxText,
     pub(crate) scale_combo: gtk::ComboBoxText,
     pub(crate) scale_percent_label: gtk::Label,
@@ -509,6 +514,45 @@ impl DialogState {
 }
 
 impl PrintDialog {
+    /// Papel escolhido: formato comum pelo nome anunciado;
+    /// personalizado com a medida dos campos — modelo vira
+    /// medida concreta no envio, nome concreto anunciado sem
+    /// edição sai exatamente como a fila anunciou.
+    fn collect_paper(&self) -> crate::printing::PaperSize {
+        let Some(id) = self.controls.pages.paper_combo.active_id() else {
+            return PAPER_SIZES[0].clone();
+        };
+        if !crate::paper_sizes::is_custom_paper(&id) {
+            return paper_size_by_name(&id);
+        }
+        let width = self.controls.pages.custom_paper_width_spin.value();
+        let height = self.controls.pages.custom_paper_height_spin.value();
+        if let Some((announced_width, announced_height)) =
+            crate::paper_sizes::custom_paper_dimensions(&id)
+        {
+            if (announced_width - width).abs() < 0.05 && (announced_height - height).abs() < 0.05 {
+                return paper_size_by_name(&id);
+            }
+        }
+        crate::paper_sizes::custom_paper(&id, width, height)
+    }
+
+    /// Mostra/esconde a medida do personalizado conforme o
+    /// formato escolhido, sem mexer nos valores digitados.
+    pub(crate) fn sync_custom_paper_row(&self) {
+        let active = self.controls.pages.paper_combo.active_id();
+        let custom = active
+            .as_deref()
+            .is_some_and(crate::paper_sizes::is_custom_paper);
+        self.controls.pages.custom_paper_row.set_visible(custom);
+        // Sem borda não tem margem: campo travado no valor
+        // lembrado, prévia e envio com margem zero.
+        let borderless = active
+            .as_deref()
+            .is_some_and(crate::paper_sizes::is_borderless_media);
+        self.controls.sheet.margin_spin.set_sensitive(!borderless);
+    }
+
     /// Lê a escolha atual dos controles. É a única fonte para o
     /// envio, a prévia, o resumo e a memória. Nada é zerado em
     /// silêncio: cópias/frente e verso escolhidos para arquivo
@@ -570,13 +614,7 @@ impl PrintDialog {
                     ),
                     _ => PrintScale::FitToPage,
                 },
-                paper: self
-                    .controls
-                    .pages
-                    .paper_combo
-                    .active_id()
-                    .map(|id| paper_size_by_name(&id))
-                    .unwrap_or_else(|| PAPER_SIZES[0].clone()),
+                paper: self.collect_paper(),
                 margin_mm: self.controls.sheet.margin_spin.value(),
                 pages_per_sheet: self
                     .controls
@@ -1159,6 +1197,27 @@ impl PrintDialog {
             default,
         )
         .map(|paper| paper.media.to_string());
+        // Medida do personalizado: a lembrada desta fila
+        // manda; sem ela, a já digitada fica; nome concreto
+        // anunciado traz a medida dele.
+        let custom_dimensions = remembered
+            .and_then(crate::paper_sizes::custom_paper_dimensions)
+            .or_else(|| {
+                current
+                    .as_deref()
+                    .filter(|current| crate::paper_sizes::is_custom_paper(current))
+                    .map(|_| {
+                        (
+                            self.controls.pages.custom_paper_width_spin.value(),
+                            self.controls.pages.custom_paper_height_spin.value(),
+                        )
+                    })
+            })
+            .or_else(|| {
+                chosen
+                    .as_deref()
+                    .and_then(crate::paper_sizes::custom_paper_dimensions)
+            });
         let combo = &self.controls.pages.paper_combo;
         self.state.flags.applying.set(true);
         combo.remove_all();
@@ -1168,7 +1227,15 @@ impl PrintDialog {
         if let Some(chosen) = chosen {
             combo.set_active_id(Some(&chosen));
         }
+        if let Some((width, height)) = custom_dimensions {
+            self.controls.pages.custom_paper_width_spin.set_value(width);
+            self.controls
+                .pages
+                .custom_paper_height_spin
+                .set_value(height);
+        }
         self.state.flags.applying.set(false);
+        self.sync_custom_paper_row();
         self.sync_printer_option_mirrors();
     }
 

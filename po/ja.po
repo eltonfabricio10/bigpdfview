@@ -1194,6 +1194,12 @@ msgstr "文書を読み込んでいます…"
 msgid "Open a PDF to start reading"
 msgstr "PDF を開いて読み始めましょう"
 
+msgid "{paper} borderless"
+msgstr "{paper} フチなし"
+
+msgid "Custom"
+msgstr "カスタム"
+
 msgid "Executive"
 msgstr "エグゼクティブ"
 
@@ -1452,6 +1458,12 @@ msgstr "グループ化：文書全体、次に次の部（1、2、3、1、2、3
 msgid "Paper"
 msgstr "用紙"
 
+msgid "Width (mm)"
+msgstr "幅 (mm)"
+
+msgid "Height (mm)"
+msgstr "高さ (mm)"
+
 msgid "Orientation"
 msgstr "向き"
 
@@ -1469,9 +1481,6 @@ msgstr "倍率"
 
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "ページに合わせる（拡大または縮小）"
-
-msgid "Custom"
-msgstr "カスタム"
 
 msgid "Margin (mm)"
 msgstr "余白 (mm)"

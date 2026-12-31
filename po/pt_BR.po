@@ -1197,6 +1197,12 @@ msgstr "Carregando documento…"
 msgid "Open a PDF to start reading"
 msgstr "Abra um PDF para começar a leitura"
 
+msgid "{paper} borderless"
+msgstr "{paper} sem borda"
+
+msgid "Custom"
+msgstr "Personalizada"
+
 msgid "Executive"
 msgstr "Executivo"
 
@@ -1455,6 +1461,12 @@ msgstr "Agrupado: documento inteiro, depois a próxima cópia (1, 2, 3, 1, 2, 3)
 msgid "Paper"
 msgstr "Papel"
 
+msgid "Width (mm)"
+msgstr "Largura (mm)"
+
+msgid "Height (mm)"
+msgstr "Altura (mm)"
+
 msgid "Orientation"
 msgstr "Orientação"
 
@@ -1472,9 +1484,6 @@ msgstr "Escala"
 
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "Ajustar à página (amplia ou reduz)"
-
-msgid "Custom"
-msgstr "Personalizada"
 
 msgid "Margin (mm)"
 msgstr "Margem (mm)"

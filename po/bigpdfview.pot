@@ -1194,6 +1194,12 @@ msgstr ""
 msgid "Open a PDF to start reading"
 msgstr ""
 
+msgid "{paper} borderless"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
 msgid "Executive"
 msgstr ""
 
@@ -1452,6 +1458,12 @@ msgstr ""
 msgid "Paper"
 msgstr ""
 
+msgid "Width (mm)"
+msgstr ""
+
+msgid "Height (mm)"
+msgstr ""
+
 msgid "Orientation"
 msgstr ""
 
@@ -1468,9 +1480,6 @@ msgid "Scale"
 msgstr ""
 
 msgid "Fit to page (enlarges or shrinks)"
-msgstr ""
-
-msgid "Custom"
 msgstr ""
 
 msgid "Margin (mm)"

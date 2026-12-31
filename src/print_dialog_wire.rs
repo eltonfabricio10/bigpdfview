@@ -106,9 +106,18 @@ impl PrintDialog {
                     }
                 });
         }
+        {
+            let this = self.clone();
+            self.controls.pages.paper_combo.connect_changed(move |_| {
+                this.sync_custom_paper_row();
+                this.user_changed();
+            });
+        }
         let this = self.clone();
         for widget in [
             this.controls.sheet.margin_spin.clone(),
+            this.controls.pages.custom_paper_width_spin.clone(),
+            this.controls.pages.custom_paper_height_spin.clone(),
             this.controls.pages.scale_spin.clone(),
             this.controls.pages.from_spin.clone(),
             this.controls.pages.to_spin.clone(),
@@ -118,7 +127,6 @@ impl PrintDialog {
         }
         let this = self.clone();
         for combo in [
-            this.controls.pages.paper_combo.clone(),
             this.controls.pages.orientation_combo.clone(),
             this.controls.sheet.color_combo.clone(),
             this.controls.sheet.duplex_combo.clone(),
