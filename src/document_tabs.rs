@@ -362,7 +362,7 @@ impl DocumentTabManager {
             tab_strip_rebuild_scheduled: tab_strip_rebuild_scheduled.clone(),
         };
         notebook.connect_switch_page(move |notebook, page, page_num| {
-            manager_for_switch.schedule_tab_strip_rebuild();
+            manager_for_switch.sync_active_tab_in_strip(page_num);
             let Some(controllers) = weak_controllers.upgrade() else {
                 return;
             };
@@ -501,7 +501,6 @@ impl DocumentTabManager {
             let tab_manager = tab_manager.clone();
             button.connect_clicked(move |_| {
                 tab_manager.switch_tab(direction);
-                tab_manager.scroll_active_tab_into_view();
             });
             button
         };
@@ -566,10 +565,13 @@ impl DocumentTabManager {
         });
     }
 
-    /// Ajusta a faixa logo após navegação por seta, usando os botões
-    /// que já estão alocados. O rebuild agenda uma segunda tentativa
-    /// após instalar os novos botões.
-    fn scroll_active_tab_into_view(&self) {
+    /// Atualiza a aba ativa na faixa sem destruir/recriar os botões
+    /// (recriar esvazia o `tabs_box` e zera a rolagem horizontal).
+    /// Se a lista de botões estiver defasada, agenda rebuild completo.
+    fn sync_active_tab_in_strip(&self, active_page: u32) {
+        if self.tab_strip_rebuild_scheduled.get() {
+            return;
+        }
         let (Some(notebook), Some(tabs_box), Some(scrolled)) = (
             self.notebook.as_ref(),
             self.tab_strip_tabs
@@ -583,10 +585,8 @@ impl DocumentTabManager {
         ) else {
             return;
         };
-        let Some(current) = notebook.current_page() else {
-            return;
-        };
-        let mut tab_position = 0i32;
+        let mut child = tabs_box.first_child();
+        let mut active_button: Option<gtk4::Widget> = None;
         for index in 0..notebook.n_pages() {
             let Some(page) = notebook.nth_page(Some(index)) else {
                 continue;
@@ -594,17 +594,25 @@ impl DocumentTabManager {
             if !self.tabs.borrow().contains_key(&(page.as_ptr() as usize)) {
                 continue;
             }
-            if current == index {
-                let mut button = tabs_box.first_child();
-                for _ in 0..tab_position {
-                    button = button.and_then(|child| child.next_sibling());
-                }
-                if let Some(button) = button {
-                    Self::scroll_tab_button_into_view(&button, &tabs_box, &scrolled);
-                }
+            let Some(button) = child else {
+                self.schedule_tab_strip_rebuild();
                 return;
+            };
+            if index == active_page {
+                button.add_css_class("bigpdfview-tab-active");
+                active_button = Some(button.clone());
+            } else {
+                button.remove_css_class("bigpdfview-tab-active");
             }
-            tab_position += 1;
+            child = button.next_sibling();
+        }
+        // Sobrou botão na faixa (aba removida antes do rebuild).
+        if child.is_some() {
+            self.schedule_tab_strip_rebuild();
+            return;
+        }
+        if let Some(button) = active_button {
+            Self::schedule_scroll_tab_into_view(&button, &tabs_box, &scrolled);
         }
     }
 
@@ -679,11 +687,16 @@ impl DocumentTabManager {
     /// o limite do ajuste horizontal cresce depois da criação dos botões;
     /// tentar rolar antes disso deixa a última aba fora da área visível.
     fn schedule_scroll_tab_into_view(
-        button: &gtk4::Box,
+        button: &impl IsA<gtk4::Widget>,
         tabs_box: &gtk4::Box,
         scrolled: &gtk4::ScrolledWindow,
     ) {
-        let weak_button = button.downgrade();
+        let widget = button.upcast_ref::<gtk4::Widget>();
+        // Se o layout já estiver pronto, rola imediatamente sem esperar quadro.
+        if Self::try_scroll_tab_button_into_view(widget, tabs_box, scrolled) {
+            return;
+        }
+        let weak_button = widget.downgrade();
         let weak_tabs_box = tabs_box.downgrade();
         let weak_scrolled = scrolled.downgrade();
         let attempts = std::cell::Cell::new(0u8);
@@ -695,55 +708,56 @@ impl DocumentTabManager {
             ) else {
                 return gtk4::glib::ControlFlow::Break;
             };
-            let Some(bounds) = button.compute_bounds(&tabs_box) else {
-                return gtk4::glib::ControlFlow::Continue;
-            };
-            let right = f64::from(bounds.x() + bounds.width());
-            let adjustment = scrolled.hadjustment();
-            // Não usa set_value até a faixa publicar o alcance total,
-            // pois o GTK limita silenciosamente ao máximo antigo.
-            if bounds.width() <= 0.0 || adjustment.upper() + 0.5 < right {
-                attempts.set(attempts.get().saturating_add(1));
-                return if attempts.get() >= 120 {
-                    gtk4::glib::ControlFlow::Break
-                } else {
-                    gtk4::glib::ControlFlow::Continue
-                };
+            if !button.has_css_class("bigpdfview-tab-active") {
+                return gtk4::glib::ControlFlow::Break;
             }
-            let view_start = adjustment.value();
-            let view_end = view_start + adjustment.page_size();
-            if f64::from(bounds.x()) < view_start {
-                adjustment.set_value(f64::from(bounds.x()));
-            } else if right > view_end {
-                adjustment.set_value(right - adjustment.page_size());
+            if Self::try_scroll_tab_button_into_view(&button, &tabs_box, &scrolled) {
+                return gtk4::glib::ControlFlow::Break;
             }
-            gtk4::glib::ControlFlow::Break
+            attempts.set(attempts.get().saturating_add(1));
+            if attempts.get() >= 120 {
+                gtk4::glib::ControlFlow::Break
+            } else {
+                gtk4::glib::ControlFlow::Continue
+            }
         });
     }
 
-    fn scroll_tab_button_into_view(
-        button: &impl IsA<gtk4::Widget>,
-        tabs_box: &impl IsA<gtk4::Widget>,
+    /// Tenta rolar `tabs_box` para manter `button` visível nos dois sentidos.
+    /// Retorna `false` se o layout ainda não tiver publicado o tamanho da faixa.
+    fn try_scroll_tab_button_into_view(
+        button: &gtk4::Widget,
+        tabs_box: &gtk4::Box,
         scrolled: &gtk4::ScrolledWindow,
-    ) {
+    ) -> bool {
         // Mede em coordenadas do conteúdo rolável. Medir em relação ao
         // ScrolledWindow inclui o deslocamento atual e o soma duas vezes.
         let Some(bounds) = button.compute_bounds(tabs_box) else {
-            return;
+            return false;
         };
-        if bounds.width() <= 0.0 {
-            return;
+        let width = f64::from(bounds.width());
+        if width <= 0.0 {
+            return false;
         }
-        let adjustment = scrolled.hadjustment();
-        let view_start = adjustment.value();
-        let view_end = view_start + adjustment.page_size();
         let left = f64::from(bounds.x());
-        let right = left + f64::from(bounds.width());
-        if left < view_start {
-            adjustment.set_value(left);
-        } else if right > view_end {
-            adjustment.set_value(right - adjustment.page_size());
+        let right = left + width;
+        let adjustment = scrolled.hadjustment();
+        let page_size = adjustment.page_size();
+        // Não usa set_value até a faixa publicar o alcance total e a
+        // janela visível, pois o GTK limita silenciosamente ao máximo antigo.
+        if page_size <= 0.0 || adjustment.upper() + 0.5 < right {
+            return false;
         }
+        let lower = adjustment.lower();
+        let max_value = (adjustment.upper() - page_size).max(lower);
+        let view_start = adjustment.value();
+        let view_end = view_start + page_size;
+        if left < view_start {
+            adjustment.set_value(left.clamp(lower, max_value));
+        } else if right > view_end {
+            adjustment.set_value((right - page_size).clamp(lower, max_value));
+        }
+        true
     }
 
     fn build_tab_button(
