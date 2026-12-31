@@ -74,6 +74,10 @@ pub(crate) struct DialogShell {
     pub(crate) content: gtk::Box,
     pub(crate) grid: gtk::Grid,
     pub(crate) printer_info: gtk::Label,
+    /// Rotação e ordem das páginas no topo da aba de opções
+    /// (decisão do usuário); grade própria porque a das
+    /// anunciadas é reconstruída a cada sonda.
+    pub(crate) less_used_grid: gtk::Grid,
     /// Anunciadas pela impressora, reconstruídas a cada sonda.
     pub(crate) printer_options_grid: gtk::Grid,
     pub(crate) preview: PreviewWidgets,
@@ -129,7 +133,7 @@ pub(crate) struct PageControls {
     pub(crate) to_spin: gtk::SpinButton,
     pub(crate) copies_spin: gtk::SpinButton,
     pub(crate) collate_check: gtk::CheckButton,
-    pub(crate) paper_combo: gtk::ComboBoxText,
+    pub(crate) paper_combo: crate::paper_combo::PaperCombo,
     /// Medida do papel personalizado: só aparece quando o
     /// formato escolhido é o personalizado anunciado.
     pub(crate) custom_paper_row: gtk::Box,
@@ -1092,7 +1096,7 @@ impl PrintDialog {
                         "false".into()
                     }]
                 } else if name == "pagesize" || name == "media" {
-                    vec![active(&page.paper_combo)]
+                    vec![page.paper_combo.active_id().unwrap_or_default()]
                 } else if name.contains("duplex") || name == "sides" {
                     match active(&sheet.duplex_combo).as_str() {
                         "long-edge" => ["two-sided-long-edge", "DuplexNoTumble"]
@@ -1218,15 +1222,11 @@ impl PrintDialog {
                     .as_deref()
                     .and_then(crate::paper_sizes::custom_paper_dimensions)
             });
-        let combo = &self.controls.pages.paper_combo;
         self.state.flags.applying.set(true);
-        combo.remove_all();
-        for paper in &papers {
-            combo.append(Some(&paper.media), &crate::paper_sizes::paper_label(paper));
-        }
-        if let Some(chosen) = chosen {
-            combo.set_active_id(Some(&chosen));
-        }
+        self.controls
+            .pages
+            .paper_combo
+            .set_papers(&papers, chosen.as_deref());
         if let Some((width, height)) = custom_dimensions {
             self.controls.pages.custom_paper_width_spin.set_value(width);
             self.controls

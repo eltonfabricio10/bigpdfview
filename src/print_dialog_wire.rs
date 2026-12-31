@@ -108,7 +108,7 @@ impl PrintDialog {
         }
         {
             let this = self.clone();
-            self.controls.pages.paper_combo.connect_changed(move |_| {
+            self.controls.pages.paper_combo.connect_changed(move || {
                 this.sync_custom_paper_row();
                 this.user_changed();
             });
