@@ -4,7 +4,7 @@
 //! Nenhuma regra nova aqui: as contas vivem em `print_choice` e a
 //! leitura da escolha em `print_dialog`.
 
-// ComboBoxText é o controle aprovado do diálogo (depreciado no GTK).
+// FileChooserNative é o seletor aprovado (depreciado no GTK).
 #![allow(deprecated)]
 
 use crate::i18n::{tr, trf};
@@ -108,7 +108,7 @@ impl PrintDialog {
         }
         {
             let this = self.clone();
-            self.controls.pages.paper_combo.connect_changed(move || {
+            self.controls.pages.paper_combo.connect_changed(move |_| {
                 this.sync_custom_paper_row();
                 this.user_changed();
             });
@@ -201,7 +201,7 @@ impl PrintDialog {
 
     /// Troca de destino: arquivo mostra caminho, impressora aplica
     /// opções lembradas e atualiza o duplex.
-    fn on_destination_changed(self: &Rc<Self>, combo: &gtk::ComboBoxText) {
+    fn on_destination_changed(self: &Rc<Self>, combo: &crate::paper_combo::PrintCombo) {
         let by_program = self.state.flags.applying.get();
         if !by_program {
             self.state.flags.destination_touched.set(true);

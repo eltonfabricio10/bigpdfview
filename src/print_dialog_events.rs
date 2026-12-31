@@ -1,9 +1,6 @@
 //! Tratador de eventos do diálogo de impressão: descoberta de
 //! impressoras, frente e verso, tamanhos de página e prévia.
 
-// ComboBoxText é o controle aprovado do diálogo (depreciado no GTK).
-#![allow(deprecated)]
-
 use crate::i18n::trf;
 use crate::print_dialog::PrintDialog;
 use crate::printing::request_print_preview;

@@ -14,9 +14,6 @@
 //! últimas opções por impressora, prévia navegável por folha com
 //! erro visível e nada enviado com opção inválida em silêncio.
 
-// ComboBoxText é o controle aprovado do diálogo (depreciado no GTK).
-#![allow(deprecated)]
-
 use crate::app::ViewerController;
 use crate::i18n::{tr, trf};
 use crate::print_choice::{
@@ -110,7 +107,7 @@ pub(crate) struct PreviewWidgets {
 
 /// Controles de destino: impressora/arquivo e descoberta.
 pub(crate) struct DestinationControls {
-    pub(crate) destination_combo: gtk::ComboBoxText,
+    pub(crate) destination_combo: crate::paper_combo::PrintCombo,
     /// Linha da descoberta: só spinner + "Procurando…"
     /// enquanto busca. Não achou/falhou é toast com a ação
     /// "Procurar de novo" no próprio toast (pedido registrado),
@@ -126,38 +123,38 @@ pub(crate) struct DestinationControls {
 
 /// Controles de páginas/cópias/papel/escala/margem.
 pub(crate) struct PageControls {
-    pub(crate) range_combo: gtk::ComboBoxText,
+    pub(crate) range_combo: crate::paper_combo::PrintCombo,
     pub(crate) from_label: gtk::Label,
     pub(crate) from_spin: gtk::SpinButton,
     pub(crate) to_label: gtk::Label,
     pub(crate) to_spin: gtk::SpinButton,
     pub(crate) copies_spin: gtk::SpinButton,
     pub(crate) collate_check: gtk::CheckButton,
-    pub(crate) paper_combo: crate::paper_combo::PaperCombo,
+    pub(crate) paper_combo: crate::paper_combo::PrintCombo,
     /// Medida do papel personalizado: só aparece quando o
     /// formato escolhido é o personalizado anunciado.
     pub(crate) custom_paper_row: gtk::Box,
     pub(crate) custom_paper_width_spin: gtk::SpinButton,
     pub(crate) custom_paper_height_spin: gtk::SpinButton,
-    pub(crate) orientation_combo: gtk::ComboBoxText,
-    pub(crate) scale_combo: gtk::ComboBoxText,
+    pub(crate) orientation_combo: crate::paper_combo::PrintCombo,
+    pub(crate) scale_combo: crate::paper_combo::PrintCombo,
     pub(crate) scale_percent_label: gtk::Label,
     pub(crate) scale_spin: gtk::SpinButton,
 }
 
 /// Controles de folha: páginas por folha, ordem, cor, duplex, rotação.
 pub(crate) struct SheetControls {
-    pub(crate) per_sheet_combo: gtk::ComboBoxText,
-    pub(crate) order_combo: gtk::ComboBoxText,
+    pub(crate) per_sheet_combo: crate::paper_combo::PrintCombo,
+    pub(crate) order_combo: crate::paper_combo::PrintCombo,
     pub(crate) booklet_check: gtk::CheckButton,
-    pub(crate) color_combo: gtk::ComboBoxText,
+    pub(crate) color_combo: crate::paper_combo::PrintCombo,
     /// "Imprimir marcas": desligado por padrão, só neste
     /// trabalho, nunca lembrado por impressora.
     pub(crate) marks_check: gtk::CheckButton,
     pub(crate) notes_check: gtk::CheckButton,
     pub(crate) margin_spin: gtk::SpinButton,
-    pub(crate) duplex_combo: gtk::ComboBoxText,
-    pub(crate) rotation_combo: gtk::ComboBoxText,
+    pub(crate) duplex_combo: crate::paper_combo::PrintCombo,
+    pub(crate) rotation_combo: crate::paper_combo::PrintCombo,
 }
 
 /// Aba "Opções da impressora": o que a fila anuncia além dos
@@ -165,7 +162,14 @@ pub(crate) struct SheetControls {
 pub(crate) struct PrinterOptionControls {
     pub(crate) info: gtk::Label,
     pub(crate) grid: gtk::Grid,
-    pub(crate) combos: Rc<RefCell<Vec<(crate::printer_options::PrinterOption, gtk::ComboBoxText)>>>,
+    pub(crate) combos: Rc<
+        RefCell<
+            Vec<(
+                crate::printer_options::PrinterOption,
+                crate::paper_combo::PrintCombo,
+            )>,
+        >,
+    >,
 }
 
 pub(crate) struct DialogControls {
@@ -1050,7 +1054,7 @@ impl PrintDialog {
         }
         let page = &self.controls.pages;
         let sheet = &self.controls.sheet;
-        let active = |combo: &gtk::ComboBoxText| {
+        let active = |combo: &crate::paper_combo::PrintCombo| {
             combo
                 .active_id()
                 .map(|id| id.to_string())
@@ -1302,7 +1306,7 @@ impl PrintDialog {
             let label = gtk::Label::new(Some(&crate::printer_options::option_label(&option)));
             label.set_halign(gtk::Align::Start);
             controls.grid.attach(&label, 0, row, 1, 1);
-            let combo = gtk::ComboBoxText::new();
+            let combo = crate::paper_combo::PrintCombo::new();
             for value in &option.values {
                 // Formato de papel espelhado com o mesmo nome
                 // simples da aba Página.
@@ -1333,7 +1337,7 @@ impl PrintDialog {
                 combo.set_tooltip_text(Some(&hint));
                 label.set_tooltip_text(Some(&hint));
             }
-            controls.grid.attach(&combo, 1, row, 1, 1);
+            controls.grid.attach(combo.widget(), 1, row, 1, 1);
             let this = self.clone();
             combo.connect_changed(move |_| this.user_changed());
             controls.combos.borrow_mut().push((option, combo));

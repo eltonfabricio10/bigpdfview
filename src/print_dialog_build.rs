@@ -2,9 +2,6 @@
 //! controles). Só construção: quem liga os sinais é
 //! `print_dialog_wire`, quem lê a escolha é `print_dialog`.
 
-// ComboBoxText é o controle aprovado do diálogo (depreciado no GTK).
-#![allow(deprecated)]
-
 use crate::dialogs::close_on_escape;
 use crate::i18n::{tr, trf};
 use crate::print_choice::DuplexChoice;
@@ -46,16 +43,6 @@ fn sheet_rect(width: i32, height: i32, sheet_w: f64, sheet_h: f64) -> (f64, f64,
     ((width as f64 - w) / 2.0, (height as f64 - h) / 2.0, w, h)
 }
 
-/// Combo com texto longo (nome de impressora, opção comprida)
-/// elipsa em vez de empurrar a grade e, com ela, a prévia.
-fn ellipsize_combo(combo: &gtk::ComboBoxText) {
-    for cell in combo.cells() {
-        if let Ok(text) = cell.downcast::<gtk::CellRendererText>() {
-            text.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        }
-    }
-}
-
 /// Fundo opaco do tema nos textos que mudam de comprimento no
 /// painel da prévia (resumo, detalhes, aviso, folha) e na área
 /// da folha: cada repintura cobre a alocação inteira, então
@@ -71,12 +58,7 @@ fn install_print_text_css() {
             return;
         }
         let provider = gtk::CssProvider::new();
-        provider.load_from_string(
-            ".bigpdfview-print-text { background-color: @window_bg_color; }\n\
-             combobox:checked button, combobox button:focus, \
-             menubutton:checked > button, menubutton > button:focus \
-             { border: 1px solid @accent_color; box-shadow: none; }",
-        );
+        provider.load_from_string(".bigpdfview-print-text { background-color: @window_bg_color; }");
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
                 &display,
@@ -107,7 +89,6 @@ fn opaque_text(label: &gtk::Label) {
 
 /// Casca: janela do diálogo, grade à esquerda, prévia à direita e
 /// ações embaixo (sempre visíveis; o conteúdo rola por dentro).
-#[allow(deprecated)]
 pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     let dialog = gtk::Window::new();
     dialog.set_transient_for(Some(parent));
@@ -484,15 +465,14 @@ fn build_destination_controls(
 ) -> (DestinationControls, Rc<RefCell<Option<PathBuf>>>, String) {
     let mut row = *next_row;
     attach_label(grid, &tr("Destination"), row);
-    let destination_combo = gtk::ComboBoxText::new();
-    ellipsize_combo(&destination_combo);
+    let destination_combo = crate::paper_combo::PrintCombo::new();
     if cups_available {
         destination_combo.append(Some("searching"), &tr("Searching for printers…"));
     }
     destination_combo.append(Some("file"), &tr("Save as PDF…"));
     destination_combo.set_active_id(Some(if cups_available { "searching" } else { "file" }));
     destination_combo.set_hexpand(true);
-    grid.attach(&destination_combo, 1, row, 1, 1);
+    grid.attach(destination_combo.widget(), 1, row, 1, 1);
     row += 1;
 
     // Descoberta de impressoras: linha enxuta sob o destino,
@@ -572,11 +552,14 @@ fn build_page_controls(
     page_count: u32,
     current_page: u32,
     document_rotation: i32,
-) -> (PageControls, gtk::SpinButton, gtk::ComboBoxText) {
+) -> (
+    PageControls,
+    gtk::SpinButton,
+    crate::paper_combo::PrintCombo,
+) {
     let grid = grids.page;
     let mut row = grids.page_row;
-    let range_combo = gtk::ComboBoxText::new();
-    ellipsize_combo(&range_combo);
+    let range_combo = crate::paper_combo::PrintCombo::new();
     range_combo.append(Some("all"), &tr("All pages"));
     // Com o número: pelo clique direito a página atual do
     // diálogo é a clicada, que pode não ser a da tela.
@@ -588,7 +571,7 @@ fn build_page_controls(
     range_combo.append(Some("odd"), &tr("Odd pages"));
     range_combo.append(Some("even"), &tr("Even pages"));
     range_combo.set_active_id(Some("all"));
-    grid.attach(&range_combo, 1, row, 1, 1);
+    grid.attach(range_combo.widget(), 1, row, 1, 1);
     row += 1;
 
     // Da página e até a página são a mesma configuração (o
@@ -641,7 +624,7 @@ fn build_page_controls(
     // impressora chega, a lista vira a que a fila oferece.
     // Leque próprio com teto de altura: fila com dezenas de
     // formatos não estoura o diálogo (ver paper_combo).
-    let paper_combo = crate::paper_combo::PaperCombo::new(PAPER_SIZES, Some("A4"));
+    let paper_combo = crate::paper_combo::PrintCombo::with_papers(PAPER_SIZES, Some("A4"));
     grid.attach(paper_combo.widget(), 1, row, 1, 1);
     row += 1;
 
@@ -666,18 +649,16 @@ fn build_page_controls(
     row += 1;
 
     attach_label(grid, &tr("Orientation"), row);
-    let orientation_combo = gtk::ComboBoxText::new();
-    ellipsize_combo(&orientation_combo);
+    let orientation_combo = crate::paper_combo::PrintCombo::new();
     orientation_combo.append(Some("auto"), &tr("Automatic"));
     orientation_combo.append(Some("portrait"), &tr("Portrait"));
     orientation_combo.append(Some("landscape"), &tr("Landscape"));
     orientation_combo.set_active_id(Some("auto"));
-    grid.attach(&orientation_combo, 1, row, 1, 1);
+    grid.attach(orientation_combo.widget(), 1, row, 1, 1);
     row += 1;
 
     attach_label(grid, &tr("Scale"), row);
-    let scale_combo = gtk::ComboBoxText::new();
-    ellipsize_combo(&scale_combo);
+    let scale_combo = crate::paper_combo::PrintCombo::new();
     scale_combo.append(Some("fit"), &tr("Fit to page (enlarges or shrinks)"));
     scale_combo.append(Some("actual"), &tr("Actual size (100%)"));
     scale_combo.append(Some("percent"), &tr("Custom"));
@@ -694,7 +675,7 @@ fn build_page_controls(
     let scale_percent_label = gtk::Label::new(Some("%"));
     scale_percent_label.set_visible(false);
     let scale_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    scale_row.append(&scale_combo);
+    scale_row.append(scale_combo.widget());
     scale_row.append(&scale_spin);
     scale_row.append(&scale_percent_label);
     grid.attach(&scale_row, 1, row, 1, 1);
@@ -712,8 +693,7 @@ fn build_page_controls(
     // Rotação é uso pouco: mora no topo da aba de opções
     // (decisão do usuário), fora da Página.
     attach_label(grids.options, &tr("Rotation"), grids.options_row);
-    let rotation_combo = gtk::ComboBoxText::new();
-    ellipsize_combo(&rotation_combo);
+    let rotation_combo = crate::paper_combo::PrintCombo::new();
     for degrees in ["0", "90", "180", "270"] {
         rotation_combo.append(Some(degrees), &format!("{degrees}°"));
     }
@@ -726,7 +706,7 @@ fn build_page_controls(
     rotation_combo.set_hexpand(true);
     grids
         .options
-        .attach(&rotation_combo, 1, grids.options_row, 1, 1);
+        .attach(rotation_combo.widget(), 1, grids.options_row, 1, 1);
     grids.options_row += 1;
 
     grids.page_row = row;
@@ -760,7 +740,7 @@ fn build_page_controls(
 fn build_sheet_controls(
     grids: &mut ControlGrids,
     margin_spin: gtk::SpinButton,
-    rotation_combo: gtk::ComboBoxText,
+    rotation_combo: crate::paper_combo::PrintCombo,
     has_marks: bool,
     has_notes: bool,
 ) -> SheetControls {
@@ -769,20 +749,18 @@ fn build_sheet_controls(
     // Páginas por folha na Página; a ordem é uso pouco e mora
     // na aba de opções, logo abaixo da rotação.
     attach_label(grid, &tr("Pages per sheet"), row);
-    let per_sheet_combo = gtk::ComboBoxText::new();
-    ellipsize_combo(&per_sheet_combo);
+    let per_sheet_combo = crate::paper_combo::PrintCombo::new();
     for count in ["1", "2", "4", "6", "9", "16"] {
         per_sheet_combo.append(Some(count), count);
     }
     per_sheet_combo.set_active_id(Some("1"));
     per_sheet_combo.set_size_request(76, -1);
     per_sheet_combo.set_halign(gtk::Align::Start);
-    grid.attach(&per_sheet_combo, 1, row, 1, 1);
+    grid.attach(per_sheet_combo.widget(), 1, row, 1, 1);
     row += 1;
 
     attach_label(grids.options, &tr("Page order"), grids.options_row);
-    let order_combo = gtk::ComboBoxText::new();
-    ellipsize_combo(&order_combo);
+    let order_combo = crate::paper_combo::PrintCombo::new();
     order_combo.append(Some("rows"), &tr("Rows first"));
     order_combo.append(Some("columns"), &tr("Columns first"));
     order_combo.set_active_id(Some("rows"));
@@ -790,7 +768,7 @@ fn build_sheet_controls(
     order_combo.set_hexpand(true);
     grids
         .options
-        .attach(&order_combo, 1, grids.options_row, 1, 1);
+        .attach(order_combo.widget(), 1, grids.options_row, 1, 1);
     grids.options_row += 1;
 
     // Livreto: fixa 2 por folha deitada na ordem de dobra; os
@@ -804,12 +782,11 @@ fn build_sheet_controls(
     row += 1;
 
     attach_label(grid, &tr("Color"), row);
-    let color_combo = gtk::ComboBoxText::new();
-    ellipsize_combo(&color_combo);
+    let color_combo = crate::paper_combo::PrintCombo::new();
     color_combo.append(Some("color"), &tr("In color"));
     color_combo.append(Some("gray"), &tr("Grayscale"));
     color_combo.set_active_id(Some("color"));
-    grid.attach(&color_combo, 1, row, 1, 1);
+    grid.attach(color_combo.widget(), 1, row, 1, 1);
     row += 1;
 
     // Imprimir marcas: desligado por padrão, só neste
@@ -847,8 +824,7 @@ fn build_sheet_controls(
     row += 1;
 
     attach_label(grid, &tr("Two-sided"), row);
-    let duplex_combo = gtk::ComboBoxText::new();
-    ellipsize_combo(&duplex_combo);
+    let duplex_combo = crate::paper_combo::PrintCombo::new();
     // O manual está sempre na lista; os automáticos entram/saem
     // conforme o que a impressora anuncia (rebuild_duplex_items).
     for choice in [
@@ -863,7 +839,7 @@ fn build_sheet_controls(
     duplex_combo.set_tooltip_text(Some(&tr(
         "Manual: prints the front, you flip the stack, the program prints the back.",
     )));
-    grid.attach(&duplex_combo, 1, row, 1, 1);
+    grid.attach(duplex_combo.widget(), 1, row, 1, 1);
     row += 1;
 
     // Sem nota sob o frente e verso (pedido registrado): o
