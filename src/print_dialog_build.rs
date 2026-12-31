@@ -471,7 +471,6 @@ fn build_destination_controls(
     }
     destination_combo.append(Some("file"), &tr("Save as PDF…"));
     destination_combo.set_active_id(Some(if cups_available { "searching" } else { "file" }));
-    destination_combo.set_hexpand(true);
     grid.attach(destination_combo.widget(), 1, row, 1, 1);
     row += 1;
 
@@ -663,7 +662,6 @@ fn build_page_controls(
     scale_combo.append(Some("actual"), &tr("Actual size (100%)"));
     scale_combo.append(Some("percent"), &tr("Custom"));
     scale_combo.set_active_id(Some("fit"));
-    scale_combo.set_hexpand(true);
     // Percentual na mesma linha da escala: é a mesma configuração,
     // só aparece no modo personalizado (aí o texto do combo é
     // curto e sobra espaço para o número).
@@ -703,7 +701,6 @@ fn build_page_controls(
         270 => "270",
         _ => "0",
     }));
-    rotation_combo.set_hexpand(true);
     grids
         .options
         .attach(rotation_combo.widget(), 1, grids.options_row, 1, 1);
@@ -754,8 +751,6 @@ fn build_sheet_controls(
         per_sheet_combo.append(Some(count), count);
     }
     per_sheet_combo.set_active_id(Some("1"));
-    per_sheet_combo.set_size_request(76, -1);
-    per_sheet_combo.set_halign(gtk::Align::Start);
     grid.attach(per_sheet_combo.widget(), 1, row, 1, 1);
     row += 1;
 
@@ -765,7 +760,6 @@ fn build_sheet_controls(
     order_combo.append(Some("columns"), &tr("Columns first"));
     order_combo.set_active_id(Some("rows"));
     order_combo.set_sensitive(false);
-    order_combo.set_hexpand(true);
     grids
         .options
         .attach(order_combo.widget(), 1, grids.options_row, 1, 1);

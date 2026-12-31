@@ -1325,7 +1325,6 @@ impl PrintDialog {
                 .filter(|value| option.values.contains(value))
                 .unwrap_or(&option.default);
             combo.set_active_id(Some(chosen));
-            combo.set_hexpand(true);
             // Um valor só não é escolha; espelhada do diálogo
             // também não: as duas aparecem desabilitadas, como
             // no qpdfview, sem esconder o que a fila oferece.

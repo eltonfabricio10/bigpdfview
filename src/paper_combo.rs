@@ -4,8 +4,9 @@
 //! o leque do `ComboBoxText` abria com a lista inteira,
 //! passando do diálogo e da tela. Ficou show (usuário), então
 //! todos os dropdowns do diálogo usam o mesmo: botão + lista
-//! própria na largura do item mais largo, rolando por dentro com teto
-//! de 320px.
+//! própria, os dois na largura do item mais largo medido pelo
+//! texto real (pedido do usuário: seletor sem cortar nem
+//! sobrar), rolando por dentro com teto de 320px.
 
 use crate::printing::PaperSize;
 use adw::prelude::*;
@@ -37,14 +38,16 @@ impl PrintCombo {
     pub(crate) fn new() -> Self {
         let label = gtk::Label::new(None);
         label.set_xalign(0.0);
-        label.set_hexpand(true);
         label.set_ellipsize(gtk::pango::EllipsizeMode::End);
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         row.append(&label);
         row.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
         let button = gtk::MenuButton::new();
         button.set_child(Some(&row));
-        button.set_hexpand(true);
+        // Campo justo ao maior item (ver `sync_width`): não
+        // estica na coluna do diálogo.
+        button.set_hexpand(false);
+        button.set_halign(gtk::Align::Start);
 
         let list = gtk::ListBox::new();
         list.set_selection_mode(gtk::SelectionMode::Single);
@@ -71,6 +74,15 @@ impl PrintCombo {
         {
             let combo = combo.clone();
             combo.popover.clone().connect_show(move |_| combo.on_open());
+        }
+        {
+            // Antes de entrar na janela a fonte do tema ainda
+            // não vale; ao aparecer, mede de novo com a real.
+            let combo = combo.clone();
+            combo
+                .button
+                .clone()
+                .connect_map(move |_| combo.sync_width());
         }
         {
             let combo = combo.clone();
@@ -119,6 +131,7 @@ impl PrintCombo {
         self.list.append(&row_label);
         self.items.borrow_mut().push((id, text.to_string()));
         self.sync_scroll_height();
+        self.sync_width();
     }
 
     pub(crate) fn remove_all(&self) {
@@ -127,6 +140,7 @@ impl PrintCombo {
         }
         self.items.borrow_mut().clear();
         self.sync_scroll_height();
+        self.sync_width();
         self.apply_active(None);
     }
 
@@ -158,10 +172,6 @@ impl PrintCombo {
         *self.on_changed.borrow_mut() = Some(Rc::new(callback));
     }
 
-    pub(crate) fn set_hexpand(&self, expand: bool) {
-        self.button.set_hexpand(expand);
-    }
-
     pub(crate) fn set_sensitive(&self, sensitive: bool) {
         self.button.set_sensitive(sensitive);
     }
@@ -170,12 +180,36 @@ impl PrintCombo {
         self.button.set_tooltip_text(text);
     }
 
-    pub(crate) fn set_size_request(&self, width: i32, height: i32) {
-        self.button.set_size_request(width, height);
-    }
-
-    pub(crate) fn set_halign(&self, align: gtk::Align) {
-        self.button.set_halign(align);
+    /// Campo e leque na largura do maior item, medido pelo
+    /// texto real na fonte do tema — sem cortar nem sobrar
+    /// (pedido do usuário). O campo mede o botão inteiro com
+    /// o maior texto dentro (respiro e seta do tema entram na
+    /// conta); o leque mede a lista inteira (margem das
+    /// linhas entra). Lista nova, fila nova ou fonte real ao
+    /// aparecer: mede de novo.
+    fn sync_width(&self) {
+        let widest = {
+            let items = self.items.borrow();
+            widest_text(items.iter().map(|(_, text)| text.as_str()), |text| {
+                self.label.create_pango_layout(Some(text)).pixel_size().0
+            })
+            .map(str::to_string)
+        };
+        let Some(widest) = widest else {
+            self.button.set_size_request(-1, -1);
+            self.scroll.set_min_content_width(-1);
+            self.scroll.set_max_content_width(-1);
+            return;
+        };
+        let current = self.label.text().to_string();
+        self.label.set_text(&widest);
+        self.button.set_size_request(-1, -1);
+        let (_, natural, _, _) = self.button.measure(gtk::Orientation::Horizontal, -1);
+        self.label.set_text(&current);
+        self.button.set_size_request(natural, -1);
+        let (_, list_natural, _, _) = self.list.measure(gtk::Orientation::Horizontal, -1);
+        self.scroll.set_min_content_width(list_natural);
+        self.scroll.set_max_content_width(list_natural);
     }
 
     fn apply_active(&self, id: Option<&str>) {
@@ -219,9 +253,8 @@ impl PrintCombo {
     }
 
     /// Abrindo: linha escolhida marcada e focada, para
-    /// seta/Enter funcionarem de cara. A largura do leque é
-    /// a do item mais largo da lista (pedido do usuário):
-    /// sem largura pedida, a rolagem propaga a natural.
+    /// seta/Enter funcionarem de cara. Largura do campo e do
+    /// leque já vem de `sync_width`.
     fn on_open(&self) {
         let active = self.active.borrow().clone();
         let index = active.as_deref().and_then(|id| {
@@ -237,5 +270,34 @@ impl PrintCombo {
             }
             None => self.list.unselect_all(),
         }
+    }
+}
+
+/// Maior texto pela largura desenhada, não pela contagem de
+/// letras: fonte proporcional faz "WW" passar "iiii".
+fn widest_text<'a>(
+    texts: impl Iterator<Item = &'a str>,
+    measure: impl Fn(&str) -> i32,
+) -> Option<&'a str> {
+    texts.max_by_key(|text| measure(text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::widest_text;
+
+    #[test]
+    fn widest_is_by_drawn_width_not_letter_count() {
+        // Larguras de fonte proporcional: W largo, i estreito.
+        let width = |text: &str| {
+            text.chars()
+                .map(|letter| if letter == 'W' { 14 } else { 4 })
+                .sum()
+        };
+        assert_eq!(
+            widest_text(["iiiiii", "WW", "A4"].into_iter(), width),
+            Some("WW")
+        );
+        assert_eq!(widest_text([].into_iter(), width), None);
     }
 }
