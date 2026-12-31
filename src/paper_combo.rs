@@ -197,8 +197,7 @@ impl PrintCombo {
         };
         let Some(widest) = widest else {
             self.button.set_size_request(-1, -1);
-            self.scroll.set_min_content_width(-1);
-            self.scroll.set_max_content_width(-1);
+            set_scroll_width(&self.scroll, -1);
             return;
         };
         let current = self.label.text().to_string();
@@ -208,8 +207,7 @@ impl PrintCombo {
         self.label.set_text(&current);
         self.button.set_size_request(natural, -1);
         let (_, list_natural, _, _) = self.list.measure(gtk::Orientation::Horizontal, -1);
-        self.scroll.set_min_content_width(list_natural);
-        self.scroll.set_max_content_width(list_natural);
+        set_scroll_width(&self.scroll, list_natural);
     }
 
     fn apply_active(&self, id: Option<&str>) {
@@ -271,6 +269,17 @@ impl PrintCombo {
             None => self.list.unselect_all(),
         }
     }
+}
+
+/// Largura fixa do leque sem passar do teto velho: a lista
+/// cresce item a item e cada medida nova pode ser maior que
+/// a anterior; setar o mínimo novo antes do teto fazia
+/// mínimo > máximo e o GTK recusava com CRITICAL. Zerar o
+/// mínimo antes vale crescendo, encolhendo e limpando (-1).
+fn set_scroll_width(scroll: &gtk::ScrolledWindow, width: i32) {
+    scroll.set_min_content_width(-1);
+    scroll.set_max_content_width(width);
+    scroll.set_min_content_width(width);
 }
 
 /// Maior texto pela largura desenhada, não pela contagem de
