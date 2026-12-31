@@ -576,7 +576,7 @@ impl PrintDialog {
                     .paper_combo
                     .active_id()
                     .map(|id| paper_size_by_name(&id))
-                    .unwrap_or(PAPER_SIZES[0]),
+                    .unwrap_or_else(|| PAPER_SIZES[0].clone()),
                 margin_mm: self.controls.sheet.margin_spin.value(),
                 pages_per_sheet: self
                     .controls
@@ -886,10 +886,9 @@ impl PrintDialog {
             return (false, false);
         };
         self.state.flags.applying.set(true);
-        self.controls
-            .pages
-            .paper_combo
-            .set_active_id(Some(&remembered.paper));
+        // Papel quem aplica é a reconstrução da lista da fila:
+        // lembrado que ela não oferece mais cai no padrão
+        // anunciado, nunca em escolha vazia.
         self.controls
             .pages
             .orientation_combo
@@ -1127,6 +1126,52 @@ impl PrintDialog {
         }
     }
 
+    /// Reconstrói a lista de formatos da aba Página com os
+    /// que a impressora selecionada anuncia — cada fila tem
+    /// a sua lista, maior que os clássicos. Sem anúncio de
+    /// formatos, vale o catálogo conhecido. Escolha: o
+    /// lembrado desta fila, senão o padrão anunciado dela.
+    pub(crate) fn rebuild_paper_items(
+        &self,
+        printer: Option<&str>,
+        announcement: Option<&PrinterAnnouncement>,
+    ) {
+        let announced = announcement.and_then(|a| crate::paper_sizes::announced_papers(&a.options));
+        let (papers, default) = match &announced {
+            Some((papers, default)) => (papers.clone(), Some(default.as_str())),
+            None => (PAPER_SIZES.to_vec(), None),
+        };
+        let remembered = printer
+            .and_then(|printer| self.remembered_by_printer.get(printer))
+            .map(|remembered| remembered.paper.as_str());
+        let current = self.controls.pages.paper_combo.active_id();
+        // Trocar de fila sem memória dela: padrão anunciado
+        // manda. Sem impressora (arquivo): mantém o atual.
+        let chosen = crate::paper_sizes::choose_paper(
+            &papers,
+            remembered.or_else(|| {
+                if printer.is_none() {
+                    current.as_deref()
+                } else {
+                    None
+                }
+            }),
+            default,
+        )
+        .map(|paper| paper.media.to_string());
+        let combo = &self.controls.pages.paper_combo;
+        self.state.flags.applying.set(true);
+        combo.remove_all();
+        for paper in &papers {
+            combo.append(Some(&paper.media), &crate::paper_sizes::paper_label(paper));
+        }
+        if let Some(chosen) = chosen {
+            combo.set_active_id(Some(&chosen));
+        }
+        self.state.flags.applying.set(false);
+        self.sync_printer_option_mirrors();
+    }
+
     /// Reconstrói a lista anunciada na aba de opções com tudo
     /// que a impressora anuncia — nada filtrado: duplicada do
     /// diálogo e valor único aparecem também, espelhados e
@@ -1192,7 +1237,17 @@ impl PrintDialog {
             controls.grid.attach(&label, 0, row, 1, 1);
             let combo = gtk::ComboBoxText::new();
             for value in &option.values {
-                combo.append(Some(value), &crate::printer_options::value_label(value));
+                // Formato de papel espelhado com o mesmo nome
+                // simples da aba Página.
+                let label = if matches!(
+                    option.name.to_ascii_lowercase().as_str(),
+                    "pagesize" | "media"
+                ) {
+                    crate::paper_sizes::paper_label(&crate::paper_sizes::paper_from_media(value))
+                } else {
+                    crate::printer_options::value_label(value)
+                };
+                combo.append(Some(value), &label);
             }
             let chosen = remembered
                 .get(&option.name)
@@ -1231,6 +1286,7 @@ impl PrintDialog {
         let Some(printer) = printer else {
             *self.state.duplex.supported.borrow_mut() = None;
             self.rebuild_duplex_items(None);
+            self.rebuild_paper_items(None, None);
             self.rebuild_printer_options(None, None);
             self.state.preview.dirty.set(true);
             self.refresh_summary();
@@ -1240,6 +1296,7 @@ impl PrintDialog {
             *self.state.duplex.supported.borrow_mut() =
                 announcement.as_ref().and_then(|a| a.duplex.clone());
             self.rebuild_duplex_items(announcement.as_ref().and_then(|a| a.duplex.as_ref()));
+            self.rebuild_paper_items(Some(&printer), announcement.as_ref());
             self.rebuild_printer_options(Some(&printer), announcement.as_ref());
             self.state.preview.dirty.set(true);
             self.refresh_summary();
@@ -1257,6 +1314,7 @@ impl PrintDialog {
             *self.state.duplex.supported.borrow_mut() =
                 announcement.as_ref().and_then(|a| a.duplex.clone());
             self.rebuild_duplex_items(announcement.as_ref().and_then(|a| a.duplex.as_ref()));
+            self.rebuild_paper_items(Some(&printer), announcement.as_ref());
             self.rebuild_printer_options(Some(&printer), announcement.as_ref());
             self.state.preview.dirty.set(true);
             self.refresh_summary();
@@ -1264,6 +1322,7 @@ impl PrintDialog {
         }
         *self.state.duplex.supported.borrow_mut() = None;
         self.rebuild_duplex_items(None);
+        self.rebuild_paper_items(Some(&printer), None);
         self.rebuild_printer_options(Some(&printer), None);
         self.state.preview.dirty.set(true);
         self.refresh_summary();

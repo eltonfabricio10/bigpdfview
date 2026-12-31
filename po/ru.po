@@ -1200,6 +1200,45 @@ msgstr "Загрузка документа…"
 msgid "Open a PDF to start reading"
 msgstr "Откройте PDF, чтобы начать чтение"
 
+msgid "Executive"
+msgstr "Executive"
+
+msgid "Tabloid"
+msgstr "Tabloid"
+
+msgid "Statement"
+msgstr "Statement"
+
+msgid "Government Letter"
+msgstr "Government Letter"
+
+msgid "Government Legal"
+msgstr "Government Legal"
+
+msgid "Envelope DL"
+msgstr "Конверт DL"
+
+msgid "Envelope C5"
+msgstr "Конверт C5"
+
+msgid "Envelope C6"
+msgstr "Конверт C6"
+
+msgid "Envelope Monarch"
+msgstr "Конверт Monarch"
+
+msgid "Envelope 10"
+msgstr "Конверт 10"
+
+msgid "Envelope 9"
+msgstr "Конверт 9"
+
+msgid "Envelope B5"
+msgstr "Конверт B5"
+
+msgid "Envelope B4"
+msgstr "Конверт B4"
+
 msgid "Incorrect password. Check the password and try again."
 msgstr "Неверный пароль. Проверьте пароль и попробуйте снова."
 

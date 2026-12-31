@@ -492,7 +492,7 @@ mod tests {
             page_range: Some((2, 5)),
             copies: 3,
             collate: false,
-            paper: PAPER_A4,
+            paper: PAPER_A4.clone(),
             color: PrintColor::Grayscale,
             ..PrintOptions::default()
         };

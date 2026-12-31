@@ -1197,6 +1197,45 @@ msgstr "A carregar o documento…"
 msgid "Open a PDF to start reading"
 msgstr "Abra um PDF para começar a ler"
 
+msgid "Executive"
+msgstr "Executivo"
+
+msgid "Tabloid"
+msgstr "Tabloide"
+
+msgid "Statement"
+msgstr "Statement"
+
+msgid "Government Letter"
+msgstr "Carta governamental"
+
+msgid "Government Legal"
+msgstr "Ofício governamental"
+
+msgid "Envelope DL"
+msgstr "Envelope DL"
+
+msgid "Envelope C5"
+msgstr "Envelope C5"
+
+msgid "Envelope C6"
+msgstr "Envelope C6"
+
+msgid "Envelope Monarch"
+msgstr "Envelope Monarch"
+
+msgid "Envelope 10"
+msgstr "Envelope 10"
+
+msgid "Envelope 9"
+msgstr "Envelope 9"
+
+msgid "Envelope B5"
+msgstr "Envelope B5"
+
+msgid "Envelope B4"
+msgstr "Envelope B4"
+
 msgid "Incorrect password. Check the password and try again."
 msgstr "Palavra-passe incorreta. Verifique a palavra-passe e tente novamente."
 

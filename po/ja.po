@@ -1194,6 +1194,45 @@ msgstr "文書を読み込んでいます…"
 msgid "Open a PDF to start reading"
 msgstr "PDF を開いて読み始めましょう"
 
+msgid "Executive"
+msgstr "エグゼクティブ"
+
+msgid "Tabloid"
+msgstr "タブロイド"
+
+msgid "Statement"
+msgstr "ステートメント"
+
+msgid "Government Letter"
+msgstr "ガバメントレター"
+
+msgid "Government Legal"
+msgstr "ガバメントリーガル"
+
+msgid "Envelope DL"
+msgstr "封筒 DL"
+
+msgid "Envelope C5"
+msgstr "封筒 C5"
+
+msgid "Envelope C6"
+msgstr "封筒 C6"
+
+msgid "Envelope Monarch"
+msgstr "封筒 Monarch"
+
+msgid "Envelope 10"
+msgstr "封筒 10"
+
+msgid "Envelope 9"
+msgstr "封筒 9"
+
+msgid "Envelope B5"
+msgstr "封筒 B5"
+
+msgid "Envelope B4"
+msgstr "封筒 B4"
+
 msgid "Incorrect password. Check the password and try again."
 msgstr "パスワードが正しくありません。パスワードを確認して、もう一度お試しください。"
 

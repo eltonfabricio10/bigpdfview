@@ -624,15 +624,10 @@ fn build_page_controls(
     attach_label(grid, &tr("Paper"), row);
     let paper_combo = gtk::ComboBoxText::new();
     ellipsize_combo(&paper_combo);
+    // Nasce com o catálogo conhecido; quando o anúncio da
+    // impressora chega, a lista vira a que a fila oferece.
     for paper in PAPER_SIZES {
-        // Só Carta/Ofício têm nome traduzível; A4/A5/A3 são o mesmo
-        // em qualquer idioma.
-        let label = match paper.media {
-            "Letter" => tr("Letter"),
-            "Legal" => tr("Legal"),
-            _ => paper.name.to_string(),
-        };
-        paper_combo.append(Some(paper.media), &label);
+        paper_combo.append(Some(&paper.media), &crate::paper_sizes::paper_label(paper));
     }
     paper_combo.set_active_id(Some("A4"));
     grid.attach(&paper_combo, 1, row, 1, 1);

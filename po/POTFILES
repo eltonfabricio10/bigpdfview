@@ -33,6 +33,7 @@ src/page_ops.rs
 src/page_paint.rs
 src/page_texture.rs
 src/page_view.rs
+src/paper_sizes.rs
 src/password_dialog.rs
 src/pixel_buffer.rs
 src/poppler_service/tests.rs

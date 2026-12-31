@@ -1339,7 +1339,7 @@ mod tests {
             duplex: Duplex::LongEdge,
             orientation: PrintOrientation::Landscape,
             scale: PrintScale::Percent(100),
-            paper: PAPER_A5,
+            paper: PAPER_A5.clone(),
             rotation: 90,
             color: PrintColor::Color,
             ..options()
@@ -1460,7 +1460,7 @@ mod tests {
         // papel/orientação escolhidos não mandam, célula cheia.
         let opts = PrintOptions {
             preserve_page_sizes: true,
-            paper: PAPER_A5,
+            paper: PAPER_A5.clone(),
             orientation: PrintOrientation::Portrait,
             ..options()
         };

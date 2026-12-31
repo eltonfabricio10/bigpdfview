@@ -31,6 +31,7 @@ mod page_ops;
 mod page_paint;
 mod page_texture;
 mod page_view;
+mod paper_sizes;
 mod password_dialog;
 mod pixel_buffer;
 mod poppler_service;

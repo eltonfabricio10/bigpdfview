@@ -21,6 +21,7 @@
 use crate::i18n::{tr, trf};
 use cairo::{Context, Format, ImageSurface, PdfSurface};
 use poppler::Document;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -120,59 +121,63 @@ pub enum SheetOrder {
 
 /// Tamanho de papel, com o nome que o CUPS entende (`media`) e as
 /// dimensões em pontos (1 pt = 1/72 pol).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PaperSize {
-    pub name: &'static str,
-    pub media: &'static str,
+    pub name: Cow<'static, str>,
+    pub media: Cow<'static, str>,
     pub width_points: f64,
     pub height_points: f64,
 }
 
 pub const PAPER_A4: PaperSize = PaperSize {
-    name: "A4",
-    media: "A4",
+    name: Cow::Borrowed("A4"),
+    media: Cow::Borrowed("A4"),
     width_points: 595.0,
     height_points: 842.0,
 };
+#[allow(dead_code)] // usado nos testes e como referência
 pub const PAPER_LETTER: PaperSize = PaperSize {
-    name: "Letter",
-    media: "Letter",
+    name: Cow::Borrowed("Letter"),
+    media: Cow::Borrowed("Letter"),
     width_points: 612.0,
     height_points: 792.0,
 };
+#[allow(dead_code)] // usado nos testes e como referência
 pub const PAPER_LEGAL: PaperSize = PaperSize {
-    name: "Legal",
-    media: "Legal",
+    name: Cow::Borrowed("Legal"),
+    media: Cow::Borrowed("Legal"),
     width_points: 612.0,
     height_points: 1008.0,
 };
+#[allow(dead_code)] // usado nos testes e como referência
 pub const PAPER_A5: PaperSize = PaperSize {
-    name: "A5",
-    media: "A5",
+    name: Cow::Borrowed("A5"),
+    media: Cow::Borrowed("A5"),
     width_points: 420.0,
     height_points: 595.0,
 };
+#[allow(dead_code)] // usado nos testes e como referência
 pub const PAPER_A3: PaperSize = PaperSize {
-    name: "A3",
-    media: "A3",
+    name: Cow::Borrowed("A3"),
+    media: Cow::Borrowed("A3"),
     width_points: 842.0,
     height_points: 1191.0,
 };
 
-pub const PAPER_SIZES: [PaperSize; 5] = [PAPER_A4, PAPER_LETTER, PAPER_LEGAL, PAPER_A5, PAPER_A3];
+/// Lista quando não há impressora anunciando formatos
+/// (salvar como PDF): catálogo conhecido inteiro. Com
+/// impressora, a lista é a que a fila anuncia.
+pub const PAPER_SIZES: &[PaperSize] = crate::paper_sizes::KNOWN_PAPERS;
 
 pub fn paper_size_by_name(name: &str) -> PaperSize {
-    PAPER_SIZES
-        .iter()
-        .find(|paper| {
-            paper.name == name
-                || paper.media.eq_ignore_ascii_case(name)
-                // Nomes em português de versões antigas continuam
-                // valendo como chave interna (nunca exibidos).
-                || matches!((paper.media, name), ("Letter", "Carta") | ("Legal", "Ofício"))
-        })
-        .copied()
-        .unwrap_or(PAPER_A4)
+    // Nomes em português de versões antigas continuam
+    // valendo como chave interna (nunca exibidos).
+    let name = match name {
+        "Carta" => "Letter",
+        "Ofício" => "Legal",
+        other => other,
+    };
+    crate::paper_sizes::paper_from_media(name)
 }
 
 /// Uma marca de texto para compor sobre a página impressa:
@@ -376,7 +381,7 @@ impl Default for PrintOptions {
             print_to_file: None,
             orientation: PrintOrientation::Portrait,
             scale: PrintScale::ActualSize,
-            paper: PAPER_A4,
+            paper: PAPER_A4.clone(),
             margin_mm: 0.0,
             pages_per_sheet: 1,
             booklet: false,
@@ -3659,8 +3664,8 @@ mod tests {
             rotation: 0,
             scale: PrintScale::Percent(80),
             paper: PaperSize {
-                name: "A4",
-                media: "A4",
+                name: std::borrow::Cow::Borrowed("A4"),
+                media: std::borrow::Cow::Borrowed("A4"),
                 width_points: 595.0,
                 height_points: 842.0,
             },
@@ -3804,7 +3809,7 @@ mod tests {
             // Papel diferente do documento: gera arquivo novo, nunca
             // copia o A4 fingindo que é A3.
             PrintOptions {
-                paper: super::PAPER_A3,
+                paper: super::PAPER_A3.clone(),
                 ..PrintOptions::default()
             },
             // Orientação diferente da página: idem.
@@ -4668,7 +4673,7 @@ mod tests {
         // A4, o arquivo seria gerado em A4 (teste de fidelidade).
         let options = PrintOptions {
             print_to_file: Some(destination.clone()),
-            paper: super::PAPER_LETTER,
+            paper: super::PAPER_LETTER.clone(),
             ..PrintOptions::default()
         };
         service
@@ -5160,7 +5165,7 @@ mod tests {
         let directory = temp_work_dir("file-fidelity");
         let destination = directory.join("a3-paisagem.pdf");
         let options = PrintOptions {
-            paper: super::PAPER_A3,
+            paper: super::PAPER_A3.clone(),
             orientation: PrintOrientation::Landscape,
             ..PrintOptions::default()
         };
@@ -5834,7 +5839,7 @@ mod tests {
             &source,
             &copy_destination,
             &PrintOptions {
-                paper: super::PAPER_LETTER,
+                paper: super::PAPER_LETTER.clone(),
                 ..PrintOptions::default()
             },
             &cancel,

@@ -1458,8 +1458,8 @@ fn daily_extract_pages_keeps_count_content_and_original() {
         orientation: crate::printing::PrintOrientation::Auto,
         scale: crate::printing::PrintScale::ActualSize,
         paper: crate::printing::PaperSize {
-            name: "Página",
-            media: "Custom",
+            name: std::borrow::Cow::Borrowed("Página"),
+            media: std::borrow::Cow::Borrowed("Custom"),
             width_points: 612.0,
             height_points: 792.0,
         },

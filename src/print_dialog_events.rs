@@ -110,6 +110,7 @@ impl PrintDialog {
                     self.rebuild_duplex_items(
                         announcement.as_ref().and_then(|a| a.duplex.as_ref()),
                     );
+                    self.rebuild_paper_items(Some(&printer), announcement.as_ref());
                     self.rebuild_printer_options(Some(&printer), announcement.as_ref());
                     self.state.preview.dirty.set(true);
                     self.refresh_summary();
