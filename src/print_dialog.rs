@@ -1319,7 +1319,10 @@ impl PrintDialog {
                 })
                 .unwrap_or_else(|| candidates[0].clone());
             if !option.values.contains(&chosen) {
-                combo.append(Some(&chosen), &crate::printer_options::value_label(&chosen));
+                combo.append(
+                    Some(&chosen),
+                    &crate::printer_options::option_value_label(option, &chosen),
+                );
                 option.values.push(chosen.clone());
             }
             if combo.active_id().as_deref() != Some(chosen.as_str()) {
@@ -1477,7 +1480,7 @@ impl PrintDialog {
                 ) {
                     crate::paper_sizes::paper_label(&crate::paper_sizes::paper_from_media(value))
                 } else {
-                    crate::printer_options::value_label(value)
+                    crate::printer_options::option_value_label(&option, value)
                 };
                 combo.append(Some(value), &label);
             }

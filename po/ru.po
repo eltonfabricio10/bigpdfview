@@ -1200,6 +1200,9 @@ msgstr "Загрузка документа…"
 msgid "Open a PDF to start reading"
 msgstr "Откройте PDF, чтобы начать чтение"
 
+msgid "{size} in"
+msgstr "{size} дюйм."
+
 msgid "{paper} borderless"
 msgstr "{paper} без полей"
 
@@ -2124,14 +2127,8 @@ msgstr "Выходной лоток"
 msgid "Stapling"
 msgstr "Сшивание"
 
-msgid "Tray {number}"
-msgstr "Лоток {number}"
-
-msgid "Main tray"
-msgstr "Основной лоток"
-
-msgid "Manual feed"
-msgstr "Ручная подача"
+msgid "{label} {number}"
+msgstr "{label} {number}"
 
 msgid "Plain paper"
 msgstr "Обычная бумага"
@@ -2139,11 +2136,50 @@ msgstr "Обычная бумага"
 msgid "Glossy paper"
 msgstr "Глянцевая бумага"
 
+msgid "Premium glossy paper"
+msgstr "Премиальная глянцевая бумага"
+
 msgid "Matte paper"
 msgstr "Матовая бумага"
 
+msgid "Premium matte paper"
+msgstr "Премиальная матовая бумага"
+
+msgid "Double-sided matte paper"
+msgstr "Двусторонняя матовая бумага"
+
 msgid "Photo paper"
 msgstr "Фотобумага"
+
+msgid "Photographic"
+msgstr "Фотографическая"
+
+msgid "Glossy photo paper"
+msgstr "Глянцевая фотобумага"
+
+msgid "High-gloss photo paper"
+msgstr "Высокоглянцевая фотобумага"
+
+msgid "Semi-gloss photo paper"
+msgstr "Полуглянцевая фотобумага"
+
+msgid "Satin photo paper"
+msgstr "Сатиновая фотобумага"
+
+msgid "Matte photo paper"
+msgstr "Матовая фотобумага"
+
+msgid "Photo film"
+msgstr "Фотоплёнка"
+
+msgid "Glossy photo film"
+msgstr "Глянцевая фотоплёнка"
+
+msgid "Matte photo film"
+msgstr "Матовая фотоплёнка"
+
+msgid "Back-print film"
+msgstr "Плёнка с печатью на обороте"
 
 msgid "Recycled paper"
 msgstr "Переработанная бумага"
@@ -2151,8 +2187,29 @@ msgstr "Переработанная бумага"
 msgid "Envelope"
 msgstr "Конверт"
 
+msgid "Window envelope"
+msgstr "Конверт с окном"
+
+msgid "Thick envelope"
+msgstr "Плотный конверт"
+
+msgid "Thin envelope"
+msgstr "Тонкий конверт"
+
+msgid "Pharmacy envelope"
+msgstr "Аптечный конверт"
+
 msgid "Labels"
 msgstr "Этикетки"
+
+msgid "Glossy labels"
+msgstr "Глянцевые этикетки"
+
+msgid "Matte labels"
+msgstr "Матовые этикетки"
+
+msgid "Stickers"
+msgstr "Наклейки"
 
 msgid "Thick paper"
 msgstr "Плотная бумага"
@@ -2162,6 +2219,126 @@ msgstr "Тонкая бумага"
 
 msgid "Transparency"
 msgstr "Плёнка"
+
+msgid "Coated paper"
+msgstr "Мелованная бумага"
+
+msgid "Inkjet paper"
+msgstr "Бумага для струйной печати"
+
+msgid "High-resolution paper"
+msgstr "Бумага высокого разрешения"
+
+msgid "Preprinted paper"
+msgstr "Предварительно запечатанная бумага"
+
+msgid "Letterhead"
+msgstr "Фирменный бланк"
+
+msgid "Bond paper"
+msgstr "Бумага bond"
+
+msgid "Color paper"
+msgstr "Цветная бумага"
+
+msgid "Postcard"
+msgstr "Открытка"
+
+msgid "Glossy postcard"
+msgstr "Глянцевая открытка"
+
+msgid "Hagaki postcard"
+msgstr "Открытка хагаки"
+
+msgid "Inkjet hagaki postcard"
+msgstr "Открытка хагаки для струйной печати"
+
+msgid "Greeting card"
+msgstr "Поздравительная открытка"
+
+msgid "Continuous paper"
+msgstr "Непрерывная бумага"
+
+msgid "Long continuous paper"
+msgstr "Длинная непрерывная бумага"
+
+msgid "Short continuous paper"
+msgstr "Короткая непрерывная бумага"
+
+msgid "Tab paper"
+msgstr "Бумага с разделителями"
+
+msgid "Multi-part form"
+msgstr "Многослойный бланк"
+
+msgid "Multi-layer paper"
+msgstr "Многослойная бумага"
+
+msgid "Screen film"
+msgstr "Плёнка для трафаретной печати"
+
+msgid "Roll paper"
+msgstr "Рулонная бумага"
+
+msgid "Printable disc"
+msgstr "Диск для печати"
+
+msgid "Glossy printable disc"
+msgstr "Глянцевый диск для печати"
+
+msgid "Canvas"
+msgstr "Холст"
+
+msgid "Fine art paper"
+msgstr "Художественная бумага"
+
+msgid "Rough paper"
+msgstr "Шероховатая бумага"
+
+msgid "Vellum paper"
+msgstr "Веленовая бумага"
+
+msgid "Pre-punched paper"
+msgstr "Предварительно перфорированная бумага"
+
+msgid "Tracing paper"
+msgstr "Калька"
+
+msgid "Japanese paper"
+msgstr "Японская бумага"
+
+msgid "Synthetic paper"
+msgstr "Синтетическая бумага"
+
+msgid "Magnetic paper"
+msgstr "Магнитная бумага"
+
+msgid "Water-resistant paper"
+msgstr "Водостойкая бумага"
+
+msgid "Textured paper"
+msgstr "Текстурная бумага"
+
+msgid "Board paper"
+msgstr "Картон"
+
+msgid "Delivery slip"
+msgstr "Накладная"
+
+msgid "Professional paper"
+msgstr "Профессиональная бумага"
+
+msgid "Other"
+msgstr "Другое"
+
+msgid "Tray {number}"
+msgstr "Лоток {number}"
+
+msgid "Main tray"
+msgstr "Основной лоток"
+
+msgid "Manual feed"
+msgstr "Ручная подача"
 
 msgid "Draft"
 msgstr "Черновик"

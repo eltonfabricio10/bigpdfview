@@ -148,12 +148,19 @@ pub fn parse_printer_options(output: &str) -> Vec<PrinterOption> {
     options
 }
 
+/// Opção de tipo de papel, em qualquer nome que a fila use
+/// (`media-type`, `CnMediaType`, `BRMediaType`…).
+fn is_paper_type_option(name: &str) -> bool {
+    let name = normalized_name(name);
+    name.contains("mediatype") || name.contains("papertype")
+}
+
 /// Rótulo simples da opção: conhecido traduzido, resto como veio.
 pub fn option_label(option: &PrinterOption) -> String {
     let name = normalized_name(&option.name);
     if name.contains("inputslot") || name.contains("papersource") || name == "mediasource" {
         tr("Paper source")
-    } else if name.contains("mediatype") || name.contains("papertype") {
+    } else if is_paper_type_option(&option.name) {
         tr("Paper type")
     } else if name.contains("printquality") || name == "quality" {
         tr("Print quality")
@@ -184,6 +191,144 @@ pub fn option_label(option: &PrinterOption) -> String {
     } else {
         option.description.clone()
     }
+}
+
+/// Rótulo do valor no contexto da opção: tipo de papel tem
+/// vocabulário próprio (IPP, Canon, Epson, HP, Brother…), e
+/// valor igual em outra opção quer dizer outra coisa — `COLOR`
+/// no tipo de papel é papel colorido, não impressão em cores.
+/// Só o rótulo muda; o valor enviado é o anunciado, intacto.
+pub fn option_value_label(option: &PrinterOption, value: &str) -> String {
+    if is_paper_type_option(&option.name) {
+        if let Some(label) = paper_type_label(value) {
+            return label;
+        }
+    }
+    value_label(value)
+}
+
+/// Nome simples traduzido do tipo de papel anunciado, ou
+/// `None` para o que não se conhece (aparece como veio).
+/// Variante numerada do fabricante (`PlainPaper2`, `HEAVY1`,
+/// `COLOR1`) ganha o número depois do nome simples.
+fn paper_type_label(value: &str) -> Option<String> {
+    let normalized = normalized_name(value);
+    if let Some(label) = paper_type_base_label(&normalized) {
+        return Some(label);
+    }
+    let base = normalized.trim_end_matches(|c: char| c.is_ascii_digit());
+    let number = &normalized[base.len()..];
+    // Sufixo de gramatura da Canon (`PlainPaperL`, `HEAVYL`).
+    let base = base.strip_suffix('l').unwrap_or(base);
+    let label = paper_type_base_label(base)?;
+    if number.is_empty() {
+        Some(label)
+    } else {
+        Some(trf(
+            "{label} {number}",
+            &[("label", label), ("number", number.to_string())],
+        ))
+    }
+}
+
+fn paper_type_base_label(normalized: &str) -> Option<String> {
+    let label = match normalized {
+        "plain" | "plainpaper" | "normalpaper" | "stationery" | "standard" => tr("Plain paper"),
+        "glossy" | "glossypaper" | "brochureglossy" => tr("Glossy paper"),
+        "premiumglossy" | "ultraglossy" | "glossygold" | "plusglossy" => tr("Premium glossy paper"),
+        "matte" | "mattepaper" | "brochurematte" => tr("Matte paper"),
+        "premiummatte" | "fineartpremiummatte" => tr("Premium matte paper"),
+        "doublesidedmatte" | "mattedoublesided" => tr("Double-sided matte paper"),
+        "photo" | "photopaper" => tr("Photo paper"),
+        // Como a fila anuncia, sozinho: "Fotográfico".
+        "photographic" => tr("Photographic"),
+        "photographicglossy" | "glossyphoto" | "glossyphotopaper" | "photoglossy" => {
+            tr("Glossy photo paper")
+        }
+        "photographichighgloss" | "highgloss" | "highglossphoto" => tr("High-gloss photo paper"),
+        "photographicsemigloss"
+        | "semigloss"
+        | "semiglossy"
+        | "semiglossphoto"
+        | "plussemigloss" => tr("Semi-gloss photo paper"),
+        "photographicsatin" | "satin" | "luster" | "proluster" | "satinphoto" => {
+            tr("Satin photo paper")
+        }
+        "photographicmatte" | "mattephoto" | "mattephotopaper" | "photomatte" => {
+            tr("Matte photo paper")
+        }
+        "photographicfilm" | "photofilm" => tr("Photo film"),
+        "photographicfilmglossy" | "glossyphotofilm" => tr("Glossy photo film"),
+        "photographicfilmmatte" | "mattephotofilm" => tr("Matte photo film"),
+        "backprintfilm" => tr("Back-print film"),
+        "recycled" | "recycledpaper" | "stationeryrecycled" => tr("Recycled paper"),
+        "envelope" | "envelopes" | "envelopeplain" => tr("Envelope"),
+        "envelopewindow" => tr("Window envelope"),
+        "envthick" | "thickenvelope" => tr("Thick envelope"),
+        "envthin" | "thinenvelope" => tr("Thin envelope"),
+        "medicineenvelope" | "pharmacyenvelope" => tr("Pharmacy envelope"),
+        "labels" | "label" => tr("Labels"),
+        "glossylabel" | "glossylabels" => tr("Glossy labels"),
+        "mattelabel" | "mattelabels" => tr("Matte labels"),
+        "sticker" | "stickers" | "photosticker" | "photostickers" => tr("Stickers"),
+        "cardstock"
+        | "card"
+        | "thick"
+        | "thickpaper"
+        | "thickerpaper"
+        | "heavy"
+        | "heavypaper"
+        | "stationeryheavyweight"
+        | "heavyweight" => tr("Thick paper"),
+        "thin" | "thinpaper" | "light" | "lightpaper" | "stationerylightweight" | "lightweight" => {
+            tr("Thin paper")
+        }
+        "transparency" | "ohp" | "transparent" => tr("Transparency"),
+        "stationerycoated" | "coated" | "coatedpaper" | "mattecoated" => tr("Coated paper"),
+        "stationeryinkjet" | "inkjet" | "inkjetpaper" => tr("Inkjet paper"),
+        "highres" | "highresolution" | "highresolutionpaper" => tr("High-resolution paper"),
+        "stationerypreprinted" | "preprinted" | "preprintedpaper" => tr("Preprinted paper"),
+        "stationeryletterhead" | "letterhead" | "lhead" | "lheadheavy" | "lheadplain" => {
+            tr("Letterhead")
+        }
+        "stationerybond" | "bond" | "bondpaper" => tr("Bond paper"),
+        "color" | "colorpaper" | "colouredpaper" | "coloredpaper" => tr("Color paper"),
+        "postcard" | "ijpostcard" | "inkjetpostcard" => tr("Postcard"),
+        "ijglossypostcard" | "glossypostcard" | "inkjetglossypostcard" => tr("Glossy postcard"),
+        "hagaki" => tr("Hagaki postcard"),
+        "inkjethagaki" | "ijhagaki" => tr("Inkjet hagaki postcard"),
+        "greetingcard" | "greetingcards" => tr("Greeting card"),
+        "continuous" => tr("Continuous paper"),
+        "continuouslong" => tr("Long continuous paper"),
+        "continuousshort" => tr("Short continuous paper"),
+        "tabstock" | "precuttabs" | "fullcuttabs" | "tabs" | "divider" | "dividers" => {
+            tr("Tab paper")
+        }
+        "multipartform" => tr("Multi-part form"),
+        "multilayer" => tr("Multi-layer paper"),
+        "screen" | "screenpaged" => tr("Screen film"),
+        "roll" | "rollpaper" => tr("Roll paper"),
+        "disc" | "cddvd" | "printabledisc" => tr("Printable disc"),
+        "discglossy" | "cddvdglossy" | "glossyprintabledisc" => tr("Glossy printable disc"),
+        "canvas" => tr("Canvas"),
+        "fineart" | "fineartpaper" | "otherfineart" | "otherfineartpaper" => tr("Fine art paper"),
+        "rough" | "roughpaper" => tr("Rough paper"),
+        "vellum" | "vellumpaper" => tr("Vellum paper"),
+        "prepunched" | "prepunchedpaper" => tr("Pre-punched paper"),
+        "tracing" | "tracingpaper" => tr("Tracing paper"),
+        "japanese" | "japanesepaper" | "washi" => tr("Japanese paper"),
+        "synpp" | "synpes" | "synthetic" | "syntheticpaper" => tr("Synthetic paper"),
+        "magnetic" | "magneticpaper" => tr("Magnetic paper"),
+        "waterproof" | "waterresistant" | "waterresistantpaper" => tr("Water-resistant paper"),
+        "texture" | "textured" | "texturepaper" | "texturedpaper" => tr("Textured paper"),
+        "board" | "boardpaper" | "popboard" => tr("Board paper"),
+        "deliveryslip" => tr("Delivery slip"),
+        "professional" | "professionalpaper" => tr("Professional paper"),
+        "custom" | "custompaper" => tr("Custom"),
+        "other" => tr("Other"),
+        _ => return None,
+    };
+    Some(label)
 }
 
 /// Rótulo simples do valor: conhecido traduzido, resto como veio
@@ -598,6 +743,82 @@ print-scaling/Print Scaling: *auto fit fill none\n";
         assert_eq!(value_label("Plain"), "Plain paper");
         assert_eq!(value_label("600dpi"), "600dpi");
         assert_eq!(value_label("TopLeft"), "TopLeft");
+    }
+
+    #[test]
+    fn paper_types_all_show_translated_and_sent_name_stays() {
+        // Tipo de papel escapava em inglês: IPP anuncia
+        // `photographic-glossy`, Canon `GlossyGold`/`COLOR1`,
+        // Brother `EnvThick`… Todos ganham nome simples, e o
+        // valor que viaja continua o anunciado, intacto.
+        let output = "media-type/Media Type: *stationery stationery-coated \
+photographic photographic-glossy photographic-semi-gloss photographic-matte envelope-window \
+cardstock hagaki\n\
+CnMediaType/Media Type: *PlainPaper GlossyGold SemiGloss MattePhoto COLOR1 \
+HEAVY2 PlainPaperL GreetingCard\n\
+BRMediaType/Media Type: *Plain EnvThick EnvThin RecycledPaper\n";
+        let options = parse_printer_options(output);
+        let labels: Vec<Vec<String>> = options
+            .iter()
+            .map(|option| {
+                option
+                    .values
+                    .iter()
+                    .map(|value| option_value_label(option, value))
+                    .collect()
+            })
+            .collect();
+        assert_eq!(
+            labels[0],
+            [
+                "Plain paper",
+                "Coated paper",
+                "Photographic",
+                "Glossy photo paper",
+                "Semi-gloss photo paper",
+                "Matte photo paper",
+                "Window envelope",
+                "Thick paper",
+                "Hagaki postcard"
+            ]
+        );
+        assert_eq!(
+            labels[1],
+            [
+                "Plain paper",
+                "Premium glossy paper",
+                "Semi-gloss photo paper",
+                "Matte photo paper",
+                "Color paper 1",
+                "Thick paper 2",
+                "Plain paper",
+                "Greeting card"
+            ]
+        );
+        assert_eq!(
+            labels[2],
+            [
+                "Plain paper",
+                "Thick envelope",
+                "Thin envelope",
+                "Recycled paper"
+            ]
+        );
+        // `COLOR` fora do tipo de papel continua sendo cor de
+        // impressão, e o envio leva o nome anunciado.
+        assert_eq!(value_label("color"), "In color");
+        let choices: Vec<(String, String)> = options
+            .iter()
+            .map(|option| (option.name.clone(), option.values[1].clone()))
+            .collect();
+        assert_eq!(
+            clean_choices(&choices),
+            [
+                ("media-type".to_string(), "stationery-coated".to_string()),
+                ("CnMediaType".to_string(), "GlossyGold".to_string()),
+                ("BRMediaType".to_string(), "EnvThick".to_string()),
+            ]
+        );
     }
 
     #[test]

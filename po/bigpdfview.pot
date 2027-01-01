@@ -1194,6 +1194,9 @@ msgstr ""
 msgid "Open a PDF to start reading"
 msgstr ""
 
+msgid "{size} in"
+msgstr ""
+
 msgid "{paper} borderless"
 msgstr ""
 
@@ -2115,13 +2118,7 @@ msgstr ""
 msgid "Stapling"
 msgstr ""
 
-msgid "Tray {number}"
-msgstr ""
-
-msgid "Main tray"
-msgstr ""
-
-msgid "Manual feed"
+msgid "{label} {number}"
 msgstr ""
 
 msgid "Plain paper"
@@ -2130,10 +2127,49 @@ msgstr ""
 msgid "Glossy paper"
 msgstr ""
 
+msgid "Premium glossy paper"
+msgstr ""
+
 msgid "Matte paper"
 msgstr ""
 
+msgid "Premium matte paper"
+msgstr ""
+
+msgid "Double-sided matte paper"
+msgstr ""
+
 msgid "Photo paper"
+msgstr ""
+
+msgid "Photographic"
+msgstr ""
+
+msgid "Glossy photo paper"
+msgstr ""
+
+msgid "High-gloss photo paper"
+msgstr ""
+
+msgid "Semi-gloss photo paper"
+msgstr ""
+
+msgid "Satin photo paper"
+msgstr ""
+
+msgid "Matte photo paper"
+msgstr ""
+
+msgid "Photo film"
+msgstr ""
+
+msgid "Glossy photo film"
+msgstr ""
+
+msgid "Matte photo film"
+msgstr ""
+
+msgid "Back-print film"
 msgstr ""
 
 msgid "Recycled paper"
@@ -2142,7 +2178,28 @@ msgstr ""
 msgid "Envelope"
 msgstr ""
 
+msgid "Window envelope"
+msgstr ""
+
+msgid "Thick envelope"
+msgstr ""
+
+msgid "Thin envelope"
+msgstr ""
+
+msgid "Pharmacy envelope"
+msgstr ""
+
 msgid "Labels"
+msgstr ""
+
+msgid "Glossy labels"
+msgstr ""
+
+msgid "Matte labels"
+msgstr ""
+
+msgid "Stickers"
 msgstr ""
 
 msgid "Thick paper"
@@ -2152,6 +2209,126 @@ msgid "Thin paper"
 msgstr ""
 
 msgid "Transparency"
+msgstr ""
+
+msgid "Coated paper"
+msgstr ""
+
+msgid "Inkjet paper"
+msgstr ""
+
+msgid "High-resolution paper"
+msgstr ""
+
+msgid "Preprinted paper"
+msgstr ""
+
+msgid "Letterhead"
+msgstr ""
+
+msgid "Bond paper"
+msgstr ""
+
+msgid "Color paper"
+msgstr ""
+
+msgid "Postcard"
+msgstr ""
+
+msgid "Glossy postcard"
+msgstr ""
+
+msgid "Hagaki postcard"
+msgstr ""
+
+msgid "Inkjet hagaki postcard"
+msgstr ""
+
+msgid "Greeting card"
+msgstr ""
+
+msgid "Continuous paper"
+msgstr ""
+
+msgid "Long continuous paper"
+msgstr ""
+
+msgid "Short continuous paper"
+msgstr ""
+
+msgid "Tab paper"
+msgstr ""
+
+msgid "Multi-part form"
+msgstr ""
+
+msgid "Multi-layer paper"
+msgstr ""
+
+msgid "Screen film"
+msgstr ""
+
+msgid "Roll paper"
+msgstr ""
+
+msgid "Printable disc"
+msgstr ""
+
+msgid "Glossy printable disc"
+msgstr ""
+
+msgid "Canvas"
+msgstr ""
+
+msgid "Fine art paper"
+msgstr ""
+
+msgid "Rough paper"
+msgstr ""
+
+msgid "Vellum paper"
+msgstr ""
+
+msgid "Pre-punched paper"
+msgstr ""
+
+msgid "Tracing paper"
+msgstr ""
+
+msgid "Japanese paper"
+msgstr ""
+
+msgid "Synthetic paper"
+msgstr ""
+
+msgid "Magnetic paper"
+msgstr ""
+
+msgid "Water-resistant paper"
+msgstr ""
+
+msgid "Textured paper"
+msgstr ""
+
+msgid "Board paper"
+msgstr ""
+
+msgid "Delivery slip"
+msgstr ""
+
+msgid "Professional paper"
+msgstr ""
+
+msgid "Other"
+msgstr ""
+
+msgid "Tray {number}"
+msgstr ""
+
+msgid "Main tray"
+msgstr ""
+
+msgid "Manual feed"
 msgstr ""
 
 msgid "Draft"

@@ -1194,6 +1194,9 @@ msgstr "文書を読み込んでいます…"
 msgid "Open a PDF to start reading"
 msgstr "PDF を開いて読み始めましょう"
 
+msgid "{size} in"
+msgstr "{size} インチ"
+
 msgid "{paper} borderless"
 msgstr "{paper} フチなし"
 
@@ -2112,14 +2115,8 @@ msgstr "排紙トレイ"
 msgid "Stapling"
 msgstr "ステープル"
 
-msgid "Tray {number}"
-msgstr "トレイ {number}"
-
-msgid "Main tray"
-msgstr "メイントレイ"
-
-msgid "Manual feed"
-msgstr "手差し"
+msgid "{label} {number}"
+msgstr "{label} {number}"
 
 msgid "Plain paper"
 msgstr "普通紙"
@@ -2127,11 +2124,50 @@ msgstr "普通紙"
 msgid "Glossy paper"
 msgstr "光沢紙"
 
+msgid "Premium glossy paper"
+msgstr "プレミアム光沢紙"
+
 msgid "Matte paper"
 msgstr "マット紙"
 
+msgid "Premium matte paper"
+msgstr "プレミアムマット紙"
+
+msgid "Double-sided matte paper"
+msgstr "両面マット紙"
+
 msgid "Photo paper"
 msgstr "写真用紙"
+
+msgid "Photographic"
+msgstr "写真"
+
+msgid "Glossy photo paper"
+msgstr "光沢写真用紙"
+
+msgid "High-gloss photo paper"
+msgstr "高光沢写真用紙"
+
+msgid "Semi-gloss photo paper"
+msgstr "半光沢写真用紙"
+
+msgid "Satin photo paper"
+msgstr "サテン写真用紙"
+
+msgid "Matte photo paper"
+msgstr "マット写真用紙"
+
+msgid "Photo film"
+msgstr "写真フィルム"
+
+msgid "Glossy photo film"
+msgstr "光沢写真フィルム"
+
+msgid "Matte photo film"
+msgstr "マット写真フィルム"
+
+msgid "Back-print film"
+msgstr "裏面印刷フィルム"
 
 msgid "Recycled paper"
 msgstr "再生紙"
@@ -2139,8 +2175,29 @@ msgstr "再生紙"
 msgid "Envelope"
 msgstr "封筒"
 
+msgid "Window envelope"
+msgstr "窓付き封筒"
+
+msgid "Thick envelope"
+msgstr "厚手封筒"
+
+msgid "Thin envelope"
+msgstr "薄手封筒"
+
+msgid "Pharmacy envelope"
+msgstr "薬袋封筒"
+
 msgid "Labels"
 msgstr "ラベル"
+
+msgid "Glossy labels"
+msgstr "光沢ラベル"
+
+msgid "Matte labels"
+msgstr "マットラベル"
+
+msgid "Stickers"
+msgstr "ステッカー"
 
 msgid "Thick paper"
 msgstr "厚紙"
@@ -2150,6 +2207,126 @@ msgstr "薄紙"
 
 msgid "Transparency"
 msgstr "OHPフィルム"
+
+msgid "Coated paper"
+msgstr "コート紙"
+
+msgid "Inkjet paper"
+msgstr "インクジェット紙"
+
+msgid "High-resolution paper"
+msgstr "高解像度紙"
+
+msgid "Preprinted paper"
+msgstr "プレプリント紙"
+
+msgid "Letterhead"
+msgstr "レターヘッド"
+
+msgid "Bond paper"
+msgstr "ボンド紙"
+
+msgid "Color paper"
+msgstr "カラー紙"
+
+msgid "Postcard"
+msgstr "はがき"
+
+msgid "Glossy postcard"
+msgstr "光沢はがき"
+
+msgid "Hagaki postcard"
+msgstr "はがき"
+
+msgid "Inkjet hagaki postcard"
+msgstr "インクジェットはがき"
+
+msgid "Greeting card"
+msgstr "グリーティングカード"
+
+msgid "Continuous paper"
+msgstr "連続紙"
+
+msgid "Long continuous paper"
+msgstr "長尺連続紙"
+
+msgid "Short continuous paper"
+msgstr "短尺連続紙"
+
+msgid "Tab paper"
+msgstr "インデックス紙"
+
+msgid "Multi-part form"
+msgstr "複写式フォーム"
+
+msgid "Multi-layer paper"
+msgstr "多層紙"
+
+msgid "Screen film"
+msgstr "スクリーンフィルム"
+
+msgid "Roll paper"
+msgstr "ロール紙"
+
+msgid "Printable disc"
+msgstr "印刷可能ディスク"
+
+msgid "Glossy printable disc"
+msgstr "光沢印刷可能ディスク"
+
+msgid "Canvas"
+msgstr "キャンバス"
+
+msgid "Fine art paper"
+msgstr "ファインアート紙"
+
+msgid "Rough paper"
+msgstr "ラフ紙"
+
+msgid "Vellum paper"
+msgstr "ベラム紙"
+
+msgid "Pre-punched paper"
+msgstr "プレパンチ紙"
+
+msgid "Tracing paper"
+msgstr "トレーシングペーパー"
+
+msgid "Japanese paper"
+msgstr "和紙"
+
+msgid "Synthetic paper"
+msgstr "合成紙"
+
+msgid "Magnetic paper"
+msgstr "マグネット紙"
+
+msgid "Water-resistant paper"
+msgstr "耐水紙"
+
+msgid "Textured paper"
+msgstr "テクスチャー紙"
+
+msgid "Board paper"
+msgstr "厚紙"
+
+msgid "Delivery slip"
+msgstr "納品書"
+
+msgid "Professional paper"
+msgstr "プロフェッショナル紙"
+
+msgid "Other"
+msgstr "その他"
+
+msgid "Tray {number}"
+msgstr "トレイ {number}"
+
+msgid "Main tray"
+msgstr "メイントレイ"
+
+msgid "Manual feed"
+msgstr "手差し"
 
 msgid "Draft"
 msgstr "ドラフト"

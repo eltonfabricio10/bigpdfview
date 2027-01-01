@@ -1197,6 +1197,9 @@ msgstr "Cargando documento…"
 msgid "Open a PDF to start reading"
 msgstr "Abre un PDF para empezar a leer"
 
+msgid "{size} in"
+msgstr "{size} pulg."
+
 msgid "{paper} borderless"
 msgstr "{paper} sin bordes"
 
@@ -2118,14 +2121,8 @@ msgstr "Bandeja de salida"
 msgid "Stapling"
 msgstr "Grapado"
 
-msgid "Tray {number}"
-msgstr "Bandeja {number}"
-
-msgid "Main tray"
-msgstr "Bandeja principal"
-
-msgid "Manual feed"
-msgstr "Alimentación manual"
+msgid "{label} {number}"
+msgstr "{label} {number}"
 
 msgid "Plain paper"
 msgstr "Papel normal"
@@ -2133,11 +2130,50 @@ msgstr "Papel normal"
 msgid "Glossy paper"
 msgstr "Papel brillante"
 
+msgid "Premium glossy paper"
+msgstr "Papel brillante premium"
+
 msgid "Matte paper"
 msgstr "Papel mate"
 
+msgid "Premium matte paper"
+msgstr "Papel mate premium"
+
+msgid "Double-sided matte paper"
+msgstr "Papel mate a doble cara"
+
 msgid "Photo paper"
 msgstr "Papel fotográfico"
+
+msgid "Photographic"
+msgstr "Fotográfico"
+
+msgid "Glossy photo paper"
+msgstr "Papel fotográfico brillante"
+
+msgid "High-gloss photo paper"
+msgstr "Papel fotográfico de alto brillo"
+
+msgid "Semi-gloss photo paper"
+msgstr "Papel fotográfico semibrillante"
+
+msgid "Satin photo paper"
+msgstr "Papel fotográfico satinado"
+
+msgid "Matte photo paper"
+msgstr "Papel fotográfico mate"
+
+msgid "Photo film"
+msgstr "Película fotográfica"
+
+msgid "Glossy photo film"
+msgstr "Película fotográfica brillante"
+
+msgid "Matte photo film"
+msgstr "Película fotográfica mate"
+
+msgid "Back-print film"
+msgstr "Película de impresión por el reverso"
 
 msgid "Recycled paper"
 msgstr "Papel reciclado"
@@ -2145,8 +2181,29 @@ msgstr "Papel reciclado"
 msgid "Envelope"
 msgstr "Sobre"
 
+msgid "Window envelope"
+msgstr "Sobre con ventana"
+
+msgid "Thick envelope"
+msgstr "Sobre grueso"
+
+msgid "Thin envelope"
+msgstr "Sobre fino"
+
+msgid "Pharmacy envelope"
+msgstr "Sobre de farmacia"
+
 msgid "Labels"
 msgstr "Etiquetas"
+
+msgid "Glossy labels"
+msgstr "Etiquetas brillantes"
+
+msgid "Matte labels"
+msgstr "Etiquetas mates"
+
+msgid "Stickers"
+msgstr "Pegatinas"
 
 msgid "Thick paper"
 msgstr "Papel grueso"
@@ -2156,6 +2213,126 @@ msgstr "Papel fino"
 
 msgid "Transparency"
 msgstr "Transparencia"
+
+msgid "Coated paper"
+msgstr "Papel estucado"
+
+msgid "Inkjet paper"
+msgstr "Papel para inyección de tinta"
+
+msgid "High-resolution paper"
+msgstr "Papel de alta resolución"
+
+msgid "Preprinted paper"
+msgstr "Papel preimpreso"
+
+msgid "Letterhead"
+msgstr "Papel con membrete"
+
+msgid "Bond paper"
+msgstr "Papel bond"
+
+msgid "Color paper"
+msgstr "Papel de color"
+
+msgid "Postcard"
+msgstr "Tarjeta postal"
+
+msgid "Glossy postcard"
+msgstr "Tarjeta postal brillante"
+
+msgid "Hagaki postcard"
+msgstr "Tarjeta postal hagaki"
+
+msgid "Inkjet hagaki postcard"
+msgstr "Tarjeta postal hagaki para inyección de tinta"
+
+msgid "Greeting card"
+msgstr "Tarjeta de felicitación"
+
+msgid "Continuous paper"
+msgstr "Papel continuo"
+
+msgid "Long continuous paper"
+msgstr "Papel continuo largo"
+
+msgid "Short continuous paper"
+msgstr "Papel continuo corto"
+
+msgid "Tab paper"
+msgstr "Papel con pestañas"
+
+msgid "Multi-part form"
+msgstr "Formulario de varias copias"
+
+msgid "Multi-layer paper"
+msgstr "Papel multicapa"
+
+msgid "Screen film"
+msgstr "Película para serigrafía"
+
+msgid "Roll paper"
+msgstr "Papel en rollo"
+
+msgid "Printable disc"
+msgstr "Disco imprimible"
+
+msgid "Glossy printable disc"
+msgstr "Disco imprimible brillante"
+
+msgid "Canvas"
+msgstr "Lienzo"
+
+msgid "Fine art paper"
+msgstr "Papel de bellas artes"
+
+msgid "Rough paper"
+msgstr "Papel rugoso"
+
+msgid "Vellum paper"
+msgstr "Papel vitela"
+
+msgid "Pre-punched paper"
+msgstr "Papel preperforado"
+
+msgid "Tracing paper"
+msgstr "Papel de calco"
+
+msgid "Japanese paper"
+msgstr "Papel japonés"
+
+msgid "Synthetic paper"
+msgstr "Papel sintético"
+
+msgid "Magnetic paper"
+msgstr "Papel magnético"
+
+msgid "Water-resistant paper"
+msgstr "Papel resistente al agua"
+
+msgid "Textured paper"
+msgstr "Papel texturizado"
+
+msgid "Board paper"
+msgstr "Cartulina"
+
+msgid "Delivery slip"
+msgstr "Albarán de entrega"
+
+msgid "Professional paper"
+msgstr "Papel profesional"
+
+msgid "Other"
+msgstr "Otro"
+
+msgid "Tray {number}"
+msgstr "Bandeja {number}"
+
+msgid "Main tray"
+msgstr "Bandeja principal"
+
+msgid "Manual feed"
+msgstr "Alimentación manual"
 
 msgid "Draft"
 msgstr "Borrador"

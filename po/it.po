@@ -1197,6 +1197,9 @@ msgstr "Caricamento del documento…"
 msgid "Open a PDF to start reading"
 msgstr "Apri un PDF per iniziare a leggere"
 
+msgid "{size} in"
+msgstr "{size} poll."
+
 msgid "{paper} borderless"
 msgstr "{paper} senza bordi"
 
@@ -2118,14 +2121,8 @@ msgstr "Vassoio di uscita"
 msgid "Stapling"
 msgstr "Pinzatura"
 
-msgid "Tray {number}"
-msgstr "Vassoio {number}"
-
-msgid "Main tray"
-msgstr "Vassoio principale"
-
-msgid "Manual feed"
-msgstr "Alimentazione manuale"
+msgid "{label} {number}"
+msgstr "{label} {number}"
 
 msgid "Plain paper"
 msgstr "Carta normale"
@@ -2133,11 +2130,50 @@ msgstr "Carta normale"
 msgid "Glossy paper"
 msgstr "Carta lucida"
 
+msgid "Premium glossy paper"
+msgstr "Carta lucida premium"
+
 msgid "Matte paper"
 msgstr "Carta opaca"
 
+msgid "Premium matte paper"
+msgstr "Carta opaca premium"
+
+msgid "Double-sided matte paper"
+msgstr "Carta opaca fronte-retro"
+
 msgid "Photo paper"
 msgstr "Carta fotografica"
+
+msgid "Photographic"
+msgstr "Fotografica"
+
+msgid "Glossy photo paper"
+msgstr "Carta fotografica lucida"
+
+msgid "High-gloss photo paper"
+msgstr "Carta fotografica molto lucida"
+
+msgid "Semi-gloss photo paper"
+msgstr "Carta fotografica semilucida"
+
+msgid "Satin photo paper"
+msgstr "Carta fotografica satinata"
+
+msgid "Matte photo paper"
+msgstr "Carta fotografica opaca"
+
+msgid "Photo film"
+msgstr "Pellicola fotografica"
+
+msgid "Glossy photo film"
+msgstr "Pellicola fotografica lucida"
+
+msgid "Matte photo film"
+msgstr "Pellicola fotografica opaca"
+
+msgid "Back-print film"
+msgstr "Pellicola con stampa sul retro"
 
 msgid "Recycled paper"
 msgstr "Carta riciclata"
@@ -2145,8 +2181,29 @@ msgstr "Carta riciclata"
 msgid "Envelope"
 msgstr "Busta"
 
+msgid "Window envelope"
+msgstr "Busta con finestra"
+
+msgid "Thick envelope"
+msgstr "Busta spessa"
+
+msgid "Thin envelope"
+msgstr "Busta sottile"
+
+msgid "Pharmacy envelope"
+msgstr "Busta da farmacia"
+
 msgid "Labels"
 msgstr "Etichette"
+
+msgid "Glossy labels"
+msgstr "Etichette lucide"
+
+msgid "Matte labels"
+msgstr "Etichette opache"
+
+msgid "Stickers"
+msgstr "Adesivi"
 
 msgid "Thick paper"
 msgstr "Carta spessa"
@@ -2156,6 +2213,126 @@ msgstr "Carta sottile"
 
 msgid "Transparency"
 msgstr "Lucido"
+
+msgid "Coated paper"
+msgstr "Carta patinata"
+
+msgid "Inkjet paper"
+msgstr "Carta per getto d'inchiostro"
+
+msgid "High-resolution paper"
+msgstr "Carta ad alta risoluzione"
+
+msgid "Preprinted paper"
+msgstr "Carta prestampata"
+
+msgid "Letterhead"
+msgstr "Carta intestata"
+
+msgid "Bond paper"
+msgstr "Carta bond"
+
+msgid "Color paper"
+msgstr "Carta colorata"
+
+msgid "Postcard"
+msgstr "Cartolina postale"
+
+msgid "Glossy postcard"
+msgstr "Cartolina postale lucida"
+
+msgid "Hagaki postcard"
+msgstr "Cartolina hagaki"
+
+msgid "Inkjet hagaki postcard"
+msgstr "Cartolina hagaki per getto d'inchiostro"
+
+msgid "Greeting card"
+msgstr "Biglietto di auguri"
+
+msgid "Continuous paper"
+msgstr "Carta continua"
+
+msgid "Long continuous paper"
+msgstr "Carta continua lunga"
+
+msgid "Short continuous paper"
+msgstr "Carta continua corta"
+
+msgid "Tab paper"
+msgstr "Carta con linguette"
+
+msgid "Multi-part form"
+msgstr "Modulo in più copie"
+
+msgid "Multi-layer paper"
+msgstr "Carta multistrato"
+
+msgid "Screen film"
+msgstr "Pellicola per serigrafia"
+
+msgid "Roll paper"
+msgstr "Carta in rotolo"
+
+msgid "Printable disc"
+msgstr "Disco stampabile"
+
+msgid "Glossy printable disc"
+msgstr "Disco stampabile lucido"
+
+msgid "Canvas"
+msgstr "Tela"
+
+msgid "Fine art paper"
+msgstr "Carta per belle arti"
+
+msgid "Rough paper"
+msgstr "Carta ruvida"
+
+msgid "Vellum paper"
+msgstr "Carta velina"
+
+msgid "Pre-punched paper"
+msgstr "Carta preforata"
+
+msgid "Tracing paper"
+msgstr "Carta da lucido"
+
+msgid "Japanese paper"
+msgstr "Carta giapponese"
+
+msgid "Synthetic paper"
+msgstr "Carta sintetica"
+
+msgid "Magnetic paper"
+msgstr "Carta magnetica"
+
+msgid "Water-resistant paper"
+msgstr "Carta resistente all'acqua"
+
+msgid "Textured paper"
+msgstr "Carta testurizzata"
+
+msgid "Board paper"
+msgstr "Cartoncino"
+
+msgid "Delivery slip"
+msgstr "Bolla di consegna"
+
+msgid "Professional paper"
+msgstr "Carta professionale"
+
+msgid "Other"
+msgstr "Altro"
+
+msgid "Tray {number}"
+msgstr "Vassoio {number}"
+
+msgid "Main tray"
+msgstr "Vassoio principale"
+
+msgid "Manual feed"
+msgstr "Alimentazione manuale"
 
 msgid "Draft"
 msgstr "Bozza"

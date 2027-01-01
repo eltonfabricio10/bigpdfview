@@ -1194,6 +1194,9 @@ msgstr "正在加载文档…"
 msgid "Open a PDF to start reading"
 msgstr "打开一个 PDF 开始阅读"
 
+msgid "{size} in"
+msgstr "{size} 英寸"
+
 msgid "{paper} borderless"
 msgstr "{paper} 无边距"
 
@@ -2112,14 +2115,8 @@ msgstr "出纸盘"
 msgid "Stapling"
 msgstr "装订"
 
-msgid "Tray {number}"
-msgstr "纸盘 {number}"
-
-msgid "Main tray"
-msgstr "主纸盒"
-
-msgid "Manual feed"
-msgstr "手动送纸"
+msgid "{label} {number}"
+msgstr "{label} {number}"
 
 msgid "Plain paper"
 msgstr "普通纸"
@@ -2127,11 +2124,50 @@ msgstr "普通纸"
 msgid "Glossy paper"
 msgstr "光面纸"
 
+msgid "Premium glossy paper"
+msgstr "高级光面纸"
+
 msgid "Matte paper"
 msgstr "哑面纸"
 
+msgid "Premium matte paper"
+msgstr "高级哑光纸"
+
+msgid "Double-sided matte paper"
+msgstr "双面哑光纸"
+
 msgid "Photo paper"
 msgstr "相纸"
+
+msgid "Photographic"
+msgstr "照片"
+
+msgid "Glossy photo paper"
+msgstr "光面相纸"
+
+msgid "High-gloss photo paper"
+msgstr "高光相纸"
+
+msgid "Semi-gloss photo paper"
+msgstr "半光面相纸"
+
+msgid "Satin photo paper"
+msgstr "绸面相纸"
+
+msgid "Matte photo paper"
+msgstr "哑光相纸"
+
+msgid "Photo film"
+msgstr "照片胶片"
+
+msgid "Glossy photo film"
+msgstr "光面照片胶片"
+
+msgid "Matte photo film"
+msgstr "哑光照片胶片"
+
+msgid "Back-print film"
+msgstr "背面打印胶片"
 
 msgid "Recycled paper"
 msgstr "再生纸"
@@ -2139,8 +2175,29 @@ msgstr "再生纸"
 msgid "Envelope"
 msgstr "信封"
 
+msgid "Window envelope"
+msgstr "开窗信封"
+
+msgid "Thick envelope"
+msgstr "厚信封"
+
+msgid "Thin envelope"
+msgstr "薄信封"
+
+msgid "Pharmacy envelope"
+msgstr "药袋信封"
+
 msgid "Labels"
 msgstr "标签"
+
+msgid "Glossy labels"
+msgstr "光面标签"
+
+msgid "Matte labels"
+msgstr "哑光标签"
+
+msgid "Stickers"
+msgstr "贴纸"
 
 msgid "Thick paper"
 msgstr "厚纸"
@@ -2150,6 +2207,126 @@ msgstr "薄纸"
 
 msgid "Transparency"
 msgstr "透明胶片"
+
+msgid "Coated paper"
+msgstr "涂层纸"
+
+msgid "Inkjet paper"
+msgstr "喷墨纸"
+
+msgid "High-resolution paper"
+msgstr "高分辨率纸"
+
+msgid "Preprinted paper"
+msgstr "预印纸"
+
+msgid "Letterhead"
+msgstr "信头纸"
+
+msgid "Bond paper"
+msgstr "证券纸"
+
+msgid "Color paper"
+msgstr "彩色纸"
+
+msgid "Postcard"
+msgstr "明信片"
+
+msgid "Glossy postcard"
+msgstr "光面明信片"
+
+msgid "Hagaki postcard"
+msgstr "Hagaki 明信片"
+
+msgid "Inkjet hagaki postcard"
+msgstr "喷墨 Hagaki 明信片"
+
+msgid "Greeting card"
+msgstr "贺卡"
+
+msgid "Continuous paper"
+msgstr "连续纸"
+
+msgid "Long continuous paper"
+msgstr "长连续纸"
+
+msgid "Short continuous paper"
+msgstr "短连续纸"
+
+msgid "Tab paper"
+msgstr "标签页纸"
+
+msgid "Multi-part form"
+msgstr "多联表单"
+
+msgid "Multi-layer paper"
+msgstr "多层纸"
+
+msgid "Screen film"
+msgstr "丝网胶片"
+
+msgid "Roll paper"
+msgstr "卷纸"
+
+msgid "Printable disc"
+msgstr "可打印光盘"
+
+msgid "Glossy printable disc"
+msgstr "光面可打印光盘"
+
+msgid "Canvas"
+msgstr "画布"
+
+msgid "Fine art paper"
+msgstr "艺术纸"
+
+msgid "Rough paper"
+msgstr "粗糙纸"
+
+msgid "Vellum paper"
+msgstr "仿羊皮纸"
+
+msgid "Pre-punched paper"
+msgstr "预打孔纸"
+
+msgid "Tracing paper"
+msgstr "描图纸"
+
+msgid "Japanese paper"
+msgstr "和纸"
+
+msgid "Synthetic paper"
+msgstr "合成纸"
+
+msgid "Magnetic paper"
+msgstr "磁性纸"
+
+msgid "Water-resistant paper"
+msgstr "防水纸"
+
+msgid "Textured paper"
+msgstr "纹理纸"
+
+msgid "Board paper"
+msgstr "厚纸板"
+
+msgid "Delivery slip"
+msgstr "送货单"
+
+msgid "Professional paper"
+msgstr "专业纸"
+
+msgid "Other"
+msgstr "其他"
+
+msgid "Tray {number}"
+msgstr "纸盘 {number}"
+
+msgid "Main tray"
+msgstr "主纸盒"
+
+msgid "Manual feed"
+msgstr "手动送纸"
 
 msgid "Draft"
 msgstr "草稿"

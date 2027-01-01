@@ -352,6 +352,26 @@ pub fn paper_from_media(media: &str) -> PaperSize {
     }
 }
 
+/// Unidade de polegada no idioma da tela: o nome interno e o
+/// nome enviado à impressora continuam com `in`, mas o rótulo
+/// em português mostra `pol` (e o equivalente nos demais
+/// idiomas). Vale para o catálogo (`4 x 6 in`) e para formato
+/// anunciado com a medida no nome (`13x19in`).
+fn inch_label(name: &str) -> Option<String> {
+    let lower = name.to_ascii_lowercase();
+    let size = ["inches", "inch", "in"]
+        .into_iter()
+        .find_map(|unit| lower.strip_suffix(unit))
+        .map(|size| &name[..size.len()])?;
+    let size = size.trim_end();
+    // Só é unidade quando vem depois de uma medida; palavra
+    // terminada em "in" não vira polegada.
+    size.chars()
+        .last()
+        .is_some_and(|last| last.is_ascii_digit())
+        .then(|| trf("{size} in", &[("size", size.to_string())]))
+}
+
 /// Rótulo do formato na tela: conhecido traduzido, resto
 /// como o nome simples anunciado.
 pub fn paper_label(paper: &PaperSize) -> String {
@@ -381,7 +401,7 @@ pub fn paper_label(paper: &PaperSize) -> String {
         "Envelope 9" => tr("Envelope 9"),
         "Envelope B5" => tr("Envelope B5"),
         "Envelope B4" => tr("Envelope B4"),
-        _ => paper.name.to_string(),
+        _ => inch_label(&paper.name).unwrap_or_else(|| paper.name.to_string()),
     }
 }
 
@@ -590,6 +610,21 @@ mod tests {
         assert_eq!(custom.name, "Custom Borderless");
         assert_eq!(custom.media, "Custom.100x150mm.Borderless");
         assert_eq!(custom_paper_dimensions(&custom.media), Some((100.0, 150.0)));
+    }
+
+    #[test]
+    fn inch_unit_is_localized_only_in_the_label() {
+        // Catálogo e anunciado com medida em polegadas: o
+        // rótulo passa pela tradução da unidade ("pol" em
+        // português), o nome enviado à fila não muda.
+        let known = paper_from_media("4x6");
+        assert_eq!(known.name, "4 x 6 in");
+        assert_eq!(paper_label(&known), "4 x 6 in");
+        let announced = paper_from_media("13x19in");
+        assert_eq!(announced.media, "13x19in");
+        assert_eq!(paper_label(&announced), "13x19 in");
+        let borderless = paper_from_media("8x10.Borderless");
+        assert_eq!(paper_label(&borderless), "8 x 10 in borderless");
     }
 
     #[test]
