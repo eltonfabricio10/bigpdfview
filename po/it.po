@@ -2103,6 +2103,15 @@ msgstr "Impossibile preparare il testo selezionato da stampare: {error}"
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "Impossibile preparare ora il testo selezionato da stampare. Riprova tra un momento."
 
+msgid "Ready"
+msgstr "Pronta"
+
+msgid "Paused"
+msgstr "In pausa"
+
+msgid "Built-in (no driver needed)"
+msgstr "Integrato (nessun driver)"
+
 msgid "Paper source"
 msgstr "Origine della carta"
 
@@ -2352,6 +2361,12 @@ msgstr "Fine"
 msgid "Fill page"
 msgstr "Riempi la pagina"
 
+msgid "Portrait upside down"
+msgstr "Verticale capovolta"
+
+msgid "Landscape upside down"
+msgstr "Orizzontale capovolta"
+
 msgid "Face up"
 msgstr "Fronte in su"
 
@@ -2381,15 +2396,6 @@ msgstr "Indirizzo"
 
 msgid "Driver"
 msgstr "Driver"
-
-msgid "Built-in (no driver needed)"
-msgstr "Integrato (nessun driver)"
-
-msgid "Paused"
-msgstr "In pausa"
-
-msgid "Ready"
-msgstr "Pronta"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "La stampa non è disponibile su questo computer. Puoi comunque salvare il documento come file PDF."

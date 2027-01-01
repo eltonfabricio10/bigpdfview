@@ -93,11 +93,17 @@ impl PrintDialog {
             while let Ok((printer, announcement)) = rx.try_recv() {
                 self.state.duplex.pending.borrow_mut().remove(&printer);
                 crate::printing::remember_printer_announcement(&printer, announcement.clone());
-                self.state
-                    .duplex
-                    .cache
-                    .borrow_mut()
-                    .insert(printer.clone(), announcement.clone());
+                // Só anúncio completo fica guardado no diálogo:
+                // parcial (só modelo e estado) mostra nesta
+                // abertura, mas trocar de fila e voltar sonda de
+                // novo em vez de reusar a aba vazia.
+                if crate::printing::announcement_is_complete(&announcement) {
+                    self.state
+                        .duplex
+                        .cache
+                        .borrow_mut()
+                        .insert(printer.clone(), announcement.clone());
+                }
                 let selected = self
                     .controls
                     .destination

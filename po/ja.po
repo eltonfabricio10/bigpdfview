@@ -2097,6 +2097,15 @@ msgstr "選択したテキストを印刷用に準備できませんでした：
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "今は選択したテキストを印刷用に準備できませんでした。少し待ってからもう一度お試しください。"
 
+msgid "Ready"
+msgstr "準備完了"
+
+msgid "Paused"
+msgstr "一時停止中"
+
+msgid "Built-in (no driver needed)"
+msgstr "内蔵（ドライバー不要）"
+
 msgid "Paper source"
 msgstr "給紙方法"
 
@@ -2346,6 +2355,12 @@ msgstr "高精細"
 msgid "Fill page"
 msgstr "ページいっぱいに印刷"
 
+msgid "Portrait upside down"
+msgstr "縦向き（上下逆）"
+
+msgid "Landscape upside down"
+msgstr "横向き（上下逆）"
+
 msgid "Face up"
 msgstr "表向き"
 
@@ -2375,15 +2390,6 @@ msgstr "アドレス"
 
 msgid "Driver"
 msgstr "ドライバー"
-
-msgid "Built-in (no driver needed)"
-msgstr "内蔵（ドライバー不要）"
-
-msgid "Paused"
-msgstr "一時停止中"
-
-msgid "Ready"
-msgstr "準備完了"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "このコンピューターでは印刷できません。文書を PDF ファイルとして保存はまだできます。"

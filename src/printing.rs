@@ -933,17 +933,33 @@ fn printer_announcement_cache() -> &'static PrinterAnnouncementCache {
 }
 
 /// Anúncio guardado e ainda válido: `Some` de fora é "tem
-/// guardado", o de dentro é o anúncio (`None` = a sonda
-/// anterior não descobriu nada, e isso também vale guardar
-/// pelo mesmo intervalo para não sondar a cada abertura).
+/// guardado", o de dentro é o anúncio. Só anúncio completo
+/// entra no guardado (ver `remember_printer_announcement`).
 pub fn cached_printer_announcement(printer: &str) -> Option<Option<PrinterAnnouncement>> {
     let cache = printer_announcement_cache().lock().ok()?;
     let (fetched_at, announcement) = cache.get(printer)?;
     (fetched_at.elapsed() < PRINTER_CACHE_TTL).then(|| announcement.clone())
 }
 
-/// Guarda o anúncio que a sonda acabou de trazer.
+/// Anúncio completo para guardar: opções, endereço e driver
+/// presentes. Parcial (fila temporária que não respondeu,
+/// sonda que estourou o tempo) não se guarda: guardar o
+/// parcial fazia a aba de opções nascer vazia de novo a cada
+/// abertura dentro da validade, sem sondar outra vez.
+pub fn announcement_is_complete(announcement: &Option<PrinterAnnouncement>) -> bool {
+    announcement.as_ref().is_some_and(|announcement| {
+        !announcement.options.is_empty()
+            && announcement.info.address.is_some()
+            && announcement.info.driver.is_some()
+    })
+}
+
+/// Guarda o anúncio que a sonda acabou de trazer, se ele
+/// estiver completo; parcial fica só na tela desta abertura.
 pub fn remember_printer_announcement(printer: &str, announcement: Option<PrinterAnnouncement>) {
+    if !announcement_is_complete(&announcement) {
+        return;
+    }
     if let Ok(mut cache) = printer_announcement_cache().lock() {
         cache.insert(printer.to_string(), (Instant::now(), announcement));
     }
@@ -952,56 +968,102 @@ pub fn remember_printer_announcement(printer: &str, announcement: Option<Printer
 /// Roda um comando de descoberta forçando inglês, como no
 /// `lpstat`: a leitura não depende do idioma do sistema.
 fn run_discovery_command(command: &mut Command) -> Option<String> {
+    run_discovery_command_with_timeout(command, DISCOVERY_TIMEOUT)
+}
+
+fn run_discovery_command_with_timeout(command: &mut Command, timeout: Duration) -> Option<String> {
     command
         .env("LC_ALL", "C")
         .env("LANG", "C")
         .env("LC_MESSAGES", "C")
         .env("LANGUAGE", "C");
     let cancel = AtomicBool::new(false);
-    let output = run_command_with_timeout(command, DISCOVERY_TIMEOUT, &cancel).ok()?;
+    let output = run_command_with_timeout(command, timeout, &cancel).ok()?;
     output
         .status
         .success()
         .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+/// Tempo para o `lpoptions` de uma fila temporária de rede:
+/// pedir as opções dela faz o sistema criar a fila na hora,
+/// falando com a impressora — acordar do repouso e responder
+/// passa fácil dos 5 segundos da descoberta comum, e matar o
+/// comando no meio deixava a aba de opções vazia (só modelo
+/// e estado, do `lpstat` local). A sonda roda em segundo
+/// plano; a pessoa imprime sem esperar por ela.
+const OPTIONS_TIMEOUT: Duration = Duration::from_secs(20);
+
 /// Anúncio da impressora (`lpoptions -l` + `lpstat -l`).
 /// `None` = nada deu para descobrir (o CUPS decide no envio).
 /// Bloqueia até o tempo limite — chamar fora da interface.
 pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<PrinterAnnouncement> {
-    let options_text = backend
+    printer_announcement_inner(
+        backend,
+        printer,
+        OPTIONS_TIMEOUT,
+        &crate::printer_fallback::query_printer_fallback,
+    )
+}
+
+fn printer_announcement_inner(
+    backend: &PrintBackend,
+    printer: &str,
+    options_timeout: Duration,
+    fallback: &dyn Fn(&str) -> Option<crate::printer_fallback::PrinterFallback>,
+) -> Option<PrinterAnnouncement> {
+    let lpoptions = backend
         .lpoptions
         .clone()
-        .or_else(|| find_in_path("lpoptions"))
-        .and_then(|lpoptions| {
-            run_discovery_command(Command::new(lpoptions).arg("-p").arg(printer).arg("-l"))
+        .or_else(|| find_in_path("lpoptions"));
+    let lpstat = backend.lpstat.clone().or_else(|| find_in_path("lpstat"));
+    // As sondas rodam juntas: em fila de rede lenta, uma
+    // depois da outra somava os tempos limite e a aba de
+    // opções demorava a nascer; juntas, o teto é o da mais
+    // lenta.
+    let (options_text, info_text, device_text, attributes_text, printable_areas) =
+        std::thread::scope(|scope| {
+            let options = scope.spawn(|| {
+                lpoptions.clone().and_then(|lpoptions| {
+                    run_discovery_command_with_timeout(
+                        Command::new(lpoptions).arg("-p").arg(printer).arg("-l"),
+                        options_timeout,
+                    )
+                })
+            });
+            let info = scope.spawn(|| {
+                lpstat.clone().and_then(|lpstat| {
+                    run_discovery_command(Command::new(lpstat).arg("-l").arg("-p").arg(printer))
+                })
+            });
+            // Endereço da fila (`lpstat -v`): vale para qualquer
+            // fila, padrão, segunda ou temporária, mesmo quando
+            // os atributos não anunciam o endereço.
+            let device = scope.spawn(|| {
+                lpstat.clone().and_then(|lpstat| {
+                    run_discovery_command(Command::new(lpstat).arg("-v").arg(printer))
+                })
+            });
+            // Atributos da fila: anunciam o modelo em qualquer
+            // fila, padrão ou segunda impressora, mesmo quando o
+            // `lpstat -l` só traz o estado.
+            let attributes = scope.spawn(|| {
+                lpoptions.clone().and_then(|lpoptions| {
+                    run_discovery_command_with_timeout(
+                        Command::new(lpoptions).arg("-p").arg(printer),
+                        options_timeout,
+                    )
+                })
+            });
+            let areas = scope.spawn(|| crate::printable_area::query_printable_areas(printer));
+            (
+                options.join().unwrap_or_default(),
+                info.join().unwrap_or_default(),
+                device.join().unwrap_or_default(),
+                attributes.join().unwrap_or_default(),
+                areas.join().unwrap_or_default(),
+            )
         });
-    let info_text = backend
-        .lpstat
-        .clone()
-        .or_else(|| find_in_path("lpstat"))
-        .and_then(|lpstat| {
-            run_discovery_command(Command::new(lpstat).arg("-l").arg("-p").arg(printer))
-        });
-    // Endereço da fila (`lpstat -v`): vale para qualquer fila,
-    // padrão, segunda ou temporária, mesmo quando os
-    // atributos não anunciam o endereço.
-    let device_text = backend
-        .lpstat
-        .clone()
-        .or_else(|| find_in_path("lpstat"))
-        .and_then(|lpstat| run_discovery_command(Command::new(lpstat).arg("-v").arg(printer)));
-    // Atributos da fila: anunciam o modelo em qualquer fila,
-    // padrão ou segunda impressora, mesmo quando o `lpstat -l`
-    // só traz o estado.
-    let attributes_text = backend
-        .lpoptions
-        .clone()
-        .or_else(|| find_in_path("lpoptions"))
-        .and_then(|lpoptions| {
-            run_discovery_command(Command::new(lpoptions).arg("-p").arg(printer))
-        });
-    let printable_areas = crate::printable_area::query_printable_areas(printer);
     if options_text.is_none()
         && info_text.is_none()
         && device_text.is_none()
@@ -1029,12 +1091,39 @@ pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<Pri
     if info.driver.is_none() {
         info.driver = crate::printer_options::queue_ppd_driver(printer);
     }
-    Some(PrinterAnnouncement {
-        duplex: options_text.as_deref().and_then(parse_duplex_options),
-        options: options_text
+    // Fila temporária de rede: o endereço dela é o nome da
+    // própria fila (`implicitclass://`), mas ela é sem driver
+    // por definição — o cartão diz isso sem inventar endereço.
+    if info.driver.is_none()
+        && device_text
             .as_deref()
-            .map(crate::printer_options::parse_printer_options)
-            .unwrap_or_default(),
+            .is_some_and(|text| text.contains("implicitclass://"))
+    {
+        info.driver = Some(tr("Built-in (no driver needed)"));
+    }
+    let mut options = options_text
+        .as_deref()
+        .map(crate::printer_options::parse_printer_options)
+        .unwrap_or_default();
+    let mut duplex = options_text.as_deref().and_then(parse_duplex_options);
+    // Reserva: faltou opção, endereço ou driver (fila
+    // temporária que o `lpoptions` não conseguiu criar),
+    // pergunta ao serviço o que a fila suporta e completa só
+    // o que falta — o anunciado pelo caminho comum fica.
+    if options.is_empty() || info.address.is_none() || info.driver.is_none() {
+        if let Some(reserve) = fallback(printer) {
+            info.fill_missing(reserve.info);
+            if options.is_empty() {
+                options = reserve.options;
+            }
+            if duplex.is_none() {
+                duplex = reserve.duplex;
+            }
+        }
+    }
+    Some(PrinterAnnouncement {
+        duplex,
+        options,
         info,
         printable_areas,
     })
@@ -5216,26 +5305,169 @@ mod tests {
     #[test]
     fn printer_announcement_is_remembered_for_the_next_opening() {
         // Reabrir o diálogo dentro da validade nasce com o
-        // anúncio pronto, sem esperar a sonda; fila nunca
-        // sondada não tem guardado, e "não descobriu nada"
-        // também fica guardado pelo mesmo intervalo.
-        let announcement = super::PrinterAnnouncement {
+        // anúncio pronto, sem esperar a sonda — mas só o
+        // completo se guarda. Parcial (só modelo e estado, a
+        // Epson temporária da captura) e "não descobriu nada"
+        // não entram: guardar o parcial fazia a aba de opções
+        // nascer vazia de novo sem sondar outra vez.
+        let complete = super::PrinterAnnouncement {
             duplex: Some(vec![Duplex::OneSided, Duplex::LongEdge]),
-            options: Vec::new(),
-            info: Default::default(),
+            options: crate::printer_options::parse_printer_options(
+                "InputSlot/Paper Source: *Tray1 Manual\n",
+            ),
+            info: crate::printer_options::PrinterSystemInfo {
+                model: Some("EPSON L3250 Series".to_string()),
+                state: Some("Ready".to_string()),
+                location: None,
+                address: Some("192.168.0.30".to_string()),
+                driver: Some("Built-in (no driver needed)".to_string()),
+            },
             printable_areas: Vec::new(),
         };
-        super::remember_printer_announcement("CacheTeste", Some(announcement.clone()));
+        super::remember_printer_announcement("CacheTeste", Some(complete.clone()));
         assert_eq!(
             super::cached_printer_announcement("CacheTeste"),
-            Some(Some(announcement))
+            Some(Some(complete))
+        );
+        let partial = super::PrinterAnnouncement {
+            duplex: None,
+            options: Vec::new(),
+            info: crate::printer_options::PrinterSystemInfo {
+                model: Some("EPSON_L3250_Series".to_string()),
+                state: Some("Ready".to_string()),
+                ..Default::default()
+            },
+            printable_areas: Vec::new(),
+        };
+        super::remember_printer_announcement("CacheTesteParcial", Some(partial));
+        assert_eq!(
+            super::cached_printer_announcement("CacheTesteParcial"),
+            None
         );
         super::remember_printer_announcement("CacheTesteVazia", None);
-        assert_eq!(
-            super::cached_printer_announcement("CacheTesteVazia"),
-            Some(None)
-        );
+        assert_eq!(super::cached_printer_announcement("CacheTesteVazia"), None);
         assert_eq!(super::cached_printer_announcement("CacheTesteNunca"), None);
+    }
+
+    #[test]
+    fn epson_temporary_queue_is_completed_by_the_fallback() {
+        // A captura: Epson temporária de rede — `lpstat` local
+        // só modelo (= nome da fila) e estado, endereço
+        // `implicitclass`, e o `lpoptions` falhando ao criar a
+        // fila. A reserva completa endereço, driver e opções.
+        let directory = temp_work_dir("epson-temporaria");
+        let lpoptions = write_mock_lp(
+            &directory,
+            "lpoptions",
+            "echo 'lpoptions: Unable to get PPD file for EPSON_L3250_Series' >&2\nexit 1",
+        );
+        let lpstat = write_mock_lp(
+            &directory,
+            "lpstat",
+            "case \"$*\" in\n\
+             *'-v'*) printf 'device for EPSON_L3250_Series: implicitclass://EPSON_L3250_Series/\\n' ;;\n\
+             *) printf 'printer EPSON_L3250_Series is idle.  enabled since today\\n\\tDescription: EPSON_L3250_Series\\n\\tLocation: \\n\\tDevice URI: implicitclass://EPSON_L3250_Series/\\n\\tAlerts: none\\n' ;;\n\
+             esac",
+        );
+        let backend = PrintBackend {
+            lp: None,
+            lpstat: Some(lpstat),
+            lpoptions: Some(lpoptions),
+            cancel: None,
+        };
+        let fallback = |_: &str| {
+            Some(crate::printer_fallback::PrinterFallback {
+                info: crate::printer_options::PrinterSystemInfo {
+                    model: Some("EPSON L3250 Series".to_string()),
+                    state: Some("Ready".to_string()),
+                    location: None,
+                    address: Some("EPSON L3250 Series._ipp._tcp.local".to_string()),
+                    driver: None,
+                },
+                options: crate::printer_options::parse_printer_options(
+                    "media-source/Media Source: *main manual\n\
+                     media-type/Media Type: *stationery photographic-glossy envelope\n",
+                ),
+                duplex: Some(vec![Duplex::OneSided, Duplex::LongEdge]),
+            })
+        };
+        let announcement = super::printer_announcement_inner(
+            &backend,
+            "EPSON_L3250_Series",
+            Duration::from_secs(5),
+            &fallback,
+        )
+        .expect("anúncio da Epson");
+        // Modelo do caminho comum fica; endereço e opções vêm
+        // da reserva; driver é o da fila sem driver.
+        assert_eq!(
+            announcement.info.model.as_deref(),
+            Some("EPSON_L3250_Series")
+        );
+        assert_eq!(announcement.info.state.as_deref(), Some("Ready"));
+        assert_eq!(
+            announcement.info.address.as_deref(),
+            Some("EPSON L3250 Series._ipp._tcp.local")
+        );
+        assert_eq!(
+            announcement.info.driver.as_deref(),
+            Some("Built-in (no driver needed)")
+        );
+        let names: Vec<&str> = announcement
+            .options
+            .iter()
+            .map(|option| option.name.as_str())
+            .collect();
+        assert_eq!(names, ["media-source", "media-type"]);
+        assert_eq!(
+            announcement.duplex,
+            Some(vec![Duplex::OneSided, Duplex::LongEdge])
+        );
+        assert!(super::announcement_is_complete(&Some(announcement)));
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn announcement_probes_run_together_not_one_after_another() {
+        // Cada sonda dorme 1s: juntas, o anúncio volta em
+        // pouco mais de 1s; uma depois da outra passaria de 4s.
+        let directory = temp_work_dir("sondas-juntas");
+        let lpoptions = write_mock_lp(
+            &directory,
+            "lpoptions",
+            "sleep 1\n\
+             case \"$*\" in\n\
+             *'-l'*) printf 'InputSlot/Paper Source: *Tray1 Manual\\n' ;;\n\
+             *) printf \"printer-make-and-model='Canon G4010 series' printer-state=3 ppd-name=everywhere\\n\" ;;\n\
+             esac",
+        );
+        let lpstat = write_mock_lp(
+            &directory,
+            "lpstat",
+            "sleep 1\n\
+             case \"$*\" in\n\
+             *'-v'*) printf 'device for Canon: dnssd://Canon%%20G4010%%20series._ipp._tcp.local/\\n' ;;\n\
+             *) printf 'printer Canon is idle.  enabled since today\\n\\tDescription: Canon G4010 series\\n\\tDevice URI: dnssd://Canon%%20G4010%%20series._ipp._tcp.local/\\n' ;;\n\
+             esac",
+        );
+        let backend = PrintBackend {
+            lp: None,
+            lpstat: Some(lpstat),
+            lpoptions: Some(lpoptions),
+            cancel: None,
+        };
+        let started = Instant::now();
+        let announcement =
+            super::printer_announcement_inner(&backend, "Canon", Duration::from_secs(5), &|_| None)
+                .expect("anúncio");
+        assert!(
+            started.elapsed() < Duration::from_millis(2500),
+            "sondas demoraram {:?}",
+            started.elapsed()
+        );
+        assert_eq!(announcement.options.len(), 1);
+        assert!(super::announcement_is_complete(&Some(announcement)));
+        let _ = std::fs::remove_dir_all(&directory);
     }
 
     #[test]

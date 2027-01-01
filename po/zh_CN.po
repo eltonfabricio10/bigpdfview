@@ -2097,6 +2097,15 @@ msgstr "无法准备要打印的所选文本：{error}"
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "现在无法准备要打印的所选文本。请稍后再试。"
 
+msgid "Ready"
+msgstr "就绪"
+
+msgid "Paused"
+msgstr "已暂停"
+
+msgid "Built-in (no driver needed)"
+msgstr "内置（无需驱动）"
+
 msgid "Paper source"
 msgstr "纸张来源"
 
@@ -2346,6 +2355,12 @@ msgstr "精细"
 msgid "Fill page"
 msgstr "填满页面"
 
+msgid "Portrait upside down"
+msgstr "纵向（上下颠倒）"
+
+msgid "Landscape upside down"
+msgstr "横向（上下颠倒）"
+
 msgid "Face up"
 msgstr "正面朝上"
 
@@ -2375,15 +2390,6 @@ msgstr "地址"
 
 msgid "Driver"
 msgstr "驱动程序"
-
-msgid "Built-in (no driver needed)"
-msgstr "内置（无需驱动）"
-
-msgid "Paused"
-msgstr "已暂停"
-
-msgid "Ready"
-msgstr "就绪"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "此计算机上无法打印。您仍然可以将文档保存为 PDF 文件。"

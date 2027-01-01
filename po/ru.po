@@ -2109,6 +2109,15 @@ msgstr "Не удалось подготовить выделенный текс
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr "Сейчас не удалось подготовить выделенный текст к печати. Попробуйте ещё раз через минуту."
 
+msgid "Ready"
+msgstr "Готова"
+
+msgid "Paused"
+msgstr "Пауза"
+
+msgid "Built-in (no driver needed)"
+msgstr "Встроенный (драйвер не нужен)"
+
 msgid "Paper source"
 msgstr "Источник бумаги"
 
@@ -2358,6 +2367,12 @@ msgstr "Тонкое"
 msgid "Fill page"
 msgstr "Заполнить страницу"
 
+msgid "Portrait upside down"
+msgstr "Книжная перевёрнутая"
+
+msgid "Landscape upside down"
+msgstr "Альбомная перевёрнутая"
+
 msgid "Face up"
 msgstr "Лицевой стороной вверх"
 
@@ -2387,15 +2402,6 @@ msgstr "Адрес"
 
 msgid "Driver"
 msgstr "Драйвер"
-
-msgid "Built-in (no driver needed)"
-msgstr "Встроенный (драйвер не нужен)"
-
-msgid "Paused"
-msgstr "Пауза"
-
-msgid "Ready"
-msgstr "Готова"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "Печать недоступна на этом компьютере. Вы по-прежнему можете сохранить документ как файл PDF."

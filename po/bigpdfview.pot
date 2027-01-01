@@ -2100,6 +2100,15 @@ msgstr ""
 msgid "Could not prepare the selected text to print. Try again in a moment."
 msgstr ""
 
+msgid "Ready"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "Built-in (no driver needed)"
+msgstr ""
+
 msgid "Paper source"
 msgstr ""
 
@@ -2349,6 +2358,12 @@ msgstr ""
 msgid "Fill page"
 msgstr ""
 
+msgid "Portrait upside down"
+msgstr ""
+
+msgid "Landscape upside down"
+msgstr ""
+
 msgid "Face up"
 msgstr ""
 
@@ -2377,15 +2392,6 @@ msgid "Address"
 msgstr ""
 
 msgid "Driver"
-msgstr ""
-
-msgid "Built-in (no driver needed)"
-msgstr ""
-
-msgid "Paused"
-msgstr ""
-
-msgid "Ready"
 msgstr ""
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."

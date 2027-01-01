@@ -438,6 +438,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     DialogShell {
         dialog,
         content,
+        scrolled,
         switcher,
         preview_panel,
         actions,
@@ -483,28 +484,71 @@ fn fit_dimension(natural: i32, parent: i32) -> i32 {
 /// fonte e idioma reais entram na conta. O que chegar depois
 /// (nome da fila, opções anunciadas) não redimensiona: rola
 /// por dentro, como antes.
+fn natural_width(widget: &gtk::Widget) -> i32 {
+    widget.measure(gtk::Orientation::Horizontal, -1).1
+}
+
+fn natural_height(widget: &gtk::Widget) -> i32 {
+    widget.measure(gtk::Orientation::Vertical, -1).1
+}
+
+/// Altura que o conteúdo pede agora: lado mais alto
+/// (controles ou prévia com resumo e aviso) + margens. A
+/// prévia é medida na largura dela, para o texto quebrado do
+/// resumo/aviso contar as linhas que realmente ocupa — medir
+/// sem largura contava uma linha só e a última ficava
+/// cortada atrás do aviso.
+pub(crate) fn content_needed_height(shell: &DialogShell) -> i32 {
+    // A grade mora numa área que rola (propagação desligada),
+    // então quem mede é a grade, não a coluna.
+    let controls_height =
+        natural_height(shell.switcher.upcast_ref()) + 12 + natural_height(shell.grid.upcast_ref());
+    let preview_height = shell
+        .preview_panel
+        .measure(gtk::Orientation::Vertical, PREVIEW_WIDTH)
+        .1;
+    controls_height.max(preview_height) + 24
+}
+
+/// Altura do diálogo inteiro para o conteúdo atual: conteúdo
+/// + respiro + rodapé de ações.
+pub(crate) fn dialog_needed_height(shell: &DialogShell) -> i32 {
+    content_needed_height(shell) + 6 + natural_height(shell.actions.upcast_ref()) + 16
+}
+
 pub(crate) fn fit_to_content(shell: &DialogShell, parent: &adw::ApplicationWindow) {
-    let natural_width = |widget: &gtk::Widget| widget.measure(gtk::Orientation::Horizontal, -1).1;
-    let natural_height = |widget: &gtk::Widget| widget.measure(gtk::Orientation::Vertical, -1).1;
     // A grade mora numa área que rola (propagação desligada),
     // então quem mede é a grade, não a coluna.
     let controls_width =
         natural_width(shell.grid.upcast_ref()).max(natural_width(shell.switcher.upcast_ref()));
-    let controls_height =
-        natural_height(shell.switcher.upcast_ref()) + 12 + natural_height(shell.grid.upcast_ref());
     let preview_width = natural_width(shell.preview_panel.upcast_ref());
-    let preview_height = natural_height(shell.preview_panel.upcast_ref());
     // Conteúdo: margens 12+12 e respiro 16 entre os lados.
     let width = controls_width + 16 + preview_width + 24;
-    let height = controls_height.max(preview_height)
-        + 24
-        + 6
-        + natural_height(shell.actions.upcast_ref())
-        + 16;
     shell.dialog.set_default_size(
         fit_dimension(width, parent.width()),
-        fit_dimension(height, parent.height()),
+        fit_dimension(dialog_needed_height(shell), parent.height()),
     );
+}
+
+/// Resumo e aviso que aparecem depois da abertura (livreto
+/// de um lado só, detalhes a mais) pedem altura que a medida
+/// inicial não tinha: o diálogo cresce até caber — só
+/// cresce, nunca encolhe, com teto na janela mãe — em vez de
+/// deixar a última linha cortada/sobreposta no rodapé. Quem
+/// não cabe nem no teto continua rolando por dentro.
+pub(crate) fn grow_dialog_to_content(shell: &DialogShell) {
+    let needed_content = content_needed_height(shell);
+    let parent_height = shell
+        .dialog
+        .transient_for()
+        .map(|parent| parent.height())
+        .unwrap_or(0);
+    let capped_dialog = fit_dimension(dialog_needed_height(shell), parent_height);
+    let capped_content = capped_dialog - 6 - natural_height(shell.actions.upcast_ref()) - 16;
+    let target = needed_content.min(capped_content);
+    if target > shell.scrolled.min_content_height() && target > shell.scrolled.height() {
+        shell.scrolled.set_min_content_height(target);
+    }
 }
 
 /// Controles montados + destino de arquivo padrão.

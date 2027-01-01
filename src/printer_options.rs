@@ -377,6 +377,8 @@ pub fn value_label(value: &str) -> String {
         "twosidedshortedge" | "duplextumble" => tr("Two-sided (like a pad)"),
         "portrait" => tr("Portrait"),
         "landscape" => tr("Landscape"),
+        "reverseportrait" => tr("Portrait upside down"),
+        "reverselandscape" => tr("Landscape upside down"),
         "faceup" => tr("Face up"),
         "facedown" => tr("Face down"),
         "none" => tr("None"),
@@ -435,7 +437,7 @@ impl PrinterSystemInfo {
 /// Endereço legível a partir do URI do sistema: rede vira o
 /// endereço da máquina, USB vira fabricante/modelo, sem esquema,
 /// porta de bastidor nem número de série.
-fn readable_address(uri: &str) -> Option<String> {
+pub(crate) fn readable_address(uri: &str) -> Option<String> {
     let (scheme, rest) = uri.split_once("://")?;
     let rest = rest.split(['?', '#']).next().unwrap_or(rest);
     let decoded = rest.replace("%20", " ");
@@ -465,7 +467,7 @@ fn readable_address(uri: &str) -> Option<String> {
 /// arquivo sem caminho nem extensão; "everywhere" é a
 /// impressora que dispensa driver. Arquivo com o nome da fila
 /// não diz nada além do modelo e fica fora.
-fn readable_driver(interface: &str, printer: &str) -> Option<String> {
+pub(crate) fn readable_driver(interface: &str, printer: &str) -> Option<String> {
     let interface = interface.trim();
     if interface.eq_ignore_ascii_case("everywhere") {
         return Some(tr("Built-in (no driver needed)"));

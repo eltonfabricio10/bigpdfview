@@ -69,6 +69,10 @@ pub(crate) fn wrap_label(text: Option<&str>) -> gtk::Label {
 pub(crate) struct DialogShell {
     pub(crate) dialog: gtk::Window,
     pub(crate) content: gtk::Box,
+    /// Área que rola com o conteúdo: a altura mínima dela é
+    /// quem faz o diálogo crescer quando resumo e aviso
+    /// pedem mais altura do que a medida da abertura.
+    pub(crate) scrolled: gtk::ScrolledWindow,
     /// Seletor de abas, painel da prévia e ações: medidos
     /// depois de montar os controles para o diálogo nascer
     /// justo no conteúdo, sem sobra (ver `fit_to_content`).
@@ -844,6 +848,7 @@ impl PrintDialog {
             image.add_css_class("dim-label");
             row.append(&image);
             let label = wrap_label(Some(&text));
+            label.set_hexpand(true);
             label.set_max_width_chars(28);
             label.add_css_class("dim-label");
             row.append(&label);
@@ -991,6 +996,10 @@ impl PrintDialog {
                 self.shell.preview.next_sheet_button.set_sensitive(false);
             }
         }
+        // Resumo e aviso novos podem pedir mais altura do que
+        // a abertura mediu: o diálogo cresce até caber, sem
+        // linha cortada atrás do aviso nem do rodapé.
+        crate::print_dialog_build::grow_dialog_to_content(&self.shell);
         // Resumo atualizado: se a prévia está suja, o tratador do
         // diálogo gera a nova (acorde por evento, sem timer).
         (self.state.wake.wake)();

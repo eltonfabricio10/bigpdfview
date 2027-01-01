@@ -51,6 +51,7 @@ mod print_progress;
 mod print_selection;
 mod print_tracking;
 mod printable_area;
+mod printer_fallback;
 mod printer_options;
 mod printing;
 mod recent_documents;
