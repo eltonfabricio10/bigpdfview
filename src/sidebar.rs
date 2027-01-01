@@ -545,9 +545,10 @@ fn draw_thumbnail(
     // o item e a imagem escala junto, sem render novo por pixel.
     let frame_width = f64::from(width.max(1));
     let frame_height = f64::from(height.max(1));
-    context.set_source_rgb(0.18, 0.19, 0.20);
-    context.rectangle(0.0, 0.0, frame_width, frame_height);
-    let _ = context.fill();
+    // Sem fundo escuro pintado na moldura: a sobra entre a
+    // folha e a moldura fixa (proporção da página diferente)
+    // mostra o fundo da barra/destaque, não uma área escura
+    // inventada ao redor da página.
 
     let page_margin = 6.0;
     let page_width = frame_width - (page_margin * 2.0);

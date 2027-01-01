@@ -1446,9 +1446,6 @@ msgstr "終了ページ"
 msgid "Copies"
 msgstr "部数"
 
-msgid "Group pages"
-msgstr "ページをグループ化"
-
 msgid "Group"
 msgstr "グループ化"
 
@@ -1476,6 +1473,12 @@ msgstr "縦向き"
 msgid "Landscape"
 msgstr "横向き"
 
+msgid "Booklet (fold in half)"
+msgstr "小冊子（半分に折る）"
+
+msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
+msgstr "横向き用紙の各面に2ページ、折り順で配置。両面印刷して半分に折り、順に読めます。合計が4の倍数でない場合、末尾を白紙で補います。"
+
 msgid "Scale"
 msgstr "倍率"
 
@@ -1491,23 +1494,11 @@ msgstr "回転"
 msgid "Pages per sheet"
 msgstr "1枚あたりのページ数"
 
-msgid "Page order"
-msgstr "ページの順序"
-
 msgid "Rows first"
 msgstr "行を優先"
 
 msgid "Columns first"
 msgstr "列を優先"
-
-msgid "Booklet"
-msgstr "小冊子"
-
-msgid "Booklet (fold in half)"
-msgstr "小冊子（半分に折る）"
-
-msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
-msgstr "横向き用紙の各面に2ページ、折り順で配置。両面印刷して半分に折り、順に読めます。合計が4の倍数でない場合、末尾を白紙で補います。"
 
 msgid "Color"
 msgstr "カラー"
@@ -1877,6 +1868,9 @@ msgstr "用紙の種類"
 
 msgid "Print quality"
 msgstr "印刷品質"
+
+msgid "Booklet"
+msgstr "小冊子"
 
 msgid "Resolution"
 msgstr "解像度"

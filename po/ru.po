@@ -1452,9 +1452,6 @@ msgstr "По страницу"
 msgid "Copies"
 msgstr "Копии"
 
-msgid "Group pages"
-msgstr "Группировать страницы"
-
 msgid "Group"
 msgstr "Группировать"
 
@@ -1482,6 +1479,12 @@ msgstr "Книжная"
 msgid "Landscape"
 msgstr "Альбомная"
 
+msgid "Booklet (fold in half)"
+msgstr "Брошюра (сложить пополам)"
+
+msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
+msgstr "2 страницы на каждой стороне горизонтального листа, в порядке сгиба. Печатайте с двух сторон, сложите пополам и читайте по порядку. Пустые страницы дополняют конец, если итог не кратен 4."
+
 msgid "Scale"
 msgstr "Масштаб"
 
@@ -1497,23 +1500,11 @@ msgstr "Поворот"
 msgid "Pages per sheet"
 msgstr "Страниц на листе"
 
-msgid "Page order"
-msgstr "Порядок страниц"
-
 msgid "Rows first"
 msgstr "Сначала по строкам"
 
 msgid "Columns first"
 msgstr "Сначала по столбцам"
-
-msgid "Booklet"
-msgstr "Брошюра"
-
-msgid "Booklet (fold in half)"
-msgstr "Брошюра (сложить пополам)"
-
-msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
-msgstr "2 страницы на каждой стороне горизонтального листа, в порядке сгиба. Печатайте с двух сторон, сложите пополам и читайте по порядку. Пустые страницы дополняют конец, если итог не кратен 4."
 
 msgid "Color"
 msgstr "Цвет"
@@ -1889,6 +1880,9 @@ msgstr "Тип бумаги"
 
 msgid "Print quality"
 msgstr "Качество печати"
+
+msgid "Booklet"
+msgstr "Брошюра"
 
 msgid "Resolution"
 msgstr "Разрешение"

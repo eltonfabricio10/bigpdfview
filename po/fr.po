@@ -1449,9 +1449,6 @@ msgstr "Jusqu’à la page"
 msgid "Copies"
 msgstr "Copies"
 
-msgid "Group pages"
-msgstr "Grouper les pages"
-
 msgid "Group"
 msgstr "Grouper"
 
@@ -1479,6 +1476,12 @@ msgstr "Portrait"
 msgid "Landscape"
 msgstr "Paysage"
 
+msgid "Booklet (fold in half)"
+msgstr "Livret (plier en deux)"
+
+msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
+msgstr "2 pages par côté de la feuille couchée, dans l'ordre du pli. Imprimez en recto verso, pliez en deux et lisez dans l'ordre. Des blancs complètent la fin si le total n'est pas un multiple de 4."
+
 msgid "Scale"
 msgstr "Échelle"
 
@@ -1494,23 +1497,11 @@ msgstr "Rotation"
 msgid "Pages per sheet"
 msgstr "Pages par feuille"
 
-msgid "Page order"
-msgstr "Ordre des pages"
-
 msgid "Rows first"
 msgstr "Lignes d’abord"
 
 msgid "Columns first"
 msgstr "Colonnes d’abord"
-
-msgid "Booklet"
-msgstr "Livret"
-
-msgid "Booklet (fold in half)"
-msgstr "Livret (plier en deux)"
-
-msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
-msgstr "2 pages par côté de la feuille couchée, dans l'ordre du pli. Imprimez en recto verso, pliez en deux et lisez dans l'ordre. Des blancs complètent la fin si le total n'est pas un multiple de 4."
 
 msgid "Color"
 msgstr "Couleur"
@@ -1883,6 +1874,9 @@ msgstr "Type de papier"
 
 msgid "Print quality"
 msgstr "Qualité d'impression"
+
+msgid "Booklet"
+msgstr "Livret"
 
 msgid "Resolution"
 msgstr "Résolution"

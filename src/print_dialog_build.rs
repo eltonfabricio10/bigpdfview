@@ -131,10 +131,11 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     // descoberta e da sonda voltarem — aparecer depois
     // empurrava os controles (usuário). Divisão aprovada pelo
     // usuário: aba Página guarda tudo sobre a folha (destino,
-    // páginas, cópias, agrupar, papel, orientação, escala,
-    // margem, rotação, páginas por folha, ordem, livreto,
-    // cor, frente e verso, marcas/anotações); aba de opções
-    // guarda tudo da máquina (modelo/estado/localização/
+    // páginas, cópias com agrupar ao lado, papel, orientação
+    // com livreto ao lado, escala, margem, páginas por folha
+    // com ordem ao lado, cor, frente e verso,
+    // marcas/anotações); aba de opções guarda rotação e tudo
+    // da máquina (modelo/estado/localização/
     // endereço/driver e tudo que a impressora anunciar, com
     // duplicada da Página espelhada e desabilitada).
     let printer_info = gtk::Label::new(None);
@@ -395,12 +396,15 @@ pub(crate) struct BuiltControls {
 }
 
 /// Grades das duas abas e a próxima linha livre de cada uma:
-/// folha na Página; rotação e ordem no topo das Opções.
+/// folha na Página; rotação no topo das Opções.
 struct ControlGrids<'a> {
     page: &'a gtk::Grid,
     page_row: i32,
     options: &'a gtk::Grid,
     options_row: i32,
+    /// Largura comum dos rótulos das Opções (rotação +
+    /// anunciadas), para os combos alinharem.
+    options_labels: &'a gtk::SizeGroup,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -424,18 +428,21 @@ pub(crate) fn build_controls(
         document_path,
         default_file_dir,
     );
+    let options_labels = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
     let mut grids = ControlGrids {
         page: grid,
         page_row: row,
         options: &shell.less_used_grid,
         options_row: 0,
+        options_labels: &options_labels,
     };
-    let (pages, margin_spin, rotation_combo) =
+    let (pages, margin_spin, rotation_combo, booklet_check) =
         build_page_controls(&mut grids, page_count, current_page, document_rotation);
     let sheet = build_sheet_controls(
         &mut grids,
         margin_spin,
         rotation_combo,
+        booklet_check,
         has_marks,
         has_notes,
     );
@@ -447,6 +454,7 @@ pub(crate) fn build_controls(
             printer_options: PrinterOptionControls {
                 info: shell.printer_info.clone(),
                 grid: shell.printer_options_grid.clone(),
+                label_group: options_labels,
                 combos: Rc::new(RefCell::new(Vec::new())),
             },
         },
@@ -551,8 +559,8 @@ fn range_spin_width_chars(page_count: u32) -> i32 {
     digits.clamp(1, 6)
 }
 
-/// Aba Página: intervalo, cópias, agrupar, papel, orientação,
-/// escala, margem e rotação.
+/// Aba Página: intervalo, cópias com agrupar ao lado, papel,
+/// orientação com livreto ao lado, escala, margem e rotação.
 fn build_page_controls(
     grids: &mut ControlGrids,
     page_count: u32,
@@ -562,6 +570,7 @@ fn build_page_controls(
     PageControls,
     gtk::SpinButton,
     crate::paper_combo::PrintCombo,
+    gtk::CheckButton,
 ) {
     let grid = grids.page;
     let mut row = grids.page_row;
@@ -618,15 +627,17 @@ fn build_page_controls(
     // esticado na coluna inteira, parecia campo de texto.
     copies_spin.set_size_request(96, -1);
     copies_spin.set_halign(gtk::Align::Start);
-    grid.attach(&copies_spin, 1, row, 1, 1);
-    row += 1;
-
-    attach_label(grid, &tr("Group pages"), row);
+    // Agrupar ao lado das cópias: é a mesma configuração (como
+    // as cópias saem), sem linha própria.
     let collate_check = gtk::CheckButton::with_label(&tr("Group"));
     collate_check.set_active(true);
     collate_check.set_sensitive(false);
+    collate_check.set_valign(gtk::Align::Center);
     collate_check.set_tooltip_text(Some(&tr("Grouped: whole document, then the next copy (1, 2, 3, 1, 2, 3). Not grouped: all copies of page 1, then those of page 2…")));
-    grid.attach(&collate_check, 1, row, 1, 1);
+    let copies_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    copies_row.append(&copies_spin);
+    copies_row.append(&collate_check);
+    grid.attach(&copies_row, 1, row, 1, 1);
     row += 1;
 
     attach_label(grid, &tr("Paper"), row);
@@ -664,7 +675,18 @@ fn build_page_controls(
     orientation_combo.append(Some("portrait"), &tr("Portrait"));
     orientation_combo.append(Some("landscape"), &tr("Landscape"));
     orientation_combo.set_active_id(Some("auto"));
-    grid.attach(orientation_combo.widget(), 1, row, 1, 1);
+    // Livreto ao lado da orientação: fixa a folha deitada na
+    // ordem de dobra; os controles que ele fixa travam
+    // enquanto estiver ligado.
+    let booklet_check = gtk::CheckButton::with_label(&tr("Booklet (fold in half)"));
+    booklet_check.set_valign(gtk::Align::Center);
+    booklet_check.set_tooltip_text(Some(&tr(
+        "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4.",
+    )));
+    let orientation_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    orientation_row.append(orientation_combo.widget());
+    orientation_row.append(&booklet_check);
+    grid.attach(&orientation_row, 1, row, 1, 1);
     row += 1;
 
     attach_label(grid, &tr("Scale"), row);
@@ -701,7 +723,9 @@ fn build_page_controls(
 
     // Rotação é uso pouco: mora no topo da aba de opções
     // (decisão do usuário), fora da Página.
-    attach_label(grids.options, &tr("Rotation"), grids.options_row);
+    let rotation_label = attach_label(grids.options, &tr("Rotation"), grids.options_row);
+    rotation_label.set_xalign(0.0);
+    grids.options_labels.add_widget(&rotation_label);
     let rotation_combo = crate::paper_combo::PrintCombo::new();
     for degrees in ["0", "90", "180", "270"] {
         rotation_combo.append(Some(degrees), &format!("{degrees}°"));
@@ -738,10 +762,11 @@ fn build_page_controls(
         },
         margin_spin,
         rotation_combo,
+        booklet_check,
     )
 }
 
-/// Aba Página: páginas por folha, ordem, livreto, cor,
+/// Aba Página: páginas por folha com ordem ao lado, cor,
 /// marcas/anotações e frente e verso. Margem e
 /// rotação já foram montadas na linha delas, acima; chegam aqui
 /// só para entrar no `SheetControls`.
@@ -749,41 +774,29 @@ fn build_sheet_controls(
     grids: &mut ControlGrids,
     margin_spin: gtk::SpinButton,
     rotation_combo: crate::paper_combo::PrintCombo,
+    booklet_check: gtk::CheckButton,
     has_marks: bool,
     has_notes: bool,
 ) -> SheetControls {
     let grid = grids.page;
     let mut row = grids.page_row;
-    // Páginas por folha na Página; a ordem é uso pouco e mora
-    // na aba de opções, logo abaixo da rotação.
+    // Ordem ao lado de páginas por folha: só faz sentido com
+    // mais de 1 por folha (linhas ou colunas primeiro).
     attach_label(grid, &tr("Pages per sheet"), row);
     let per_sheet_combo = crate::paper_combo::PrintCombo::new();
     for count in ["1", "2", "4", "6", "9", "16"] {
         per_sheet_combo.append(Some(count), count);
     }
     per_sheet_combo.set_active_id(Some("1"));
-    grid.attach(per_sheet_combo.widget(), 1, row, 1, 1);
-    row += 1;
-
-    attach_label(grids.options, &tr("Page order"), grids.options_row);
     let order_combo = crate::paper_combo::PrintCombo::new();
     order_combo.append(Some("rows"), &tr("Rows first"));
     order_combo.append(Some("columns"), &tr("Columns first"));
     order_combo.set_active_id(Some("rows"));
     order_combo.set_sensitive(false);
-    grids
-        .options
-        .attach(order_combo.widget(), 1, grids.options_row, 1, 1);
-    grids.options_row += 1;
-
-    // Livreto: fixa 2 por folha deitada na ordem de dobra; os
-    // controles que ele fixa travam enquanto estiver ligado.
-    attach_label(grid, &tr("Booklet"), row);
-    let booklet_check = gtk::CheckButton::with_label(&tr("Booklet (fold in half)"));
-    booklet_check.set_tooltip_text(Some(&tr(
-        "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4.",
-    )));
-    grid.attach(&booklet_check, 1, row, 1, 1);
+    let per_sheet_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    per_sheet_row.append(per_sheet_combo.widget());
+    per_sheet_row.append(order_combo.widget());
+    grid.attach(&per_sheet_row, 1, row, 1, 1);
     row += 1;
 
     attach_label(grid, &tr("Color"), row);

@@ -71,8 +71,8 @@ pub(crate) struct DialogShell {
     pub(crate) content: gtk::Box,
     pub(crate) grid: gtk::Grid,
     pub(crate) printer_info: gtk::Label,
-    /// Rotação e ordem das páginas no topo da aba de opções
-    /// (decisão do usuário); grade própria porque a das
+    /// Rotação no topo da aba de opções (decisão do
+    /// usuário); grade própria porque a das
     /// anunciadas é reconstruída a cada sonda.
     pub(crate) less_used_grid: gtk::Grid,
     /// Anunciadas pela impressora, reconstruídas a cada sonda.
@@ -162,6 +162,11 @@ pub(crate) struct SheetControls {
 pub(crate) struct PrinterOptionControls {
     pub(crate) info: gtk::Label,
     pub(crate) grid: gtk::Grid,
+    /// Largura comum dos rótulos da aba: rotação (grade
+    /// própria) e anunciadas (grade reconstruída) alinham
+    /// os combos na mesma coluna — sem o grupo, cada grade
+    /// media seu rótulo mais largo e a rotação desalinhava.
+    pub(crate) label_group: gtk::SizeGroup,
     pub(crate) combos: Rc<
         RefCell<
             Vec<(
@@ -1305,6 +1310,8 @@ impl PrintDialog {
             let row = row as i32;
             let label = gtk::Label::new(Some(&crate::printer_options::option_label(&option)));
             label.set_halign(gtk::Align::Start);
+            label.set_xalign(0.0);
+            controls.label_group.add_widget(&label);
             controls.grid.attach(&label, 0, row, 1, 1);
             let combo = crate::paper_combo::PrintCombo::new();
             for value in &option.values {

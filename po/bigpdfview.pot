@@ -1446,9 +1446,6 @@ msgstr ""
 msgid "Copies"
 msgstr ""
 
-msgid "Group pages"
-msgstr ""
-
 msgid "Group"
 msgstr ""
 
@@ -1476,6 +1473,12 @@ msgstr ""
 msgid "Landscape"
 msgstr ""
 
+msgid "Booklet (fold in half)"
+msgstr ""
+
+msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
+msgstr ""
+
 msgid "Scale"
 msgstr ""
 
@@ -1491,22 +1494,10 @@ msgstr ""
 msgid "Pages per sheet"
 msgstr ""
 
-msgid "Page order"
-msgstr ""
-
 msgid "Rows first"
 msgstr ""
 
 msgid "Columns first"
-msgstr ""
-
-msgid "Booklet"
-msgstr ""
-
-msgid "Booklet (fold in half)"
-msgstr ""
-
-msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
 msgstr ""
 
 msgid "Color"
@@ -1879,6 +1870,9 @@ msgid "Paper type"
 msgstr ""
 
 msgid "Print quality"
+msgstr ""
+
+msgid "Booklet"
 msgstr ""
 
 msgid "Resolution"
