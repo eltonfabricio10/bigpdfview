@@ -1885,7 +1885,7 @@ msgstr[1] ""
 msgid "{copies} copies · {total} sheets in all"
 msgstr ""
 
-msgid "booklet, fold in half"
+msgid "booklet: fold the sheets in half"
 msgstr ""
 
 msgid "{count} blank page at the end"
@@ -1893,7 +1893,7 @@ msgid_plural "{count} blank pages at the end"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "front pass {front} · back pass {back} (same sheets)"
+msgid "manual two-sided: front {front}, back {back} (same sheets)"
 msgstr ""
 
 msgid "Print this side: it is a single sheet, with no back to flip."

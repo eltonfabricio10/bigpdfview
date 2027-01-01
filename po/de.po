@@ -1888,16 +1888,16 @@ msgstr[1] "{count} Blätter"
 msgid "{copies} copies · {total} sheets in all"
 msgstr "{copies} Kopien · {total} Blätter insgesamt"
 
-msgid "booklet, fold in half"
-msgstr "Broschüre, in der Mitte falten"
+msgid "booklet: fold the sheets in half"
+msgstr "Broschüre: Blätter in der Mitte falten"
 
 msgid "{count} blank page at the end"
 msgid_plural "{count} blank pages at the end"
 msgstr[0] "{count} Leerseite am Ende"
 msgstr[1] "{count} Leerseiten am Ende"
 
-msgid "front pass {front} · back pass {back} (same sheets)"
-msgstr "Durchgang Vorderseite {front} · Durchgang Rückseite {back} (dieselben Blätter)"
+msgid "manual two-sided: front {front}, back {back} (same sheets)"
+msgstr "manuell beidseitig: Vorderseite {front}, Rückseite {back} (dieselben Blätter)"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "Drucken Sie diese Seite: Es ist ein einzelnes Blatt, ohne Rückseite zum Umdrehen."

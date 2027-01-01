@@ -1883,15 +1883,15 @@ msgstr[0] "{count} 张"
 msgid "{copies} copies · {total} sheets in all"
 msgstr "{copies} 份 · 共 {total} 张"
 
-msgid "booklet, fold in half"
-msgstr "小册子，对折"
+msgid "booklet: fold the sheets in half"
+msgstr "小册子：将纸张对折"
 
 msgid "{count} blank page at the end"
 msgid_plural "{count} blank pages at the end"
 msgstr[0] "末尾 {count} 页空白"
 
-msgid "front pass {front} · back pass {back} (same sheets)"
-msgstr "正面打印 {front} · 背面打印 {back}（同一批纸）"
+msgid "manual two-sided: front {front}, back {back} (same sheets)"
+msgstr "手动双面：正面 {front}，背面 {back}（同一批纸）"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "打印这一面：它是单张，没有背面需要翻转。"

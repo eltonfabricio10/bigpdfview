@@ -1888,16 +1888,16 @@ msgstr[1] "{count} hojas"
 msgid "{copies} copies · {total} sheets in all"
 msgstr "{copies} copias · {total} hojas en total"
 
-msgid "booklet, fold in half"
-msgstr "folleto, doblar por la mitad"
+msgid "booklet: fold the sheets in half"
+msgstr "folleto: doblar las hojas por la mitad"
 
 msgid "{count} blank page at the end"
 msgid_plural "{count} blank pages at the end"
 msgstr[0] "{count} página en blanco al final"
 msgstr[1] "{count} páginas en blanco al final"
 
-msgid "front pass {front} · back pass {back} (same sheets)"
-msgstr "pasada frente {front} · pasada dorso {back} (las mismas hojas)"
+msgid "manual two-sided: front {front}, back {back} (same sheets)"
+msgstr "doble cara manual: frente {front}, dorso {back} (las mismas hojas)"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "Imprime esta cara: es una hoja única, sin reverso que voltear."

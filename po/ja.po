@@ -1883,15 +1883,15 @@ msgstr[0] "{count} 枚"
 msgid "{copies} copies · {total} sheets in all"
 msgstr "{copies}部 · 合計{total}枚"
 
-msgid "booklet, fold in half"
-msgstr "小冊子、半分に折る"
+msgid "booklet: fold the sheets in half"
+msgstr "小冊子：用紙を半分に折る"
 
 msgid "{count} blank page at the end"
 msgid_plural "{count} blank pages at the end"
 msgstr[0] "末尾に白紙{count}ページ"
 
-msgid "front pass {front} · back pass {back} (same sheets)"
-msgstr "表の印刷 {front} · 裏の印刷 {back}（同じ用紙）"
+msgid "manual two-sided: front {front}, back {back} (same sheets)"
+msgstr "手動両面：表 {front}、裏 {back}（同じ用紙）"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "この面を印刷してください。1 枚で、裏返す裏面がありません。"

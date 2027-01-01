@@ -109,7 +109,10 @@ pub(crate) struct PreviewWidgets {
     pub(crate) sheet_label: gtk::Label,
     pub(crate) next_sheet_button: gtk::Button,
     pub(crate) error_label: gtk::Label,
+    /// Primeira linha do resumo ("102 páginas · 26 folhas"),
+    /// em destaque; os detalhes vão um por linha abaixo.
     pub(crate) summary_label: gtk::Label,
+    pub(crate) summary_details: gtk::Box,
     pub(crate) warning_label: gtk::Label,
 }
 
@@ -743,6 +746,43 @@ impl PrintDialog {
         });
     }
 
+    /// Resumo em linhas: essencial em destaque, detalhes um
+    /// por linha com ícone, em tom mais leve.
+    fn show_summary(&self, summary: &crate::printing::PrintSummary) {
+        let mut lines = summary.describe_lines().into_iter();
+        if let Some((_, headline)) = lines.next() {
+            set_label_text(&self.shell.preview.summary_label, &headline);
+        }
+        let details = &self.shell.preview.summary_details;
+        while let Some(child) = details.first_child() {
+            details.remove(&child);
+        }
+        for (icon, text) in lines {
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            let image = gtk::Image::from_icon_name(icon);
+            image.set_valign(gtk::Align::Start);
+            image.add_css_class("dim-label");
+            row.append(&image);
+            let label = wrap_label(Some(&text));
+            label.set_max_width_chars(28);
+            label.add_css_class("dim-label");
+            row.append(&label);
+            details.append(&row);
+        }
+        details.set_visible(details.first_child().is_some());
+    }
+
+    fn show_summary_error(&self, error: &str) {
+        set_label_text(
+            &self.shell.preview.summary_label,
+            &trf(
+                "You cannot print like this: {error}",
+                &[("error", error.to_string())],
+            ),
+        );
+        self.shell.preview.summary_details.set_visible(false);
+    }
+
     /// Atualiza resumo, caminho, avisos, navegação da prévia e o
     /// rótulo do botão a partir da escolha atual. Conta pura e
     /// barata: roda a cada mudança de controle, sem renderizar.
@@ -763,14 +803,8 @@ impl PrintDialog {
                     self.state.preview.sheet_index.set(total - 1);
                 }
                 match &validated {
-                    Ok(_) => set_label_text(&self.shell.preview.summary_label, &summary.describe()),
-                    Err(error) => set_label_text(
-                        &self.shell.preview.summary_label,
-                        &trf(
-                            "You cannot print like this: {error}",
-                            &[("error", error.clone())],
-                        ),
-                    ),
+                    Ok(_) => self.show_summary(&summary),
+                    Err(error) => self.show_summary_error(error),
                 }
                 let decision = if choice.is_file() {
                     let sizes = self.state.document.page_sizes.borrow();
@@ -829,13 +863,7 @@ impl PrintDialog {
             Err(error) => {
                 *self.state.preview.blocked.borrow_mut() = Some(error.clone());
                 self.state.preview.total_sheets.set(0);
-                set_label_text(
-                    &self.shell.preview.summary_label,
-                    &trf(
-                        "You cannot print like this: {error}",
-                        &[("error", error.clone())],
-                    ),
-                );
+                self.show_summary_error(&error);
                 self.shell.preview.warning_label.set_visible(false);
                 set_label_text(&self.shell.preview.sheet_label, &tr("Sheet –"));
                 self.shell

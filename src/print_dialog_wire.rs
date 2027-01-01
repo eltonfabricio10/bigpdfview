@@ -576,7 +576,9 @@ impl PrintDialog {
             .unwrap_or_default();
         let header = format!(
             "{document}\n{destination} · {}",
-            self.shell.preview.summary_label.text()
+            summary
+                .map(|summary| summary.describe())
+                .unwrap_or_default()
         );
         let progress = crate::print_progress::PrintProgress::open(
             &self.controller,

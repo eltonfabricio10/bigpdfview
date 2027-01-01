@@ -317,11 +317,25 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     preview_error_label.add_css_class("error");
     preview_error_label.set_visible(false);
     preview_panel.append(&preview_error_label);
+    // Resumo em linhas: essencial em destaque com ícone,
+    // detalhes um por linha abaixo, alinhados com o texto do
+    // essencial. Frase única separada por "·" quebrava no
+    // meio das ideias e não se escaneava.
+    let summary_box = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    let summary_headline = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let summary_icon = gtk::Image::from_icon_name("bigpdfview-file-symbolic");
+    summary_icon.set_valign(gtk::Align::Start);
+    summary_headline.append(&summary_icon);
     let summary_label = wrap_label(None);
-    full_width_text(&summary_label);
-    summary_label.set_max_width_chars(34);
+    opaque_text(&summary_label);
+    summary_label.set_max_width_chars(30);
     summary_label.add_css_class("heading");
-    preview_panel.append(&summary_label);
+    summary_headline.append(&summary_label);
+    summary_box.append(&summary_headline);
+    let summary_details = gtk::Box::new(gtk::Orientation::Vertical, 3);
+    summary_details.set_margin_start(24);
+    summary_box.append(&summary_details);
+    preview_panel.append(&summary_box);
     let warning_label = wrap_label(None);
     full_width_text(&warning_label);
     warning_label.set_max_width_chars(34);
@@ -380,6 +394,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
             next_sheet_button,
             error_label: preview_error_label,
             summary_label,
+            summary_details,
             warning_label,
         },
         toast_overlay,

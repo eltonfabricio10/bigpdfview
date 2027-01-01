@@ -1893,8 +1893,8 @@ msgstr[2] "{count} листов"
 msgid "{copies} copies · {total} sheets in all"
 msgstr "{copies} копий · {total} листов всего"
 
-msgid "booklet, fold in half"
-msgstr "брошюра, сложить пополам"
+msgid "booklet: fold the sheets in half"
+msgstr "брошюра: сложить листы пополам"
 
 msgid "{count} blank page at the end"
 msgid_plural "{count} blank pages at the end"
@@ -1902,8 +1902,8 @@ msgstr[0] "{count} пустая страница в конце"
 msgstr[1] "{count} пустые страницы в конце"
 msgstr[2] "{count} пустых страниц в конце"
 
-msgid "front pass {front} · back pass {back} (same sheets)"
-msgstr "проход лицевая сторона {front} · проход оборотная сторона {back} (те же листы)"
+msgid "manual two-sided: front {front}, back {back} (same sheets)"
+msgstr "вручную с двух сторон: лицевая сторона {front}, оборотная {back} (те же листы)"
 
 msgid "Print this side: it is a single sheet, with no back to flip."
 msgstr "Напечатайте эту сторону: это один лист, без обратной стороны, которую нужно переворачивать."

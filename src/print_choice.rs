@@ -426,7 +426,7 @@ mod tests {
         let text = validated.summary.describe();
         assert!(text.contains("3 pages · 2 sheets"), "{text}");
         assert!(
-            text.contains("front pass 2 sheets · back pass 1 sheet (same sheets)"),
+            text.contains("manual two-sided: front 2 sheets, back 1 sheet (same sheets)"),
             "{text}"
         );
     }
@@ -468,7 +468,7 @@ mod tests {
         let text = validated.summary.describe();
         assert!(text.contains("102 pages · 51 sheets"), "{text}");
         assert!(
-            text.contains("front pass 51 sheets · back pass 51 sheets (same sheets)"),
+            text.contains("manual two-sided: front 51 sheets, back 51 sheets (same sheets)"),
             "{text}"
         );
         // Ímpar: 103 páginas, 52 folhas, verso com 51 (a última
@@ -477,7 +477,7 @@ mod tests {
         let text = validated.summary.describe();
         assert!(text.contains("103 pages · 52 sheets"), "{text}");
         assert!(
-            text.contains("front pass 52 sheets · back pass 51 sheets (same sheets)"),
+            text.contains("manual two-sided: front 52 sheets, back 51 sheets (same sheets)"),
             "{text}"
         );
     }

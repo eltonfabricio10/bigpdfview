@@ -404,13 +404,15 @@ impl PrintSummary {
         }
     }
 
-    /// Resumo escaneável em uma ou duas linhas, partes separadas
-    /// por "·": "102 páginas · 51 folhas · passada da frente
-    /// 51 folhas · passada do verso 51 folhas (as mesmas
-    /// folhas)". Frente e verso são passadas sobre as mesmas
-    /// folhas físicas — dizer só "frente 51 · verso 51" fazia
-    /// parecer 102 folhas de papel.
-    pub fn describe(&self) -> String {
+    /// Resumo em linhas para a prévia: primeira linha é o
+    /// essencial ("102 páginas · 26 folhas"), as seguintes são
+    /// detalhes um por linha, cada um com seu ícone. Antes era
+    /// uma frase só separada por "·" quebrando no meio das
+    /// ideias — difícil de escanear (relato registrado).
+    /// Frente e verso manual diz "as mesmas folhas": são
+    /// passadas sobre as mesmas folhas físicas, não o dobro
+    /// de papel.
+    pub fn describe_lines(&self) -> Vec<(&'static str, String)> {
         let pages = ntr(
             "{count} page",
             "{count} pages",
@@ -425,43 +427,68 @@ impl PrintSummary {
                 &[("count", count.to_string())],
             )
         };
-        let mut parts = vec![pages, sheets_word(self.physical_sheets_one_copy())];
+        let mut lines = vec![(
+            "bigpdfview-file-symbolic",
+            format!("{pages} · {}", sheets_word(self.physical_sheets_one_copy())),
+        )];
         if self.copies > 1 {
-            parts.push(trf(
-                "{copies} copies · {total} sheets in all",
-                &[
-                    ("copies", self.copies.to_string()),
-                    ("total", self.total_physical_sheets.to_string()),
-                ],
+            lines.push((
+                "bigpdfview-copy-symbolic",
+                trf(
+                    "{copies} copies · {total} sheets in all",
+                    &[
+                        ("copies", self.copies.to_string()),
+                        ("total", self.total_physical_sheets.to_string()),
+                    ],
+                ),
             ));
         }
         if self.booklet {
-            parts.push(tr("booklet, fold in half"));
+            lines.push((
+                "bigpdfview-columns-2-symbolic",
+                tr("booklet: fold the sheets in half"),
+            ));
             if self.blank_pages > 0 {
-                parts.push(ntr(
-                    "{count} blank page at the end",
-                    "{count} blank pages at the end",
-                    u64::from(self.blank_pages),
-                    &[("count", self.blank_pages.to_string())],
+                lines.push((
+                    "bigpdfview-frame-symbolic",
+                    ntr(
+                        "{count} blank page at the end",
+                        "{count} blank pages at the end",
+                        u64::from(self.blank_pages),
+                        &[("count", self.blank_pages.to_string())],
+                    ),
                 ));
             }
         }
         if self.passes > 1 {
-            parts.push(trf(
-                "front pass {front} · back pass {back} (same sheets)",
-                &[
-                    (
-                        "front",
-                        sheets_word(self.sheets_per_pass.first().copied().unwrap_or(0)),
-                    ),
-                    (
-                        "back",
-                        sheets_word(self.sheets_per_pass.get(1).copied().unwrap_or(0)),
-                    ),
-                ],
+            lines.push((
+                "bigpdfview-flip-horizontal-symbolic",
+                trf(
+                    "manual two-sided: front {front}, back {back} (same sheets)",
+                    &[
+                        (
+                            "front",
+                            sheets_word(self.sheets_per_pass.first().copied().unwrap_or(0)),
+                        ),
+                        (
+                            "back",
+                            sheets_word(self.sheets_per_pass.get(1).copied().unwrap_or(0)),
+                        ),
+                    ],
+                ),
             ));
         }
-        parts.join(" · ")
+        lines
+    }
+
+    /// O mesmo resumo numa frase só, para onde linha não cabe
+    /// (cabeçalho do progresso).
+    pub fn describe(&self) -> String {
+        self.describe_lines()
+            .into_iter()
+            .map(|(_, text)| text)
+            .collect::<Vec<_>>()
+            .join(" · ")
     }
 }
 
@@ -1296,6 +1323,18 @@ mod tests {
             "{}",
             summary.describe()
         );
+        // Linhas do resumo: essencial primeiro, um detalhe por
+        // linha (livreto, brancos, frente e verso manual).
+        let lines: Vec<String> = summary
+            .describe_lines()
+            .into_iter()
+            .map(|(_, text)| text)
+            .collect();
+        assert_eq!(lines.len(), 4, "{lines:?}");
+        assert_eq!(lines[0], "5 pages · 2 sheets");
+        assert!(lines[1].contains("booklet"), "{lines:?}");
+        assert!(lines[2].contains("3 blank pages"), "{lines:?}");
+        assert!(lines[3].contains("manual two-sided"), "{lines:?}");
         // Automático: 2 folhas físicas, lados na ordem imposta.
         let summary = print_summary(
             &PrintOptions {
