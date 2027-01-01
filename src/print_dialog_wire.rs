@@ -131,8 +131,8 @@ impl PrintDialog {
                     previous_per_sheet.set(per_sheet);
                     this.user_changed();
                     if auto_fit {
-                        this.controls.pages.scale_combo.set_active_id(Some("fit"));
-                        this.show_toast(&tr("Scale changed to “Fit to page”: actual size would cut off the pages per sheet."));
+                        this.controls.pages.scale_combo.set_active_id(Some("fit-printable"));
+                        this.show_toast(&tr("Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."));
                         this.repaint_dialog();
                     }
                 });
@@ -222,8 +222,8 @@ impl PrintDialog {
                             == Some("actual");
                     this.user_changed();
                     if auto_fit {
-                        this.controls.pages.scale_combo.set_active_id(Some("fit"));
-                        this.show_toast(&tr("Scale changed to “Fit to page”: actual size does not fit the booklet sheet."));
+                        this.controls.pages.scale_combo.set_active_id(Some("fit-printable"));
+                        this.show_toast(&tr("Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."));
                         this.repaint_dialog();
                     }
                 });

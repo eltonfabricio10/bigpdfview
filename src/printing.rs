@@ -90,7 +90,11 @@ pub enum PageSet {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrintScale {
-    /// Ajusta a página à área imprimível da folha.
+    /// Ajusta a página à área que a impressora imprime
+    /// (margens reais dela, por fila e formato): a prévia
+    /// mostra a borda branca exata. É o padrão.
+    FitToPrintableArea,
+    /// Ajusta a página à folha inteira (amplia ou reduz).
     FitToPage,
     /// Tamanho real (100%).
     ActualSize,
@@ -218,6 +222,12 @@ pub struct PrintOptions {
     pub orientation: PrintOrientation,
     pub scale: PrintScale,
     pub paper: PaperSize,
+    /// Área imprimível anunciada pela fila escolhida para este
+    /// papel, resolvida no diálogo. `None` = a fila não
+    /// informou (ou destino é arquivo): a escala de ajustar à
+    /// área de impressão recusa sem ela, sem inventar margem;
+    /// nas outras escalas, a prévia não finge o corte.
+    pub printable_area: Option<crate::printable_area::PrintableArea>,
     /// Margem uniforme em milímetros (0 = sem margem extra).
     pub margin_mm: f64,
     /// Páginas por folha: 1, 2, 4, 6, 9 ou 16.
@@ -302,6 +312,25 @@ impl PrintOptions {
             (start, end.max(start))
         });
         normalized.copies = normalized.copies.max(1);
+        if normalized.print_to_file.is_some() {
+            // Arquivo não tem impressora: a folha é a área toda.
+            normalized.printable_area = None;
+        }
+        if let Some(area) = normalized.printable_area {
+            let valid = [
+                area.left_points,
+                area.top_points,
+                area.right_points,
+                area.bottom_points,
+            ]
+            .iter()
+            .all(|margin| margin.is_finite() && *margin >= 0.0)
+                && area.left_points + area.right_points < normalized.paper.width_points
+                && area.top_points + area.bottom_points < normalized.paper.height_points;
+            if !valid {
+                normalized.printable_area = None;
+            }
+        }
         normalized.margin_mm = normalized.margin_mm.clamp(0.0, 50.0);
         // Papel sem borda é folha até a beirada: margem
         // escolhida não entra na prévia nem no envio (o valor
@@ -388,6 +417,7 @@ impl Default for PrintOptions {
             orientation: PrintOrientation::Portrait,
             scale: PrintScale::ActualSize,
             paper: PAPER_A4.clone(),
+            printable_area: None,
             margin_mm: 0.0,
             pages_per_sheet: 1,
             booklet: false,
@@ -880,11 +910,14 @@ pub fn discover_printers_async(
 /// verso, opções da aba "Opções da impressora" e o que o
 /// sistema sabe dela (modelo, estado, localização, endereço,
 /// driver).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PrinterAnnouncement {
     pub duplex: Option<Vec<Duplex>>,
     pub options: Vec<crate::printer_options::PrinterOption>,
     pub info: crate::printer_options::PrinterSystemInfo,
+    /// Área imprimível anunciada por formato: varia por fila.
+    /// Vazia = a fila não informou; nada é inventado.
+    pub printable_areas: Vec<crate::printable_area::PrintableMedia>,
 }
 
 /// Anúncios guardados da sessão, por impressora, com a mesma
@@ -962,7 +995,12 @@ pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<Pri
         .and_then(|lpoptions| {
             run_discovery_command(Command::new(lpoptions).arg("-p").arg(printer))
         });
-    if options_text.is_none() && info_text.is_none() && attributes_text.is_none() {
+    let printable_areas = crate::printable_area::query_printable_areas(printer);
+    if options_text.is_none()
+        && info_text.is_none()
+        && attributes_text.is_none()
+        && printable_areas.is_empty()
+    {
         return None;
     }
     let mut info = info_text
@@ -979,6 +1017,7 @@ pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<Pri
             .map(crate::printer_options::parse_printer_options)
             .unwrap_or_default(),
         info,
+        printable_areas,
     })
 }
 
@@ -1061,7 +1100,7 @@ pub fn print_to_file_is_plain_copy(
 ) -> bool {
     let options = options.normalized();
     let scale_keeps_size = match options.scale {
-        PrintScale::ActualSize | PrintScale::FitToPage => true,
+        PrintScale::ActualSize | PrintScale::FitToPage | PrintScale::FitToPrintableArea => true,
         PrintScale::Percent(percent) => percent == 100,
     };
     if options.page_range.is_some()
@@ -1146,6 +1185,12 @@ pub fn validate_print_options(options: &PrintOptions, page_count: i32) -> Result
                 &[("percent", percent.to_string())],
             ));
         }
+    }
+    if options.scale == PrintScale::FitToPrintableArea
+        && options.print_to_file.is_none()
+        && options.printable_area.is_none()
+    {
+        return Err(tr("This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."));
     }
     if options.margin_mm < 0.0 || options.margin_mm > 50.0 {
         return Err(tr("Margin must be between 0 and 50 mm."));
@@ -2704,24 +2749,54 @@ fn draw_sheet(
     preview_scale: Option<f64>,
     cached: &[crate::engine::CachedRaster],
 ) -> Result<(), String> {
-    for (index, &page_index) in pages.iter().enumerate() {
-        if page_index < 0 {
-            continue; // branco do livreto: célula vazia
+    // Área real da impressora: o que passa dela não sai no
+    // papel, então prévia e folha composta cortam nela — a
+    // prévia revela o corte em vez de prometer a folha toda.
+    let _ = context.save();
+    if let Some(area) = geometry.printable {
+        context.rectangle(area.x, area.y, area.width, area.height);
+        context.clip();
+    }
+    let drawn = (|| {
+        for (index, &page_index) in pages.iter().enumerate() {
+            if page_index < 0 {
+                continue; // branco do livreto: célula vazia
+            }
+            let cell = geometry
+                .cells
+                .get(index)
+                .ok_or_else(|| tr("Sheet with too many pages for the chosen grid."))?;
+            draw_page_cell(
+                context,
+                document,
+                page_index,
+                (cell.x, cell.y, cell.width, cell.height),
+                options,
+                cancel,
+                preview_scale,
+                cached,
+            )?;
         }
-        let cell = geometry
-            .cells
-            .get(index)
-            .ok_or_else(|| tr("Sheet with too many pages for the chosen grid."))?;
-        draw_page_cell(
-            context,
-            document,
-            page_index,
-            (cell.x, cell.y, cell.width, cell.height),
-            options,
-            cancel,
-            preview_scale,
-            cached,
-        )?;
+        Ok::<(), String>(())
+    })();
+    let _ = context.restore();
+    drawn?;
+    // Só na prévia: linha tracejada na borda da área que a
+    // impressora imprime, separando papel de área útil.
+    if let (Some(preview), Some(area)) = (preview_scale, geometry.printable) {
+        let full_sheet = area.x <= 0.0
+            && area.y <= 0.0
+            && area.width >= geometry.sheet_width
+            && area.height >= geometry.sheet_height;
+        if !full_sheet && preview > 0.0 {
+            let _ = context.save();
+            context.set_source_rgba(0.45, 0.45, 0.45, 0.85);
+            context.set_line_width(1.0 / preview);
+            context.set_dash(&[4.0 / preview, 3.0 / preview], 0.0);
+            context.rectangle(area.x, area.y, area.width, area.height);
+            let _ = context.stroke();
+            let _ = context.restore();
+        }
     }
     Ok(())
 }
@@ -4242,6 +4317,77 @@ mod tests {
     }
 
     #[test]
+    fn preview_crops_at_the_printable_area_and_fit_stays_inside() {
+        // Marca cobrindo a página toda: em tamanho real a
+        // prévia corta na área que a impressora imprime
+        // (cantos brancos, como no papel); ajustando à área,
+        // a página inteira cabe dentro dela.
+        let source = PdfFixture::create();
+        let mark = PrintMark {
+            page_index: 0,
+            rect: (0.0, 0.0, 612.0, 792.0),
+            rgba: (1.0, 0.85, 0.10, 0.85),
+        };
+        let area = crate::printable_area::PrintableArea {
+            left_points: 72.0,
+            top_points: 72.0,
+            right_points: 72.0,
+            bottom_points: 72.0,
+        };
+        let yellow_bbox = |image: &PreviewImage| {
+            let (mut min_x, mut min_y, mut max_x, mut max_y) = (image.width, image.height, -1, -1);
+            for y in 0..image.height {
+                for x in 0..image.width {
+                    let offset = y as usize * image.stride + x as usize * 4;
+                    let pixel = &image.pixels[offset..offset + 4];
+                    if pixel[2] > 230 && pixel[1] > 180 && pixel[0] < 120 {
+                        min_x = min_x.min(x);
+                        min_y = min_y.min(y);
+                        max_x = max_x.max(x);
+                        max_y = max_y.max(y);
+                    }
+                }
+            }
+            (min_x, min_y, max_x, max_y)
+        };
+        for scale in [PrintScale::ActualSize, PrintScale::FitToPrintableArea] {
+            let image = render_print_preview(
+                &source.0 .0,
+                &PrintOptions {
+                    scale,
+                    print_marks: true,
+                    marks: vec![mark],
+                    printable_area: Some(area),
+                    ..PrintOptions::default()
+                },
+                842,
+            )
+            .expect("preview with printable area");
+            let (min_x, min_y, max_x, max_y) = yellow_bbox(&image);
+            // Folha A4 exibida a 595x842: área começa em 72pt.
+            assert!(min_x >= 70 && min_y >= 70, "{scale:?} bbox {min_x},{min_y}");
+            assert!(
+                max_x <= image.width - 70 && max_y <= image.height - 70,
+                "{scale:?} bbox {max_x},{max_y} de {}x{}",
+                image.width,
+                image.height
+            );
+        }
+        // Sem área informada, ajustar à área recusa em vez de
+        // inventar margem; salvar como PDF não precisa dela.
+        let unknown = PrintOptions {
+            scale: PrintScale::FitToPrintableArea,
+            ..PrintOptions::default()
+        };
+        assert!(super::validate_print_options(&unknown, 1).is_err());
+        let file = PrintOptions {
+            print_to_file: Some(PathBuf::from("/tmp/saida.pdf")),
+            ..unknown
+        };
+        assert!(super::validate_print_options(&file, 1).is_ok());
+    }
+
+    #[test]
     fn print_notes_compose_only_when_turned_on() {
         let source = PdfFixture::create();
         let note = PrintNote {
@@ -5149,6 +5295,7 @@ mod tests {
             duplex: Some(vec![Duplex::OneSided, Duplex::LongEdge]),
             options: Vec::new(),
             info: Default::default(),
+            printable_areas: Vec::new(),
         };
         super::remember_printer_announcement("CacheTeste", Some(announcement.clone()));
         assert_eq!(

@@ -1353,8 +1353,11 @@ msgstr "Брошюра с одной стороны выйдет отдельн�
 msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
 msgstr "В режиме брошюры автоматическая двусторонняя печать использует короткую сторону горизонтального листа (вертикальный сгиб), иначе оборот выйдет вверх ногами."
 
-msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
-msgstr "Реальный размер при нескольких страницах на листе обрежет содержимое. Используйте «Вписать в страницу»."
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to printable area”."
+msgstr "Фактический размер при нескольких страницах на листе обрежет содержимое. Используйте «Вписать в область печати»."
+
+msgid "Printable area informed by this printer: {left} mm left, {top} mm top, {right} mm right, {bottom} mm bottom. The dashed line in the preview is that border."
+msgstr "Область печати, указанная этим принтером: {left} мм слева, {top} мм сверху, {right} мм справа, {bottom} мм снизу. Пунктирная линия в предпросмотре — эта граница."
 
 msgid "front"
 msgstr "лицевая сторона"
@@ -1368,8 +1371,17 @@ msgstr "Печать недоступна на этом компьютере; с
 msgid "You cannot print like this: {error}"
 msgstr "Так печатать нельзя: {error}"
 
+msgid "This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."
+msgstr "Этот принтер не указывает область печати для этой бумаги, поэтому предпросмотр не может показать точную границу. Выберите «Вписать в страницу» или другую бумагу/принтер."
+
+msgid "Asking the printer for its printable area…"
+msgstr "Запрос области печати у принтера…"
+
 msgid "Mirrored view on screen; printing uses the original page."
 msgstr "Зеркальный вид на экране; печатается исходная страница."
+
+msgid "This printer does not inform its printable area for this paper: the preview may not show the exact border."
+msgstr "Этот принтер не указывает область печати для этой бумаги: предпросмотр может не показать точную границу."
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Лист {sheet} из {total} ({side})"
@@ -1491,6 +1503,9 @@ msgstr "2 страницы на каждой стороне горизонтал
 msgid "Scale"
 msgstr "Масштаб"
 
+msgid "Fit to printable area"
+msgstr "Вписать в область печати"
+
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "По размеру страницы (увеличивает или уменьшает)"
 
@@ -1554,11 +1569,11 @@ msgstr "Не удалось создать предпросмотр: {error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "Предпросмотр недоступен: {blocked}"
 
-msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
-msgstr "Масштаб изменён на «Вписать в страницу»: реальный размер обрезал бы страницы на листе."
+msgid "Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."
+msgstr "Масштаб изменён на «Вписать в область печати»: фактический размер обрезал бы страницы на листе."
 
-msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
-msgstr "Масштаб изменён на «Вписать в страницу»: реальный размер не помещается на листе брошюры."
+msgid "Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."
+msgstr "Масштаб изменён на «Вписать в область печати»: фактический размер не помещается на лист брошюры."
 
 msgid "Remembered options for {printer} applied."
 msgstr "Сохранённые параметры для {printer} применены."
@@ -1928,6 +1943,9 @@ msgstr "поля"
 
 msgid "custom scale"
 msgstr "произвольный масштаб"
+
+msgid "rotation"
+msgstr "поворот"
 
 msgid "document with password"
 msgstr "документ с паролем"

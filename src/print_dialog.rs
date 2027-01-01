@@ -615,6 +615,44 @@ impl PrintDialog {
             .active_id()
             .map(|id| DuplexChoice::from_id(&id))
             .unwrap_or(DuplexChoice::OneSided);
+        let paper = self.collect_paper();
+        // Opções anunciadas no valor atual (inclusive padrão):
+        // tipo/origem do papel podem mudar a área imprimível.
+        let selected_announced: Vec<(String, String)> = self
+            .controls
+            .printer_options
+            .combos
+            .borrow()
+            .iter()
+            .filter_map(|(option, combo)| {
+                combo
+                    .active_id()
+                    .map(|chosen| (option.name.clone(), chosen.to_string()))
+            })
+            .collect();
+        // Só o diferente do padrão da fila viaja: no padrão,
+        // quem decide é a impressora.
+        let printer_options: Vec<(String, String)> = self
+            .controls
+            .printer_options
+            .combos
+            .borrow()
+            .iter()
+            .filter_map(|(option, combo)| {
+                // Espelhada do diálogo nunca viaja de novo:
+                // quem manda é o controle de lá.
+                if option.controlled_in_dialog {
+                    return None;
+                }
+                let chosen = combo.active_id()?.to_string();
+                (chosen != option.default).then(|| (option.name.clone(), chosen))
+            })
+            .collect();
+        // Área real desta fila para este papel/tipo/origem:
+        // varia por impressora, resolvida a cada escolha.
+        let printable_area = printer.as_deref().and_then(|printer| {
+            self.printable_area_for(printer, &paper, &selected_announced, duplex)
+        });
         DialogChoice {
             options: PrintOptions {
                 page_range,
@@ -629,13 +667,15 @@ impl PrintDialog {
                     _ => PrintOrientation::Auto,
                 },
                 scale: match self.controls.pages.scale_combo.active_id().as_deref() {
+                    Some("fit") => PrintScale::FitToPage,
                     Some("actual") => PrintScale::ActualSize,
                     Some("percent") => PrintScale::Percent(
                         self.controls.pages.scale_spin.value_as_int().clamp(10, 400) as u32,
                     ),
-                    _ => PrintScale::FitToPage,
+                    _ => PrintScale::FitToPrintableArea,
                 },
-                paper: self.collect_paper(),
+                paper,
+                printable_area,
                 margin_mm: self.controls.sheet.margin_spin.value(),
                 pages_per_sheet: self
                     .controls
@@ -673,24 +713,7 @@ impl PrintDialog {
                 // viajam nas opções; ligado, compõe sobre as
                 // páginas e a prévia mostra o mesmo.
                 print_marks: self.controls.sheet.marks_check.is_active() && !self.marks.is_empty(),
-                // Só o diferente do padrão da fila viaja: no
-                // padrão, quem decide é a impressora.
-                printer_options: self
-                    .controls
-                    .printer_options
-                    .combos
-                    .borrow()
-                    .iter()
-                    .filter_map(|(option, combo)| {
-                        // Espelhada do diálogo nunca viaja de
-                        // novo: quem manda é o controle de lá.
-                        if option.controlled_in_dialog {
-                            return None;
-                        }
-                        let chosen = combo.active_id()?.to_string();
-                        (chosen != option.default).then(|| (option.name.clone(), chosen))
-                    })
-                    .collect(),
+                printer_options,
                 marks: if self.controls.sheet.marks_check.is_active() {
                     self.marks.clone()
                 } else {
@@ -705,6 +728,50 @@ impl PrintDialog {
             },
             duplex,
         }
+    }
+
+    /// Área imprimível anunciada por esta fila para o papel
+    /// e as opções escolhidas. Sem anúncio que case, `None`:
+    /// margem não se inventa.
+    fn printable_area_for(
+        &self,
+        printer: &str,
+        paper: &crate::printing::PaperSize,
+        selected_announced: &[(String, String)],
+        duplex: DuplexChoice,
+    ) -> Option<crate::printable_area::PrintableArea> {
+        // Sem borda anunciado é folha até a beirada, mesmo
+        // antes de a sonda da fila voltar.
+        if crate::paper_sizes::is_borderless_paper(paper) {
+            return Some(crate::printable_area::PrintableArea::FULL_SHEET);
+        }
+        let duplex = Some(duplex.is_automatic());
+        if let Some(announcement) = self.state.duplex.cache.borrow().get(printer) {
+            return announcement.as_ref().and_then(|announcement| {
+                crate::printable_area::printable_area_for(
+                    &announcement.printable_areas,
+                    paper,
+                    selected_announced,
+                    duplex,
+                )
+            });
+        }
+        cached_printer_announcement(printer).and_then(|announcement| {
+            announcement.and_then(|announcement| {
+                crate::printable_area::printable_area_for(
+                    &announcement.printable_areas,
+                    paper,
+                    selected_announced,
+                    duplex,
+                )
+            })
+        })
+    }
+
+    /// A sonda desta fila já voltou (com ou sem anúncio)?
+    fn announcement_known(&self, printer: &str) -> bool {
+        self.state.duplex.cache.borrow().contains_key(printer)
+            || cached_printer_announcement(printer).is_some()
     }
 
     /// Suporte a duplex automático para a validação: Some(true/false)
@@ -790,13 +857,37 @@ impl PrintDialog {
         self.sync_printer_option_mirrors();
         let choice = self.collect_choice();
         let validated = validate_choice(&choice, self.page_count, self.automatic_support());
+        // Ajustar à área sem área conhecida não mostra prévia
+        // de folha inteira fingindo exatidão: enquanto a sonda
+        // não volta, espera; se a fila não informa, bloqueia
+        // com a mensagem clara.
+        let area_pending = choice.options.scale == PrintScale::FitToPrintableArea
+            && choice.options.printable_area.is_none()
+            && choice
+                .options
+                .printer
+                .as_deref()
+                .is_some_and(|printer| !self.announcement_known(printer));
+        let area_block = if choice.options.scale == PrintScale::FitToPrintableArea
+            && choice.options.printable_area.is_none()
+        {
+            match choice.options.printer.as_deref() {
+                Some(printer) if self.announcement_known(printer) => Some(tr(
+                    "This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer.",
+                )),
+                Some(_) => Some(tr("Asking the printer for its printable area…")),
+                None => None,
+            }
+        } else {
+            None
+        };
         let summary = match &validated {
             Ok(validated) => Ok(validated.summary.clone()),
             Err(_) => print_summary(&choice.options, self.page_count, choice.duplex.is_manual()),
         };
         match summary {
             Ok(summary) => {
-                *self.state.preview.blocked.borrow_mut() = None;
+                *self.state.preview.blocked.borrow_mut() = area_block.clone();
                 let total = summary.composed_sheets_per_copy.max(1);
                 self.state.preview.total_sheets.set(total);
                 if self.state.preview.sheet_index.get() >= total {
@@ -804,7 +895,20 @@ impl PrintDialog {
                 }
                 match &validated {
                     Ok(_) => self.show_summary(&summary),
-                    Err(error) => self.show_summary_error(error),
+                    Err(error) => {
+                        // Sonda ainda a caminho: o erro de área
+                        // vira espera, sem esconder outro erro
+                        // que a pessoa precisa corrigir.
+                        let waiting = area_block.as_ref().filter(|_block| {
+                            area_pending && {
+                                let mut probe = choice.clone();
+                                probe.options.scale = PrintScale::FitToPage;
+                                validate_choice(&probe, self.page_count, self.automatic_support())
+                                    .is_ok()
+                            }
+                        });
+                        self.show_summary_error(waiting.unwrap_or(error));
+                    }
                 }
                 let decision = if choice.is_file() {
                     let sizes = self.state.document.page_sizes.borrow();
@@ -823,6 +927,16 @@ impl PrintDialog {
                     warnings.push(tr(
                         "Mirrored view on screen; printing uses the original page.",
                     ));
+                }
+                if choice.options.printable_area.is_none()
+                    && choice.options.scale != PrintScale::FitToPrintableArea
+                    && choice
+                        .options
+                        .printer
+                        .as_deref()
+                        .is_some_and(|printer| self.announcement_known(printer))
+                {
+                    warnings.push(tr("This printer does not inform its printable area for this paper: the preview may not show the exact border."));
                 }
                 set_label_text(&self.shell.preview.warning_label, &warnings.join("\n"));
                 self.shell
@@ -980,7 +1094,10 @@ impl PrintDialog {
         self.controls
             .pages
             .scale_combo
-            .set_active_id(Some(&remembered.scale));
+            .set_active_id(Some(match remembered.scale.as_str() {
+                "fit-page" => "fit",
+                other => other,
+            }));
         self.controls
             .pages
             .scale_spin
@@ -1132,11 +1249,13 @@ impl PrintDialog {
                         _ => ["fit", "fittopage"].map(str::to_string).into(),
                     }
                 } else if name == "fittopage" {
-                    vec![if active(&page.scale_combo) == "fit" {
-                        "true".into()
-                    } else {
-                        "false".into()
-                    }]
+                    vec![
+                        if matches!(active(&page.scale_combo).as_str(), "fit" | "fit-printable") {
+                            "true".into()
+                        } else {
+                            "false".into()
+                        },
+                    ]
                 } else if name == "pagesize" || name == "media" {
                     vec![page.paper_combo.active_id().unwrap_or_default()]
                 } else if name.contains("duplex") || name == "sides" {

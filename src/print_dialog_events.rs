@@ -219,7 +219,13 @@ impl PrintDialog {
                     options.color,
                     options.rotation,
                     sheet,
-                ) + if options.booklet { "|livreto" } else { "" }
+                ) + &match options.printable_area {
+                    Some(area) => format!(
+                        "|area{:.2},{:.2},{:.2},{:.2}",
+                        area.left_points, area.top_points, area.right_points, area.bottom_points
+                    ),
+                    None => String::new(),
+                } + if options.booklet { "|livreto" } else { "" }
                     + if options.print_marks { "|marcas" } else { "" }
                     + if options.print_notes {
                         "|anotacoes"

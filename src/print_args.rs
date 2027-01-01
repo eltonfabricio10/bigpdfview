@@ -201,7 +201,11 @@ pub fn lp_arguments_with(
         option(&mut args, format!("orientation-requested={value}"));
     }
     match options.scale {
-        PrintScale::FitToPage => {
+        // Ajustar à área de impressão no envio direto é o
+        // ajuste da própria fila à área dela — a mesma área
+        // que a prévia mostrou; compor aqui só quando outro
+        // motivo pede, com a geometria já dentro da área.
+        PrintScale::FitToPrintableArea | PrintScale::FitToPage => {
             option(&mut args, "fit-to-page=true".to_string());
             option(&mut args, "print-scaling=fit".to_string());
         }
@@ -461,6 +465,22 @@ mod tests {
         assert!(args.contains("fit-to-page=true"), "{args}");
         assert!(args.contains("print-scaling=fit"), "{args}");
         assert!(!args.contains(" scaling="), "{args}");
+
+        // Ajustar à área de impressão: a fila ajusta à área
+        // dela no envio direto, a mesma da prévia.
+        let fit_printable = PrintOptions {
+            scale: PrintScale::FitToPrintableArea,
+            printable_area: Some(crate::printable_area::PrintableArea {
+                left_points: 10.0,
+                top_points: 10.0,
+                right_points: 10.0,
+                bottom_points: 10.0,
+            }),
+            ..PrintOptions::default()
+        };
+        let args = joined(&fit_printable);
+        assert!(args.contains("fit-to-page=true"), "{args}");
+        assert!(args.contains("print-scaling=fit"), "{args}");
 
         let actual = joined(&PrintOptions::default());
         assert!(actual.contains("fit-to-page=false"), "{actual}");

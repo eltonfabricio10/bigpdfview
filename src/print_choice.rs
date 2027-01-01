@@ -97,14 +97,15 @@ impl DialogChoice {
 }
 
 /// Opções com que o diálogo abre quando não há nada lembrado:
-/// orientação automática e escala que não corta a página. Os
+/// orientação automática e ajustar à área de impressão da
+/// fila (padrão: a prévia revela a borda exata). Os
 /// controles do diálogo nascem nesses valores; esta função é a
 /// referência testável deles.
 #[cfg(test)]
 pub(crate) fn default_dialog_options() -> PrintOptions {
     PrintOptions {
         orientation: PrintOrientation::Auto,
-        scale: PrintScale::FitToPage,
+        scale: PrintScale::FitToPrintableArea,
         ..PrintOptions::default()
     }
 }
@@ -238,8 +239,22 @@ pub(crate) fn choice_warnings(choice: &DialogChoice, validated: &ValidatedChoice
     }
     if choice.options.pages_per_sheet > 1 && choice.options.scale == PrintScale::ActualSize {
         warnings.push(tr(
-            "Actual size with pages per sheet cuts off content. Use “Fit to page”.",
+            "Actual size with pages per sheet cuts off content. Use “Fit to printable area”.",
         ));
+    }
+    if let Some(area) = choice.options.printable_area {
+        if area != crate::printable_area::PrintableArea::FULL_SHEET {
+            let mm = |points: f64| points * 25.4 / 72.0;
+            warnings.push(trf(
+                "Printable area informed by this printer: {left} mm left, {top} mm top, {right} mm right, {bottom} mm bottom. The dashed line in the preview is that border.",
+                &[
+                    ("left", format!("{:.1}", mm(area.left_points))),
+                    ("top", format!("{:.1}", mm(area.top_points))),
+                    ("right", format!("{:.1}", mm(area.right_points))),
+                    ("bottom", format!("{:.1}", mm(area.bottom_points))),
+                ],
+            ));
+        }
     }
     warnings
 }
@@ -280,7 +295,11 @@ pub(crate) fn preview_physical_sheet(
 pub(crate) fn remembered_from_choice(choice: &DialogChoice) -> RememberedPrintOptions {
     let options = &choice.options;
     let (scale, scale_percent) = match options.scale {
-        PrintScale::FitToPage => ("fit", 100),
+        PrintScale::FitToPrintableArea => ("fit-printable", 100),
+        // "fit" antigo era o padrão de ajustar; o padrão novo
+        // é a área de impressão, então o explícito de hoje
+        // grava com nome próprio para não virar padrão amanhã.
+        PrintScale::FitToPage => ("fit-page", 100),
         PrintScale::ActualSize => ("actual", 100),
         PrintScale::Percent(percent) => ("percent", percent),
     };
@@ -320,7 +339,17 @@ mod tests {
 
     fn choice() -> DialogChoice {
         DialogChoice {
-            options: default_dialog_options(),
+            options: PrintOptions {
+                // Área já resolvida da fila, como o diálogo
+                // entrega para validar.
+                printable_area: Some(crate::printable_area::PrintableArea {
+                    left_points: 10.0,
+                    top_points: 10.0,
+                    right_points: 10.0,
+                    bottom_points: 10.0,
+                }),
+                ..default_dialog_options()
+            },
             duplex: DuplexChoice::OneSided,
         }
     }
@@ -345,7 +374,7 @@ mod tests {
     fn defaults_are_automatic_orientation_and_fit_scale() {
         let options = default_dialog_options();
         assert_eq!(options.orientation, PrintOrientation::Auto);
-        assert_eq!(options.scale, PrintScale::FitToPage);
+        assert_eq!(options.scale, PrintScale::FitToPrintableArea);
     }
 
     #[test]
@@ -453,7 +482,7 @@ mod tests {
         assert_eq!(remembered.color, "gray");
         assert_eq!(remembered.pages_per_sheet, 2);
         assert_eq!(remembered.orientation, "auto");
-        assert_eq!(remembered.scale, "fit");
+        assert_eq!(remembered.scale, "fit-printable");
         // A estrutura lembrada não tem onde guardar intervalo nem
         // cópias: repetir a escolha não repete páginas nem cópias.
     }

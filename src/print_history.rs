@@ -7,7 +7,7 @@
 
 use crate::printing::{run_command_with_timeout, PrintBackend};
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -217,7 +217,7 @@ fn cups_server() -> Option<(String, u16)> {
     }
 }
 
-fn percent_encode(text: &str) -> String {
+pub(crate) fn percent_encode(text: &str) -> String {
     let mut out = String::new();
     for byte in text.bytes() {
         match byte {
@@ -230,7 +230,7 @@ fn percent_encode(text: &str) -> String {
     out
 }
 
-fn push_attribute(request: &mut Vec<u8>, tag: u8, name: &str, value: &[u8]) {
+pub(crate) fn push_ipp_attribute(request: &mut Vec<u8>, tag: u8, name: &str, value: &[u8]) {
     request.push(tag);
     request.extend_from_slice(&(name.len() as u16).to_be_bytes());
     request.extend_from_slice(name.as_bytes());
@@ -242,16 +242,16 @@ fn push_attribute(request: &mut Vec<u8>, tag: u8, name: &str, value: &[u8]) {
 /// horário, páginas, tamanho e desfecho de cada um.
 fn build_history_request(printer: &str) -> Vec<u8> {
     let mut request = vec![1, 1, 0, 10, 0, 0, 0, 1, 1];
-    push_attribute(&mut request, 0x47, "attributes-charset", b"utf-8");
-    push_attribute(&mut request, 0x48, "attributes-natural-language", b"en");
+    push_ipp_attribute(&mut request, 0x47, "attributes-charset", b"utf-8");
+    push_ipp_attribute(&mut request, 0x48, "attributes-natural-language", b"en");
     let uri = format!("ipp://localhost/printers/{}", percent_encode(printer));
-    push_attribute(&mut request, 0x45, "printer-uri", uri.as_bytes());
+    push_ipp_attribute(&mut request, 0x45, "printer-uri", uri.as_bytes());
     if let Ok(user) = std::env::var("USER") {
         if !user.is_empty() {
-            push_attribute(&mut request, 0x42, "requesting-user-name", user.as_bytes());
+            push_ipp_attribute(&mut request, 0x42, "requesting-user-name", user.as_bytes());
         }
     }
-    push_attribute(&mut request, 0x44, "which-jobs", b"completed");
+    push_ipp_attribute(&mut request, 0x44, "which-jobs", b"completed");
     let wanted = [
         "job-name",
         "job-state",
@@ -268,7 +268,7 @@ fn build_history_request(printer: &str) -> Vec<u8> {
     ];
     for (index, name) in wanted.iter().enumerate() {
         // Valores seguintes do mesmo atributo vão sem nome.
-        push_attribute(
+        push_ipp_attribute(
             &mut request,
             0x44,
             if index == 0 {
@@ -279,7 +279,7 @@ fn build_history_request(printer: &str) -> Vec<u8> {
             name.as_bytes(),
         );
     }
-    push_attribute(
+    push_ipp_attribute(
         &mut request,
         0x21,
         "limit",
@@ -290,9 +290,17 @@ fn build_history_request(printer: &str) -> Vec<u8> {
 }
 
 fn query_ipp_history(printer: &str) -> Option<Vec<HistoryEntry>> {
+    let payload = query_cups_ipp(printer, &build_history_request(printer))?;
+    parse_ipp_history(&payload)
+}
+
+/// Consulta IPP ao serviço de impressão desta máquina (ou ao
+/// servidor configurado), com tempo limite de conexão: fila que
+/// não responde não segura o diálogo. Devolve o corpo IPP.
+pub(crate) fn query_cups_ipp(printer: &str, body: &[u8]) -> Option<Vec<u8>> {
     let (host, port) = cups_server()?;
-    let body = build_history_request(printer);
-    let mut stream = TcpStream::connect((host.as_str(), port)).ok()?;
+    let address = (host.as_str(), port).to_socket_addrs().ok()?.next()?;
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(2)).ok()?;
     stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
     stream
         .set_write_timeout(Some(Duration::from_secs(5)))
@@ -305,7 +313,7 @@ fn query_ipp_history(printer: &str) -> Option<Vec<HistoryEntry>> {
         body.len()
     );
     stream.write_all(head.as_bytes()).ok()?;
-    stream.write_all(&body).ok()?;
+    stream.write_all(body).ok()?;
     let mut response = Vec::new();
     let mut chunk = [0u8; 8192];
     loop {
@@ -314,12 +322,11 @@ fn query_ipp_history(printer: &str) -> Option<Vec<HistoryEntry>> {
             break;
         }
         response.extend_from_slice(&chunk[..read]);
-        if response.len() > 4 * 1024 * 1024 {
+        if response.len() > 8 * 1024 * 1024 {
             return None;
         }
     }
-    let payload = http_payload(&response)?;
-    parse_ipp_history(&payload)
+    http_payload(&response)
 }
 
 /// Corpo da resposta HTTP, com ou sem transferência em pedaços.
@@ -587,20 +594,20 @@ Canon-G4010-series-41 elton 1048576 Thu 01 Jan 2027 00:20:00
 
     fn ipp_job(name: &str, state: i32, epoch: i32, pages: i32) -> Vec<u8> {
         let mut group = vec![2];
-        push_attribute(&mut group, 0x42, "job-name", name.as_bytes());
-        push_attribute(&mut group, 0x23, "job-state", &state.to_be_bytes());
-        push_attribute(&mut group, 0x21, "time-at-completed", &epoch.to_be_bytes());
-        push_attribute(
+        push_ipp_attribute(&mut group, 0x42, "job-name", name.as_bytes());
+        push_ipp_attribute(&mut group, 0x23, "job-state", &state.to_be_bytes());
+        push_ipp_attribute(&mut group, 0x21, "time-at-completed", &epoch.to_be_bytes());
+        push_ipp_attribute(
             &mut group,
             0x21,
             "job-impressions-completed",
             &pages.to_be_bytes(),
         );
-        push_attribute(&mut group, 0x21, "job-k-octets", &1024i32.to_be_bytes());
-        push_attribute(&mut group, 0x21, "copies", &3i32.to_be_bytes());
-        push_attribute(&mut group, 0x44, "print-color-mode", b"color");
-        push_attribute(&mut group, 0x44, "sides", b"one-sided");
-        push_attribute(
+        push_ipp_attribute(&mut group, 0x21, "job-k-octets", &1024i32.to_be_bytes());
+        push_ipp_attribute(&mut group, 0x21, "copies", &3i32.to_be_bytes());
+        push_ipp_attribute(&mut group, 0x44, "print-color-mode", b"color");
+        push_ipp_attribute(&mut group, 0x44, "sides", b"one-sided");
+        push_ipp_attribute(
             &mut group,
             0x21,
             "time-at-processing",
@@ -612,7 +619,7 @@ Canon-G4010-series-41 elton 1048576 Thu 01 Jan 2027 00:20:00
     #[test]
     fn ipp_history_reads_jobs_newest_first() {
         let mut payload = vec![1, 1, 0, 0, 0, 0, 0, 1, 1];
-        push_attribute(&mut payload, 0x47, "attributes-charset", b"utf-8");
+        push_ipp_attribute(&mut payload, 0x47, "attributes-charset", b"utf-8");
         payload.extend(ipp_job("apostila.pdf", 9, 1_700_000_000, 12));
         payload.extend(ipp_job("prova.pdf", 7, 1_700_003_600, 0));
         payload.push(3);

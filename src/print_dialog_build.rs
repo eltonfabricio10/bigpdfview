@@ -729,10 +729,13 @@ fn build_page_controls(
 
     attach_label(grid, &tr("Scale"), row);
     let scale_combo = crate::paper_combo::PrintCombo::new();
+    // Padrão: ajustar à área que a impressora imprime — a
+    // prévia revela a borda branca exata de cada fila.
+    scale_combo.append(Some("fit-printable"), &tr("Fit to printable area"));
     scale_combo.append(Some("fit"), &tr("Fit to page (enlarges or shrinks)"));
     scale_combo.append(Some("actual"), &tr("Actual size (100%)"));
     scale_combo.append(Some("percent"), &tr("Custom"));
-    scale_combo.set_active_id(Some("fit"));
+    scale_combo.set_active_id(Some("fit-printable"));
     // Percentual na mesma linha da escala: é a mesma configuração,
     // só aparece no modo personalizado (aí o texto do combo é
     // curto e sobra espaço para o número).

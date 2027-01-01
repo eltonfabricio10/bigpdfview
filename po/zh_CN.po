@@ -1347,8 +1347,11 @@ msgstr "小册子单面打印会成为散页。要折叠并按顺序阅读，请
 msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
 msgstr "小册子模式下，自动双面使用横向纸的短边（垂直折线），否则背面会上下颠倒。"
 
-msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
-msgstr "每张多页时使用实际大小会裁掉内容。请使用“适合页面”。"
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to printable area”."
+msgstr "每张多页时使用实际大小会裁掉内容。请使用“适合打印区域”。"
+
+msgid "Printable area informed by this printer: {left} mm left, {top} mm top, {right} mm right, {bottom} mm bottom. The dashed line in the preview is that border."
+msgstr "此打印机报告的打印区域：左 {left} 毫米，上 {top} 毫米，右 {right} 毫米，下 {bottom} 毫米。预览中的虚线就是该边界。"
 
 msgid "front"
 msgstr "正面"
@@ -1362,8 +1365,17 @@ msgstr "此计算机上无法打印；保存为 PDF 仍然有效。"
 msgid "You cannot print like this: {error}"
 msgstr "无法以这种方式打印：{error}"
 
+msgid "This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."
+msgstr "此打印机未报告此纸张的打印区域，因此预览无法显示确切边界。请选择“适合页面”或更换纸张/打印机。"
+
+msgid "Asking the printer for its printable area…"
+msgstr "正在向打印机询问打印区域…"
+
 msgid "Mirrored view on screen; printing uses the original page."
 msgstr "屏幕上为镜像视图；打印使用原始页面。"
+
+msgid "This printer does not inform its printable area for this paper: the preview may not show the exact border."
+msgstr "此打印机未报告此纸张的打印区域：预览可能无法显示确切边界。"
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "第 {sheet} 张，共 {total} 张（{side}）"
@@ -1485,6 +1497,9 @@ msgstr "横向纸每面 2 页，按折叠顺序。双面打印，对折后按顺
 msgid "Scale"
 msgstr "缩放比例"
 
+msgid "Fit to printable area"
+msgstr "适合打印区域"
+
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "适合页面（放大或缩小）"
 
@@ -1548,11 +1563,11 @@ msgstr "无法生成预览：{error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "预览不可用：{blocked}"
 
-msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
-msgstr "缩放已改为“适合页面”：实际大小会裁掉每张的页面。"
+msgid "Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."
+msgstr "缩放已改为“适合打印区域”：实际大小会裁掉每张上的页面。"
 
-msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
-msgstr "缩放已改为“适合页面”：实际大小放不进小册子的纸张。"
+msgid "Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."
+msgstr "缩放已改为“适合打印区域”：实际大小放不进小册子纸张。"
 
 msgid "Remembered options for {printer} applied."
 msgstr "已应用 {printer} 的记住选项。"
@@ -1916,6 +1931,9 @@ msgstr "边距"
 
 msgid "custom scale"
 msgstr "自定义缩放比例"
+
+msgid "rotation"
+msgstr "旋转"
 
 msgid "document with password"
 msgstr "带密码的文档"

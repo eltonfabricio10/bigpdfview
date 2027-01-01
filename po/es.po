@@ -1350,8 +1350,11 @@ msgstr "El folleto de un solo lado sale en hojas separadas. Para doblar y leer e
 msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
 msgstr "En modo folleto, la doble cara automática usa el borde corto de la hoja horizontal (pliegue vertical), o el reverso sale al revés."
 
-msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
-msgstr "El tamaño real con páginas por hoja corta el contenido. Use «Ajustar a la página»."
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to printable area”."
+msgstr "El tamaño real con páginas por hoja corta contenido. Usa “Ajustar al área de impresión”."
+
+msgid "Printable area informed by this printer: {left} mm left, {top} mm top, {right} mm right, {bottom} mm bottom. The dashed line in the preview is that border."
+msgstr "Área de impresión indicada por esta impresora: {left} mm a la izquierda, {top} mm arriba, {right} mm a la derecha, {bottom} mm abajo. La línea discontinua de la vista previa es ese borde."
 
 msgid "front"
 msgstr "anverso"
@@ -1365,8 +1368,17 @@ msgstr "Imprimir no está disponible en este ordenador; guardar como PDF sigue f
 msgid "You cannot print like this: {error}"
 msgstr "No puedes imprimir así: {error}"
 
+msgid "This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."
+msgstr "Esta impresora no indica su área de impresión para este papel, así que la vista previa no puede mostrar el borde exacto. Elige “Ajustar a la página” u otro papel/impresora."
+
+msgid "Asking the printer for its printable area…"
+msgstr "Preguntando a la impresora su área de impresión…"
+
 msgid "Mirrored view on screen; printing uses the original page."
 msgstr "Vista en espejo en pantalla; la impresión usa la página original."
+
+msgid "This printer does not inform its printable area for this paper: the preview may not show the exact border."
+msgstr "Esta impresora no indica su área de impresión para este papel: la vista previa puede no mostrar el borde exacto."
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Hoja {sheet} de {total} ({side})"
@@ -1488,6 +1500,9 @@ msgstr "2 páginas por lado de la hoja horizontal, en orden de pliegue. Imprima 
 msgid "Scale"
 msgstr "Escala"
 
+msgid "Fit to printable area"
+msgstr "Ajustar al área de impresión"
+
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "Ajustar a la página (amplía o reduce)"
 
@@ -1551,11 +1566,11 @@ msgstr "No se pudo generar la vista previa: {error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "Vista previa no disponible: {blocked}"
 
-msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
-msgstr "La escala cambió a «Ajustar a la página»: el tamaño real cortaría las páginas por hoja."
+msgid "Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."
+msgstr "Escala cambiada a “Ajustar al área de impresión”: el tamaño real cortaría las páginas por hoja."
 
-msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
-msgstr "La escala cambió a «Ajustar a la página»: el tamaño real no cabe en la hoja del folleto."
+msgid "Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."
+msgstr "Escala cambiada a “Ajustar al área de impresión”: el tamaño real no cabe en la hoja del folleto."
 
 msgid "Remembered options for {printer} applied."
 msgstr "Opciones recordadas de {printer} aplicadas."
@@ -1922,6 +1937,9 @@ msgstr "márgenes"
 
 msgid "custom scale"
 msgstr "escala personalizada"
+
+msgid "rotation"
+msgstr "rotación"
 
 msgid "document with password"
 msgstr "documento con contraseña"

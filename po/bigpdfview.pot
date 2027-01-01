@@ -1347,7 +1347,10 @@ msgstr ""
 msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
 msgstr ""
 
-msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to printable area”."
+msgstr ""
+
+msgid "Printable area informed by this printer: {left} mm left, {top} mm top, {right} mm right, {bottom} mm bottom. The dashed line in the preview is that border."
 msgstr ""
 
 msgid "front"
@@ -1362,7 +1365,16 @@ msgstr ""
 msgid "You cannot print like this: {error}"
 msgstr ""
 
+msgid "This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."
+msgstr ""
+
+msgid "Asking the printer for its printable area…"
+msgstr ""
+
 msgid "Mirrored view on screen; printing uses the original page."
+msgstr ""
+
+msgid "This printer does not inform its printable area for this paper: the preview may not show the exact border."
 msgstr ""
 
 msgid "Sheet {sheet} of {total} ({side})"
@@ -1485,6 +1497,9 @@ msgstr ""
 msgid "Scale"
 msgstr ""
 
+msgid "Fit to printable area"
+msgstr ""
+
 msgid "Fit to page (enlarges or shrinks)"
 msgstr ""
 
@@ -1548,10 +1563,10 @@ msgstr ""
 msgid "Preview unavailable: {blocked}"
 msgstr ""
 
-msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
+msgid "Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."
 msgstr ""
 
-msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
+msgid "Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."
 msgstr ""
 
 msgid "Remembered options for {printer} applied."
@@ -1918,6 +1933,9 @@ msgid "margins"
 msgstr ""
 
 msgid "custom scale"
+msgstr ""
+
+msgid "rotation"
 msgstr ""
 
 msgid "document with password"

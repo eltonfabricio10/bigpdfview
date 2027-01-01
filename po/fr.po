@@ -1350,8 +1350,11 @@ msgstr "Le livret en recto seul sort en feuilles séparées. Pour plier et lire 
 msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
 msgstr "En mode livret, le recto verso automatique utilise le bord court de la feuille couchée (pli vertical), sinon le verso sort à l'envers."
 
-msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
-msgstr "La taille réelle avec pages par feuille coupe le contenu. Utilisez « Ajuster à la page »."
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to printable area”."
+msgstr "La taille réelle avec plusieurs pages par feuille coupe du contenu. Utilisez « Ajuster à la zone d’impression »."
+
+msgid "Printable area informed by this printer: {left} mm left, {top} mm top, {right} mm right, {bottom} mm bottom. The dashed line in the preview is that border."
+msgstr "Zone d’impression indiquée par cette imprimante : {left} mm à gauche, {top} mm en haut, {right} mm à droite, {bottom} mm en bas. La ligne en pointillés de l’aperçu est cette bordure."
 
 msgid "front"
 msgstr "recto"
@@ -1365,8 +1368,17 @@ msgstr "L'impression n'est pas disponible sur cet ordinateur ; l'enregistrement 
 msgid "You cannot print like this: {error}"
 msgstr "Vous ne pouvez pas imprimer ainsi : {error}"
 
+msgid "This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."
+msgstr "Cette imprimante n’indique pas sa zone d’impression pour ce papier, l’aperçu ne peut donc pas montrer la bordure exacte. Choisissez « Ajuster à la page » ou un autre papier/une autre imprimante."
+
+msgid "Asking the printer for its printable area…"
+msgstr "Demande de la zone d’impression à l’imprimante…"
+
 msgid "Mirrored view on screen; printing uses the original page."
 msgstr "Vue en miroir à l'écran ; l'impression utilise la page d'origine."
+
+msgid "This printer does not inform its printable area for this paper: the preview may not show the exact border."
+msgstr "Cette imprimante n’indique pas sa zone d’impression pour ce papier : l’aperçu peut ne pas montrer la bordure exacte."
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Feuille {sheet} sur {total} ({side})"
@@ -1488,6 +1500,9 @@ msgstr "2 pages par côté de la feuille couchée, dans l'ordre du pli. Imprimez
 msgid "Scale"
 msgstr "Échelle"
 
+msgid "Fit to printable area"
+msgstr "Ajuster à la zone d’impression"
+
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "Ajuster à la page (agrandit ou réduit)"
 
@@ -1551,11 +1566,11 @@ msgstr "Impossible de générer l’aperçu : {error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "Aperçu indisponible : {blocked}"
 
-msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
-msgstr "Échelle passée à « Ajuster à la page » : la taille réelle couperait les pages par feuille."
+msgid "Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."
+msgstr "Échelle modifiée en « Ajuster à la zone d’impression » : la taille réelle couperait les pages par feuille."
 
-msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
-msgstr "Échelle passée à « Ajuster à la page » : la taille réelle ne tient pas sur la feuille du livret."
+msgid "Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."
+msgstr "Échelle modifiée en « Ajuster à la zone d’impression » : la taille réelle ne tient pas sur la feuille du livret."
 
 msgid "Remembered options for {printer} applied."
 msgstr "Options mémorisées de {printer} appliquées."
@@ -1922,6 +1937,9 @@ msgstr "marges"
 
 msgid "custom scale"
 msgstr "échelle personnalisée"
+
+msgid "rotation"
+msgstr "rotation"
 
 msgid "document with password"
 msgstr "document avec mot de passe"
