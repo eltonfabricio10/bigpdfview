@@ -1473,8 +1473,8 @@ msgstr "纵向"
 msgid "Landscape"
 msgstr "横向"
 
-msgid "Booklet (fold in half)"
-msgstr "小册子（对折）"
+msgid "Booklet"
+msgstr "小册子"
 
 msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
 msgstr "横向纸每面 2 页，按折叠顺序。双面打印，对折后按顺序阅读。总数不是 4 的倍数时，末尾用空白页补齐。"
@@ -1868,9 +1868,6 @@ msgstr "纸张类型"
 
 msgid "Print quality"
 msgstr "打印质量"
-
-msgid "Booklet"
-msgstr "小册子"
 
 msgid "Resolution"
 msgstr "分辨率"

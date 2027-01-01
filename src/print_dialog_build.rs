@@ -94,22 +94,11 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     dialog.set_transient_for(Some(parent));
     dialog.set_modal(true);
     dialog.set_title(Some(&tr("Print")));
-    // Compacto e cabendo na janela mãe (980×780 estourava tela
-    // baixa): o conteúdo rola por dentro e Imprimir/Cancelar
-    // ficam sempre visíveis embaixo.
-    let parent_width = parent.width();
-    let parent_height = parent.height();
-    let dialog_width = if parent_width > 0 {
-        (parent_width - 40).clamp(560, 840)
-    } else {
-        840
-    };
-    let dialog_height = if parent_height > 0 {
-        (parent_height - 40).clamp(440, 640)
-    } else {
-        640
-    };
-    dialog.set_default_size(dialog_width, dialog_height);
+    // Tamanho justo no conteúdo, medido depois de montar os
+    // controles (`fit_to_content`, antes de apresentar):
+    // tamanho fixo (840×640) deixava sobra à direita dos
+    // campos e embaixo. O conteúdo rola por dentro e
+    // Imprimir/Cancelar ficam sempre visíveis embaixo.
     close_on_escape(&dialog);
 
     // Controles à esquerda, prévia à direita; em janela estreita o
@@ -368,6 +357,9 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     DialogShell {
         dialog,
         content,
+        switcher,
+        preview_panel,
+        actions,
         grid,
         printer_info,
         less_used_grid,
@@ -386,6 +378,48 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
         cancel_button,
         submit_button,
     }
+}
+
+/// Teto do diálogo: cabe na janela mãe com respiro; sem mãe
+/// medida, o natural manda.
+fn fit_dimension(natural: i32, parent: i32) -> i32 {
+    if parent > 0 {
+        natural.min((parent - 40).max(320))
+    } else {
+        natural
+    }
+}
+
+/// Diálogo justo no conteúdo: largura = controles (linha mais
+/// larga da grade ou seletor de abas) + prévia, altura = lado
+/// mais alto + ações, sem a sobra do tamanho fixo antigo.
+/// Medido com os controles montados e antes de apresentar;
+/// fonte e idioma reais entram na conta. O que chegar depois
+/// (nome da fila, opções anunciadas) não redimensiona: rola
+/// por dentro, como antes.
+pub(crate) fn fit_to_content(shell: &DialogShell, parent: &adw::ApplicationWindow) {
+    let natural_width = |widget: &gtk::Widget| widget.measure(gtk::Orientation::Horizontal, -1).1;
+    let natural_height = |widget: &gtk::Widget| widget.measure(gtk::Orientation::Vertical, -1).1;
+    // A grade mora numa área que rola (propagação desligada),
+    // então quem mede é a grade, não a coluna.
+    let controls_width = natural_width(shell.grid.upcast_ref())
+        .max(natural_width(shell.switcher.upcast_ref()))
+        .max(natural_width(shell.less_used_grid.upcast_ref()));
+    let controls_height =
+        natural_height(shell.switcher.upcast_ref()) + 12 + natural_height(shell.grid.upcast_ref());
+    let preview_width = natural_width(shell.preview_panel.upcast_ref());
+    let preview_height = natural_height(shell.preview_panel.upcast_ref());
+    // Conteúdo: margens 12+12 e respiro 16 entre os lados.
+    let width = controls_width + 16 + preview_width + 24;
+    let height = controls_height.max(preview_height)
+        + 24
+        + 6
+        + natural_height(shell.actions.upcast_ref())
+        + 16;
+    shell.dialog.set_default_size(
+        fit_dimension(width, parent.width()),
+        fit_dimension(height, parent.height()),
+    );
 }
 
 /// Controles montados + destino de arquivo padrão.
@@ -678,7 +712,7 @@ fn build_page_controls(
     // Livreto ao lado da orientação: fixa a folha deitada na
     // ordem de dobra; os controles que ele fixa travam
     // enquanto estiver ligado.
-    let booklet_check = gtk::CheckButton::with_label(&tr("Booklet (fold in half)"));
+    let booklet_check = gtk::CheckButton::with_label(&tr("Booklet"));
     booklet_check.set_valign(gtk::Align::Center);
     booklet_check.set_tooltip_text(Some(&tr(
         "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4.",
@@ -879,7 +913,17 @@ fn build_sheet_controls(
 
 #[cfg(test)]
 mod tests {
-    use super::{range_spin_width_chars, sheet_rect, PREVIEW_HEIGHT, PREVIEW_WIDTH};
+    use super::{fit_dimension, range_spin_width_chars, sheet_rect, PREVIEW_HEIGHT, PREVIEW_WIDTH};
+
+    #[test]
+    fn dialog_fits_content_capped_by_parent() {
+        // Natural manda quando cabe na mãe: sem sobra.
+        assert_eq!(fit_dimension(732, 1100), 732);
+        // Mãe menor vira teto (com respiro), conteúdo rola.
+        assert_eq!(fit_dimension(732, 700), 660);
+        // Sem mãe medida, natural.
+        assert_eq!(fit_dimension(732, 0), 732);
+    }
 
     #[test]
     fn range_fields_follow_total_digits() {

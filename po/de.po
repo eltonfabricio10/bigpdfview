@@ -1476,8 +1476,8 @@ msgstr "Hochformat"
 msgid "Landscape"
 msgstr "Querformat"
 
-msgid "Booklet (fold in half)"
-msgstr "Broschüre (halb falten)"
+msgid "Booklet"
+msgstr "Broschüre"
 
 msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
 msgstr "2 Seiten pro Seite des Querblatts, in Falzreihenfolge. Duplex drucken, in der Mitte falten und in Reihenfolge lesen. Leerseiten füllen das Ende, wenn die Gesamtzahl kein Vielfaches von 4 ist."
@@ -1874,9 +1874,6 @@ msgstr "Papiertyp"
 
 msgid "Print quality"
 msgstr "Druckqualität"
-
-msgid "Booklet"
-msgstr "Broschüre"
 
 msgid "Resolution"
 msgstr "Auflösung"

@@ -1473,7 +1473,7 @@ msgstr ""
 msgid "Landscape"
 msgstr ""
 
-msgid "Booklet (fold in half)"
+msgid "Booklet"
 msgstr ""
 
 msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
@@ -1870,9 +1870,6 @@ msgid "Paper type"
 msgstr ""
 
 msgid "Print quality"
-msgstr ""
-
-msgid "Booklet"
 msgstr ""
 
 msgid "Resolution"

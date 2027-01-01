@@ -1476,8 +1476,8 @@ msgstr "Verticale"
 msgid "Landscape"
 msgstr "Orizzontale"
 
-msgid "Booklet (fold in half)"
-msgstr "Libretto (piega a metà)"
+msgid "Booklet"
+msgstr "Libretto"
 
 msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
 msgstr "2 pagine per lato del foglio orizzontale, in ordine di piega. Stampa fronte-retro, piega a metà e leggi in ordine. I bianchi completano la fine se il totale non è multiplo di 4."
@@ -1874,9 +1874,6 @@ msgstr "Tipo di carta"
 
 msgid "Print quality"
 msgstr "Qualità di stampa"
-
-msgid "Booklet"
-msgstr "Libretto"
 
 msgid "Resolution"
 msgstr "Risoluzione"

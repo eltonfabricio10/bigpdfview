@@ -69,6 +69,12 @@ pub(crate) fn wrap_label(text: Option<&str>) -> gtk::Label {
 pub(crate) struct DialogShell {
     pub(crate) dialog: gtk::Window,
     pub(crate) content: gtk::Box,
+    /// Seletor de abas, painel da prévia e ações: medidos
+    /// depois de montar os controles para o diálogo nascer
+    /// justo no conteúdo, sem sobra (ver `fit_to_content`).
+    pub(crate) switcher: gtk::Box,
+    pub(crate) preview_panel: gtk::Box,
+    pub(crate) actions: gtk::Box,
     pub(crate) grid: gtk::Grid,
     pub(crate) printer_info: gtk::Label,
     /// Rotação no topo da aba de opções (decisão do
@@ -395,6 +401,7 @@ fn show_dialog(
         document_rotation,
         default_file_dir.as_deref(),
     );
+    crate::print_dialog_build::fit_to_content(&shell, &controller.chrome.window);
     if preselect_current_page {
         // Antes de ligar os sinais: nasce em "Página atual (N)"
         // sem disparar mudança de usuário, e o intervalo

@@ -22,7 +22,10 @@ impl PrintDialog {
         self.shell
             .dialog
             .connect_notify_local(Some("width"), move |dialog, _| {
-                let orientation = if dialog.width() > 0 && dialog.width() < 780 {
+                // Empilha só quando controles + prévia não cabem
+                // lado a lado; o diálogo justo nasce abaixo dos
+                // 780 antigos e continua horizontal.
+                let orientation = if dialog.width() > 0 && dialog.width() < 700 {
                     gtk::Orientation::Vertical
                 } else {
                     gtk::Orientation::Horizontal

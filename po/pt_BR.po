@@ -1476,8 +1476,8 @@ msgstr "Retrato"
 msgid "Landscape"
 msgstr "Paisagem"
 
-msgid "Booklet (fold in half)"
-msgstr "Livreto (dobrar ao meio)"
+msgid "Booklet"
+msgstr "Livreto"
 
 msgid "2 pages on each side of a landscape sheet, in fold order. Print two-sided, fold in half and read in order. Blanks fill the end if the total is not a multiple of 4."
 msgstr "2 páginas por lado da folha deitada, na ordem de dobra. Imprima frente e verso, dobre ao meio e leia em ordem. Brancos completam o fim se o total não for múltiplo de 4."
@@ -1874,9 +1874,6 @@ msgstr "Tipo de papel"
 
 msgid "Print quality"
 msgstr "Qualidade de impressão"
-
-msgid "Booklet"
-msgstr "Livreto"
 
 msgid "Resolution"
 msgstr "Resolução"
