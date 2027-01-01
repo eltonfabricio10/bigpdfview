@@ -259,8 +259,9 @@ pub struct SheetGeometry {
     pub sheet_width: f64,
     pub sheet_height: f64,
     /// Área que a impressora realmente imprime nesta folha,
-    /// quando a fila informou: a prévia corta nela e desenha
-    /// a borda dela, revelando a margem branca exata.
+    /// quando a fila informou e a exibição foi pedida: a
+    /// prévia desenha a borda tracejada dela, sem mudar as
+    /// células nem cortar o conteúdo.
     pub printable: Option<CellRect>,
     pub cols: u32,
     pub rows: u32,
@@ -294,10 +295,9 @@ pub fn sheet_geometry(options: &PrintOptions, page_width: f64, page_height: f64)
     let (sheet_width, sheet_height) = effective_sheet_size(&options, page_width, page_height);
     let margin = options.margin_mm * 72.0 / 25.4;
     // Área real da fila nesta folha (margens giram com a folha
-    // deitada). Ajustar à área de impressão põe as células
-    // dentro dela, com a margem escolhida como respiro extra;
-    // nas outras escalas a célula segue a folha e a prévia
-    // corta na área, como a impressora cortaria.
+    // deitada), só para a prévia desenhar o tracejado. As
+    // células seguem a folha e a margem escolhida, como
+    // sempre: exibir a área não muda a impressão.
     let printable_area = options.printable_area.map(|area| {
         let area = area.for_sheet(
             options.paper.width_points,
@@ -312,19 +312,11 @@ pub fn sheet_geometry(options: &PrintOptions, page_width: f64, page_height: f64)
             height: (sheet_height - area.top_points - area.bottom_points).max(1.0),
         }
     });
-    let base = match (options.scale, printable_area) {
-        (PrintScale::FitToPrintableArea, Some(area)) => CellRect {
-            x: area.x + margin,
-            y: area.y + margin,
-            width: (area.width - 2.0 * margin).max(1.0),
-            height: (area.height - 2.0 * margin).max(1.0),
-        },
-        _ => CellRect {
-            x: margin,
-            y: margin,
-            width: (sheet_width - 2.0 * margin).max(1.0),
-            height: (sheet_height - 2.0 * margin).max(1.0),
-        },
+    let base = CellRect {
+        x: margin,
+        y: margin,
+        width: (sheet_width - 2.0 * margin).max(1.0),
+        height: (sheet_height - 2.0 * margin).max(1.0),
     };
     let printable = base;
     let (cols, rows) = sheet_grid(options.pages_per_sheet, sheet_width > sheet_height);
@@ -375,7 +367,7 @@ pub fn cell_position(index: u32, cols: u32, rows: u32, order: SheetOrder) -> (u3
 /// mostra).
 pub fn cell_scale(scale: PrintScale, fit_scale: f64, pages_per_sheet: u32) -> f64 {
     let requested = match scale {
-        PrintScale::FitToPrintableArea | PrintScale::FitToPage => fit_scale,
+        PrintScale::FitToPage => fit_scale,
         PrintScale::ActualSize => 1.0,
         PrintScale::Percent(percent) => f64::from(percent.clamp(10, 400)) / 100.0,
     };
@@ -848,11 +840,6 @@ pub fn raster_reasons(options: &PrintOptions) -> Vec<String> {
     if matches!(options.scale, PrintScale::Percent(percent) if percent != 100) {
         reasons.push(tr("custom scale"));
     }
-    if options.scale == PrintScale::FitToPrintableArea && options.rotation != 0 {
-        // Rodado no envio direto, quem gira é a fila e a área
-        // exata da prévia não se garante: compõe aqui.
-        reasons.push(tr("rotation"));
-    }
     if options.document_encrypted {
         reasons.push(tr("document with password"));
     }
@@ -1071,10 +1058,12 @@ mod tests {
     }
 
     #[test]
-    fn fit_to_printable_area_uses_the_printer_margins() {
-        // Área anunciada pela fila: 10/20/30/40 pt. Ajustar à
-        // área põe a célula dentro dela; margem escolhida é
-        // respiro extra dentro da área, não da folha.
+    fn printable_area_is_only_a_preview_reference() {
+        // Área anunciada pela fila: 10/20/30/40 pt. Ela fica na
+        // geometria para o tracejado da prévia, mas não muda a
+        // célula: ajustar à página com margem escolhida de
+        // 25,4 mm põe a célula a 72 pt da beirada da folha,
+        // não da área da impressora.
         let area = crate::printable_area::PrintableArea {
             left_points: 10.0,
             top_points: 20.0,
@@ -1082,7 +1071,7 @@ mod tests {
             bottom_points: 40.0,
         };
         let opts = PrintOptions {
-            scale: PrintScale::FitToPrintableArea,
+            scale: PrintScale::FitToPage,
             printable_area: Some(area),
             margin_mm: 25.4,
             ..options()
@@ -1094,10 +1083,10 @@ mod tests {
             (10.0, 20.0, 555.0, 782.0)
         );
         let cell = geometry.cells[0];
-        assert_eq!((cell.x, cell.y), (82.0, 92.0));
-        assert_eq!((cell.width, cell.height), (411.0, 638.0));
-        // Tamanho real: célula na folha toda, mas a área real
-        // continua na geometria para a prévia cortar nela.
+        assert_eq!((cell.x, cell.y), (72.0, 72.0));
+        assert_eq!((cell.width, cell.height), (451.0, 698.0));
+        // Sem margem, a célula é a folha toda em qualquer
+        // escala, com a área só como referência.
         let actual = PrintOptions {
             scale: PrintScale::ActualSize,
             printable_area: Some(area),
@@ -1106,7 +1095,7 @@ mod tests {
         let geometry = sheet_geometry(&actual, 595.0, 842.0);
         assert_eq!(geometry.cells[0].x, 0.0);
         assert_eq!(geometry.printable.expect("area").x, 10.0);
-        // Folha deitada gira as margens junto.
+        // Folha deitada gira as margens do tracejado junto.
         let landscape = PrintOptions {
             orientation: PrintOrientation::Landscape,
             ..actual
@@ -1114,10 +1103,10 @@ mod tests {
         let geometry = sheet_geometry(&landscape, 842.0, 595.0);
         let printable = geometry.printable.expect("turned area");
         assert_eq!((printable.x, printable.y), (40.0, 10.0));
-        // Padrão direto à fila (ela ajusta à área dela);
-        // rodado compõe aqui para a prévia ser exata.
+        // Exibir a área não muda o caminho: ajustar à página
+        // segue direto à fila, rodado ou não.
         let fit = PrintOptions {
-            scale: PrintScale::FitToPrintableArea,
+            scale: PrintScale::FitToPage,
             printable_area: Some(area),
             ..options()
         };
@@ -1126,9 +1115,8 @@ mod tests {
             rotation: 90,
             ..fit
         };
-        assert!(needs_raster(&rotated));
+        assert!(!needs_raster(&rotated));
     }
-
     #[test]
     fn last_sheet_uses_the_same_grid_never_full_size() {
         // A geometria é a mesma para qualquer folha: a célula da

@@ -67,6 +67,19 @@ impl PrintDialog {
                 });
         }
         {
+            // Tracejado da área: só redesenha a prévia. Não é
+            // escolha de impressão, então não marca os
+            // controles como mexidos (a memória da fila que
+            // ainda vai chegar continua valendo).
+            let this = self.clone();
+            self.shell
+                .show_printable_area_check
+                .connect_toggled(move |_| {
+                    this.state.preview.dirty.set(true);
+                    this.refresh_summary();
+                });
+        }
+        {
             let this = self.clone();
             self.controls
                 .pages
@@ -131,8 +144,8 @@ impl PrintDialog {
                     previous_per_sheet.set(per_sheet);
                     this.user_changed();
                     if auto_fit {
-                        this.controls.pages.scale_combo.set_active_id(Some("fit-printable"));
-                        this.show_toast(&tr("Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."));
+                        this.controls.pages.scale_combo.set_active_id(Some("fit"));
+                        this.show_toast(&tr("Scale changed to “Fit to page”: actual size would cut off the pages per sheet."));
                         this.repaint_dialog();
                     }
                 });
@@ -222,8 +235,8 @@ impl PrintDialog {
                             == Some("actual");
                     this.user_changed();
                     if auto_fit {
-                        this.controls.pages.scale_combo.set_active_id(Some("fit-printable"));
-                        this.show_toast(&tr("Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."));
+                        this.controls.pages.scale_combo.set_active_id(Some("fit"));
+                        this.show_toast(&tr("Scale changed to “Fit to page”: actual size does not fit the booklet sheet."));
                         this.repaint_dialog();
                     }
                 });

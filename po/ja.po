@@ -1347,8 +1347,8 @@ msgstr "小冊子を片面だけ印刷すると別々の紙になります。折
 msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
 msgstr "小冊子モードでは、自動両面は横向き用紙の短辺（縦の折り目）を使います。そうしないと裏面が逆さまになります。"
 
-msgid "Actual size with pages per sheet cuts off content. Use “Fit to printable area”."
-msgstr "1枚に複数ページで実寸にすると内容が切れます。「印刷可能範囲に合わせる」を使ってください。"
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
+msgstr "1枚に複数ページで実寸にすると内容が切れます。「ページに合わせる」を使ってください。"
 
 msgid "Printable area informed by this printer: {left} mm left, {top} mm top, {right} mm right, {bottom} mm bottom. The dashed line in the preview is that border."
 msgstr "このプリンターが知らせる印刷可能範囲: 左 {left} mm、上 {top} mm、右 {right} mm、下 {bottom} mm。プレビューの破線がその境界です。"
@@ -1365,17 +1365,14 @@ msgstr "このコンピューターでは印刷できません。PDF として�
 msgid "You cannot print like this: {error}"
 msgstr "この方法では印刷できません: {error}"
 
-msgid "This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."
-msgstr "このプリンターはこの用紙の印刷可能範囲を知らせないため、プレビューで正確な境界を表示できません。「ページに合わせる」か、別の用紙/プリンターを選んでください。"
-
-msgid "Asking the printer for its printable area…"
-msgstr "プリンターに印刷可能範囲を問い合わせています…"
-
 msgid "Mirrored view on screen; printing uses the original page."
 msgstr "画面は左右反転表示です。印刷は元のページを使います。"
 
-msgid "This printer does not inform its printable area for this paper: the preview may not show the exact border."
-msgstr "このプリンターはこの用紙の印刷可能範囲を知らせません。プレビューで正確な境界を表示できない場合があります。"
+msgid "This printer does not inform its printable area for this paper, so the dashed line cannot be shown."
+msgstr "このプリンターはこの用紙の印刷可能範囲を知らせないため、破線を表示できません。"
+
+msgid "Asking the printer for its printable area…"
+msgstr "プリンターに印刷可能範囲を問い合わせています…"
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "{total} 枚中 {sheet} 枚目（{side}）"
@@ -1421,6 +1418,12 @@ msgstr "前の用紙"
 
 msgid "Next sheet"
 msgstr "次の用紙"
+
+msgid "Show printable area"
+msgstr "印刷可能範囲を表示"
+
+msgid "Shows a dashed line in the preview at the border this printer can print. It does not change the scale or the printing."
+msgstr "プレビューに、このプリンターが印刷できる境界を破線で表示します。倍率も印刷も変わりません。"
 
 msgid "Destination"
 msgstr "出力先"
@@ -1497,9 +1500,6 @@ msgstr "横向き用紙の各面に2ページ、折り順で配置。両面印�
 msgid "Scale"
 msgstr "倍率"
 
-msgid "Fit to printable area"
-msgstr "印刷可能範囲に合わせる"
-
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "ページに合わせる（拡大または縮小）"
 
@@ -1563,11 +1563,11 @@ msgstr "プレビューを生成できませんでした: {error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "プレビューを利用できません: {blocked}"
 
-msgid "Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."
-msgstr "倍率を「印刷可能範囲に合わせる」に変更しました。実寸では1枚のページが切れます。"
+msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
+msgstr "倍率を「ページに合わせる」に変更しました: 実寸では1枚あたりのページが切れます。"
 
-msgid "Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."
-msgstr "倍率を「印刷可能範囲に合わせる」に変更しました。実寸では小冊子の用紙に収まりません。"
+msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
+msgstr "倍率を「ページに合わせる」に変更しました: 実寸では冊子のシートに収まりません。"
 
 msgid "Remembered options for {printer} applied."
 msgstr "{printer} の保存設定を適用しました。"
@@ -1931,9 +1931,6 @@ msgstr "余白"
 
 msgid "custom scale"
 msgstr "カスタム倍率"
-
-msgid "rotation"
-msgstr "回転"
 
 msgid "document with password"
 msgstr "パスワード付き文書"

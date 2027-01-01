@@ -90,11 +90,8 @@ pub enum PageSet {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrintScale {
-    /// Ajusta a página à área que a impressora imprime
-    /// (margens reais dela, por fila e formato): a prévia
-    /// mostra a borda branca exata. É o padrão.
-    FitToPrintableArea,
     /// Ajusta a página à folha inteira (amplia ou reduz).
+    /// É o padrão do diálogo.
     FitToPage,
     /// Tamanho real (100%).
     ActualSize,
@@ -223,10 +220,11 @@ pub struct PrintOptions {
     pub scale: PrintScale,
     pub paper: PaperSize,
     /// Área imprimível anunciada pela fila escolhida para este
-    /// papel, resolvida no diálogo. `None` = a fila não
-    /// informou (ou destino é arquivo): a escala de ajustar à
-    /// área de impressão recusa sem ela, sem inventar margem;
-    /// nas outras escalas, a prévia não finge o corte.
+    /// papel, resolvida no diálogo só quando a pessoa pede
+    /// para exibi-la. É referência visual da prévia (linha
+    /// tracejada): não muda escala, geometria nem envio.
+    /// `None` = não exibir, destino é arquivo ou a fila não
+    /// informou; margem nunca é inventada.
     pub printable_area: Option<crate::printable_area::PrintableArea>,
     /// Margem uniforme em milímetros (0 = sem margem extra).
     pub margin_mm: f64,
@@ -1100,7 +1098,7 @@ pub fn print_to_file_is_plain_copy(
 ) -> bool {
     let options = options.normalized();
     let scale_keeps_size = match options.scale {
-        PrintScale::ActualSize | PrintScale::FitToPage | PrintScale::FitToPrintableArea => true,
+        PrintScale::ActualSize | PrintScale::FitToPage => true,
         PrintScale::Percent(percent) => percent == 100,
     };
     if options.page_range.is_some()
@@ -1185,12 +1183,6 @@ pub fn validate_print_options(options: &PrintOptions, page_count: i32) -> Result
                 &[("percent", percent.to_string())],
             ));
         }
-    }
-    if options.scale == PrintScale::FitToPrintableArea
-        && options.print_to_file.is_none()
-        && options.printable_area.is_none()
-    {
-        return Err(tr("This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."));
     }
     if options.margin_mm < 0.0 || options.margin_mm > 50.0 {
         return Err(tr("Margin must be between 0 and 50 mm."));
@@ -2749,14 +2741,9 @@ fn draw_sheet(
     preview_scale: Option<f64>,
     cached: &[crate::engine::CachedRaster],
 ) -> Result<(), String> {
-    // Área real da impressora: o que passa dela não sai no
-    // papel, então prévia e folha composta cortam nela — a
-    // prévia revela o corte em vez de prometer a folha toda.
-    let _ = context.save();
-    if let Some(area) = geometry.printable {
-        context.rectangle(area.x, area.y, area.width, area.height);
-        context.clip();
-    }
+    // A área da impressora é só referência visual na prévia:
+    // o conteúdo continua desenhado na folha inteira e a
+    // linha tracejada mostra o que fica fora dela.
     let drawn = (|| {
         for (index, &page_index) in pages.iter().enumerate() {
             if page_index < 0 {
@@ -2779,10 +2766,10 @@ fn draw_sheet(
         }
         Ok::<(), String>(())
     })();
-    let _ = context.restore();
     drawn?;
-    // Só na prévia: linha tracejada na borda da área que a
-    // impressora imprime, separando papel de área útil.
+    // Só na prévia e só quando a área foi pedida (o diálogo
+    // só a resolve com "Exibir área de impressão" ligado):
+    // linha tracejada na borda que a impressora imprime.
     if let (Some(preview), Some(area)) = (preview_scale, geometry.printable) {
         let full_sheet = area.x <= 0.0
             && area.y <= 0.0
@@ -4317,11 +4304,12 @@ mod tests {
     }
 
     #[test]
-    fn preview_crops_at_the_printable_area_and_fit_stays_inside() {
-        // Marca cobrindo a página toda: em tamanho real a
-        // prévia corta na área que a impressora imprime
-        // (cantos brancos, como no papel); ajustando à área,
-        // a página inteira cabe dentro dela.
+    fn preview_dashes_the_printable_area_without_cropping_or_scaling() {
+        // Marca cobrindo a página toda: com a área exibida, a
+        // prévia desenha o tracejado dela sobre o conteúdo,
+        // sem cortar nem encolher a página para dentro da
+        // área — ajustar à página e tamanho real mostram a
+        // marca até a beirada da folha.
         let source = PdfFixture::create();
         let mark = PrintMark {
             page_index: 0,
@@ -4350,7 +4338,7 @@ mod tests {
             }
             (min_x, min_y, max_x, max_y)
         };
-        for scale in [PrintScale::ActualSize, PrintScale::FitToPrintableArea] {
+        for scale in [PrintScale::ActualSize, PrintScale::FitToPage] {
             let image = render_print_preview(
                 &source.0 .0,
                 &PrintOptions {
@@ -4364,29 +4352,33 @@ mod tests {
             )
             .expect("preview with printable area");
             let (min_x, min_y, max_x, max_y) = yellow_bbox(&image);
-            // Folha A4 exibida a 595x842: área começa em 72pt.
-            assert!(min_x >= 70 && min_y >= 70, "{scale:?} bbox {min_x},{min_y}");
+            assert!(min_x < 70 && min_y < 70, "{scale:?} bbox {min_x},{min_y}");
             assert!(
-                max_x <= image.width - 70 && max_y <= image.height - 70,
+                max_x > image.width - 70 && max_y > image.height - 70,
                 "{scale:?} bbox {max_x},{max_y} de {}x{}",
                 image.width,
                 image.height
             );
+            // Tracejado cinza sobre a marca amarela, na linha
+            // de cima da área (72 pt): pixels bem mais escuros
+            // que a marca, em trechos, não na linha inteira.
+            let dark_on_line = (72..image.width - 72)
+                .filter(|&x| {
+                    let offset = 72 * image.stride + x as usize * 4;
+                    let pixel = &image.pixels[offset..offset + 4];
+                    pixel[2] < 210 && pixel[1] < 210
+                })
+                .count();
+            assert!(
+                dark_on_line > 20 && dark_on_line < (image.width - 144) as usize,
+                "{scale:?} tracejado: {dark_on_line} pixels escuros na linha"
+            );
         }
-        // Sem área informada, ajustar à área recusa em vez de
-        // inventar margem; salvar como PDF não precisa dela.
-        let unknown = PrintOptions {
-            scale: PrintScale::FitToPrintableArea,
-            ..PrintOptions::default()
-        };
-        assert!(super::validate_print_options(&unknown, 1).is_err());
-        let file = PrintOptions {
-            print_to_file: Some(PathBuf::from("/tmp/saida.pdf")),
-            ..unknown
-        };
-        assert!(super::validate_print_options(&file, 1).is_ok());
+        // Sem área informada, nada bloqueia: exibir é opcional
+        // e a impressão segue sem tracejado inventado.
+        let unknown = PrintOptions::default();
+        assert!(super::validate_print_options(&unknown, 1).is_ok());
     }
-
     #[test]
     fn print_notes_compose_only_when_turned_on() {
         let source = PdfFixture::create();

@@ -1,11 +1,11 @@
 //! Área imprimível que cada fila anuncia: margens reais da
 //! impressora para cada formato de papel, lidas da consulta ao
-//! serviço de impressão (`media-col-database` e afins). É o que
-//! permite ajustar à área de impressão e a prévia revelar a
-//! borda branca exata de cada impressora — varia por fila, por
+//! serviço de impressão (`media-col-database` e afins). É só
+//! referência visual: com "Exibir área de impressão" ligado, a
+//! prévia desenha o tracejado dessa borda — varia por fila, por
 //! formato e às vezes por tipo/origem do papel. Fila que não
-//! informa não ganha margem inventada: sem área, a escala nova
-//! avisa e a pessoa escolhe outra.
+//! informa não ganha margem inventada: sem área, o diálogo
+//! avisa e nenhum tracejado é desenhado.
 
 use crate::print_history::{percent_encode, push_ipp_attribute, query_cups_ipp};
 use crate::printing::PaperSize;

@@ -67,10 +67,11 @@ pub struct RememberedPrintOptions {
     pub paper: String,
     /// `"auto"`, `"portrait"` ou `"landscape"`.
     pub orientation: String,
-    /// `"fit-printable"` (padrão), `"fit-page"`, `"actual"`
-    /// ou `"percent"`. O `"fit"` antigo migra para o padrão
-    /// novo: era o ajustar padrão, e a saída real dele já era
-    /// a área da impressora — só a prévia não revelava.
+    /// `"fit"` (padrão, ajustar à página), `"actual"` ou
+    /// `"percent"`. `"fit-printable"` e `"fit-page"`, de uma
+    /// versão que separava os dois ajustes, migram para
+    /// `"fit"`: a opção de ajustar à área saiu e o padrão
+    /// voltou a ser ajustar à página.
     pub scale: String,
     pub scale_percent: u32,
     /// `"color"` ou `"gray"`.
@@ -94,7 +95,7 @@ impl Default for RememberedPrintOptions {
         Self {
             paper: "A4".to_string(),
             orientation: "auto".to_string(),
-            scale: "fit-printable".to_string(),
+            scale: "fit".to_string(),
             scale_percent: 100,
             color: "color".to_string(),
             duplex: "one-sided".to_string(),
@@ -118,13 +119,10 @@ impl RememberedPrintOptions {
         if !matches!(self.orientation.as_str(), "auto" | "portrait" | "landscape") {
             self.orientation = defaults.orientation;
         }
-        if self.scale == "fit" {
+        if matches!(self.scale.as_str(), "fit-printable" | "fit-page") {
             self.scale = defaults.scale.clone();
         }
-        if !matches!(
-            self.scale.as_str(),
-            "fit-printable" | "fit-page" | "actual" | "percent"
-        ) {
+        if !matches!(self.scale.as_str(), "fit" | "actual" | "percent") {
             self.scale = defaults.scale;
         }
         self.scale_percent = self.scale_percent.clamp(10, 400);
@@ -1686,17 +1684,18 @@ mod tests {
         );
         assert_eq!(decoded, RememberedPrintOptions::default());
         // Percentual fora do intervalo é ajustado, não descartado.
-        // "fit" antigo era o padrão: migra para ajustar à
-        // área de impressão; o explícito novo fica.
+        // Ajustes da versão que separava página/área migram
+        // para o padrão atual, ajustar à página.
+        assert_eq!(RememberedPrintOptions::decode("scale=fit").scale, "fit");
         assert_eq!(
-            RememberedPrintOptions::decode("scale=fit").scale,
-            "fit-printable"
+            RememberedPrintOptions::decode("scale=fit-printable").scale,
+            "fit"
         );
         assert_eq!(
             RememberedPrintOptions::decode("scale=fit-page").scale,
-            "fit-page"
+            "fit"
         );
-        assert_eq!(RememberedPrintOptions::default().scale, "fit-printable");
+        assert_eq!(RememberedPrintOptions::default().scale, "fit");
         let clamped = RememberedPrintOptions::decode("scale=percent;percent=9999");
         assert_eq!(clamped.scale, "percent");
         assert_eq!(clamped.scale_percent, 400);

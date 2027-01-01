@@ -1350,8 +1350,8 @@ msgstr "Broschüre nur einseitig kommt als einzelne Blätter heraus. Zum Falten 
 msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
 msgstr "Im Broschürenmodus nutzt automatischer Duplex die kurze Kante des Querblatts (senkrechter Falz), sonst steht die Rückseite auf dem Kopf."
 
-msgid "Actual size with pages per sheet cuts off content. Use “Fit to printable area”."
-msgstr "Tatsächliche Größe mit Seiten pro Blatt schneidet Inhalt ab. Verwenden Sie „An Druckbereich anpassen“."
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
+msgstr "Originalgröße mit Seiten pro Blatt schneidet Inhalt ab. Verwenden Sie „An Seite anpassen“."
 
 msgid "Printable area informed by this printer: {left} mm left, {top} mm top, {right} mm right, {bottom} mm bottom. The dashed line in the preview is that border."
 msgstr "Von diesem Drucker gemeldeter Druckbereich: {left} mm links, {top} mm oben, {right} mm rechts, {bottom} mm unten. Die gestrichelte Linie in der Vorschau ist dieser Rand."
@@ -1368,17 +1368,14 @@ msgstr "Drucken ist auf diesem Computer nicht verfügbar; als PDF speichern funk
 msgid "You cannot print like this: {error}"
 msgstr "So können Sie nicht drucken: {error}"
 
-msgid "This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."
-msgstr "Dieser Drucker meldet seinen Druckbereich für dieses Papier nicht, daher kann die Vorschau den genauen Rand nicht zeigen. Wählen Sie „An Seite anpassen“ oder ein anderes Papier/einen anderen Drucker."
-
-msgid "Asking the printer for its printable area…"
-msgstr "Druckbereich wird beim Drucker erfragt…"
-
 msgid "Mirrored view on screen; printing uses the original page."
 msgstr "Gespiegelte Ansicht am Bildschirm; gedruckt wird die Originalseite."
 
-msgid "This printer does not inform its printable area for this paper: the preview may not show the exact border."
-msgstr "Dieser Drucker meldet seinen Druckbereich für dieses Papier nicht: Die Vorschau zeigt den genauen Rand möglicherweise nicht."
+msgid "This printer does not inform its printable area for this paper, so the dashed line cannot be shown."
+msgstr "Dieser Drucker meldet den Druckbereich für dieses Papier nicht, daher kann die gestrichelte Linie nicht gezeigt werden."
+
+msgid "Asking the printer for its printable area…"
+msgstr "Druckbereich wird beim Drucker erfragt…"
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Blatt {sheet} von {total} ({side})"
@@ -1424,6 +1421,12 @@ msgstr "Vorheriges Blatt"
 
 msgid "Next sheet"
 msgstr "Nächstes Blatt"
+
+msgid "Show printable area"
+msgstr "Druckbereich anzeigen"
+
+msgid "Shows a dashed line in the preview at the border this printer can print. It does not change the scale or the printing."
+msgstr "Zeigt in der Vorschau eine gestrichelte Linie an dem Rand, den dieser Drucker bedrucken kann. Maßstab und Druck ändern sich nicht."
 
 msgid "Destination"
 msgstr "Ziel"
@@ -1500,9 +1503,6 @@ msgstr "2 Seiten pro Seite des Querblatts, in Falzreihenfolge. Duplex drucken, i
 msgid "Scale"
 msgstr "Skalierung"
 
-msgid "Fit to printable area"
-msgstr "An Druckbereich anpassen"
-
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "An Seite anpassen (vergrößert oder verkleinert)"
 
@@ -1566,11 +1566,11 @@ msgstr "Die Vorschau konnte nicht erzeugt werden: {error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "Vorschau nicht verfügbar: {blocked}"
 
-msgid "Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."
-msgstr "Skalierung auf „An Druckbereich anpassen“ geändert: Tatsächliche Größe würde die Seiten pro Blatt abschneiden."
+msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
+msgstr "Maßstab auf „An Seite anpassen“ geändert: Originalgröße würde die Seiten pro Blatt abschneiden."
 
-msgid "Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."
-msgstr "Skalierung auf „An Druckbereich anpassen“ geändert: Tatsächliche Größe passt nicht auf das Broschürenblatt."
+msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
+msgstr "Maßstab auf „An Seite anpassen“ geändert: Originalgröße passt nicht auf das Broschürenblatt."
 
 msgid "Remembered options for {printer} applied."
 msgstr "Gespeicherte Optionen für {printer} angewendet."
@@ -1937,9 +1937,6 @@ msgstr "Ränder"
 
 msgid "custom scale"
 msgstr "benutzerdefinierte Skalierung"
-
-msgid "rotation"
-msgstr "Drehung"
 
 msgid "document with password"
 msgstr "Dokument mit Passwort"

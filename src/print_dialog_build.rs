@@ -354,15 +354,27 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     scrolled.set_vexpand(true);
     scrolled.set_child(Some(&content));
 
+    // Rodapé: exibir a área de impressão à esquerda (só o
+    // tracejado na prévia, sem mudar escala nem envio) e
+    // Cancelar/Imprimir à direita.
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    actions.set_halign(gtk::Align::End);
     actions.set_margin_top(4);
     actions.set_margin_bottom(12);
     actions.set_margin_start(12);
     actions.set_margin_end(12);
+    let show_printable_area_check = gtk::CheckButton::with_label(&tr("Show printable area"));
+    show_printable_area_check.set_active(false);
+    show_printable_area_check.set_valign(gtk::Align::Center);
+    show_printable_area_check.set_tooltip_text(Some(&tr(
+        "Shows a dashed line in the preview at the border this printer can print. It does not change the scale or the printing.",
+    )));
+    let actions_spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    actions_spacer.set_hexpand(true);
     let cancel_button = gtk::Button::with_label(&tr("Cancel"));
     let submit_button = gtk::Button::with_label(&tr("Print"));
     submit_button.add_css_class("suggested-action");
+    actions.append(&show_printable_area_check);
+    actions.append(&actions_spacer);
     actions.append(&cancel_button);
     actions.append(&submit_button);
 
@@ -398,6 +410,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
             warning_label,
         },
         toast_overlay,
+        show_printable_area_check,
         cancel_button,
         submit_button,
     }
@@ -729,13 +742,12 @@ fn build_page_controls(
 
     attach_label(grid, &tr("Scale"), row);
     let scale_combo = crate::paper_combo::PrintCombo::new();
-    // Padrão: ajustar à área que a impressora imprime — a
-    // prévia revela a borda branca exata de cada fila.
-    scale_combo.append(Some("fit-printable"), &tr("Fit to printable area"));
+    // Padrão: ajustar à página. A área da impressora é só o
+    // tracejado opcional da prévia (rodapé do diálogo).
     scale_combo.append(Some("fit"), &tr("Fit to page (enlarges or shrinks)"));
     scale_combo.append(Some("actual"), &tr("Actual size (100%)"));
     scale_combo.append(Some("percent"), &tr("Custom"));
-    scale_combo.set_active_id(Some("fit-printable"));
+    scale_combo.set_active_id(Some("fit"));
     // Percentual na mesma linha da escala: é a mesma configuração,
     // só aparece no modo personalizado (aí o texto do combo é
     // curto e sobra espaço para o número).

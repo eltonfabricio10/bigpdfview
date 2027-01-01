@@ -1350,8 +1350,8 @@ msgstr "Livreto de um só lado sai em folhas separadas. Para dobrar e ler por or
 msgid "In booklet mode, automatic two-sided uses the short edge of the landscape sheet (vertical fold), or the back comes out upside down."
 msgstr "No livreto, o frente e verso automático usa a borda curta da folha deitada (dobra vertical), senão o verso sai de cabeça para baixo."
 
-msgid "Actual size with pages per sheet cuts off content. Use “Fit to printable area”."
-msgstr "Tamanho real com páginas por folha corta conteúdo. Use “Ajustar à área de impressão”."
+msgid "Actual size with pages per sheet cuts off content. Use “Fit to page”."
+msgstr "Tamanho real com páginas por folha corta conteúdo. Use “Ajustar à página”."
 
 msgid "Printable area informed by this printer: {left} mm left, {top} mm top, {right} mm right, {bottom} mm bottom. The dashed line in the preview is that border."
 msgstr "Área de impressão indicada por esta impressora: {left} mm à esquerda, {top} mm em cima, {right} mm à direita, {bottom} mm em baixo. A linha tracejada na pré-visualização é essa margem."
@@ -1368,17 +1368,14 @@ msgstr "Imprimir não está disponível neste computador; guardar como PDF conti
 msgid "You cannot print like this: {error}"
 msgstr "Não é possível imprimir assim: {error}"
 
-msgid "This printer does not inform its printable area for this paper, so the preview cannot show the exact border. Choose “Fit to page” or another paper/printer."
-msgstr "Esta impressora não indica a área de impressão para este papel, por isso a pré-visualização não consegue mostrar a margem exata. Escolha “Ajustar à página” ou outro papel/impressora."
-
-msgid "Asking the printer for its printable area…"
-msgstr "A perguntar à impressora a área de impressão…"
-
 msgid "Mirrored view on screen; printing uses the original page."
 msgstr "Vista espelhada no ecrã; a impressão usa a página original."
 
-msgid "This printer does not inform its printable area for this paper: the preview may not show the exact border."
-msgstr "Esta impressora não indica a área de impressão para este papel: a pré-visualização pode não mostrar a margem exata."
+msgid "This printer does not inform its printable area for this paper, so the dashed line cannot be shown."
+msgstr "Esta impressora não indica a área de impressão para este papel, por isso o tracejado não pode ser mostrado."
+
+msgid "Asking the printer for its printable area…"
+msgstr "A perguntar à impressora a área de impressão…"
 
 msgid "Sheet {sheet} of {total} ({side})"
 msgstr "Folha {sheet} de {total} ({side})"
@@ -1424,6 +1421,12 @@ msgstr "Folha anterior"
 
 msgid "Next sheet"
 msgstr "Folha seguinte"
+
+msgid "Show printable area"
+msgstr "Exibir área de impressão"
+
+msgid "Shows a dashed line in the preview at the border this printer can print. It does not change the scale or the printing."
+msgstr "Mostra um tracejado na pré-visualização na margem que esta impressora consegue imprimir. Não muda a escala nem a impressão."
 
 msgid "Destination"
 msgstr "Destino"
@@ -1500,9 +1503,6 @@ msgstr "2 páginas por lado da folha deitada, na ordem de dobra. Imprima frente 
 msgid "Scale"
 msgstr "Escala"
 
-msgid "Fit to printable area"
-msgstr "Ajustar à área de impressão"
-
 msgid "Fit to page (enlarges or shrinks)"
 msgstr "Ajustar à página (amplia ou reduz)"
 
@@ -1566,11 +1566,11 @@ msgstr "Não foi possível gerar a pré-visualização: {error}"
 msgid "Preview unavailable: {blocked}"
 msgstr "Pré-visualização indisponível: {blocked}"
 
-msgid "Scale changed to “Fit to printable area”: actual size would cut off the pages per sheet."
-msgstr "Escala alterada para “Ajustar à área de impressão”: o tamanho real cortaria as páginas por folha."
+msgid "Scale changed to “Fit to page”: actual size would cut off the pages per sheet."
+msgstr "Escala alterada para “Ajustar à página”: o tamanho real cortaria as páginas por folha."
 
-msgid "Scale changed to “Fit to printable area”: actual size does not fit the booklet sheet."
-msgstr "Escala alterada para “Ajustar à área de impressão”: o tamanho real não cabe na folha do livreto."
+msgid "Scale changed to “Fit to page”: actual size does not fit the booklet sheet."
+msgstr "Escala alterada para “Ajustar à página”: o tamanho real não cabe na folha do livreto."
 
 msgid "Remembered options for {printer} applied."
 msgstr "Opções lembradas de {printer} aplicadas."
@@ -1937,9 +1937,6 @@ msgstr "margens"
 
 msgid "custom scale"
 msgstr "escala personalizada"
-
-msgid "rotation"
-msgstr "rotação"
 
 msgid "document with password"
 msgstr "documento com palavra-passe"
