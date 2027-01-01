@@ -983,6 +983,14 @@ pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<Pri
         .and_then(|lpstat| {
             run_discovery_command(Command::new(lpstat).arg("-l").arg("-p").arg(printer))
         });
+    // Endereço da fila (`lpstat -v`): vale para qualquer fila,
+    // padrão, segunda ou temporária, mesmo quando os
+    // atributos não anunciam o endereço.
+    let device_text = backend
+        .lpstat
+        .clone()
+        .or_else(|| find_in_path("lpstat"))
+        .and_then(|lpstat| run_discovery_command(Command::new(lpstat).arg("-v").arg(printer)));
     // Atributos da fila: anunciam o modelo em qualquer fila,
     // padrão ou segunda impressora, mesmo quando o `lpstat -l`
     // só traz o estado.
@@ -996,6 +1004,7 @@ pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<Pri
     let printable_areas = crate::printable_area::query_printable_areas(printer);
     if options_text.is_none()
         && info_text.is_none()
+        && device_text.is_none()
         && attributes_text.is_none()
         && printable_areas.is_empty()
     {
@@ -1006,7 +1015,19 @@ pub fn printer_announcement(backend: &PrintBackend, printer: &str) -> Option<Pri
         .map(|text| crate::printer_options::parse_printer_system_info(text, printer))
         .unwrap_or_default();
     if let Some(attributes) = attributes_text.as_deref() {
-        info.fill_missing(crate::printer_options::parse_printer_attributes(attributes));
+        info.fill_missing(crate::printer_options::parse_printer_attributes(
+            attributes, printer,
+        ));
+    }
+    if info.address.is_none() {
+        info.address = device_text
+            .as_deref()
+            .and_then(|text| crate::printer_options::parse_device_address(text, printer));
+    }
+    // Driver: o CUPS atual não anuncia interface nem nos
+    // atributos; quem diz é o arquivo da fila permanente.
+    if info.driver.is_none() {
+        info.driver = crate::printer_options::queue_ppd_driver(printer);
     }
     Some(PrinterAnnouncement {
         duplex: options_text.as_deref().and_then(parse_duplex_options),
@@ -5145,7 +5166,7 @@ mod tests {
              *Padrao*-l*) printf 'PageSize/Media Size: *A4\\nOutputBin/Output Tray: *FaceDown FaceUp\\n' ;;\n\
              *Segunda*-l*) printf 'PageSize/Media Size: *A4\\nOutputBin/Output Tray: *FaceUp FaceDown\\n' ;;\n\
              *Padrao*) printf \"printer-make-and-model='Brother DCP-L2540DW' printer-state=3\\n\" ;;\n\
-             *Segunda*) printf \"printer-make-and-model='HP LaserJet Pro M404dn' printer-state=3 device-uri=ipp://192.168.0.20:631/ipp/print\\n\" ;;\n\
+             *Segunda*) printf \"printer-make-and-model='HP LaserJet Pro M404dn' printer-state=3 ppd-name=everywhere\\n\" ;;\n\
              *) exit 1 ;;\n\
              esac",
         );
@@ -5153,8 +5174,10 @@ mod tests {
             &directory,
             "lpstat",
             "case \"$*\" in\n\
-             *Padrao*) printf 'printer Padrao is idle.  enabled since today\\n\\tDescription: Brother DCP-L2540DW\\n' ;;\n\
-             *Segunda*) printf 'printer Segunda is idle.  enabled since today\\n' ;;\n\
+             *'-v'*Segunda*) printf 'device for Segunda: ipp://192.168.0.20:631/ipp/print\\n' ;;\n\
+             *'-v'*Padrao*) printf 'device for Padrao: usb://Brother/DCP-L2540DW?serial=XYZ\\n' ;;\n\
+             *Padrao*) printf 'printer Padrao is idle.  enabled since today\\n\\tDescription: Brother DCP-L2540DW\\n\\tDevice URI: usb://Brother/DCP-L2540DW?serial=XYZ\\n' ;;\n\
+             *Segunda*) printf 'printer Segunda is idle.  enabled since today\\n\\tDescription: HP LaserJet Pro M404dn\\n\\tDevice URI: ipp://192.168.0.20:631/ipp/print\\n' ;;\n\
              *) exit 1 ;;\n\
              esac",
         );
@@ -5173,7 +5196,14 @@ mod tests {
             Some("HP LaserJet Pro M404dn")
         );
         assert_eq!(segunda.info.state.as_deref(), Some("Ready"));
+        // Endereço e driver da segunda fila aparecem: endereço
+        // pelo "Device URI"/`lpstat -v`, driver pelo anúncio.
         assert_eq!(segunda.info.address.as_deref(), Some("192.168.0.20"));
+        assert_eq!(
+            segunda.info.driver.as_deref(),
+            Some("Built-in (no driver needed)")
+        );
+        assert_eq!(padrao.info.address.as_deref(), Some("Brother DCP-L2540DW"));
         // Bandeja de saída anunciada nas duas, valor traduzido.
         assert_eq!(segunda.options[1].default, "FaceUp");
         assert_eq!(

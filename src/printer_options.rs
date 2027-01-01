@@ -440,6 +440,9 @@ fn readable_address(uri: &str) -> Option<String> {
     let rest = rest.split(['?', '#']).next().unwrap_or(rest);
     let decoded = rest.replace("%20", " ");
     let address = match scheme {
+        // Fila gerenciada de outra: o "endereço" é o nome da
+        // própria fila, não diz onde a impressora está.
+        "implicitclass" => return None,
         "usb" => decoded.trim_matches('/').replace('/', " "),
         "ipp" | "ipps" | "http" | "https" | "socket" | "lpd" | "dnssd" => {
             let host = decoded.split('/').next().unwrap_or("");
@@ -468,6 +471,9 @@ fn readable_driver(interface: &str, printer: &str) -> Option<String> {
         return Some(tr("Built-in (no driver needed)"));
     }
     let base = interface.rsplit('/').next().unwrap_or(interface);
+    if base.eq_ignore_ascii_case("everywhere") {
+        return Some(tr("Built-in (no driver needed)"));
+    }
     let base = base
         .strip_suffix(".ppd")
         .or_else(|| base.strip_suffix(".PPD"))
@@ -494,7 +500,9 @@ fn readable_state(first_line: &str) -> Option<String> {
 }
 
 /// Lê o `lpstat -l -p <fila>`: descrição (modelo), localização,
-/// conexão (endereço), interface (driver) e estado.
+/// endereço, interface (driver) e estado. O CUPS atual chama o
+/// endereço de "Device URI"; o antigo, de "Connection" (que às
+/// vezes traz só "direct", sem endereço nenhum).
 pub fn parse_printer_system_info(output: &str, printer: &str) -> PrinterSystemInfo {
     let mut info = PrinterSystemInfo::default();
     for line in output.lines() {
@@ -513,7 +521,9 @@ pub fn parse_printer_system_info(output: &str, printer: &str) -> PrinterSystemIn
         match key.trim() {
             "Description" => info.model = Some(value.to_string()),
             "Location" => info.location = Some(value.to_string()),
-            "Connection" => info.address = readable_address(value),
+            "Device URI" | "Connection" => {
+                info.address = info.address.take().or_else(|| readable_address(value))
+            }
             "Interface" => info.driver = readable_driver(value, printer),
             _ => {}
         }
@@ -528,8 +538,9 @@ pub fn parse_printer_system_info(output: &str, printer: &str) -> PrinterSystemIn
 /// `printer-make-and-model='...' printer-location='...'
 /// device-uri=... printer-state=3`. É a fonte que anuncia o
 /// modelo em qualquer fila, padrão ou não; completa o que o
-/// `lpstat -l` não trouxe.
-pub fn parse_printer_attributes(output: &str) -> PrinterSystemInfo {
+/// `lpstat -l` não trouxe. O driver, quando anunciado, vem em
+/// `ppd-name`.
+pub fn parse_printer_attributes(output: &str, printer: &str) -> PrinterSystemInfo {
     let mut info = PrinterSystemInfo::default();
     for (key, value) in attribute_pairs(output) {
         let value = value.trim();
@@ -543,6 +554,7 @@ pub fn parse_printer_attributes(output: &str) -> PrinterSystemInfo {
             }
             "printer-location" => info.location = Some(value.to_string()),
             "device-uri" => info.address = readable_address(value),
+            "ppd-name" => info.driver = readable_driver(value, printer),
             "printer-state" => {
                 info.state = match value {
                     "3" => Some(tr("Ready")),
@@ -555,6 +567,63 @@ pub fn parse_printer_attributes(output: &str) -> PrinterSystemInfo {
         }
     }
     info
+}
+
+/// Endereço da fila pelo `lpstat -v <fila>`:
+/// `device for Canon: dnssd://Canon%20G4010...`. É a fonte do
+/// endereço que vale para qualquer fila — padrão, segunda ou
+/// temporária — mesmo quando os atributos não o anunciam.
+pub fn parse_device_address(output: &str, printer: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let rest = line.trim().strip_prefix("device for ")?;
+        let (name, uri) = rest.split_once(": ")?;
+        (name.trim() == printer)
+            .then(|| readable_address(uri.trim()))
+            .flatten()
+    })
+}
+
+/// Driver pelo nome que o arquivo da fila anuncia
+/// (`*NickName: "Canon G4010 series - IPP Everywhere"` ou o
+/// nome do driver do fabricante). Fila sem driver de verdade
+/// diz isso no nome; o resto aparece como anunciado.
+pub fn parse_ppd_driver(ppd: &str) -> Option<String> {
+    for line in ppd.lines() {
+        let Some(rest) = line.trim().strip_prefix("*NickName:") else {
+            continue;
+        };
+        let name = rest.trim().trim_matches('"').trim();
+        if name.is_empty() || name.chars().any(char::is_control) {
+            return None;
+        }
+        let lower = name.to_ascii_lowercase();
+        if lower.contains("ipp everywhere") || lower.contains("driverless") {
+            return Some(tr("Built-in (no driver needed)"));
+        }
+        return Some(name.chars().take(120).collect());
+    }
+    None
+}
+
+/// Driver da fila permanente no arquivo que o sistema guarda
+/// dela. Nome de fila com caminho não entra; arquivo que não
+/// dá para ler (fila temporária, permissão) só não completa.
+pub fn queue_ppd_driver(printer: &str) -> Option<String> {
+    use std::io::Read;
+    if printer.is_empty()
+        || printer.len() > 128
+        || !printer
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        || printer.starts_with('.')
+    {
+        return None;
+    }
+    let mut file = std::fs::File::open(format!("/etc/cups/ppd/{printer}.ppd")).ok()?;
+    // O nome fica no começo do arquivo; não precisa ler tudo.
+    let mut head = Vec::new();
+    file.by_ref().take(256 * 1024).read_to_end(&mut head).ok()?;
+    parse_ppd_driver(&String::from_utf8_lossy(&head))
 }
 
 /// Pares `chave=valor` com valor entre aspas simples quando tem
@@ -834,6 +903,44 @@ BRMediaType/Media Type: *Plain EnvThick EnvThin RecycledPaper\n";
         assert_eq!(info.location.as_deref(), Some("Sala de estudos"));
         assert_eq!(info.address.as_deref(), Some("192.168.0.10"));
         assert_eq!(info.driver.as_deref(), Some("Brother DCP L2540DW"));
+        // CUPS atual: endereço em "Device URI", sem linha de
+        // interface — era assim que endereço e driver sumiam
+        // da Canon e da segunda fila.
+        let modern = "printer Canon is idle.  enabled since today\n\
+\tDescription: Canon G4010 series\n\
+\tLocation: \n\
+\tDevice URI: dnssd://Canon%20G4010%20series._ipp._tcp.local/?uuid=abc\n\
+\tAlerts: none\n";
+        let info = parse_printer_system_info(modern, "Canon");
+        assert_eq!(info.model.as_deref(), Some("Canon G4010 series"));
+        assert_eq!(
+            info.address.as_deref(),
+            Some("Canon G4010 series._ipp._tcp.local")
+        );
+        assert_eq!(info.driver, None);
+        // Endereço pelo `lpstat -v`, qualquer fila; fila
+        // gerenciada de outra não inventa endereço.
+        assert_eq!(
+            parse_device_address(
+                "device for Segunda: ipp://192.168.0.20:631/ipp/print\n",
+                "Segunda"
+            )
+            .as_deref(),
+            Some("192.168.0.20")
+        );
+        assert_eq!(
+            parse_device_address("device for Segunda: implicitclass://Segunda/\n", "Segunda"),
+            None
+        );
+        // Driver pelo nome no arquivo da fila.
+        assert_eq!(
+            parse_ppd_driver("*NickName: \"Canon G4010 series - IPP Everywhere\"\n").as_deref(),
+            Some("Built-in (no driver needed)")
+        );
+        assert_eq!(
+            parse_ppd_driver("*NickName: \"Canon G4010 series CUPS+Gutenprint\"\n").as_deref(),
+            Some("Canon G4010 series CUPS+Gutenprint")
+        );
         // USB sem série, driverless e descrição = nome da fila:
         // modelo aparece mesmo assim, sempre que anunciado.
         let usb = "printer Casa now printing Casa-9.  enabled since today\n\
@@ -859,7 +966,7 @@ printer-state=3 printer-state-reasons=none";
         let mut info =
             parse_printer_system_info("printer Segunda is idle.  enabled since today\n", "Segunda");
         assert_eq!(info.model, None);
-        info.fill_missing(parse_printer_attributes(attributes));
+        info.fill_missing(parse_printer_attributes(attributes, "Segunda"));
         assert_eq!(info.model.as_deref(), Some("HP LaserJet Pro M404dn"));
         assert_eq!(info.state.as_deref(), Some("Ready"));
         assert_eq!(info.location.as_deref(), Some("Quarto"));
