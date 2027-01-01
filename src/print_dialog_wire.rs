@@ -67,15 +67,16 @@ impl PrintDialog {
                 });
         }
         {
-            // Tracejado da área: só redesenha a prévia. Não é
-            // escolha de impressão, então não marca os
-            // controles como mexidos (a memória da fila que
-            // ainda vai chegar continua valendo).
+            // Tracejado da área: camada por cima da prévia
+            // pronta, resolvida da sonda guardada — clicar só
+            // redesenha, sem renderizar a folha de novo nem
+            // esperar sonda. Não é escolha de impressão, então
+            // não marca os controles como mexidos (a memória
+            // da fila que ainda vai chegar continua valendo).
             let this = self.clone();
             self.shell
                 .show_printable_area_check
                 .connect_toggled(move |_| {
-                    this.state.preview.dirty.set(true);
                     this.refresh_summary();
                 });
         }

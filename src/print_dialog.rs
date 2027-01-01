@@ -109,6 +109,11 @@ pub(crate) struct PreviewWidgets {
     pub(crate) picture: gtk::DrawingArea,
     /// Superfície da folha atual, desenhada pela área acima.
     pub(crate) surface: Rc<RefCell<Option<gtk::cairo::ImageSurface>>>,
+    /// Camada do tracejado por cima da superfície: área da
+    /// fila e tamanho do papel, resolvidos da sonda guardada.
+    /// Ligar/desligar só redesenha a área de desenho — a
+    /// folha não é renderizada de novo.
+    pub(crate) area_overlay: Rc<RefCell<Option<(crate::printable_area::PrintableArea, f64, f64)>>>,
     pub(crate) previous_sheet_button: gtk::Button,
     pub(crate) sheet_label: gtk::Label,
     pub(crate) next_sheet_button: gtk::Button,
@@ -872,6 +877,22 @@ impl PrintDialog {
             .show_printable_area_check
             .set_sensitive(!choice.is_file());
         let show_area = self.shell.show_printable_area_check.is_active();
+        // Camada do tracejado resolvida aqui, da sonda já
+        // guardada: aparece no clique, sem esperar sonda nem
+        // renderizar a folha de novo. Quando a sonda volta,
+        // o refresh dela põe a camada na hora.
+        *self.shell.preview.area_overlay.borrow_mut() = if show_area {
+            choice.options.printable_area.map(|area| {
+                (
+                    area,
+                    choice.options.paper.width_points,
+                    choice.options.paper.height_points,
+                )
+            })
+        } else {
+            None
+        };
+        self.shell.preview.picture.queue_draw();
         let area_unknown = show_area
             && choice.options.printable_area.is_none()
             && choice.options.printer.is_some();

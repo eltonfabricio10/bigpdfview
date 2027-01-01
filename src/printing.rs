@@ -2741,9 +2741,9 @@ fn draw_sheet(
     preview_scale: Option<f64>,
     cached: &[crate::engine::CachedRaster],
 ) -> Result<(), String> {
-    // A área da impressora é só referência visual na prévia:
-    // o conteúdo continua desenhado na folha inteira e a
-    // linha tracejada mostra o que fica fora dela.
+    // A área da impressora não entra aqui: é camada por
+    // cima da prévia pronta no diálogo (tracejado + branco
+    // fora), para ligar o checkbox sem renderizar de novo.
     let drawn = (|| {
         for (index, &page_index) in pages.iter().enumerate() {
             if page_index < 0 {
@@ -2767,24 +2767,6 @@ fn draw_sheet(
         Ok::<(), String>(())
     })();
     drawn?;
-    // Só na prévia e só quando a área foi pedida (o diálogo
-    // só a resolve com "Exibir área de impressão" ligado):
-    // linha tracejada na borda que a impressora imprime.
-    if let (Some(preview), Some(area)) = (preview_scale, geometry.printable) {
-        let full_sheet = area.x <= 0.0
-            && area.y <= 0.0
-            && area.width >= geometry.sheet_width
-            && area.height >= geometry.sheet_height;
-        if !full_sheet && preview > 0.0 {
-            let _ = context.save();
-            context.set_source_rgba(0.45, 0.45, 0.45, 0.85);
-            context.set_line_width(1.0 / preview);
-            context.set_dash(&[4.0 / preview, 3.0 / preview], 0.0);
-            context.rectangle(area.x, area.y, area.width, area.height);
-            let _ = context.stroke();
-            let _ = context.restore();
-        }
-    }
     Ok(())
 }
 
@@ -4303,82 +4285,6 @@ mod tests {
         assert!(!crate::print_plan::needs_raster(&normalized));
     }
 
-    #[test]
-    fn preview_dashes_the_printable_area_without_cropping_or_scaling() {
-        // Marca cobrindo a página toda: com a área exibida, a
-        // prévia desenha o tracejado dela sobre o conteúdo,
-        // sem cortar nem encolher a página para dentro da
-        // área — ajustar à página e tamanho real mostram a
-        // marca até a beirada da folha.
-        let source = PdfFixture::create();
-        let mark = PrintMark {
-            page_index: 0,
-            rect: (0.0, 0.0, 612.0, 792.0),
-            rgba: (1.0, 0.85, 0.10, 0.85),
-        };
-        let area = crate::printable_area::PrintableArea {
-            left_points: 72.0,
-            top_points: 72.0,
-            right_points: 72.0,
-            bottom_points: 72.0,
-        };
-        let yellow_bbox = |image: &PreviewImage| {
-            let (mut min_x, mut min_y, mut max_x, mut max_y) = (image.width, image.height, -1, -1);
-            for y in 0..image.height {
-                for x in 0..image.width {
-                    let offset = y as usize * image.stride + x as usize * 4;
-                    let pixel = &image.pixels[offset..offset + 4];
-                    if pixel[2] > 230 && pixel[1] > 180 && pixel[0] < 120 {
-                        min_x = min_x.min(x);
-                        min_y = min_y.min(y);
-                        max_x = max_x.max(x);
-                        max_y = max_y.max(y);
-                    }
-                }
-            }
-            (min_x, min_y, max_x, max_y)
-        };
-        for scale in [PrintScale::ActualSize, PrintScale::FitToPage] {
-            let image = render_print_preview(
-                &source.0 .0,
-                &PrintOptions {
-                    scale,
-                    print_marks: true,
-                    marks: vec![mark],
-                    printable_area: Some(area),
-                    ..PrintOptions::default()
-                },
-                842,
-            )
-            .expect("preview with printable area");
-            let (min_x, min_y, max_x, max_y) = yellow_bbox(&image);
-            assert!(min_x < 70 && min_y < 70, "{scale:?} bbox {min_x},{min_y}");
-            assert!(
-                max_x > image.width - 70 && max_y > image.height - 70,
-                "{scale:?} bbox {max_x},{max_y} de {}x{}",
-                image.width,
-                image.height
-            );
-            // Tracejado cinza sobre a marca amarela, na linha
-            // de cima da área (72 pt): pixels bem mais escuros
-            // que a marca, em trechos, não na linha inteira.
-            let dark_on_line = (72..image.width - 72)
-                .filter(|&x| {
-                    let offset = 72 * image.stride + x as usize * 4;
-                    let pixel = &image.pixels[offset..offset + 4];
-                    pixel[2] < 210 && pixel[1] < 210
-                })
-                .count();
-            assert!(
-                dark_on_line > 20 && dark_on_line < (image.width - 144) as usize,
-                "{scale:?} tracejado: {dark_on_line} pixels escuros na linha"
-            );
-        }
-        // Sem área informada, nada bloqueia: exibir é opcional
-        // e a impressão segue sem tracejado inventado.
-        let unknown = PrintOptions::default();
-        assert!(super::validate_print_options(&unknown, 1).is_ok());
-    }
     #[test]
     fn print_notes_compose_only_when_turned_on() {
         let source = PdfFixture::create();

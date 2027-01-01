@@ -250,6 +250,8 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     // só a folha dentro do quadro, sem mexer no resto.
     let preview_surface: Rc<RefCell<Option<gtk::cairo::ImageSurface>>> =
         Rc::new(RefCell::new(None));
+    let area_overlay: Rc<RefCell<Option<(crate::printable_area::PrintableArea, f64, f64)>>> =
+        Rc::new(RefCell::new(None));
     install_print_text_css();
     let preview_picture = gtk::DrawingArea::new();
     preview_picture.add_css_class("bigpdfview-print-text");
@@ -260,6 +262,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     preview_picture.set_valign(gtk::Align::Center);
     {
         let surface = preview_surface.clone();
+        let area_overlay = area_overlay.clone();
         preview_picture.set_draw_func(move |_, context, width, height| {
             let surface = surface.borrow();
             // Proporção da folha composta; sem prévia ainda,
@@ -288,6 +291,52 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
                     let _ = context.paint();
                 }
                 let _ = context.restore();
+            }
+            // Camada da área de impressão por cima da folha
+            // pronta: branco por fora do tracejado. É só
+            // desenho aqui — ligar o checkbox não renderiza
+            // a folha de novo nem espera a sonda (a área vem
+            // guardada dela).
+            if let Some((area, paper_width, paper_height)) = *area_overlay.borrow() {
+                if let Some((left, top, right, bottom)) =
+                    area.overlay_fractions(paper_width, paper_height, sheet.2 / sheet.3)
+                {
+                    let x = sheet.0 + left * sheet.2;
+                    let y = sheet.1 + top * sheet.3;
+                    let area_width = sheet.2 * (1.0 - left - right);
+                    let area_height = sheet.3 * (1.0 - top - bottom);
+                    let _ = context.save();
+                    context.rectangle(sheet.0, sheet.1, sheet.2, sheet.3);
+                    context.clip();
+                    context.set_source_rgb(1.0, 1.0, 1.0);
+                    for (fx, fy, fw, fh) in [
+                        (sheet.0, sheet.1, sheet.2, y - sheet.1),
+                        (
+                            sheet.0,
+                            y + area_height,
+                            sheet.2,
+                            sheet.1 + sheet.3 - y - area_height,
+                        ),
+                        (sheet.0, y, x - sheet.0, area_height),
+                        (
+                            x + area_width,
+                            y,
+                            sheet.0 + sheet.2 - x - area_width,
+                            area_height,
+                        ),
+                    ] {
+                        if fw > 0.0 && fh > 0.0 {
+                            context.rectangle(fx, fy, fw, fh);
+                            let _ = context.fill();
+                        }
+                    }
+                    context.set_source_rgba(0.45, 0.45, 0.45, 0.85);
+                    context.set_line_width(1.0);
+                    context.set_dash(&[4.0, 3.0], 0.0);
+                    context.rectangle(x, y, area_width, area_height);
+                    let _ = context.stroke();
+                    let _ = context.restore();
+                }
             }
         });
     }
@@ -401,6 +450,7 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
         preview: PreviewWidgets {
             picture: preview_picture,
             surface: preview_surface,
+            area_overlay,
             previous_sheet_button,
             sheet_label,
             next_sheet_button,

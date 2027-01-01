@@ -53,6 +53,45 @@ impl PrintableArea {
         }
     }
 
+    /// Frações (esquerda, topo, direita, embaixo) da folha
+    /// desenhada na prévia, para a camada do tracejado por
+    /// cima da imagem pronta: clicar no checkbox só redesenha
+    /// essa camada, sem renderizar a folha de novo. A folha
+    /// composta é o papel em pé ou deitado; a proporção da
+    /// imagem diz qual. Folha inteira (sem borda) não tem
+    /// camada.
+    pub fn overlay_fractions(
+        self,
+        paper_width: f64,
+        paper_height: f64,
+        sheet_ratio: f64,
+    ) -> Option<(f64, f64, f64, f64)> {
+        if self == Self::FULL_SHEET
+            || paper_width <= 0.0
+            || paper_height <= 0.0
+            || !sheet_ratio.is_finite()
+            || sheet_ratio <= 0.0
+        {
+            return None;
+        }
+        let upright = (paper_width, paper_height);
+        let turned = (paper_height, paper_width);
+        let (sheet_width, sheet_height) = if (turned.0 / turned.1 - sheet_ratio).abs()
+            < (upright.0 / upright.1 - sheet_ratio).abs()
+        {
+            turned
+        } else {
+            upright
+        };
+        let area = self.for_sheet(paper_width, paper_height, sheet_width, sheet_height);
+        Some((
+            area.left_points / sheet_width,
+            area.top_points / sheet_height,
+            area.right_points / sheet_width,
+            area.bottom_points / sheet_height,
+        ))
+    }
+
     fn is_valid_for(self, width: f64, height: f64) -> bool {
         [
             self.left_points,
@@ -765,6 +804,35 @@ mod tests {
                 turned.bottom_points
             ),
             (4.0, 1.0, 2.0, 3.0)
+        );
+    }
+
+    #[test]
+    fn overlay_fractions_follow_the_sheet_orientation() {
+        let area = PrintableArea {
+            left_points: 28.35,
+            top_points: 42.52,
+            right_points: 56.69,
+            bottom_points: 70.87,
+        };
+        let (left, top, right, bottom) = area
+            .overlay_fractions(595.0, 842.0, 595.0 / 842.0)
+            .expect("upright");
+        assert!((left - 28.35 / 595.0).abs() < 1e-9);
+        assert!((top - 42.52 / 842.0).abs() < 1e-9);
+        assert!((right - 56.69 / 595.0).abs() < 1e-9);
+        assert!((bottom - 70.87 / 842.0).abs() < 1e-9);
+        // Folha deitada: margens giram junto.
+        let (left, top, right, bottom) = area
+            .overlay_fractions(595.0, 842.0, 842.0 / 595.0)
+            .expect("turned");
+        assert!((left - 70.87 / 842.0).abs() < 1e-9);
+        assert!((top - 28.35 / 595.0).abs() < 1e-9);
+        assert!((right - 42.52 / 842.0).abs() < 1e-9);
+        assert!((bottom - 56.69 / 595.0).abs() < 1e-9);
+        assert_eq!(
+            PrintableArea::FULL_SHEET.overlay_fractions(595.0, 842.0, 0.7),
+            None
         );
     }
 

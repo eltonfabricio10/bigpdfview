@@ -197,7 +197,12 @@ impl PrintDialog {
                     error_label.set_visible(true);
                 }
             } else {
-                let options = self.collect_choice().options;
+                // A área de impressão é camada por cima da
+                // prévia pronta (tracejado + branco fora), não
+                // entra no render nem na chave: ligar o
+                // checkbox nunca re-renderiza a folha.
+                let mut options = self.collect_choice().options;
+                options.printable_area = None;
                 let sheet = self.state.preview.sheet_index.get();
                 // Só o que muda o desenho da folha entra na chave:
                 // destino, cópias, agrupar e frente e verso não
@@ -219,13 +224,7 @@ impl PrintDialog {
                     options.color,
                     options.rotation,
                     sheet,
-                ) + &match options.printable_area {
-                    Some(area) => format!(
-                        "|area{:.2},{:.2},{:.2},{:.2}",
-                        area.left_points, area.top_points, area.right_points, area.bottom_points
-                    ),
-                    None => String::new(),
-                } + if options.booklet { "|livreto" } else { "" }
+                ) + if options.booklet { "|livreto" } else { "" }
                     + if options.print_marks { "|marcas" } else { "" }
                     + if options.print_notes {
                         "|anotacoes"
