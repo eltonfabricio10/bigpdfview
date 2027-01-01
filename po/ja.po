@@ -1392,6 +1392,9 @@ msgstr "もう一度検索"
 msgid "Set on the Page tab."
 msgstr "「ページ」タブで設定します。"
 
+msgid "Print history"
+msgstr "印刷履歴"
+
 msgid "Page"
 msgstr "ページ"
 
@@ -1566,6 +1569,9 @@ msgstr "システムの既定のプリンター"
 msgid "Could not remember this printer's options: {error}"
 msgstr "このプリンターのオプションを記憶できませんでした: {error}"
 
+msgid "Default printer"
+msgstr "既定のプリンター"
+
 msgid "Printing failed: {error}"
 msgstr "印刷に失敗しました: {error}"
 
@@ -1629,8 +1635,44 @@ msgstr "印刷が止まりました。プログラムを再起動してもう一
 msgid "Printing failed."
 msgstr "印刷に失敗しました。"
 
+msgid "The printer reported it finished. Check the sheets that came out."
+msgstr "プリンターが完了を知らせました。出た用紙を確認してください。"
+
+msgid "Printing cancelled"
+msgstr "印刷をキャンセルしました"
+
+msgid "This printing was cancelled. Sheets that already came out stay printed."
+msgstr "この印刷はキャンセルされました。すでに出た用紙は印刷されたままです。"
+
+msgid "Printing cancelled."
+msgstr "印刷が取り消されました。"
+
+msgid "Printing stopped at the printer"
+msgstr "プリンターで印刷が止まりました"
+
+msgid "The printer stopped this printing. Check the printer, then try again."
+msgstr "プリンターがこの印刷を止めました。プリンターを確認して、もう一度お試しください。"
+
+msgid "Finished"
+msgstr "完了"
+
+msgid "It left the printer line. The printer did not keep a record of how it ended; check the sheets that came out."
+msgstr "プリンターの待ち行列を離れました。終わり方の記録は残っていないので、出た用紙を確認してください。"
+
+msgid "Sent to the printer"
+msgstr "プリンターに送信しました"
+
+msgid "Finished printing"
+msgstr "印刷が完了しました"
+
 msgid "Could not print: {error}"
 msgstr "印刷できませんでした: {error}"
+
+msgid "PDF saved"
+msgstr "PDFを保存しました"
+
+msgid "Save as PDF cancelled"
+msgstr "PDFとして保存をキャンセルしました"
 
 msgid "Save as PDF cancelled; the chosen file was not changed."
 msgstr "PDF として保存はキャンセルされました。選択したファイルは変更されていません。"
@@ -1647,6 +1689,9 @@ msgstr "保存できませんでした: {error}"
 msgid "Failed to save as PDF: {error}"
 msgstr "PDF として保存に失敗しました: {error}"
 
+msgid "Front"
+msgstr "表"
+
 msgid "Front sent. Flip the stack and confirm to print the back."
 msgstr "表を送信しました。用紙の束を裏返して確認し、裏を印刷してください。"
 
@@ -1661,6 +1706,27 @@ msgstr "表が印刷されませんでした"
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
 msgstr "{error}\n\n裏は送信されておらず、裏返す必要はありません。もう一度試す前にプリンターにある束を確認し、すでに出力された用紙が重複しないようにしてください。"
+
+msgid "The front was cancelled and the back was not sent. Sheets that already came out stay printed."
+msgstr "表がキャンセルされ、裏は送信されませんでした。すでに出た用紙は印刷されたままです。"
+
+msgid "The printer stopped the front. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
+msgstr "プリンターが表を止めました。すでに出た用紙が重複しないよう、再試行の前にプリンターの束を確認してください。"
+
+msgid "Wait for the printer to finish printing the front before flipping it."
+msgstr "表の印刷が終わるまで待ってから裏返してください。"
+
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgstr "手動の両面印刷が途中で取り消されました。表だけが送られ、裏は印刷されませんでした。"
+
+msgid "Back not printed"
+msgstr "裏は印刷されませんでした"
+
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr "途中で取り消しました。表だけがプリンターに送られ、裏は印刷されませんでした。束には表だけが残っています。"
+
+msgid "Finished: front and back printed"
+msgstr "完了：表と裏を印刷しました"
 
 msgid "Manual two-sided printing finished: front and back were sent."
 msgstr "手動の両面印刷が終わりました。表と裏が送られました。"
@@ -1695,17 +1761,20 @@ msgstr "印刷の取り消しを始められませんでした。"
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "「{file_name}」という名前のファイルがすでにあります:\n{path}\n\n置き換えると、現在の内容が削除されます。よければ、現在のファイルを保持して別の名前で保存してください。"
 
-msgid "Keep file"
-msgstr "ファイルを保持"
-
 msgid "Replace"
 msgstr "置き換える"
 
-msgid "File kept, not replaced: {file_name}."
-msgstr "ファイルを保持し、置き換えませんでした: {file_name}。"
+msgid "Keep file"
+msgstr "ファイルを保持"
 
 msgid "Save as PDF cancelled; current file kept."
 msgstr "PDF として保存をキャンセルしました。現在のファイルを保持しました。"
+
+msgid "File kept"
+msgstr "ファイルを保持しました"
+
+msgid "File kept, not replaced: {file_name}."
+msgstr "ファイルを保持し、置き換えませんでした: {file_name}。"
 
 msgid "The back was not sent: {error} The stack is still flipped; try again when you are ready."
 msgstr "裏は送信されませんでした: {error} 束は裏返ったままです。準備ができたら、もう一度お試しください。"
@@ -1716,17 +1785,23 @@ msgstr "表を送信できませんでした: {error}"
 msgid "Flip the stack to print the back"
 msgstr "裏を印刷するために用紙の束を裏返してください"
 
+msgid "Cancel (only the front was sent)"
+msgstr "キャンセル（表のみ送信済み）"
+
+msgid "I flipped it, print the back"
+msgstr "裏返しました。裏を印刷"
+
 msgid ", {copies} copies"
 msgstr "、{copies} 部"
 
-msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "表がプリンター {printer} に送られました：1 部につき {front_sheets} 枚{copies_text}。裏返す前に、プリンターが表の印刷を終えるのを待ってください。"
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "表をプリンター {printer} に送信しました：1部あたり {front_sheets} 枚{copies_text}。"
 
-msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "表が既定のプリンターに送られました：1 部につき {front_sheets} 枚{copies_text}。裏返す前に、プリンターが表の印刷を終えるのを待ってください。"
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "表を既定のプリンターに送信しました：1部あたり {front_sheets} 枚{copies_text}。"
 
-msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
-msgstr "\n\n1. 出力された束全体を、順序を変えたり用紙を混ぜたりせずに取り出してください。\n2. 束全体を一度に裏返し（1 枚ずつではなく）、空白面がプリンターの印刷面を向くように給紙トレイに戻してください。\n3. 「裏返しました。裏を印刷」をタップしてください。裏（1 部あたり {back_sheets} 枚）は、裏返した束に合うよう逆順で出力されます。"
+msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
+msgstr "\n\n1. 出てきた束全体を、混ぜたり用紙の順序を変えたりせずに取ってください。\n2. 束全体を一度に裏返し（1枚ずつではなく）、白い面がプリンターの印刷する側を向くように給紙トレイに戻してください。\n3. 「裏返しました」をタップしてください：裏（1部あたり {back_sheets} 枚）は逆の順序で出て、裏返した束に合います。"
 
 msgid "\n\nThe total is odd: the last sheet keeps only the front, with no back, as it should be."
 msgstr "\n\n合計は奇数です。最後の用紙は表のみで裏がありません。それが正しい結果です。"
@@ -1740,30 +1815,66 @@ msgstr "\n\n裏返す正確な向き（本のように横からか、メモ帳�
 msgid "\n\n{note}"
 msgstr "\n\n{note}"
 
-msgid "Cancel (only the front was sent)"
-msgstr "キャンセル（表のみ送信済み）"
+msgid "Not informed"
+msgstr "情報なし"
 
-msgid "I flipped it, print the back"
-msgstr "裏返しました。裏を印刷"
+msgid "{seconds} s"
+msgstr "{seconds} s"
 
-msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
-msgstr "手動の両面印刷が途中で取り消されました。表だけが送られ、裏は印刷されませんでした。"
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} min {seconds} s"
 
-msgid "Back not printed"
-msgstr "裏は印刷されませんでした"
+msgid "{hours} h {minutes} min"
+msgstr "{hours} h {minutes} min"
 
-msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
-msgstr "途中で取り消しました。表だけがプリンターに送られ、裏は印刷されませんでした。束には表だけが残っています。"
+msgid "Printed"
+msgstr "印刷済み"
+
+msgid "Cancelled"
+msgstr "キャンセル済み"
+
+msgid "Stopped with an error"
+msgstr "エラーで停止"
+
+msgid "The print history could not be read on this computer."
+msgstr "このコンピューターで印刷履歴を読み取れませんでした。"
+
+msgid "Nothing has been printed on this printer yet."
+msgstr "このプリンターではまだ何も印刷されていません。"
+
+msgid "Unnamed document"
+msgstr "名前のないドキュメント"
+
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} ページ"
+
+msgid "Showing the {count} most recent print jobs."
+msgstr "最新の印刷 {count} 件を表示しています。"
+
+msgid "When"
+msgstr "日時"
+
+msgid "Printer"
+msgstr "プリンター"
+
+msgid "Size"
+msgstr "サイズ"
+
+msgid "Time taken"
+msgstr "所要時間"
+
+msgid "Result"
+msgstr "結果"
+
+msgid "Reading the print history…"
+msgstr "印刷履歴を読み取っています…"
 
 msgid "Pages {start}–{end} do not fit a document with {total} pages."
 msgstr "{start}–{end} ページは {total} ページの文書に合いません。"
 
 msgid "The selected range contains no pages to print."
 msgstr "選択された範囲には印刷するページが含まれていません。"
-
-msgid "{count} page"
-msgid_plural "{count} pages"
-msgstr[0] "{count} ページ"
 
 msgid "{count} sheet"
 msgid_plural "{count} sheets"
@@ -1847,6 +1958,114 @@ msgstr "元のものがそのままプリンターに送られました。"
 
 msgid "Prepared here before sending: {reasons}."
 msgstr "送信前にここで準備しました: {reasons}。"
+
+msgid "Sending the document…"
+msgstr "ドキュメントを送信しています…"
+
+msgid "Elapsed: {minutes} min {seconds} s"
+msgstr "経過時間：{minutes} 分 {seconds} 秒"
+
+msgid "Elapsed: {seconds} s"
+msgstr "経過時間：{seconds} 秒"
+
+msgid "Printing page {page} of {total}"
+msgstr "{total} ページ中 {page} ページ目を印刷しています"
+
+msgid "Printing now"
+msgstr "印刷中"
+
+msgid "Sending the document"
+msgstr "ドキュメントを送信"
+
+msgid "In line"
+msgstr "待ち行列"
+
+msgid "Flip the stack"
+msgstr "束を裏返す"
+
+msgid "Stopping this printing now. Sheets that already came out stay printed."
+msgstr "この印刷を今止めています。すでに出た用紙は印刷されたままです。"
+
+msgid "Printing…"
+msgstr "印刷しています…"
+
+msgid "Next in line. Waiting for the printer."
+msgstr "待ち行列の次です。プリンターを待っています。"
+
+msgid "Position {position} in line. Waiting for the printer."
+msgstr "待ち行列の {position} 番目です。プリンターを待っています。"
+
+msgid "Waiting for the printer."
+msgstr "プリンターを待っています。"
+
+msgid "{percent}% done"
+msgstr "{percent}% 完了"
+
+msgid "This printer does not report the page; the stage above is what it reports."
+msgstr "このプリンターはページを知らせません。上の段階が知らせる内容です。"
+
+msgid "Paused at the printer."
+msgstr "プリンターで一時停止しています。"
+
+msgid "No printing ahead of yours."
+msgstr "あなたの印刷の前に何もありません。"
+
+msgid "1 printing ahead of yours."
+msgstr "あなたの印刷の前に1件あります。"
+
+msgid "{count} printings ahead of yours."
+msgstr "あなたの印刷の前に {count} 件あります。"
+
+msgid "Your document"
+msgstr "あなたのドキュメント"
+
+msgid "Another document"
+msgstr "別のドキュメント"
+
+msgid "printing"
+msgstr "印刷中"
+
+msgid "paused"
+msgstr "一時停止"
+
+msgid "waiting"
+msgstr "待機中"
+
+msgid "{position}. {who} — {stage}"
+msgstr "{position}. {who} — {stage}"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Back to options"
+msgstr "オプションに戻る"
+
+msgid "I flipped it"
+msgstr "裏返しました"
+
+msgid "Sending the back…"
+msgstr "裏を送信しています…"
+
+msgid "Out of paper or tray missing. Put paper in and printing continues."
+msgstr "用紙がないかトレイがありません。用紙を入れると印刷が続きます。"
+
+msgid "Paper jam. Clear the jam at the printer."
+msgstr "紙詰まりです。プリンターの詰まりを取り除いてください。"
+
+msgid "A cover or door is open at the printer."
+msgstr "プリンターのカバーかドアが開いています。"
+
+msgid "Ink or toner is low or out."
+msgstr "インクかトナーが少ないか、なくなっています。"
+
+msgid "The printer is not responding. Check it is on and connected."
+msgstr "プリンターが応答していません。電源と接続を確認してください。"
+
+msgid "Printing is paused at the printer."
+msgstr "プリンターで印刷が一時停止しています。"
+
+msgid "The printer reported a problem: {code}"
+msgstr "プリンターが問題を知らせました：{code}"
 
 msgid "Preparing the selected text to print…"
 msgstr "選択したテキストを印刷用に準備しています…"
@@ -2069,9 +2288,6 @@ msgstr "この印刷はここでは取り消せませんでした。システム
 
 msgid "Could not cancel here. Cancel it in the system's printer settings."
 msgstr "ここでは取り消せませんでした。システムのプリンター設定で取り消してください。"
-
-msgid "Printing cancelled."
-msgstr "印刷が取り消されました。"
 
 msgid "This printing is no longer waiting: it has already printed or had already been cancelled."
 msgstr "この印刷はもう待っていません。すでに印刷されたか、すでに取り消されていました。"

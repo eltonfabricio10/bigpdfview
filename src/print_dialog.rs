@@ -76,11 +76,13 @@ pub(crate) struct DialogShell {
     pub(crate) preview_panel: gtk::Box,
     pub(crate) actions: gtk::Box,
     pub(crate) grid: gtk::Grid,
+    /// Botões das abas: destino salvar como PDF esconde o de
+    /// opções (não há máquina) e volta para a Página.
+    pub(crate) page_button: gtk::ToggleButton,
+    pub(crate) printer_button: gtk::ToggleButton,
     pub(crate) printer_info: gtk::Label,
-    /// Rotação no topo da aba de opções (decisão do
-    /// usuário); grade própria porque a das
-    /// anunciadas é reconstruída a cada sonda.
-    pub(crate) less_used_grid: gtk::Grid,
+    /// "Histórico de impressão", ao lado do modelo no cartão.
+    pub(crate) history_button: gtk::Button,
     /// Anunciadas pela impressora, reconstruídas a cada sonda.
     pub(crate) printer_options_grid: gtk::Grid,
     pub(crate) preview: PreviewWidgets,
@@ -167,12 +169,8 @@ pub(crate) struct SheetControls {
 /// controles do diálogo, montada quando a sonda volta.
 pub(crate) struct PrinterOptionControls {
     pub(crate) info: gtk::Label,
+    pub(crate) history_button: gtk::Button,
     pub(crate) grid: gtk::Grid,
-    /// Largura comum dos rótulos da aba: rotação (grade
-    /// própria) e anunciadas (grade reconstruída) alinham
-    /// os combos na mesma coluna — sem o grupo, cada grade
-    /// media seu rótulo mais largo e a rotação desalinhava.
-    pub(crate) label_group: gtk::SizeGroup,
     pub(crate) combos: Rc<
         RefCell<
             Vec<(
@@ -1279,11 +1277,14 @@ impl PrintDialog {
             .map(|announcement| announcement.info.rows())
             .unwrap_or_default();
         if options.is_empty() && info_rows.is_empty() {
-            // Sem anúncio a aba continua: os menos usados do
-            // diálogo moram nela. Só o cartão some.
+            // Sem anúncio a aba continua enquanto o destino é
+            // impressora (o anúncio pode chegar depois). O
+            // cartão fica só com o histórico de impressão, que
+            // não depende do anúncio; sem impressora, some.
             controls.info.set_visible(false);
+            controls.history_button.set_sensitive(printer.is_some());
             if let Some(card) = controls.info.parent() {
-                card.set_visible(false);
+                card.set_visible(printer.is_some());
             }
             return;
         }
@@ -1310,15 +1311,15 @@ impl PrintDialog {
             .join("\n");
         controls.info.set_markup(&info_text);
         controls.info.set_visible(!info_rows.is_empty());
+        controls.history_button.set_sensitive(printer.is_some());
         if let Some(card) = controls.info.parent() {
-            card.set_visible(!info_rows.is_empty());
+            card.set_visible(!info_rows.is_empty() || printer.is_some());
         }
         for (row, option) in options.into_iter().enumerate() {
             let row = row as i32;
             let label = gtk::Label::new(Some(&crate::printer_options::option_label(&option)));
             label.set_halign(gtk::Align::Start);
             label.set_xalign(0.0);
-            controls.label_group.add_widget(&label);
             controls.grid.attach(&label, 0, row, 1, 1);
             let combo = crate::paper_combo::PrintCombo::new();
             for value in &option.values {

@@ -1395,6 +1395,9 @@ msgstr "Erneut suchen"
 msgid "Set on the Page tab."
 msgstr "Auf der Registerkarte Seite eingestellt."
 
+msgid "Print history"
+msgstr "Druckverlauf"
+
 msgid "Page"
 msgstr "Seite"
 
@@ -1569,6 +1572,9 @@ msgstr "Standarddrucker des Systems"
 msgid "Could not remember this printer's options: {error}"
 msgstr "Die Optionen dieses Druckers konnten nicht gemerkt werden: {error}"
 
+msgid "Default printer"
+msgstr "Standarddrucker"
+
 msgid "Printing failed: {error}"
 msgstr "Druck fehlgeschlagen: {error}"
 
@@ -1632,8 +1638,44 @@ msgstr "Das Drucken hat gestoppt. Starten Sie das Programm neu und versuchen Sie
 msgid "Printing failed."
 msgstr "Drucken fehlgeschlagen."
 
+msgid "The printer reported it finished. Check the sheets that came out."
+msgstr "Der Drucker hat gemeldet, dass er fertig ist. Prüfen Sie die ausgegebenen Blätter."
+
+msgid "Printing cancelled"
+msgstr "Druck abgebrochen"
+
+msgid "This printing was cancelled. Sheets that already came out stay printed."
+msgstr "Dieser Druck wurde abgebrochen. Bereits ausgegebene Blätter bleiben gedruckt."
+
+msgid "Printing cancelled."
+msgstr "Drucken abgebrochen."
+
+msgid "Printing stopped at the printer"
+msgstr "Der Druck ist am Drucker gestoppt"
+
+msgid "The printer stopped this printing. Check the printer, then try again."
+msgstr "Der Drucker hat diesen Druck gestoppt. Prüfen Sie den Drucker und versuchen Sie es erneut."
+
+msgid "Finished"
+msgstr "Fertig"
+
+msgid "It left the printer line. The printer did not keep a record of how it ended; check the sheets that came out."
+msgstr "Er hat die Druckerwarteschlange verlassen. Der Drucker hat nicht gespeichert, wie er endete; prüfen Sie die ausgegebenen Blätter."
+
+msgid "Sent to the printer"
+msgstr "An den Drucker gesendet"
+
+msgid "Finished printing"
+msgstr "Druck fertig"
+
 msgid "Could not print: {error}"
 msgstr "Es konnte nicht gedruckt werden: {error}"
+
+msgid "PDF saved"
+msgstr "PDF gespeichert"
+
+msgid "Save as PDF cancelled"
+msgstr "Als PDF speichern abgebrochen"
 
 msgid "Save as PDF cancelled; the chosen file was not changed."
 msgstr "Als PDF speichern abgebrochen; die gewählte Datei wurde nicht verändert."
@@ -1650,6 +1692,9 @@ msgstr "Es konnte nicht gespeichert werden: {error}"
 msgid "Failed to save as PDF: {error}"
 msgstr "Speichern als PDF fehlgeschlagen: {error}"
 
+msgid "Front"
+msgstr "Vorderseite"
+
 msgid "Front sent. Flip the stack and confirm to print the back."
 msgstr "Vorderseite gesendet. Wenden Sie den Stapel und bestätigen Sie, um die Rückseite zu drucken."
 
@@ -1664,6 +1709,27 @@ msgstr "Die Vorderseite wurde nicht gedruckt"
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
 msgstr "{error}\n\nDie Rückseite wurde nicht gesendet und kein Wenden ist nötig. Prüfen Sie den Stapel am Drucker, bevor Sie es erneut versuchen, damit bereits herausgekommene Blätter nicht doppelt gedruckt werden."
+
+msgid "The front was cancelled and the back was not sent. Sheets that already came out stay printed."
+msgstr "Die Vorderseite wurde abgebrochen und die Rückseite nicht gesendet. Bereits ausgegebene Blätter bleiben gedruckt."
+
+msgid "The printer stopped the front. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
+msgstr "Der Drucker hat die Vorderseite gestoppt. Prüfen Sie den Stapel am Drucker, bevor Sie es erneut versuchen, damit bereits ausgegebene Blätter nicht doppelt kommen."
+
+msgid "Wait for the printer to finish printing the front before flipping it."
+msgstr "Warten Sie, bis der Drucker die Vorderseite fertig gedruckt hat, bevor Sie wenden."
+
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgstr "Manuelles beidseitiges Drucken in der Mitte abgebrochen: Nur die Vorderseite wurde gesendet, die Rückseite wurde nicht gedruckt."
+
+msgid "Back not printed"
+msgstr "Rückseite nicht gedruckt"
+
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr "Sie haben in der Mitte abgebrochen: Nur die Vorderseite wurde an den Drucker gesendet und die Rückseite wurde nicht gedruckt. Der Stapel behält nur die Vorderseite."
+
+msgid "Finished: front and back printed"
+msgstr "Fertig: Vorder- und Rückseite gedruckt"
 
 msgid "Manual two-sided printing finished: front and back were sent."
 msgstr "Manuelles beidseitiges Drucken fertig: Vorder- und Rückseite wurden gesendet."
@@ -1698,17 +1764,20 @@ msgstr "Das Abbrechen des Druckens konnte nicht gestartet werden."
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "Eine Datei namens „{file_name}“ existiert bereits:\n{path}\n\nSie zu ersetzen löscht ihren aktuellen Inhalt. Wenn Sie möchten, behalten Sie die aktuelle Datei und speichern Sie unter einem anderen Namen."
 
-msgid "Keep file"
-msgstr "Datei behalten"
-
 msgid "Replace"
 msgstr "Ersetzen"
 
-msgid "File kept, not replaced: {file_name}."
-msgstr "Datei behalten, nicht ersetzt: {file_name}."
+msgid "Keep file"
+msgstr "Datei behalten"
 
 msgid "Save as PDF cancelled; current file kept."
 msgstr "Als PDF speichern abgebrochen; aktuelle Datei behalten."
+
+msgid "File kept"
+msgstr "Datei behalten"
+
+msgid "File kept, not replaced: {file_name}."
+msgstr "Datei behalten, nicht ersetzt: {file_name}."
 
 msgid "The back was not sent: {error} The stack is still flipped; try again when you are ready."
 msgstr "Die Rückseite wurde nicht gesendet: {error} Der Stapel liegt noch gewendet; versuchen Sie es erneut, wenn Sie bereit sind."
@@ -1719,17 +1788,23 @@ msgstr "Die Vorderseite konnte nicht gesendet werden: {error}"
 msgid "Flip the stack to print the back"
 msgstr "Wenden Sie den Stapel, um die Rückseite zu drucken"
 
+msgid "Cancel (only the front was sent)"
+msgstr "Abbrechen (nur die Vorderseite wurde gesendet)"
+
+msgid "I flipped it, print the back"
+msgstr "Ich habe gewendet, Rückseite drucken"
+
 msgid ", {copies} copies"
 msgstr ", {copies} Exemplare"
 
-msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "Die Vorderseite wurde an den Drucker {printer} gesendet: {front_sheets} Blatt/Blätter pro Exemplar{copies_text}. Warten Sie, bis der Drucker die Vorderseite fertig gedruckt hat, bevor Sie sie umdrehen."
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "Die Vorderseite wurde an den Drucker {printer} gesendet: {front_sheets} Blatt/Blätter pro Kopie{copies_text}."
 
-msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "Die Vorderseite wurde an den Standarddrucker gesendet: {front_sheets} Blatt/Blätter pro Exemplar{copies_text}. Warten Sie, bis der Drucker die Vorderseite fertig gedruckt hat, bevor Sie sie umdrehen."
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "Die Vorderseite wurde an den Standarddrucker gesendet: {front_sheets} Blatt/Blätter pro Kopie{copies_text}."
 
-msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
-msgstr "\n\n1. Nehmen Sie den ganzen herausgekommenen Stapel, ohne ihn zu mischen und ohne die Reihenfolge der Blätter zu ändern.\n2. Wenden Sie den ganzen Stapel auf einmal (nicht Blatt für Blatt) und legen Sie ihn zurück in das Eingabefach, mit der leeren Seite dorthin zeigend, wo Ihr Drucker druckt.\n3. Tippen Sie auf „Ich habe gewendet, Rückseite drucken“: Die Rückseite ({back_sheets} Blatt/Blätter pro Exemplar) kommt in umgekehrter Reihenfolge heraus, um zum gewendeten Stapel zu passen."
+msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
+msgstr "\n\n1. Nehmen Sie den ganzen ausgegebenen Stapel, ohne ihn zu mischen und ohne die Reihenfolge der Blätter zu ändern.\n2. Wenden Sie den ganzen Stapel auf einmal (nicht Blatt für Blatt) und legen Sie ihn zurück in das Eingabefach, mit der leeren Seite dorthin, wo Ihr Drucker druckt.\n3. Tippen Sie auf „Ich habe gewendet“: Die Rückseite ({back_sheets} Blatt/Blätter pro Kopie) kommt in umgekehrter Reihenfolge heraus, passend zum gewendeten Stapel."
 
 msgid "\n\nThe total is odd: the last sheet keeps only the front, with no back, as it should be."
 msgstr "\n\nDie Gesamtzahl ist ungerade: Das letzte Blatt behält nur die Vorderseite, ohne Rückseite, wie es sein soll."
@@ -1743,31 +1818,67 @@ msgstr "\n\nDie genaue Richtung des Wendens (seitlich, wie ein Buch, oder oben, 
 msgid "\n\n{note}"
 msgstr "\n\n{note}"
 
-msgid "Cancel (only the front was sent)"
-msgstr "Abbrechen (nur die Vorderseite wurde gesendet)"
+msgid "Not informed"
+msgstr "Nicht angegeben"
 
-msgid "I flipped it, print the back"
-msgstr "Ich habe gewendet, Rückseite drucken"
+msgid "{seconds} s"
+msgstr "{seconds} s"
 
-msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
-msgstr "Manuelles beidseitiges Drucken in der Mitte abgebrochen: Nur die Vorderseite wurde gesendet, die Rückseite wurde nicht gedruckt."
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} min {seconds} s"
 
-msgid "Back not printed"
-msgstr "Rückseite nicht gedruckt"
+msgid "{hours} h {minutes} min"
+msgstr "{hours} h {minutes} min"
 
-msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
-msgstr "Sie haben in der Mitte abgebrochen: Nur die Vorderseite wurde an den Drucker gesendet und die Rückseite wurde nicht gedruckt. Der Stapel behält nur die Vorderseite."
+msgid "Printed"
+msgstr "Gedruckt"
+
+msgid "Cancelled"
+msgstr "Abgebrochen"
+
+msgid "Stopped with an error"
+msgstr "Mit Fehler gestoppt"
+
+msgid "The print history could not be read on this computer."
+msgstr "Der Druckverlauf konnte auf diesem Computer nicht gelesen werden."
+
+msgid "Nothing has been printed on this printer yet."
+msgstr "Auf diesem Drucker wurde noch nichts gedruckt."
+
+msgid "Unnamed document"
+msgstr "Dokument ohne Namen"
+
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} Seite"
+msgstr[1] "{count} Seiten"
+
+msgid "Showing the {count} most recent print jobs."
+msgstr "Die {count} neuesten Druckaufträge werden angezeigt."
+
+msgid "When"
+msgstr "Wann"
+
+msgid "Printer"
+msgstr "Drucker"
+
+msgid "Size"
+msgstr "Größe"
+
+msgid "Time taken"
+msgstr "Dauer"
+
+msgid "Result"
+msgstr "Ergebnis"
+
+msgid "Reading the print history…"
+msgstr "Druckverlauf wird gelesen…"
 
 msgid "Pages {start}–{end} do not fit a document with {total} pages."
 msgstr "Die Seiten {start}–{end} passen nicht zu einem Dokument mit {total} Seiten."
 
 msgid "The selected range contains no pages to print."
 msgstr "Der ausgewählte Bereich enthält keine Seiten zum Drucken."
-
-msgid "{count} page"
-msgid_plural "{count} pages"
-msgstr[0] "{count} Seite"
-msgstr[1] "{count} Seiten"
 
 msgid "{count} sheet"
 msgid_plural "{count} sheets"
@@ -1853,6 +1964,114 @@ msgstr "Original so, wie es ist, an den Drucker gesendet."
 
 msgid "Prepared here before sending: {reasons}."
 msgstr "Hier vor dem Senden vorbereitet: {reasons}."
+
+msgid "Sending the document…"
+msgstr "Dokument wird gesendet…"
+
+msgid "Elapsed: {minutes} min {seconds} s"
+msgstr "Verstrichen: {minutes} Min. {seconds} s"
+
+msgid "Elapsed: {seconds} s"
+msgstr "Verstrichen: {seconds} s"
+
+msgid "Printing page {page} of {total}"
+msgstr "Seite {page} von {total} wird gedruckt"
+
+msgid "Printing now"
+msgstr "Druckt"
+
+msgid "Sending the document"
+msgstr "Dokument senden"
+
+msgid "In line"
+msgstr "In der Warteschlange"
+
+msgid "Flip the stack"
+msgstr "Stapel wenden"
+
+msgid "Stopping this printing now. Sheets that already came out stay printed."
+msgstr "Dieser Druck wird jetzt gestoppt. Bereits ausgegebene Blätter bleiben gedruckt."
+
+msgid "Printing…"
+msgstr "Drucken…"
+
+msgid "Next in line. Waiting for the printer."
+msgstr "Als Nächstes in der Warteschlange. Warten auf den Drucker."
+
+msgid "Position {position} in line. Waiting for the printer."
+msgstr "Position {position} in der Warteschlange. Warten auf den Drucker."
+
+msgid "Waiting for the printer."
+msgstr "Warten auf den Drucker."
+
+msgid "{percent}% done"
+msgstr "{percent} % fertig"
+
+msgid "This printer does not report the page; the stage above is what it reports."
+msgstr "Dieser Drucker meldet die Seite nicht; die Stufe oben ist das, was er meldet."
+
+msgid "Paused at the printer."
+msgstr "Am Drucker pausiert."
+
+msgid "No printing ahead of yours."
+msgstr "Kein Druck vor Ihrem."
+
+msgid "1 printing ahead of yours."
+msgstr "1 Druck vor Ihrem."
+
+msgid "{count} printings ahead of yours."
+msgstr "{count} Drucke vor Ihrem."
+
+msgid "Your document"
+msgstr "Ihr Dokument"
+
+msgid "Another document"
+msgstr "Ein anderes Dokument"
+
+msgid "printing"
+msgstr "druckt"
+
+msgid "paused"
+msgstr "pausiert"
+
+msgid "waiting"
+msgstr "wartet"
+
+msgid "{position}. {who} — {stage}"
+msgstr "{position}. {who} — {stage}"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Back to options"
+msgstr "Zurück zu den Optionen"
+
+msgid "I flipped it"
+msgstr "Ich habe gewendet"
+
+msgid "Sending the back…"
+msgstr "Rückseite wird gesendet…"
+
+msgid "Out of paper or tray missing. Put paper in and printing continues."
+msgstr "Kein Papier oder Fach fehlt. Legen Sie Papier ein, dann geht der Druck weiter."
+
+msgid "Paper jam. Clear the jam at the printer."
+msgstr "Papierstau. Beseitigen Sie den Stau am Drucker."
+
+msgid "A cover or door is open at the printer."
+msgstr "Eine Abdeckung oder Klappe am Drucker ist offen."
+
+msgid "Ink or toner is low or out."
+msgstr "Tinte oder Toner ist fast leer oder leer."
+
+msgid "The printer is not responding. Check it is on and connected."
+msgstr "Der Drucker antwortet nicht. Prüfen Sie, ob er eingeschaltet und verbunden ist."
+
+msgid "Printing is paused at the printer."
+msgstr "Der Druck ist am Drucker pausiert."
+
+msgid "The printer reported a problem: {code}"
+msgstr "Der Drucker hat ein Problem gemeldet: {code}"
 
 msgid "Preparing the selected text to print…"
 msgstr "Ausgewählter Text wird zum Drucken vorbereitet…"
@@ -2075,9 +2294,6 @@ msgstr "Dieses Drucken konnte hier nicht abgebrochen werden. Brechen Sie es in d
 
 msgid "Could not cancel here. Cancel it in the system's printer settings."
 msgstr "Hier konnte nicht abgebrochen werden. Brechen Sie es in den Druckereinstellungen des Systems ab."
-
-msgid "Printing cancelled."
-msgstr "Drucken abgebrochen."
 
 msgid "This printing is no longer waiting: it has already printed or had already been cancelled."
 msgstr "Dieses Drucken wartet nicht mehr: Es ist bereits gedruckt worden oder war bereits abgebrochen worden."

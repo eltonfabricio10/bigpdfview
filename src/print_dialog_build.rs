@@ -121,12 +121,13 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     // empurrava os controles (usuário). Divisão aprovada pelo
     // usuário: aba Página guarda tudo sobre a folha (destino,
     // páginas, cópias com agrupar ao lado, papel, orientação
-    // com livreto ao lado, escala, margem, páginas por folha
-    // com ordem ao lado, cor, frente e verso,
-    // marcas/anotações); aba de opções guarda rotação e tudo
+    // com livreto ao lado, escala, margem com rotação ao
+    // lado, páginas por folha com ordem ao lado, cor, frente
+    // e verso, marcas/anotações); aba de opções guarda tudo
     // da máquina (modelo/estado/localização/
     // endereço/driver e tudo que a impressora anunciar, com
-    // duplicada da Página espelhada e desabilitada).
+    // duplicada da Página espelhada e desabilitada) e some
+    // quando o destino é salvar como PDF.
     let printer_info = gtk::Label::new(None);
     printer_info.set_xalign(0.0);
     printer_info.set_selectable(true);
@@ -135,15 +136,21 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     printer_info.set_margin_start(12);
     printer_info.set_margin_end(12);
     printer_info.set_margin_bottom(12);
-    let info_card = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    printer_info.set_hexpand(true);
+    // Registro permanente ao lado do modelo, no topo do
+    // cartão (decisão do usuário): abre a lista do que já
+    // foi impresso nesta impressora.
+    let history_button = gtk::Button::with_label(&tr("Print history"));
+    history_button.set_valign(gtk::Align::Start);
+    history_button.set_margin_top(12);
+    history_button.set_margin_end(12);
+    history_button.set_margin_bottom(12);
+    let info_card = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     info_card.add_css_class("card");
     info_card.append(&printer_info);
+    info_card.append(&history_button);
     // Só aparece quando a sonda traz modelo/estado/etc.
     info_card.set_visible(false);
-    let less_used_grid = gtk::Grid::new();
-    less_used_grid.set_row_spacing(8);
-    less_used_grid.set_column_spacing(12);
-    less_used_grid.set_valign(gtk::Align::Start);
     let printer_options_grid = gtk::Grid::new();
     printer_options_grid.set_row_spacing(8);
     printer_options_grid.set_column_spacing(12);
@@ -152,7 +159,6 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
     // anunciadas, sem esticar o diálogo.
     let printer_options_column = gtk::Box::new(gtk::Orientation::Vertical, 12);
     printer_options_column.append(&info_card);
-    printer_options_column.append(&less_used_grid);
     printer_options_column.append(&printer_options_grid);
     let printer_options_scroll = gtk::ScrolledWindow::new();
     printer_options_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
@@ -361,8 +367,10 @@ pub(crate) fn build_shell(parent: &adw::ApplicationWindow) -> DialogShell {
         preview_panel,
         actions,
         grid,
+        page_button,
+        printer_button,
         printer_info,
-        less_used_grid,
+        history_button,
         printer_options_grid,
         preview: PreviewWidgets {
             picture: preview_picture,
@@ -402,9 +410,8 @@ pub(crate) fn fit_to_content(shell: &DialogShell, parent: &adw::ApplicationWindo
     let natural_height = |widget: &gtk::Widget| widget.measure(gtk::Orientation::Vertical, -1).1;
     // A grade mora numa área que rola (propagação desligada),
     // então quem mede é a grade, não a coluna.
-    let controls_width = natural_width(shell.grid.upcast_ref())
-        .max(natural_width(shell.switcher.upcast_ref()))
-        .max(natural_width(shell.less_used_grid.upcast_ref()));
+    let controls_width =
+        natural_width(shell.grid.upcast_ref()).max(natural_width(shell.switcher.upcast_ref()));
     let controls_height =
         natural_height(shell.switcher.upcast_ref()) + 12 + natural_height(shell.grid.upcast_ref());
     let preview_width = natural_width(shell.preview_panel.upcast_ref());
@@ -429,18 +436,6 @@ pub(crate) struct BuiltControls {
     pub(crate) default_file_name: String,
 }
 
-/// Grades das duas abas e a próxima linha livre de cada uma:
-/// folha na Página; rotação no topo das Opções.
-struct ControlGrids<'a> {
-    page: &'a gtk::Grid,
-    page_row: i32,
-    options: &'a gtk::Grid,
-    options_row: i32,
-    /// Largura comum dos rótulos das Opções (rotação +
-    /// anunciadas), para os combos alinharem.
-    options_labels: &'a gtk::SizeGroup,
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_controls(
     shell: &DialogShell,
@@ -462,18 +457,11 @@ pub(crate) fn build_controls(
         document_path,
         default_file_dir,
     );
-    let options_labels = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
-    let mut grids = ControlGrids {
-        page: grid,
-        page_row: row,
-        options: &shell.less_used_grid,
-        options_row: 0,
-        options_labels: &options_labels,
-    };
     let (pages, margin_spin, rotation_combo, booklet_check) =
-        build_page_controls(&mut grids, page_count, current_page, document_rotation);
+        build_page_controls(grid, &mut row, page_count, current_page, document_rotation);
     let sheet = build_sheet_controls(
-        &mut grids,
+        grid,
+        &mut row,
         margin_spin,
         rotation_combo,
         booklet_check,
@@ -487,8 +475,8 @@ pub(crate) fn build_controls(
             sheet,
             printer_options: PrinterOptionControls {
                 info: shell.printer_info.clone(),
+                history_button: shell.history_button.clone(),
                 grid: shell.printer_options_grid.clone(),
-                label_group: options_labels,
                 combos: Rc::new(RefCell::new(Vec::new())),
             },
         },
@@ -594,9 +582,11 @@ fn range_spin_width_chars(page_count: u32) -> i32 {
 }
 
 /// Aba Página: intervalo, cópias com agrupar ao lado, papel,
-/// orientação com livreto ao lado, escala, margem e rotação.
+/// orientação com livreto ao lado, escala, margem com
+/// rotação ao lado.
 fn build_page_controls(
-    grids: &mut ControlGrids,
+    grid: &gtk::Grid,
+    next_row: &mut i32,
     page_count: u32,
     current_page: u32,
     document_rotation: i32,
@@ -606,8 +596,7 @@ fn build_page_controls(
     crate::paper_combo::PrintCombo,
     gtk::CheckButton,
 ) {
-    let grid = grids.page;
-    let mut row = grids.page_row;
+    let mut row = *next_row;
     let range_combo = crate::paper_combo::PrintCombo::new();
     range_combo.append(Some("all"), &tr("All pages"));
     // Com o número: pelo clique direito a página atual do
@@ -746,20 +735,15 @@ fn build_page_controls(
     grid.attach(&scale_row, 1, row, 1, 1);
     row += 1;
 
-    // Margem depois da escala, estreita no tamanho do número.
+    // Margem depois da escala, estreita no tamanho do número,
+    // com a rotação ao lado (decisão do usuário).
     attach_label(grid, &tr("Margin (mm)"), row);
     let margin_spin = gtk::SpinButton::with_range(0.0, 25.0, 1.0);
     margin_spin.set_value(0.0);
     margin_spin.set_size_request(96, -1);
     margin_spin.set_halign(gtk::Align::Start);
-    grid.attach(&margin_spin, 1, row, 1, 1);
-    row += 1;
-
-    // Rotação é uso pouco: mora no topo da aba de opções
-    // (decisão do usuário), fora da Página.
-    let rotation_label = attach_label(grids.options, &tr("Rotation"), grids.options_row);
-    rotation_label.set_xalign(0.0);
-    grids.options_labels.add_widget(&rotation_label);
+    let rotation_label = gtk::Label::new(Some(&tr("Rotation")));
+    rotation_label.set_valign(gtk::Align::Center);
     let rotation_combo = crate::paper_combo::PrintCombo::new();
     for degrees in ["0", "90", "180", "270"] {
         rotation_combo.append(Some(degrees), &format!("{degrees}°"));
@@ -770,12 +754,14 @@ fn build_page_controls(
         270 => "270",
         _ => "0",
     }));
-    grids
-        .options
-        .attach(rotation_combo.widget(), 1, grids.options_row, 1, 1);
-    grids.options_row += 1;
+    let margin_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    margin_row.append(&margin_spin);
+    margin_row.append(&rotation_label);
+    margin_row.append(rotation_combo.widget());
+    grid.attach(&margin_row, 1, row, 1, 1);
+    row += 1;
 
-    grids.page_row = row;
+    *next_row = row;
     (
         PageControls {
             range_combo,
@@ -805,15 +791,15 @@ fn build_page_controls(
 /// rotação já foram montadas na linha delas, acima; chegam aqui
 /// só para entrar no `SheetControls`.
 fn build_sheet_controls(
-    grids: &mut ControlGrids,
+    grid: &gtk::Grid,
+    next_row: &mut i32,
     margin_spin: gtk::SpinButton,
     rotation_combo: crate::paper_combo::PrintCombo,
     booklet_check: gtk::CheckButton,
     has_marks: bool,
     has_notes: bool,
 ) -> SheetControls {
-    let grid = grids.page;
-    let mut row = grids.page_row;
+    let mut row = *next_row;
     // Ordem ao lado de páginas por folha: só faz sentido com
     // mais de 1 por folha (linhas ou colunas primeiro).
     attach_label(grid, &tr("Pages per sheet"), row);
@@ -897,7 +883,7 @@ fn build_sheet_controls(
     // Sem nota sob o frente e verso (pedido registrado): o
     // manual continua sempre na lista, sem frase embaixo.
 
-    grids.page_row = row;
+    *next_row = row;
     SheetControls {
         per_sheet_combo,
         order_combo,

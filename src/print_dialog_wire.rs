@@ -14,8 +14,8 @@ use crate::print_choice::{
 use crate::print_dialog::PrintDialog;
 use crate::print_flow::PrintExpectation;
 use crate::printing::{
-    cached_printers, cancel_print_previews, discover_printers_async, ManualDuplexPlan,
-    ManualPassKind, PrinterDiscoveryResult,
+    cached_printers, cancel_print_previews, discover_printers_async, print_summary,
+    ManualDuplexPlan, ManualPassKind, PrinterDiscoveryResult,
 };
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -27,13 +27,44 @@ impl PrintDialog {
     /// Liga os controles entre si (destino, intervalo, cópias,
     /// escala, páginas por folha e os demais avisam a mudança).
     pub(crate) fn wire_controls(self: &Rc<Self>) {
-        // Liga os controles entre si.
+        // Liga os controles entre si. Destino já arquivo na
+        // abertura (sem impressora): aba de opções nasce fora.
+        self.sync_printer_tab(
+            self.controls
+                .destination
+                .destination_combo
+                .active_id()
+                .as_deref()
+                == Some("file"),
+        );
         {
             let this = self.clone();
             self.controls
                 .destination
                 .destination_combo
                 .connect_changed(move |combo| this.on_destination_changed(combo));
+        }
+        {
+            // Registro permanente da impressora escolhida.
+            let this = self.clone();
+            self.controls
+                .printer_options
+                .history_button
+                .connect_clicked(move |_| {
+                    let printer = this
+                        .controls
+                        .destination
+                        .destination_combo
+                        .active_id()
+                        .and_then(|id| id.strip_prefix("printer:").map(str::to_string));
+                    if let Some(printer) = printer {
+                        crate::print_history_dialog::show_print_history(
+                            &this.shell.dialog,
+                            this.backend.clone(),
+                            printer,
+                        );
+                    }
+                });
         }
         {
             let this = self.clone();
@@ -199,6 +230,17 @@ impl PrintDialog {
         }
     }
 
+    /// Salvar como PDF não tem máquina: a aba de opções some
+    /// (decisão do usuário); se ela estava aberta, volta para
+    /// a Página antes de esconder. Impressora traz a aba de
+    /// volta, sem trocar a aba aberta.
+    fn sync_printer_tab(&self, is_file: bool) {
+        if is_file && self.shell.printer_button.is_active() {
+            self.shell.page_button.set_active(true);
+        }
+        self.shell.printer_button.set_visible(!is_file);
+    }
+
     /// Troca de destino: arquivo mostra caminho, impressora aplica
     /// opções lembradas e atualiza o duplex.
     fn on_destination_changed(self: &Rc<Self>, combo: &crate::paper_combo::PrintCombo) {
@@ -214,6 +256,7 @@ impl PrintDialog {
         let is_file = destination == "file";
         self.controls.destination.file_label.set_visible(is_file);
         self.controls.destination.file_row.set_visible(is_file);
+        self.sync_printer_tab(is_file);
         let printer = destination
             .strip_prefix("printer:")
             .map(|name| name.to_string());
@@ -485,8 +528,10 @@ impl PrintDialog {
     }
 
     /// Envio de verdade, depois de validado (e confirmado, nas
-    /// cópias do manual). Erro imediato mantém o diálogo aberto com
-    /// as opções intactas; sucesso fecha e o fluxo guiado assume.
+    /// cópias do manual). O diálogo de opções NÃO fecha: fica
+    /// inativo atrás da janela de progresso, que acompanha a
+    /// impressão até terminar, cancelar ou pedir a virada.
+    /// Erro imediato fecha o progresso e devolve as opções.
     pub(crate) fn do_submit(&self, choice: DialogChoice, manual_plan: Option<ManualDuplexPlan>) {
         // Clicou Imprimir: prévia enfileirada que ninguém
         // mais quer não segura o envio.
@@ -506,6 +551,41 @@ impl PrintDialog {
                 ));
             }
         }
+        // Cabeçalho do progresso: impressora, páginas e folhas.
+        let summary = print_summary(&choice.options, self.page_count, manual_plan.is_some()).ok();
+        let total_pages = summary.as_ref().map(|summary| {
+            summary
+                .composed_sheets_per_copy
+                .saturating_mul(summary.copies)
+        });
+        let destination = match &choice.options.print_to_file {
+            Some(path) => path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path.display().to_string()),
+            None => choice
+                .options
+                .printer
+                .clone()
+                .unwrap_or_else(|| tr("Default printer")),
+        };
+        let document = self
+            .document_path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let header = format!(
+            "{document}\n{destination} · {}",
+            self.shell.preview.summary_label.text()
+        );
+        let progress = crate::print_progress::PrintProgress::open(
+            &self.controller,
+            &self.shell.dialog,
+            &self.shell.content,
+            header,
+            total_pages,
+            manual_plan.is_some(),
+        );
         let result = if let Some(plan) = &manual_plan {
             self.controller
                 .submit_manual_pass(&choice.options, plan, ManualPassKind::Front)
@@ -520,11 +600,9 @@ impl PrintDialog {
             self.controller
                 .submit_print_job(choice.options.clone(), PrintExpectation::Normal)
         };
-        match result {
-            Ok(()) => self.shell.dialog.close(),
-            Err(error) => {
-                self.show_toast(&trf("Printing failed: {error}", &[("error", error)]));
-            }
+        if let Err(error) = result {
+            progress.return_to_options();
+            self.show_toast(&trf("Printing failed: {error}", &[("error", error)]));
         }
     }
 
@@ -539,6 +617,11 @@ impl PrintDialog {
         // enfileirada: ela não tem mais para onde ir.
         let this = self.clone();
         self.shell.dialog.connect_close_request(move |_| {
+            // Imprimindo: o diálogo fica aberto e inativo atrás
+            // do progresso; fechar só pelo progresso.
+            if this.controller.runtime.print_progress.borrow().is_some() {
+                return gtk::glib::Propagation::Stop;
+            }
             cancel_print_previews(this.state.preview.owner);
             gtk::glib::Propagation::Proceed
         });

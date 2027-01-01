@@ -47,8 +47,12 @@ src/print_dialog_events.rs
 src/print_dialog_wire.rs
 src/print_file.rs
 src/print_flow.rs
+src/print_history.rs
+src/print_history_dialog.rs
 src/print_plan.rs
+src/print_progress.rs
 src/print_selection.rs
+src/print_tracking.rs
 src/printer_options.rs
 src/printing.rs
 src/recent_documents.rs

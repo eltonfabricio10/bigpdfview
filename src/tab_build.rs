@@ -218,6 +218,7 @@ pub(crate) fn create_document_controller(
             geometry: Rc::new(RefCell::new(None)),
             zoom_generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
             print_expectations: Rc::new(RefCell::new(std::collections::VecDeque::new())),
+            print_progress: Rc::new(RefCell::new(None)),
             daily: Rc::new(RefCell::new(crate::daily_state::DailyState::default())),
             opening: Rc::new(RefCell::new(None)),
             password_pending: Rc::new(RefCell::new(None)),

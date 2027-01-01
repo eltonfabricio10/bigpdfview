@@ -1392,6 +1392,9 @@ msgstr "重新搜索"
 msgid "Set on the Page tab."
 msgstr "在“页面”选项卡中设置。"
 
+msgid "Print history"
+msgstr "打印历史"
+
 msgid "Page"
 msgstr "页面"
 
@@ -1566,6 +1569,9 @@ msgstr "系统默认打印机"
 msgid "Could not remember this printer's options: {error}"
 msgstr "无法记住此打印机的选项：{error}"
 
+msgid "Default printer"
+msgstr "默认打印机"
+
 msgid "Printing failed: {error}"
 msgstr "打印失败：{error}"
 
@@ -1629,8 +1635,44 @@ msgstr "打印已停止。请重启程序并重试。如果您是手动打印正
 msgid "Printing failed."
 msgstr "打印失败。"
 
+msgid "The printer reported it finished. Check the sheets that came out."
+msgstr "打印机报告已完成。请检查出来的纸张。"
+
+msgid "Printing cancelled"
+msgstr "打印已取消"
+
+msgid "This printing was cancelled. Sheets that already came out stay printed."
+msgstr "此打印已取消。已经出来的纸张保持已打印。"
+
+msgid "Printing cancelled."
+msgstr "打印已取消。"
+
+msgid "Printing stopped at the printer"
+msgstr "打印在打印机上停止了"
+
+msgid "The printer stopped this printing. Check the printer, then try again."
+msgstr "打印机停止了此打印。请检查打印机，然后重试。"
+
+msgid "Finished"
+msgstr "已完成"
+
+msgid "It left the printer line. The printer did not keep a record of how it ended; check the sheets that came out."
+msgstr "已离开打印机队列。打印机没有保留结束方式的记录；请检查出来的纸张。"
+
+msgid "Sent to the printer"
+msgstr "已发送到打印机"
+
+msgid "Finished printing"
+msgstr "打印完成"
+
 msgid "Could not print: {error}"
 msgstr "无法打印：{error}"
+
+msgid "PDF saved"
+msgstr "PDF 已保存"
+
+msgid "Save as PDF cancelled"
+msgstr "另存为 PDF 已取消"
 
 msgid "Save as PDF cancelled; the chosen file was not changed."
 msgstr "另存为 PDF 已取消；所选文件未被更改。"
@@ -1647,6 +1689,9 @@ msgstr "无法保存：{error}"
 msgid "Failed to save as PDF: {error}"
 msgstr "保存为 PDF 失败：{error}"
 
+msgid "Front"
+msgstr "正面"
+
 msgid "Front sent. Flip the stack and confirm to print the back."
 msgstr "正面已发送。请翻转纸叠并确认，以打印背面。"
 
@@ -1661,6 +1706,27 @@ msgstr "正面没有打印"
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
 msgstr "{error}\n\n背面未发送，无需翻转。重试前请检查打印机处的纸叠，以免重复打印已输出的纸张。"
+
+msgid "The front was cancelled and the back was not sent. Sheets that already came out stay printed."
+msgstr "正面已取消，背面未发送。已经出来的纸张保持已打印。"
+
+msgid "The printer stopped the front. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
+msgstr "打印机停止了正面。重试前请检查打印机上的纸堆，以免重复已经出来的纸张。"
+
+msgid "Wait for the printer to finish printing the front before flipping it."
+msgstr "等打印机印完正面后再翻转。"
+
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgstr "手动双面打印在中途取消：只发送了正面，背面没有打印。"
+
+msgid "Back not printed"
+msgstr "背面未打印"
+
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr "您在中途取消：只将正面发送到打印机，背面没有打印。纸堆只保留正面。"
+
+msgid "Finished: front and back printed"
+msgstr "已完成：正面和背面已打印"
 
 msgid "Manual two-sided printing finished: front and back were sent."
 msgstr "手动双面打印完成：正面和背面已发送。"
@@ -1695,17 +1761,20 @@ msgstr "无法开始取消打印。"
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "已存在名为“{file_name}”的文件：\n{path}\n\n替换它将删除其当前内容。如果您愿意，可以保留当前文件并以其他名称保存。"
 
-msgid "Keep file"
-msgstr "保留文件"
-
 msgid "Replace"
 msgstr "替换"
 
-msgid "File kept, not replaced: {file_name}."
-msgstr "文件已保留，未替换：{file_name}。"
+msgid "Keep file"
+msgstr "保留文件"
 
 msgid "Save as PDF cancelled; current file kept."
 msgstr "保存为 PDF 已取消；当前文件已保留。"
+
+msgid "File kept"
+msgstr "已保留文件"
+
+msgid "File kept, not replaced: {file_name}."
+msgstr "文件已保留，未替换：{file_name}。"
 
 msgid "The back was not sent: {error} The stack is still flipped; try again when you are ready."
 msgstr "背面未发送：{error} 纸叠仍处于翻转状态；准备好后请重试。"
@@ -1716,17 +1785,23 @@ msgstr "无法发送正面：{error}"
 msgid "Flip the stack to print the back"
 msgstr "翻转纸叠以打印背面"
 
+msgid "Cancel (only the front was sent)"
+msgstr "取消（仅发送了正面）"
+
+msgid "I flipped it, print the back"
+msgstr "我已翻转，打印背面"
+
 msgid ", {copies} copies"
 msgstr "，共 {copies} 份"
 
-msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "正面已发送到打印机 {printer}：每份 {front_sheets} 张{copies_text}。在翻转之前，请等待打印机完成打印正面。"
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "正面已发送到打印机 {printer}：每份 {front_sheets} 张{copies_text}。"
 
-msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "正面已发送到默认打印机：每份 {front_sheets} 张{copies_text}。在翻转之前，请等待打印机完成打印正面。"
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "正面已发送到默认打印机：每份 {front_sheets} 张{copies_text}。"
 
-msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
-msgstr "\n\n1. 取出输出的整叠纸，不要打乱，也不要改变纸张顺序。\n2. 将整叠纸一次翻转（不要逐张翻），放回进纸盒，让空白面朝向打印机打印的那一面。\n3. 点击“我已翻转，打印背面”：背面（每份 {back_sheets} 张）将以相反顺序输出，以与翻转后的纸叠对齐。"
+msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
+msgstr "\n\n1. 拿起出来的整叠纸，不要弄乱，也不要改变纸张顺序。\n2. 一次翻转整叠纸（不要逐张翻），放回进纸盘，空白面朝向打印机打印的一侧。\n3. 点“我已翻转”：背面（每份 {back_sheets} 张）会以相反顺序出来，与翻转的纸堆对齐。"
 
 msgid "\n\nThe total is odd: the last sheet keeps only the front, with no back, as it should be."
 msgstr "\n\n总数为奇数：最后一张纸只有正面，没有背面，这正是应有的结果。"
@@ -1740,30 +1815,66 @@ msgstr "\n\n翻转的确切方向（从侧面翻，如书本；或从顶部翻�
 msgid "\n\n{note}"
 msgstr "\n\n{note}"
 
-msgid "Cancel (only the front was sent)"
-msgstr "取消（仅发送了正面）"
+msgid "Not informed"
+msgstr "未提供"
 
-msgid "I flipped it, print the back"
-msgstr "我已翻转，打印背面"
+msgid "{seconds} s"
+msgstr "{seconds} s"
 
-msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
-msgstr "手动双面打印在中途取消：只发送了正面，背面没有打印。"
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} min {seconds} s"
 
-msgid "Back not printed"
-msgstr "背面未打印"
+msgid "{hours} h {minutes} min"
+msgstr "{hours} h {minutes} min"
 
-msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
-msgstr "您在中途取消：只将正面发送到打印机，背面没有打印。纸堆只保留正面。"
+msgid "Printed"
+msgstr "已打印"
+
+msgid "Cancelled"
+msgstr "已取消"
+
+msgid "Stopped with an error"
+msgstr "因错误停止"
+
+msgid "The print history could not be read on this computer."
+msgstr "无法在此计算机上读取打印历史。"
+
+msgid "Nothing has been printed on this printer yet."
+msgstr "此打印机尚未打印任何内容。"
+
+msgid "Unnamed document"
+msgstr "未命名文档"
+
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} 页"
+
+msgid "Showing the {count} most recent print jobs."
+msgstr "显示最近的 {count} 个打印作业。"
+
+msgid "When"
+msgstr "时间"
+
+msgid "Printer"
+msgstr "打印机"
+
+msgid "Size"
+msgstr "大小"
+
+msgid "Time taken"
+msgstr "用时"
+
+msgid "Result"
+msgstr "结果"
+
+msgid "Reading the print history…"
+msgstr "正在读取打印历史…"
 
 msgid "Pages {start}–{end} do not fit a document with {total} pages."
 msgstr "第 {start}–{end} 页不适合共有 {total} 页的文档。"
 
 msgid "The selected range contains no pages to print."
 msgstr "所选范围不包含要打印的页面。"
-
-msgid "{count} page"
-msgid_plural "{count} pages"
-msgstr[0] "{count} 页"
 
 msgid "{count} sheet"
 msgid_plural "{count} sheets"
@@ -1847,6 +1958,114 @@ msgstr "原件已原样发送到打印机。"
 
 msgid "Prepared here before sending: {reasons}."
 msgstr "发送前在此准备：{reasons}。"
+
+msgid "Sending the document…"
+msgstr "正在发送文档…"
+
+msgid "Elapsed: {minutes} min {seconds} s"
+msgstr "已用时间：{minutes} 分 {seconds} 秒"
+
+msgid "Elapsed: {seconds} s"
+msgstr "已用时间：{seconds} 秒"
+
+msgid "Printing page {page} of {total}"
+msgstr "正在打印第 {page} 页，共 {total} 页"
+
+msgid "Printing now"
+msgstr "打印中"
+
+msgid "Sending the document"
+msgstr "发送文档"
+
+msgid "In line"
+msgstr "排队中"
+
+msgid "Flip the stack"
+msgstr "翻转纸堆"
+
+msgid "Stopping this printing now. Sheets that already came out stay printed."
+msgstr "正在停止此打印。已经出来的纸张保持已打印。"
+
+msgid "Printing…"
+msgstr "正在打印…"
+
+msgid "Next in line. Waiting for the printer."
+msgstr "队列中的下一个。正在等待打印机。"
+
+msgid "Position {position} in line. Waiting for the printer."
+msgstr "队列中第 {position} 位。正在等待打印机。"
+
+msgid "Waiting for the printer."
+msgstr "正在等待打印机。"
+
+msgid "{percent}% done"
+msgstr "已完成 {percent}%"
+
+msgid "This printer does not report the page; the stage above is what it reports."
+msgstr "此打印机不报告页码；上面显示的是它报告的阶段。"
+
+msgid "Paused at the printer."
+msgstr "在打印机上暂停。"
+
+msgid "No printing ahead of yours."
+msgstr "您的打印前面没有其他打印。"
+
+msgid "1 printing ahead of yours."
+msgstr "您的打印前面有 1 个打印。"
+
+msgid "{count} printings ahead of yours."
+msgstr "您的打印前面有 {count} 个打印。"
+
+msgid "Your document"
+msgstr "您的文档"
+
+msgid "Another document"
+msgstr "另一个文档"
+
+msgid "printing"
+msgstr "打印中"
+
+msgid "paused"
+msgstr "已暂停"
+
+msgid "waiting"
+msgstr "等待中"
+
+msgid "{position}. {who} — {stage}"
+msgstr "{position}. {who} — {stage}"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Back to options"
+msgstr "返回选项"
+
+msgid "I flipped it"
+msgstr "我已翻转"
+
+msgid "Sending the back…"
+msgstr "正在发送背面…"
+
+msgid "Out of paper or tray missing. Put paper in and printing continues."
+msgstr "没纸或缺纸盘。放入纸张后打印会继续。"
+
+msgid "Paper jam. Clear the jam at the printer."
+msgstr "卡纸。请清除打印机上的卡纸。"
+
+msgid "A cover or door is open at the printer."
+msgstr "打印机的盖子或门开着。"
+
+msgid "Ink or toner is low or out."
+msgstr "墨水或碳粉不足或已用完。"
+
+msgid "The printer is not responding. Check it is on and connected."
+msgstr "打印机没有响应。请检查它是否开机并已连接。"
+
+msgid "Printing is paused at the printer."
+msgstr "打印在打印机上已暂停。"
+
+msgid "The printer reported a problem: {code}"
+msgstr "打印机报告了一个问题：{code}"
 
 msgid "Preparing the selected text to print…"
 msgstr "正在准备要打印的所选文本…"
@@ -2069,9 +2288,6 @@ msgstr "无法在这里取消此打印。请在系统的打印机设置中取消
 
 msgid "Could not cancel here. Cancel it in the system's printer settings."
 msgstr "无法在这里取消。请在系统的打印机设置中取消。"
-
-msgid "Printing cancelled."
-msgstr "打印已取消。"
 
 msgid "This printing is no longer waiting: it has already printed or had already been cancelled."
 msgstr "此打印不再等待：它已经打印或已经取消。"

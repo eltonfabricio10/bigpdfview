@@ -1392,6 +1392,9 @@ msgstr ""
 msgid "Set on the Page tab."
 msgstr ""
 
+msgid "Print history"
+msgstr ""
+
 msgid "Page"
 msgstr ""
 
@@ -1566,6 +1569,9 @@ msgstr ""
 msgid "Could not remember this printer's options: {error}"
 msgstr ""
 
+msgid "Default printer"
+msgstr ""
+
 msgid "Printing failed: {error}"
 msgstr ""
 
@@ -1629,7 +1635,43 @@ msgstr ""
 msgid "Printing failed."
 msgstr ""
 
+msgid "The printer reported it finished. Check the sheets that came out."
+msgstr ""
+
+msgid "Printing cancelled"
+msgstr ""
+
+msgid "This printing was cancelled. Sheets that already came out stay printed."
+msgstr ""
+
+msgid "Printing cancelled."
+msgstr ""
+
+msgid "Printing stopped at the printer"
+msgstr ""
+
+msgid "The printer stopped this printing. Check the printer, then try again."
+msgstr ""
+
+msgid "Finished"
+msgstr ""
+
+msgid "It left the printer line. The printer did not keep a record of how it ended; check the sheets that came out."
+msgstr ""
+
+msgid "Sent to the printer"
+msgstr ""
+
+msgid "Finished printing"
+msgstr ""
+
 msgid "Could not print: {error}"
+msgstr ""
+
+msgid "PDF saved"
+msgstr ""
+
+msgid "Save as PDF cancelled"
 msgstr ""
 
 msgid "Save as PDF cancelled; the chosen file was not changed."
@@ -1647,6 +1689,9 @@ msgstr ""
 msgid "Failed to save as PDF: {error}"
 msgstr ""
 
+msgid "Front"
+msgstr ""
+
 msgid "Front sent. Flip the stack and confirm to print the back."
 msgstr ""
 
@@ -1660,6 +1705,27 @@ msgid "The front did not print"
 msgstr ""
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
+msgstr ""
+
+msgid "The front was cancelled and the back was not sent. Sheets that already came out stay printed."
+msgstr ""
+
+msgid "The printer stopped the front. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
+msgstr ""
+
+msgid "Wait for the printer to finish printing the front before flipping it."
+msgstr ""
+
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgstr ""
+
+msgid "Back not printed"
+msgstr ""
+
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr ""
+
+msgid "Finished: front and back printed"
 msgstr ""
 
 msgid "Manual two-sided printing finished: front and back were sent."
@@ -1695,16 +1761,19 @@ msgstr ""
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr ""
 
-msgid "Keep file"
-msgstr ""
-
 msgid "Replace"
 msgstr ""
 
-msgid "File kept, not replaced: {file_name}."
+msgid "Keep file"
 msgstr ""
 
 msgid "Save as PDF cancelled; current file kept."
+msgstr ""
+
+msgid "File kept"
+msgstr ""
+
+msgid "File kept, not replaced: {file_name}."
 msgstr ""
 
 msgid "The back was not sent: {error} The stack is still flipped; try again when you are ready."
@@ -1716,16 +1785,22 @@ msgstr ""
 msgid "Flip the stack to print the back"
 msgstr ""
 
+msgid "Cancel (only the front was sent)"
+msgstr ""
+
+msgid "I flipped it, print the back"
+msgstr ""
+
 msgid ", {copies} copies"
 msgstr ""
 
-msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}."
 msgstr ""
 
-msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}."
 msgstr ""
 
-msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
+msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
 msgstr ""
 
 msgid "\n\nThe total is odd: the last sheet keeps only the front, with no back, as it should be."
@@ -1740,19 +1815,60 @@ msgstr ""
 msgid "\n\n{note}"
 msgstr ""
 
-msgid "Cancel (only the front was sent)"
+msgid "Not informed"
 msgstr ""
 
-msgid "I flipped it, print the back"
+msgid "{seconds} s"
 msgstr ""
 
-msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgid "{minutes} min {seconds} s"
 msgstr ""
 
-msgid "Back not printed"
+msgid "{hours} h {minutes} min"
 msgstr ""
 
-msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgid "Printed"
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Stopped with an error"
+msgstr ""
+
+msgid "The print history could not be read on this computer."
+msgstr ""
+
+msgid "Nothing has been printed on this printer yet."
+msgstr ""
+
+msgid "Unnamed document"
+msgstr ""
+
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Showing the {count} most recent print jobs."
+msgstr ""
+
+msgid "When"
+msgstr ""
+
+msgid "Printer"
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "Time taken"
+msgstr ""
+
+msgid "Result"
+msgstr ""
+
+msgid "Reading the print history…"
 msgstr ""
 
 msgid "Pages {start}–{end} do not fit a document with {total} pages."
@@ -1760,11 +1876,6 @@ msgstr ""
 
 msgid "The selected range contains no pages to print."
 msgstr ""
-
-msgid "{count} page"
-msgid_plural "{count} pages"
-msgstr[0] ""
-msgstr[1] ""
 
 msgid "{count} sheet"
 msgid_plural "{count} sheets"
@@ -1849,6 +1960,114 @@ msgid "Original sent to the printer as it is."
 msgstr ""
 
 msgid "Prepared here before sending: {reasons}."
+msgstr ""
+
+msgid "Sending the document…"
+msgstr ""
+
+msgid "Elapsed: {minutes} min {seconds} s"
+msgstr ""
+
+msgid "Elapsed: {seconds} s"
+msgstr ""
+
+msgid "Printing page {page} of {total}"
+msgstr ""
+
+msgid "Printing now"
+msgstr ""
+
+msgid "Sending the document"
+msgstr ""
+
+msgid "In line"
+msgstr ""
+
+msgid "Flip the stack"
+msgstr ""
+
+msgid "Stopping this printing now. Sheets that already came out stay printed."
+msgstr ""
+
+msgid "Printing…"
+msgstr ""
+
+msgid "Next in line. Waiting for the printer."
+msgstr ""
+
+msgid "Position {position} in line. Waiting for the printer."
+msgstr ""
+
+msgid "Waiting for the printer."
+msgstr ""
+
+msgid "{percent}% done"
+msgstr ""
+
+msgid "This printer does not report the page; the stage above is what it reports."
+msgstr ""
+
+msgid "Paused at the printer."
+msgstr ""
+
+msgid "No printing ahead of yours."
+msgstr ""
+
+msgid "1 printing ahead of yours."
+msgstr ""
+
+msgid "{count} printings ahead of yours."
+msgstr ""
+
+msgid "Your document"
+msgstr ""
+
+msgid "Another document"
+msgstr ""
+
+msgid "printing"
+msgstr ""
+
+msgid "paused"
+msgstr ""
+
+msgid "waiting"
+msgstr ""
+
+msgid "{position}. {who} — {stage}"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Back to options"
+msgstr ""
+
+msgid "I flipped it"
+msgstr ""
+
+msgid "Sending the back…"
+msgstr ""
+
+msgid "Out of paper or tray missing. Put paper in and printing continues."
+msgstr ""
+
+msgid "Paper jam. Clear the jam at the printer."
+msgstr ""
+
+msgid "A cover or door is open at the printer."
+msgstr ""
+
+msgid "Ink or toner is low or out."
+msgstr ""
+
+msgid "The printer is not responding. Check it is on and connected."
+msgstr ""
+
+msgid "Printing is paused at the printer."
+msgstr ""
+
+msgid "The printer reported a problem: {code}"
 msgstr ""
 
 msgid "Preparing the selected text to print…"
@@ -2071,9 +2290,6 @@ msgid "This printing could not be cancelled here. Cancel it in the system's prin
 msgstr ""
 
 msgid "Could not cancel here. Cancel it in the system's printer settings."
-msgstr ""
-
-msgid "Printing cancelled."
 msgstr ""
 
 msgid "This printing is no longer waiting: it has already printed or had already been cancelled."

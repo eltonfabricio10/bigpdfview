@@ -1395,6 +1395,9 @@ msgstr "Rechercher à nouveau"
 msgid "Set on the Page tab."
 msgstr "Défini dans l'onglet Page."
 
+msgid "Print history"
+msgstr "Historique d'impression"
+
 msgid "Page"
 msgstr "Page"
 
@@ -1569,6 +1572,9 @@ msgstr "Imprimante par défaut du système"
 msgid "Could not remember this printer's options: {error}"
 msgstr "Impossible de mémoriser les options de cette imprimante : {error}"
 
+msgid "Default printer"
+msgstr "Imprimante par défaut"
+
 msgid "Printing failed: {error}"
 msgstr "L’impression a échoué : {error}"
 
@@ -1632,8 +1638,44 @@ msgstr "L'impression s'est arrêtée. Redémarrez le programme et réessayez. Si
 msgid "Printing failed."
 msgstr "L'impression a échoué."
 
+msgid "The printer reported it finished. Check the sheets that came out."
+msgstr "L’imprimante a signalé la fin. Vérifiez les feuilles sorties."
+
+msgid "Printing cancelled"
+msgstr "Impression annulée"
+
+msgid "This printing was cancelled. Sheets that already came out stay printed."
+msgstr "Cette impression a été annulée. Les feuilles déjà sorties restent imprimées."
+
+msgid "Printing cancelled."
+msgstr "Impression annulée."
+
+msgid "Printing stopped at the printer"
+msgstr "L’impression s’est arrêtée sur l’imprimante"
+
+msgid "The printer stopped this printing. Check the printer, then try again."
+msgstr "L’imprimante a arrêté cette impression. Vérifiez l’imprimante, puis réessayez."
+
+msgid "Finished"
+msgstr "Terminé"
+
+msgid "It left the printer line. The printer did not keep a record of how it ended; check the sheets that came out."
+msgstr "Il a quitté la file de l’imprimante. L’imprimante n’a pas gardé de trace de la fin ; vérifiez les feuilles sorties."
+
+msgid "Sent to the printer"
+msgstr "Envoyé à l’imprimante"
+
+msgid "Finished printing"
+msgstr "Impression terminée"
+
 msgid "Could not print: {error}"
 msgstr "Impossible d’imprimer : {error}"
+
+msgid "PDF saved"
+msgstr "PDF enregistré"
+
+msgid "Save as PDF cancelled"
+msgstr "Enregistrement en PDF annulé"
 
 msgid "Save as PDF cancelled; the chosen file was not changed."
 msgstr "Enregistrer au format PDF annulé ; le fichier choisi n'a pas été modifié."
@@ -1650,6 +1692,9 @@ msgstr "Impossible d’enregistrer : {error}"
 msgid "Failed to save as PDF: {error}"
 msgstr "Échec de l’enregistrement en PDF : {error}"
 
+msgid "Front"
+msgstr "Recto"
+
 msgid "Front sent. Flip the stack and confirm to print the back."
 msgstr "Recto envoyé. Retournez la pile et confirmez pour imprimer le verso."
 
@@ -1664,6 +1709,27 @@ msgstr "Le recto n'a pas été imprimé"
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
 msgstr "{error}\n\nLe verso n’a pas été envoyé et aucun retournement n’est nécessaire. Vérifiez la pile à l’imprimante avant de réessayer, pour ne pas dupliquer les feuilles déjà sorties."
+
+msgid "The front was cancelled and the back was not sent. Sheets that already came out stay printed."
+msgstr "Le recto a été annulé et le verso n’a pas été envoyé. Les feuilles déjà sorties restent imprimées."
+
+msgid "The printer stopped the front. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
+msgstr "L’imprimante a arrêté le recto. Vérifiez la pile sur l’imprimante avant de réessayer, pour ne pas dupliquer les feuilles déjà sorties."
+
+msgid "Wait for the printer to finish printing the front before flipping it."
+msgstr "Attendez que l’imprimante finisse d’imprimer le recto avant de retourner la pile."
+
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgstr "Impression recto verso manuelle annulée au milieu : seul le recto a été envoyé, le verso n'a pas été imprimé."
+
+msgid "Back not printed"
+msgstr "Verso non imprimé"
+
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr "Vous avez annulé au milieu : seul le recto a été envoyé à l'imprimante et le verso n'a pas été imprimé. La pile ne garde que le recto."
+
+msgid "Finished: front and back printed"
+msgstr "Terminé : recto et verso imprimés"
 
 msgid "Manual two-sided printing finished: front and back were sent."
 msgstr "Impression recto verso manuelle terminée : le recto et le verso ont été envoyés."
@@ -1698,17 +1764,20 @@ msgstr "Impossible de commencer l'annulation de l'impression."
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "Un fichier nommé « {file_name} » existe déjà :\n{path}\n\nLe remplacer supprime son contenu actuel. Si vous préférez, conservez le fichier actuel et enregistrez sous un autre nom."
 
-msgid "Keep file"
-msgstr "Garder le fichier"
-
 msgid "Replace"
 msgstr "Remplacer"
 
-msgid "File kept, not replaced: {file_name}."
-msgstr "Fichier conservé, non remplacé : {file_name}."
+msgid "Keep file"
+msgstr "Garder le fichier"
 
 msgid "Save as PDF cancelled; current file kept."
 msgstr "Enregistrement en PDF annulé ; fichier actuel conservé."
+
+msgid "File kept"
+msgstr "Fichier conservé"
+
+msgid "File kept, not replaced: {file_name}."
+msgstr "Fichier conservé, non remplacé : {file_name}."
 
 msgid "The back was not sent: {error} The stack is still flipped; try again when you are ready."
 msgstr "Le verso n’a pas été envoyé : {error} La pile est toujours retournée ; réessayez quand vous serez prêt."
@@ -1719,17 +1788,23 @@ msgstr "Impossible d’envoyer le recto : {error}"
 msgid "Flip the stack to print the back"
 msgstr "Retournez la pile pour imprimer le verso"
 
+msgid "Cancel (only the front was sent)"
+msgstr "Annuler (seul le recto a été envoyé)"
+
+msgid "I flipped it, print the back"
+msgstr "Je l’ai retournée, imprimer le verso"
+
 msgid ", {copies} copies"
 msgstr ", {copies} copies"
 
-msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "Le recto a été envoyé à l'imprimante {printer} : {front_sheets} feuille(s) par exemplaire{copies_text}. Attendez que l'imprimante finisse d'imprimer le recto avant de le retourner."
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "Le recto a été envoyé à l’imprimante {printer} : {front_sheets} feuille(s) par copie{copies_text}."
 
-msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "Le recto a été envoyé à l'imprimante par défaut : {front_sheets} feuille(s) par exemplaire{copies_text}. Attendez que l'imprimante finisse d'imprimer le recto avant de le retourner."
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "Le recto a été envoyé à l’imprimante par défaut : {front_sheets} feuille(s) par copie{copies_text}."
 
-msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
-msgstr "\n\n1. Prenez toute la pile qui est sortie, sans la mélanger et sans changer l’ordre des feuilles.\n2. Retournez toute la pile d’un coup (pas feuille par feuille) et remettez-la dans le bac d’entrée, avec le côté vierge tourné vers là où votre imprimante imprime.\n3. Touchez « Je l’ai retournée, imprimer le verso » : le verso ({back_sheets} feuille(s) par copie) sort dans l’ordre inverse, pour correspondre à la pile retournée."
+msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
+msgstr "\n\n1. Prenez toute la pile sortie, sans la mélanger et sans changer l’ordre des feuilles.\n2. Retournez toute la pile d’un coup (pas feuille par feuille) et remettez-la dans le bac d’entrée, côté vierge vers l’endroit où votre imprimante imprime.\n3. Touchez « Je l’ai retournée » : le verso ({back_sheets} feuille(s) par copie) sort en ordre inverse, pour correspondre à la pile retournée."
 
 msgid "\n\nThe total is odd: the last sheet keeps only the front, with no back, as it should be."
 msgstr "\n\nLe total est impair : la dernière feuille ne garde que le recto, sans verso, comme il se doit."
@@ -1743,31 +1818,67 @@ msgstr "\n\nLe sens exact du retournement (par le côté, comme un livre, ou par
 msgid "\n\n{note}"
 msgstr "\n\n{note}"
 
-msgid "Cancel (only the front was sent)"
-msgstr "Annuler (seul le recto a été envoyé)"
+msgid "Not informed"
+msgstr "Non indiqué"
 
-msgid "I flipped it, print the back"
-msgstr "Je l’ai retournée, imprimer le verso"
+msgid "{seconds} s"
+msgstr "{seconds} s"
 
-msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
-msgstr "Impression recto verso manuelle annulée au milieu : seul le recto a été envoyé, le verso n'a pas été imprimé."
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} min {seconds} s"
 
-msgid "Back not printed"
-msgstr "Verso non imprimé"
+msgid "{hours} h {minutes} min"
+msgstr "{hours} h {minutes} min"
 
-msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
-msgstr "Vous avez annulé au milieu : seul le recto a été envoyé à l'imprimante et le verso n'a pas été imprimé. La pile ne garde que le recto."
+msgid "Printed"
+msgstr "Imprimé"
+
+msgid "Cancelled"
+msgstr "Annulé"
+
+msgid "Stopped with an error"
+msgstr "Arrêté avec une erreur"
+
+msgid "The print history could not be read on this computer."
+msgstr "Impossible de lire l'historique d'impression sur cet ordinateur."
+
+msgid "Nothing has been printed on this printer yet."
+msgstr "Rien n'a encore été imprimé sur cette imprimante."
+
+msgid "Unnamed document"
+msgstr "Document sans nom"
+
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} page"
+msgstr[1] "{count} pages"
+
+msgid "Showing the {count} most recent print jobs."
+msgstr "Affichage des {count} impressions les plus récentes."
+
+msgid "When"
+msgstr "Quand"
+
+msgid "Printer"
+msgstr "Imprimante"
+
+msgid "Size"
+msgstr "Taille"
+
+msgid "Time taken"
+msgstr "Durée"
+
+msgid "Result"
+msgstr "Résultat"
+
+msgid "Reading the print history…"
+msgstr "Lecture de l'historique d'impression…"
 
 msgid "Pages {start}–{end} do not fit a document with {total} pages."
 msgstr "Les pages {start}–{end} ne conviennent pas à un document de {total} pages."
 
 msgid "The selected range contains no pages to print."
 msgstr "La plage sélectionnée ne contient aucune page à imprimer."
-
-msgid "{count} page"
-msgid_plural "{count} pages"
-msgstr[0] "{count} page"
-msgstr[1] "{count} pages"
 
 msgid "{count} sheet"
 msgid_plural "{count} sheets"
@@ -1853,6 +1964,114 @@ msgstr "Original envoyé à l'imprimante tel quel."
 
 msgid "Prepared here before sending: {reasons}."
 msgstr "Préparé ici avant l'envoi : {reasons}."
+
+msgid "Sending the document…"
+msgstr "Envoi du document…"
+
+msgid "Elapsed: {minutes} min {seconds} s"
+msgstr "Temps écoulé : {minutes} min {seconds} s"
+
+msgid "Elapsed: {seconds} s"
+msgstr "Temps écoulé : {seconds} s"
+
+msgid "Printing page {page} of {total}"
+msgstr "Impression de la page {page} sur {total}"
+
+msgid "Printing now"
+msgstr "Impression en cours"
+
+msgid "Sending the document"
+msgstr "Envoi du document"
+
+msgid "In line"
+msgstr "Dans la file"
+
+msgid "Flip the stack"
+msgstr "Retournez la pile"
+
+msgid "Stopping this printing now. Sheets that already came out stay printed."
+msgstr "Arrêt de cette impression maintenant. Les feuilles déjà sorties restent imprimées."
+
+msgid "Printing…"
+msgstr "Impression…"
+
+msgid "Next in line. Waiting for the printer."
+msgstr "Le prochain dans la file. En attente de l’imprimante."
+
+msgid "Position {position} in line. Waiting for the printer."
+msgstr "Position {position} dans la file. En attente de l’imprimante."
+
+msgid "Waiting for the printer."
+msgstr "En attente de l’imprimante."
+
+msgid "{percent}% done"
+msgstr "{percent} % terminé"
+
+msgid "This printer does not report the page; the stage above is what it reports."
+msgstr "Cette imprimante n’indique pas la page ; l’étape ci-dessus est ce qu’elle indique."
+
+msgid "Paused at the printer."
+msgstr "En pause sur l’imprimante."
+
+msgid "No printing ahead of yours."
+msgstr "Aucune impression devant la vôtre."
+
+msgid "1 printing ahead of yours."
+msgstr "1 impression devant la vôtre."
+
+msgid "{count} printings ahead of yours."
+msgstr "{count} impressions devant la vôtre."
+
+msgid "Your document"
+msgstr "Votre document"
+
+msgid "Another document"
+msgstr "Un autre document"
+
+msgid "printing"
+msgstr "en cours d’impression"
+
+msgid "paused"
+msgstr "en pause"
+
+msgid "waiting"
+msgstr "en attente"
+
+msgid "{position}. {who} — {stage}"
+msgstr "{position}. {who} — {stage}"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Back to options"
+msgstr "Retour aux options"
+
+msgid "I flipped it"
+msgstr "Je l’ai retournée"
+
+msgid "Sending the back…"
+msgstr "Envoi du verso…"
+
+msgid "Out of paper or tray missing. Put paper in and printing continues."
+msgstr "Plus de papier ou bac manquant. Mettez du papier et l’impression continue."
+
+msgid "Paper jam. Clear the jam at the printer."
+msgstr "Bourrage papier. Retirez le papier coincé dans l’imprimante."
+
+msgid "A cover or door is open at the printer."
+msgstr "Un capot ou une porte est ouvert sur l’imprimante."
+
+msgid "Ink or toner is low or out."
+msgstr "L’encre ou le toner est bas ou épuisé."
+
+msgid "The printer is not responding. Check it is on and connected."
+msgstr "L’imprimante ne répond pas. Vérifiez qu’elle est allumée et connectée."
+
+msgid "Printing is paused at the printer."
+msgstr "L’impression est en pause sur l’imprimante."
+
+msgid "The printer reported a problem: {code}"
+msgstr "L’imprimante a signalé un problème : {code}"
 
 msgid "Preparing the selected text to print…"
 msgstr "Préparation du texte sélectionné à imprimer…"
@@ -2075,9 +2294,6 @@ msgstr "Cette impression n'a pas pu être annulée ici. Annulez-la dans les para
 
 msgid "Could not cancel here. Cancel it in the system's printer settings."
 msgstr "Impossible d'annuler ici. Annulez-la dans les paramètres d'imprimante du système."
-
-msgid "Printing cancelled."
-msgstr "Impression annulée."
 
 msgid "This printing is no longer waiting: it has already printed or had already been cancelled."
 msgstr "Cette impression n'attend plus : elle a déjà été imprimée ou avait déjà été annulée."

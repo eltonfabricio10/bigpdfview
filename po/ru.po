@@ -1398,6 +1398,9 @@ msgstr "Искать снова"
 msgid "Set on the Page tab."
 msgstr "Задаётся на вкладке «Страница»."
 
+msgid "Print history"
+msgstr "История печати"
+
 msgid "Page"
 msgstr "Страница"
 
@@ -1572,6 +1575,9 @@ msgstr "Системный принтер по умолчанию"
 msgid "Could not remember this printer's options: {error}"
 msgstr "Не удалось запомнить параметры этого принтера: {error}"
 
+msgid "Default printer"
+msgstr "Принтер по умолчанию"
+
 msgid "Printing failed: {error}"
 msgstr "Ошибка печати: {error}"
 
@@ -1635,8 +1641,44 @@ msgstr "Печать остановилась. Перезапустите про
 msgid "Printing failed."
 msgstr "Печать не удалась."
 
+msgid "The printer reported it finished. Check the sheets that came out."
+msgstr "Принтер сообщил о завершении. Проверьте вышедшие листы."
+
+msgid "Printing cancelled"
+msgstr "Печать отменена"
+
+msgid "This printing was cancelled. Sheets that already came out stay printed."
+msgstr "Эта печать отменена. Уже вышедшие листы остаются напечатанными."
+
+msgid "Printing cancelled."
+msgstr "Печать отменена."
+
+msgid "Printing stopped at the printer"
+msgstr "Печать остановилась на принтере"
+
+msgid "The printer stopped this printing. Check the printer, then try again."
+msgstr "Принтер остановил эту печать. Проверьте принтер и попробуйте снова."
+
+msgid "Finished"
+msgstr "Готово"
+
+msgid "It left the printer line. The printer did not keep a record of how it ended; check the sheets that came out."
+msgstr "Вышло из очереди принтера. Принтер не сохранил запись о том, как всё закончилось; проверьте вышедшие листы."
+
+msgid "Sent to the printer"
+msgstr "Отправлено на принтер"
+
+msgid "Finished printing"
+msgstr "Печать завершена"
+
 msgid "Could not print: {error}"
 msgstr "Не удалось напечатать: {error}"
+
+msgid "PDF saved"
+msgstr "PDF сохранён"
+
+msgid "Save as PDF cancelled"
+msgstr "Сохранение в PDF отменено"
 
 msgid "Save as PDF cancelled; the chosen file was not changed."
 msgstr "Сохранение в формате PDF отменено; выбранный файл не был изменён."
@@ -1653,6 +1695,9 @@ msgstr "Не удалось сохранить: {error}"
 msgid "Failed to save as PDF: {error}"
 msgstr "Не удалось сохранить в PDF: {error}"
 
+msgid "Front"
+msgstr "Лицевая сторона"
+
 msgid "Front sent. Flip the stack and confirm to print the back."
 msgstr "Лицевая сторона отправлена. Переверните стопку и подтвердите печать оборотной стороны."
 
@@ -1667,6 +1712,27 @@ msgstr "Лицевая сторона не напечаталась"
 
 msgid "{error}\n\nThe back was not sent and no flipping is needed. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
 msgstr "{error}\n\nОборотная сторона не отправлена, переворачивать ничего не нужно. Проверьте стопку у принтера перед повторной попыткой, чтобы не продублировать уже вышедшие листы."
+
+msgid "The front was cancelled and the back was not sent. Sheets that already came out stay printed."
+msgstr "Лицевая сторона отменена, обратная не отправлена. Уже вышедшие листы остаются напечатанными."
+
+msgid "The printer stopped the front. Check the stack at the printer before trying again, so sheets that have already come out are not duplicated."
+msgstr "Принтер остановил лицевую сторону. Проверьте стопку у принтера перед новой попыткой, чтобы уже вышедшие листы не продублировались."
+
+msgid "Wait for the printer to finish printing the front before flipping it."
+msgstr "Дождитесь, пока принтер закончит печатать лицевую сторону, прежде чем переворачивать."
+
+msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
+msgstr "Ручная двусторонняя печать отменена посередине: отправлена только лицевая сторона, обратная сторона не напечатана."
+
+msgid "Back not printed"
+msgstr "Оборотная сторона не напечатана"
+
+msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
+msgstr "Вы отменили посередине: на принтер отправлена только лицевая сторона, а обратная сторона не напечатана. В стопке осталась только лицевая сторона."
+
+msgid "Finished: front and back printed"
+msgstr "Готово: лицевая и обратная стороны напечатаны"
 
 msgid "Manual two-sided printing finished: front and back were sent."
 msgstr "Ручная двусторонняя печать завершена: лицевая и обратная стороны отправлены."
@@ -1701,17 +1767,20 @@ msgstr "Не удалось начать отмену печати."
 msgid "A file named “{file_name}” already exists:\n{path}\n\nReplacing it deletes its current contents. If you prefer, keep the current file and save with another name."
 msgstr "Файл с именем «{file_name}» уже существует:\n{path}\n\nЗамена удалит его текущее содержимое. Если хотите, сохраните текущий файл и сохраните под другим именем."
 
-msgid "Keep file"
-msgstr "Оставить файл"
-
 msgid "Replace"
 msgstr "Заменить"
 
-msgid "File kept, not replaced: {file_name}."
-msgstr "Файл оставлен без замены: {file_name}."
+msgid "Keep file"
+msgstr "Оставить файл"
 
 msgid "Save as PDF cancelled; current file kept."
 msgstr "Сохранение в PDF отменено; текущий файл оставлен."
+
+msgid "File kept"
+msgstr "Файл сохранён"
+
+msgid "File kept, not replaced: {file_name}."
+msgstr "Файл оставлен без замены: {file_name}."
 
 msgid "The back was not sent: {error} The stack is still flipped; try again when you are ready."
 msgstr "Оборотная сторона не отправлена: {error} Стопка всё ещё перевёрнута; попробуйте снова, когда будете готовы."
@@ -1722,17 +1791,23 @@ msgstr "Не удалось отправить лицевую сторону: {e
 msgid "Flip the stack to print the back"
 msgstr "Переверните стопку, чтобы напечатать оборотную сторону"
 
+msgid "Cancel (only the front was sent)"
+msgstr "Отмена (отправлена только лицевая сторона)"
+
+msgid "I flipped it, print the back"
+msgstr "Я перевернул, печатать оборотную сторону"
+
 msgid ", {copies} copies"
 msgstr ", копий: {copies}"
 
-msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "Лицевая сторона отправлена на принтер {printer}: {front_sheets} лист(ов) на копию{copies_text}. Подождите, пока принтер закончит печатать лицевую сторону, прежде чем переворачивать её."
+msgid "The front was sent to printer {printer}: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "Лицевая сторона отправлена на принтер {printer}: {front_sheets} лист(а) на копию{copies_text}."
 
-msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}. Wait for the printer to finish printing the front before flipping it."
-msgstr "Лицевая сторона отправлена на принтер по умолчанию: {front_sheets} лист(ов) на копию{copies_text}. Подождите, пока принтер закончит печатать лицевую сторону, прежде чем переворачивать её."
+msgid "The front was sent to the default printer: {front_sheets} sheet(s) per copy{copies_text}."
+msgstr "Лицевая сторона отправлена на принтер по умолчанию: {front_sheets} лист(а) на копию{copies_text}."
 
-msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it, print the back”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
-msgstr "\n\n1. Возьмите всю вышедшую стопку, не перемешивая её и не меняя порядок листов.\n2. Переверните всю стопку сразу (не по листу) и положите обратно во входной лоток чистой стороной туда, где печатает ваш принтер.\n3. Нажмите «Я перевернул, печатать оборотную сторону»: оборотная сторона (листов на копию: {back_sheets}) выйдет в обратном порядке, чтобы совпасть с перевёрнутой стопкой."
+msgid "\n\n1. Take the whole stack that came out, without shuffling it and without changing the order of the sheets.\n2. Flip the whole stack at once (not sheet by sheet) and put it back in the input tray, with the blank side facing where your printer prints.\n3. Tap “I flipped it”: the back ({back_sheets} sheet(s) per copy) comes out in reverse order, to line up with the flipped stack."
+msgstr "\n\n1. Возьмите всю вышедшую стопку, не перемешивая её и не меняя порядок листов.\n2. Переверните всю стопку сразу (не по одному листу) и положите обратно во входной лоток чистой стороной туда, где печатает ваш принтер.\n3. Нажмите «Я перевернул»: обратная сторона ({back_sheets} лист(а) на копию) выйдет в обратном порядке, чтобы совпасть с перевёрнутой стопкой."
 
 msgid "\n\nThe total is odd: the last sheet keeps only the front, with no back, as it should be."
 msgstr "\n\nИтого нечётное число: на последнем листе останется только лицевая сторона, без оборотной, как и должно быть."
@@ -1746,32 +1821,68 @@ msgstr "\n\nТочное направление переворота (сбоку
 msgid "\n\n{note}"
 msgstr "\n\n{note}"
 
-msgid "Cancel (only the front was sent)"
-msgstr "Отмена (отправлена только лицевая сторона)"
+msgid "Not informed"
+msgstr "Не указано"
 
-msgid "I flipped it, print the back"
-msgstr "Я перевернул, печатать оборотную сторону"
+msgid "{seconds} s"
+msgstr "{seconds} s"
 
-msgid "Manual two-sided printing cancelled in the middle: only the front was sent, the back was not printed."
-msgstr "Ручная двусторонняя печать отменена посередине: отправлена только лицевая сторона, обратная сторона не напечатана."
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} min {seconds} s"
 
-msgid "Back not printed"
-msgstr "Оборотная сторона не напечатана"
+msgid "{hours} h {minutes} min"
+msgstr "{hours} h {minutes} min"
 
-msgid "You cancelled in the middle: only the front was sent to the printer and the back was not printed. The stack keeps only the front."
-msgstr "Вы отменили посередине: на принтер отправлена только лицевая сторона, а обратная сторона не напечатана. В стопке осталась только лицевая сторона."
+msgid "Printed"
+msgstr "Напечатано"
 
-msgid "Pages {start}–{end} do not fit a document with {total} pages."
-msgstr "Страницы {start}–{end} не подходят для документа из {total} страниц."
+msgid "Cancelled"
+msgstr "Отменено"
 
-msgid "The selected range contains no pages to print."
-msgstr "В выбранном диапазоне нет страниц для печати."
+msgid "Stopped with an error"
+msgstr "Остановлено с ошибкой"
+
+msgid "The print history could not be read on this computer."
+msgstr "Не удалось прочитать историю печати на этом компьютере."
+
+msgid "Nothing has been printed on this printer yet."
+msgstr "На этом принтере ещё ничего не печаталось."
+
+msgid "Unnamed document"
+msgstr "Документ без названия"
 
 msgid "{count} page"
 msgid_plural "{count} pages"
 msgstr[0] "{count} страница"
 msgstr[1] "{count} страницы"
 msgstr[2] "{count} страниц"
+
+msgid "Showing the {count} most recent print jobs."
+msgstr "Показаны {count} последних заданий печати."
+
+msgid "When"
+msgstr "Когда"
+
+msgid "Printer"
+msgstr "Принтер"
+
+msgid "Size"
+msgstr "Размер"
+
+msgid "Time taken"
+msgstr "Время"
+
+msgid "Result"
+msgstr "Результат"
+
+msgid "Reading the print history…"
+msgstr "Чтение истории печати…"
+
+msgid "Pages {start}–{end} do not fit a document with {total} pages."
+msgstr "Страницы {start}–{end} не подходят для документа из {total} страниц."
+
+msgid "The selected range contains no pages to print."
+msgstr "В выбранном диапазоне нет страниц для печати."
 
 msgid "{count} sheet"
 msgid_plural "{count} sheets"
@@ -1859,6 +1970,114 @@ msgstr "Оригинал отправлен на принтер как есть.
 
 msgid "Prepared here before sending: {reasons}."
 msgstr "Подготовлено здесь перед отправкой: {reasons}."
+
+msgid "Sending the document…"
+msgstr "Отправка документа…"
+
+msgid "Elapsed: {minutes} min {seconds} s"
+msgstr "Прошло: {minutes} мин {seconds} с"
+
+msgid "Elapsed: {seconds} s"
+msgstr "Прошло: {seconds} с"
+
+msgid "Printing page {page} of {total}"
+msgstr "Печать страницы {page} из {total}"
+
+msgid "Printing now"
+msgstr "Печатается"
+
+msgid "Sending the document"
+msgstr "Отправка документа"
+
+msgid "In line"
+msgstr "В очереди"
+
+msgid "Flip the stack"
+msgstr "Переверните стопку"
+
+msgid "Stopping this printing now. Sheets that already came out stay printed."
+msgstr "Эта печать сейчас останавливается. Уже вышедшие листы остаются напечатанными."
+
+msgid "Printing…"
+msgstr "Печать…"
+
+msgid "Next in line. Waiting for the printer."
+msgstr "Следующее в очереди. Ожидание принтера."
+
+msgid "Position {position} in line. Waiting for the printer."
+msgstr "Позиция {position} в очереди. Ожидание принтера."
+
+msgid "Waiting for the printer."
+msgstr "Ожидание принтера."
+
+msgid "{percent}% done"
+msgstr "Готово: {percent}%"
+
+msgid "This printer does not report the page; the stage above is what it reports."
+msgstr "Этот принтер не сообщает страницу; этап выше — то, что он сообщает."
+
+msgid "Paused at the printer."
+msgstr "Пауза на принтере."
+
+msgid "No printing ahead of yours."
+msgstr "Перед вашей печатью ничего нет."
+
+msgid "1 printing ahead of yours."
+msgstr "1 печать перед вашей."
+
+msgid "{count} printings ahead of yours."
+msgstr "{count} печатей перед вашей."
+
+msgid "Your document"
+msgstr "Ваш документ"
+
+msgid "Another document"
+msgstr "Другой документ"
+
+msgid "printing"
+msgstr "печатается"
+
+msgid "paused"
+msgstr "пауза"
+
+msgid "waiting"
+msgstr "ожидает"
+
+msgid "{position}. {who} — {stage}"
+msgstr "{position}. {who} — {stage}"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Back to options"
+msgstr "Назад к параметрам"
+
+msgid "I flipped it"
+msgstr "Я перевернул"
+
+msgid "Sending the back…"
+msgstr "Отправка обратной стороны…"
+
+msgid "Out of paper or tray missing. Put paper in and printing continues."
+msgstr "Нет бумаги или отсутствует лоток. Положите бумагу, и печать продолжится."
+
+msgid "Paper jam. Clear the jam at the printer."
+msgstr "Замятие бумаги. Устраните замятие у принтера."
+
+msgid "A cover or door is open at the printer."
+msgstr "У принтера открыта крышка или дверца."
+
+msgid "Ink or toner is low or out."
+msgstr "Чернила или тонер заканчиваются или закончились."
+
+msgid "The printer is not responding. Check it is on and connected."
+msgstr "Принтер не отвечает. Проверьте, включён ли он и подключён."
+
+msgid "Printing is paused at the printer."
+msgstr "Печать на принтере приостановлена."
+
+msgid "The printer reported a problem: {code}"
+msgstr "Принтер сообщил о проблеме: {code}"
 
 msgid "Preparing the selected text to print…"
 msgstr "Подготовка выделенного текста к печати…"
@@ -2081,9 +2300,6 @@ msgstr "Эту печать не удалось отменить здесь. О�
 
 msgid "Could not cancel here. Cancel it in the system's printer settings."
 msgstr "Не удалось отменить здесь. Отмените в настройках принтера системы."
-
-msgid "Printing cancelled."
-msgstr "Печать отменена."
 
 msgid "This printing is no longer waiting: it has already printed or had already been cancelled."
 msgstr "Эта печать больше не ожидает: она уже напечаталась или уже была отменена."

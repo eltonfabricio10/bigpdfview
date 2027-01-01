@@ -295,6 +295,9 @@ pub(crate) struct TabRuntime {
     /// ordem do envio: é assim que o resultado da frente do manual
     /// (ou do salvar como PDF) é reconhecido quando volta.
     pub(crate) print_expectations: Rc<RefCell<std::collections::VecDeque<PrintExpectation>>>,
+    /// Progresso da impressão aberta pelo diálogo (diálogo de
+    /// opções inativo atrás), se houver.
+    pub(crate) print_progress: Rc<RefCell<Option<Rc<crate::print_progress::PrintProgress>>>>,
     /// Uso diário desta aba: seleção, links, OCR em memória.
     pub(crate) daily: Rc<RefCell<crate::daily_state::DailyState>>,
     /// Abertura assíncrona em andamento nesta aba (estado visível
