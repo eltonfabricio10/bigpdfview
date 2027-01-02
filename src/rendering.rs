@@ -227,6 +227,17 @@ pub(crate) fn sync_current_page_from_scroll(controller: &ViewerController, targe
     request_visible_continuous_pages(controller);
 }
 
+/// Rótulo do botão de zoom durante um pedido: percentual da
+/// escala pedida, ou "—" enquanto o ajuste ainda está sendo
+/// calculado no motor (a escala de partida é só marcador).
+fn zoom_label_for_request(scale: f64, fit_pending: bool) -> String {
+    if fit_pending {
+        "—".to_string()
+    } else {
+        format!("{:.0}%", scale * 100.0)
+    }
+}
+
 pub(crate) fn request_render(
     controller: &ViewerController,
     path: PathBuf,
@@ -234,6 +245,26 @@ pub(crate) fn request_render(
     scale: f64,
     rotation: i32,
 ) {
+    request_render_with_viewport(controller, path, page_index, scale, rotation, None);
+}
+
+/// Como `request_render`, com a área visível final já
+/// calculada por quem chama (abertura: barra de miniaturas
+/// deste documento descontada antes de a alocação assentar).
+pub(crate) fn request_render_with_viewport(
+    controller: &ViewerController,
+    path: PathBuf,
+    page_index: i32,
+    scale: f64,
+    rotation: i32,
+    viewport: Option<(i32, i32)>,
+) {
+    let (viewport_width, viewport_height) = viewport.unwrap_or_else(|| {
+        (
+            controller.widgets.scrolled.width(),
+            controller.widgets.scrolled.height(),
+        )
+    });
     // A resposta acorda a interface por evento quando chegar.
     let (page_index, scale, rotation) = {
         let mut state = controller.runtime.state.borrow_mut();
@@ -271,8 +302,8 @@ pub(crate) fn request_render(
                 state.zoom_mode,
                 width,
                 height,
-                controller.widgets.scrolled.width(),
-                controller.widgets.scrolled.height(),
+                viewport_width,
+                viewport_height,
                 state.layout_mode,
             ) {
                 Some(target) if (target - scale).abs() > scale.max(0.1) * 0.004 => {
@@ -287,8 +318,8 @@ pub(crate) fn request_render(
                 scale,
                 Some(crate::engine::FitSpec {
                     mode: state.zoom_mode,
-                    viewport_width: controller.widgets.scrolled.width(),
-                    viewport_height: controller.widgets.scrolled.height(),
+                    viewport_width,
+                    viewport_height,
                     layout_mode: state.layout_mode,
                 }),
             )
@@ -330,12 +361,24 @@ pub(crate) fn request_render(
         rotation,
         device_scale,
     );
+    // Ajuste ainda sendo calculado no motor: o rótulo espera
+    // a escala do layout — mostrar o marcador de partida
+    // (100% no documento novo) era o zoom "tentando" 100%
+    // antes de a página encolher para o layout.
     controller
         .widgets
         .zoom_button
-        .set_label(&format!("{:.0}%", key.scale() * 100.0));
+        .set_label(&zoom_label_for_request(key.scale(), fit_spec.is_some()));
 
-    let cached = { controller.runtime.cache.borrow_mut().get(&key).cloned() };
+    // Com ajuste pendente, a chave ainda é a do marcador:
+    // textura guardada nela (100%) não apresenta — o motor
+    // entrega direto na escala do layout, reusando o raster
+    // guardado dele reduzido, sem passar pelo 100% na tela.
+    let cached = if fit_spec.is_some() {
+        None
+    } else {
+        controller.runtime.cache.borrow_mut().get(&key).cloned()
+    };
     if let Some(cached) = cached {
         present_cached_page(controller, path, page_index, scale, rotation, &key, cached);
         return;
@@ -633,13 +676,6 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
         .state
         .borrow_mut()
         .request_timeout_notified = false;
-    // Página atual fora do cache (inserção recusada pelo teto
-    // somado) continua contada no orçamento global pela cobrança
-    // avulsa; dentro do cache, quem conta é o cache.
-    *controller.runtime.page_image_charge.borrow_mut() =
-        (!in_cache).then(|| crate::cache::BudgetCharge::new(bytes));
-    *controller.runtime.page_image.borrow_mut() = Some(page_image);
-
     let pending_scroll = {
         let mut state = controller.runtime.state.borrow_mut();
         state.page_count = page.page_count;
@@ -656,15 +692,31 @@ pub(crate) fn present_page(controller: &ViewerController, mut page: RenderedPage
             _ => None,
         }
     };
-    update_canvas_size(controller);
     // Modo fit: se esta escala não é a que cabe na área visível
     // atual (abertura, resize, painel), pede a certa antes de
     // apresentar/status/prefetch — o usuário não vê a página
     // cortada nem espera atrás de trabalho na escala errada.
+    // Na primeira página, a textura fora da escala final nem
+    // entra na tela: apresentar e depois encolher era o pulo
+    // relatado. Ela já está no cache; a certa vem a seguir.
+    let first_page_pending = controller.runtime.first_page_pending.get();
     let refit = crate::navigation::refit_if_needed(
         controller,
         crate::navigation::RefitAnchor::PreservePoint,
     );
+    if refit && first_page_pending {
+        if let Some(pending) = pending_scroll {
+            controller.runtime.state.borrow_mut().pending_search_rect = Some(pending);
+        }
+        return;
+    }
+    // Página atual fora do cache (inserção recusada pelo teto
+    // somado) continua contada no orçamento global pela cobrança
+    // avulsa; dentro do cache, quem conta é o cache.
+    *controller.runtime.page_image_charge.borrow_mut() =
+        (!in_cache).then(|| crate::cache::BudgetCharge::new(bytes));
+    *controller.runtime.page_image.borrow_mut() = Some(page_image);
+    update_canvas_size(controller);
     if refit {
         if let Some(pending) = pending_scroll {
             controller.runtime.state.borrow_mut().pending_search_rect = Some(pending);
@@ -1388,8 +1440,21 @@ fn is_search_response_current(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_search_response_current, prefetch_candidates, prefetch_page_too_large};
+    use super::{
+        is_search_response_current, prefetch_candidates, prefetch_page_too_large,
+        zoom_label_for_request,
+    };
     use std::path::PathBuf;
+
+    #[test]
+    fn zoom_label_waits_for_the_layout_scale() {
+        // Documento novo em ajuste: marcador de 100% não aparece.
+        assert_eq!(zoom_label_for_request(1.0, true), "—");
+        // Escala conhecida (manual salva ou ajuste calculado):
+        // percentual direto, sem etapa intermediária.
+        assert_eq!(zoom_label_for_request(1.25, false), "125%");
+        assert_eq!(zoom_label_for_request(0.77, false), "77%");
+    }
 
     #[test]
     fn prefetch_candidates_skip_cached_and_out_of_range_pages() {

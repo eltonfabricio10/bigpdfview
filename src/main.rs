@@ -12,6 +12,7 @@ mod engine;
 mod export_ui;
 mod help;
 mod i18n;
+mod initial_open;
 mod keyboard;
 mod layout;
 mod main_menu;

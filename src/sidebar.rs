@@ -209,6 +209,40 @@ pub(crate) fn register_sidebar_paned(paned: &gtk4::Paned) {
     });
 }
 
+/// Desconto da barra deste documento na largura visível da
+/// página, para o ajuste da primeira página nascer na
+/// geometria final: a largura guardada dele pode diferir da
+/// posição atual do divisor (documento anterior), e a
+/// alocação nova só assenta no quadro seguinte. Com `apply`,
+/// o divisor já assume a largura deste documento.
+pub(crate) fn sidebar_viewport_delta(controller: &ViewerController, apply: bool) -> i32 {
+    let target = controller_sidebar_width(controller);
+    let delta = SIDEBAR_WIDTH.with(|state| {
+        let Some(paned) = state
+            .paned
+            .borrow()
+            .as_ref()
+            .and_then(|paned| paned.upgrade())
+        else {
+            return 0;
+        };
+        let visible = paned.start_child().is_some_and(|child| child.is_visible());
+        // A largura visível de referência é a do divisor: o
+        // desconto é quanto ela muda quando a barra assume a
+        // largura deste documento.
+        crate::initial_open::viewport_width_after_sidebar(
+            paned.width(),
+            paned.position(),
+            target,
+            visible,
+        ) - paned.width()
+    });
+    if apply {
+        apply_sidebar_width(target);
+    }
+    delta
+}
+
 /// Aplica a largura do documento ativo no divisor (troca de
 /// aba, abertura, reabertura): sem gravar, sem repovoar — quem
 /// chama já repovoa com a moldura desta largura.

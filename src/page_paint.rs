@@ -391,7 +391,7 @@ pub(crate) fn page_dest_rect(
             let sizes: Vec<(f64, f64)> = pages
                 .iter()
                 .map(|page| logical_size(controller, *page, display_scale, rotation))
-                .collect();
+                .collect::<Option<Vec<_>>>()?;
             let gutter = if layout_mode == LayoutMode::TwoPage && pages.len() > 1 {
                 24.0
             } else {
@@ -426,39 +426,44 @@ fn placeholder_text(snapshot: &Snapshot, width: i32, height: i32, text: &str) {
     let _ = context.show_text(text);
 }
 
-/// Tamanho lógico de destino de uma página neste zoom: da tabela
-/// de tamanhos, ou da textura atual escalada, ou estimativa.
+/// Tamanho lógico de destino de uma página neste zoom: da
+/// tabela de tamanhos, das dimensões conhecidas ou da textura
+/// atual escalada. Sem nenhum dos três (primeira página ainda
+/// carregando), `None`: desenhar uma folha estimada a 100%
+/// para depois encolher no layout era o pulo relatado.
 fn logical_size(
     controller: &ViewerController,
     page_index: i32,
     display_scale: f64,
     rotation: i32,
-) -> (f64, f64) {
+) -> Option<(f64, f64)> {
     let state = controller.runtime.state.borrow();
     if let Some((width, height)) = state.page_sizes.get(page_index.max(0) as usize) {
         let (width, height) = rotated_size(*width, *height, rotation);
-        return (
+        return Some((
             snap_pixel((width * display_scale).max(1.0)),
             snap_pixel((height * display_scale).max(1.0)),
-        );
+        ));
     }
     if state.page_width_points > 0.0 && state.page_height_points > 0.0 {
-        return (
+        return Some((
             snap_pixel((state.page_width_points * display_scale).max(1.0)),
             snap_pixel((state.page_height_points * display_scale).max(1.0)),
-        );
+        ));
     }
     drop(state);
-    match controller.runtime.page_image.borrow().as_ref() {
-        Some(image) => {
+    controller
+        .runtime
+        .page_image
+        .borrow()
+        .as_ref()
+        .map(|image| {
             let ratio = display_scale / image.zoom().max(0.1);
             (
                 snap_pixel((f64::from(image.logical_width()) * ratio).max(1.0)),
                 snap_pixel((f64::from(image.logical_height()) * ratio).max(1.0)),
             )
-        }
-        None => (612.0, 792.0),
-    }
+        })
 }
 
 fn paint_continuous(
@@ -513,7 +518,14 @@ fn paint_single_or_two(
     let sizes: Vec<(f64, f64)> = pages
         .iter()
         .map(|page| logical_size(controller, *page, display_scale, rotation))
-        .collect();
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default();
+    if sizes.is_empty() {
+        // Tamanho ainda desconhecido: só o aviso de carga,
+        // nenhuma folha estimada para encolher depois.
+        placeholder_text(snapshot, width, height, &tr("Loading document…"));
+        return;
+    }
     let gutter = if layout_mode == LayoutMode::TwoPage && pages.len() > 1 {
         24.0
     } else {

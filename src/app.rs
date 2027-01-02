@@ -13,8 +13,8 @@ use crate::poppler_service::{EventReceiver, PopplerService};
 use crate::print_flow::PrintExpectation;
 use crate::printing::{needs_raster, ManualPassKind, PrintOptions, PrintService};
 use crate::rendering::{
-    drain_events, present_page, request_render, request_visible_continuous_pages,
-    schedule_prefetch, search_current_page,
+    drain_events, present_page, request_render, request_render_with_viewport,
+    request_visible_continuous_pages, schedule_prefetch, search_current_page,
 };
 #[cfg(test)]
 use crate::session::{
@@ -1341,12 +1341,34 @@ impl ViewerController {
         // is presented (`release_first_page`). Opening, checking and
         // printing must not wait behind sidebar parses.
         self.runtime.first_page_pending.set(true);
-        let (page_index, scale, rotation) = {
-            let state = self.runtime.state.borrow();
-            (state.page_index, state.scale, state.rotation)
-        };
+        // Textura e canvas do documento anterior saem já: a
+        // folha velha escalada pelo marcador de partida era
+        // outra forma de passar pelo 100% antes do layout.
+        *self.runtime.page_image.borrow_mut() = None;
+        *self.runtime.page_image_charge.borrow_mut() = None;
+        *self.runtime.geometry.borrow_mut() = None;
+        self.widgets
+            .area
+            .set_content_width(self.widgets.scrolled.width().max(1));
+        self.widgets
+            .area
+            .set_content_height(self.widgets.scrolled.height().max(1));
+        self.widgets.area.queue_draw();
+        let page_index = self.runtime.state.borrow().page_index;
         self.set_page_entry_value(page_index.saturating_add(1));
-        self.request_render(path, page_index, scale, rotation);
+        // Primeira página direto no layout/escala salva, com a
+        // área visível final (barra deste documento descontada)
+        // e sem pedir nada enquanto ela não existe.
+        match self.runtime.weak_self.borrow().upgrade() {
+            Some(controller) => crate::initial_open::request_initial_page(&controller, path),
+            None => {
+                let (scale, rotation) = {
+                    let state = self.runtime.state.borrow();
+                    (state.scale, state.rotation)
+                };
+                self.request_render(path, page_index, scale, rotation);
+            }
+        }
         self.notify_state_changed();
         // Abertura em segundo plano não deve roubar o foco da aba ativa.
         if self.is_active_tab() {
@@ -1451,6 +1473,17 @@ impl ViewerController {
 
     pub(crate) fn request_render(&self, path: PathBuf, page_index: i32, scale: f64, rotation: i32) {
         request_render(self, path, page_index, scale, rotation);
+    }
+
+    pub(crate) fn request_render_with_viewport(
+        &self,
+        path: PathBuf,
+        page_index: i32,
+        scale: f64,
+        rotation: i32,
+        viewport: Option<(i32, i32)>,
+    ) {
+        request_render_with_viewport(self, path, page_index, scale, rotation, viewport);
     }
 
     pub(crate) fn present_page(&self, page: RenderedPage) {
