@@ -127,6 +127,13 @@ impl PrintCombo {
         self.active.borrow().clone()
     }
 
+    /// Itens atuais (id, rótulo): quem reconstrói compara
+    /// antes e não troca lista igual — trocar igual fazia o
+    /// combo dar mexida na abertura do diálogo.
+    pub(crate) fn items(&self) -> Vec<(String, String)> {
+        self.items.borrow().clone()
+    }
+
     pub(crate) fn append(&self, id: Option<&str>, text: &str) {
         let id = id.unwrap_or(text).to_string();
         let row_label = gtk::Label::new(Some(text));
@@ -168,9 +175,23 @@ impl PrintCombo {
             self.list.remove(&child);
         }
         self.items.borrow_mut().clear();
+        // Em lote, medindo uma vez no fim: item a item o
+        // campo crescia e encolhia a cada medida.
         for paper in papers {
-            self.append(Some(&paper.media), &crate::paper_sizes::paper_label(paper));
+            let text = crate::paper_sizes::paper_label(paper);
+            let row_label = gtk::Label::new(Some(&text));
+            row_label.set_xalign(0.0);
+            row_label.set_margin_top(4);
+            row_label.set_margin_bottom(4);
+            row_label.set_margin_start(8);
+            row_label.set_margin_end(8);
+            self.list.append(&row_label);
+            self.items
+                .borrow_mut()
+                .push((paper.media.to_string(), text));
         }
+        self.sync_scroll_height();
+        self.sync_width();
         let known = chosen.filter(|id| self.items.borrow().iter().any(|(known, _)| known == id));
         self.set_active_silent(known);
     }

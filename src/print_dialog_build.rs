@@ -9,7 +9,8 @@ use crate::print_dialog::{
     attach_label, wrap_label, DestinationControls, DialogControls, DialogShell, PageControls,
     PreviewWidgets, PrinterOptionControls, SheetControls,
 };
-use crate::printing::PAPER_SIZES;
+use crate::print_preload::PreloadedPrintOptions;
+use crate::printing::{Duplex, PAPER_SIZES};
 use adw::prelude::*;
 use gtk4 as gtk;
 use libadwaita as adw;
@@ -569,6 +570,11 @@ pub(crate) fn build_controls(
     has_notes: bool,
     document_rotation: i32,
     default_file_dir: Option<&Path>,
+    // Pré-carga lida antes de montar qualquer widget: destino,
+    // papel e frente e verso nascem com a lista final da
+    // impressora inicial, sem mexida quando a sonda confere.
+    preloaded: &PreloadedPrintOptions,
+    remembered_paper: Option<&str>,
 ) -> BuiltControls {
     let grid = &shell.grid;
     let mut row = 0;
@@ -578,9 +584,17 @@ pub(crate) fn build_controls(
         cups_available,
         document_path,
         default_file_dir,
+        preloaded,
     );
-    let (pages, margin_spin, rotation_combo, booklet_check) =
-        build_page_controls(grid, &mut row, page_count, current_page, document_rotation);
+    let (pages, margin_spin, rotation_combo, booklet_check) = build_page_controls(
+        grid,
+        &mut row,
+        page_count,
+        current_page,
+        document_rotation,
+        preloaded,
+        remembered_paper,
+    );
     let sheet = build_sheet_controls(
         grid,
         &mut row,
@@ -589,6 +603,10 @@ pub(crate) fn build_controls(
         booklet_check,
         has_marks,
         has_notes,
+        preloaded
+            .announcement
+            .as_ref()
+            .and_then(|announcement| announcement.duplex.as_deref()),
     );
     BuiltControls {
         controls: DialogControls {
@@ -599,6 +617,7 @@ pub(crate) fn build_controls(
                 info: shell.printer_info.clone(),
                 history_button: shell.history_button.clone(),
                 grid: shell.printer_options_grid.clone(),
+                applied: Rc::new(RefCell::new(None)),
                 combos: Rc::new(RefCell::new(Vec::new())),
             },
         },
@@ -614,15 +633,43 @@ fn build_destination_controls(
     cups_available: bool,
     document_path: &Path,
     default_file_dir: Option<&Path>,
+    preloaded: &PreloadedPrintOptions,
 ) -> (DestinationControls, Rc<RefCell<Option<PathBuf>>>, String) {
     let mut row = *next_row;
     attach_label(grid, &tr("Destination"), row);
     let destination_combo = crate::paper_combo::PrintCombo::new();
-    if cups_available {
+    // Nasce com a lista pré-carregada e a inicial escolhida;
+    // "Procurando…" só quando nada foi descoberto ainda.
+    let initial = if !cups_available {
+        destination_combo.append(Some("file"), &tr("Save as PDF…"));
+        "file".to_string()
+    } else if let Some(printers) = &preloaded.printers {
+        if printers.is_empty() {
+            destination_combo.append(Some("none"), &tr("No printer found"));
+            destination_combo.append(Some("file"), &tr("Save as PDF…"));
+            "file".to_string()
+        } else {
+            for printer in printers {
+                let label = if printer.is_default {
+                    trf("{printer} (default)", &[("printer", printer.name.clone())])
+                } else {
+                    printer.name.clone()
+                };
+                destination_combo.append(Some(&format!("printer:{}", printer.name)), &label);
+            }
+            destination_combo.append(Some("file"), &tr("Save as PDF…"));
+            preloaded
+                .initial_printer
+                .as_ref()
+                .map(|printer| format!("printer:{printer}"))
+                .unwrap_or_else(|| "file".to_string())
+        }
+    } else {
         destination_combo.append(Some("searching"), &tr("Searching for printers…"));
-    }
-    destination_combo.append(Some("file"), &tr("Save as PDF…"));
-    destination_combo.set_active_id(Some(if cups_available { "searching" } else { "file" }));
+        destination_combo.append(Some("file"), &tr("Save as PDF…"));
+        "searching".to_string()
+    };
+    destination_combo.set_active_id(Some(&initial));
     grid.attach(destination_combo.widget(), 1, row, 1, 1);
     row += 1;
 
@@ -663,7 +710,7 @@ fn build_destination_controls(
     let file_path: Rc<RefCell<Option<PathBuf>>> =
         Rc::new(RefCell::new(Some(default_file_path.clone())));
     let file_label = attach_label(grid, &tr("File"), row);
-    file_label.set_visible(!cups_available);
+    file_label.set_visible(initial == "file");
     let file_path_label = gtk::Label::new(Some(&default_file_path.display().to_string()));
     file_path_label.set_halign(gtk::Align::Start);
     file_path_label.set_valign(gtk::Align::Center);
@@ -676,7 +723,7 @@ fn build_destination_controls(
     let file_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     file_row.append(&file_path_label);
     file_row.append(&choose_file_button);
-    file_row.set_visible(!cups_available);
+    file_row.set_visible(initial == "file");
     grid.attach(&file_row, 1, row, 1, 1);
     row += 1;
     *next_row = row;
@@ -712,6 +759,8 @@ fn build_page_controls(
     page_count: u32,
     current_page: u32,
     document_rotation: i32,
+    preloaded: &PreloadedPrintOptions,
+    remembered_paper: Option<&str>,
 ) -> (
     PageControls,
     gtk::SpinButton,
@@ -786,23 +835,44 @@ fn build_page_controls(
     row += 1;
 
     attach_label(grid, &tr("Paper"), row);
-    // Nasce com o catálogo conhecido; quando o anúncio da
-    // impressora chega, a lista vira a que a fila oferece.
-    // Leque próprio com teto de altura: fila com dezenas de
-    // formatos não estoura o diálogo (ver paper_combo).
-    let paper_combo = crate::paper_combo::PrintCombo::with_papers(PAPER_SIZES, Some("A4"));
+    // Nasce com a lista pré-carregada da impressora inicial
+    // (o catálogo conhecido só quando nada foi sondado ainda):
+    // trocar a lista depois da abertura fazia o combo dar
+    // mexida (pedido do usuário). Leque próprio com teto de
+    // altura: fila com dezenas de formatos não estoura o
+    // diálogo (ver paper_combo).
+    let announced = preloaded
+        .announcement
+        .as_ref()
+        .and_then(|announcement| crate::paper_sizes::announced_papers(&announcement.options));
+    let (papers, default_paper) = match &announced {
+        Some((papers, default)) => (papers.clone(), Some(default.as_str())),
+        None => (PAPER_SIZES.to_vec(), None),
+    };
+    let chosen_paper =
+        crate::paper_sizes::choose_paper(&papers, remembered_paper, default_paper.or(Some("A4")))
+            .map(|paper| paper.media.to_string());
+    let paper_combo = crate::paper_combo::PrintCombo::with_papers(&papers, chosen_paper.as_deref());
     grid.attach(paper_combo.widget(), 1, row, 1, 1);
     row += 1;
 
     // Papel personalizado: largura e altura em milímetros na
     // linha logo abaixo do formato, só quando ele é o
-    // escolhido. Nasce escondida (A4 não tem medida a digitar).
+    // escolhido. Nasce como o formato escolhido manda: a
+    // medida lembrada/anunciada já vem nos campos.
+    let custom_dimensions = remembered_paper
+        .and_then(crate::paper_sizes::custom_paper_dimensions)
+        .or_else(|| {
+            chosen_paper
+                .as_deref()
+                .and_then(crate::paper_sizes::custom_paper_dimensions)
+        });
     let custom_paper_width_spin = gtk::SpinButton::with_range(10.0, 2000.0, 1.0);
-    custom_paper_width_spin.set_value(210.0);
+    custom_paper_width_spin.set_value(custom_dimensions.map_or(210.0, |(width, _)| width));
     custom_paper_width_spin.set_digits(1);
     custom_paper_width_spin.set_size_request(96, -1);
     let custom_paper_height_spin = gtk::SpinButton::with_range(10.0, 2000.0, 1.0);
-    custom_paper_height_spin.set_value(297.0);
+    custom_paper_height_spin.set_value(custom_dimensions.map_or(297.0, |(_, height)| height));
     custom_paper_height_spin.set_digits(1);
     custom_paper_height_spin.set_size_request(96, -1);
     let custom_paper_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -810,7 +880,11 @@ fn build_page_controls(
     custom_paper_row.append(&custom_paper_width_spin);
     custom_paper_row.append(&gtk::Label::new(Some(&tr("Height (mm)"))));
     custom_paper_row.append(&custom_paper_height_spin);
-    custom_paper_row.set_visible(false);
+    custom_paper_row.set_visible(
+        chosen_paper
+            .as_deref()
+            .is_some_and(crate::paper_sizes::is_custom_paper),
+    );
     grid.attach(&custom_paper_row, 1, row, 1, 1);
     row += 1;
 
@@ -914,6 +988,7 @@ fn build_page_controls(
 /// marcas/anotações e frente e verso. Margem e
 /// rotação já foram montadas na linha delas, acima; chegam aqui
 /// só para entrar no `SheetControls`.
+#[allow(clippy::too_many_arguments)]
 fn build_sheet_controls(
     grid: &gtk::Grid,
     next_row: &mut i32,
@@ -922,6 +997,10 @@ fn build_sheet_controls(
     booklet_check: gtk::CheckButton,
     has_marks: bool,
     has_notes: bool,
+    // Frente e verso anunciado na pré-carga: automático só
+    // nasce se a fila anuncia (sem anúncio, os dois com aviso,
+    // como na reconstrução).
+    duplex_supported: Option<&[Duplex]>,
 ) -> SheetControls {
     let mut row = *next_row;
     // Ordem ao lado de páginas por folha: só faz sentido com
@@ -987,16 +1066,31 @@ fn build_sheet_controls(
 
     attach_label(grid, &tr("Two-sided"), row);
     let duplex_combo = crate::paper_combo::PrintCombo::new();
-    // O manual está sempre na lista; os automáticos entram/saem
-    // conforme o que a impressora anuncia (rebuild_duplex_items).
-    for choice in [
-        DuplexChoice::OneSided,
-        DuplexChoice::AutomaticLongEdge,
-        DuplexChoice::AutomaticShortEdge,
-        DuplexChoice::Manual,
-    ] {
-        duplex_combo.append(Some(choice.id()), &choice.label());
+    // O manual está sempre na lista; os automáticos nascem
+    // conforme o que a pré-carga anunciou (rebuild_duplex_items
+    // só corrige se a conferência trouxer outra coisa).
+    let has_long = duplex_supported.is_none_or(|list| list.contains(&Duplex::LongEdge));
+    let has_short = duplex_supported.is_none_or(|list| list.contains(&Duplex::ShortEdge));
+    duplex_combo.append(
+        Some(DuplexChoice::OneSided.id()),
+        &DuplexChoice::OneSided.label(),
+    );
+    if has_long {
+        duplex_combo.append(
+            Some(DuplexChoice::AutomaticLongEdge.id()),
+            &DuplexChoice::AutomaticLongEdge.label(),
+        );
     }
+    if has_short {
+        duplex_combo.append(
+            Some(DuplexChoice::AutomaticShortEdge.id()),
+            &DuplexChoice::AutomaticShortEdge.label(),
+        );
+    }
+    duplex_combo.append(
+        Some(DuplexChoice::Manual.id()),
+        &DuplexChoice::Manual.label(),
+    );
     duplex_combo.set_active_id(Some("one-sided"));
     duplex_combo.set_tooltip_text(Some(&tr(
         "Manual: prints the front, you flip the stack, the program prints the back.",

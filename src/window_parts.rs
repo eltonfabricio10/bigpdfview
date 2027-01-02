@@ -707,12 +707,20 @@ pub(crate) fn build_empty_state(
     let clear_slot = empty_state_slot.clone();
     let clear_window = window.clone();
     let clear_toast_overlay = toast_overlay.clone();
+    let folder_open_context = base_open_context.clone();
+    let folder_last_directory = last_directory.clone();
     let empty_state = Rc::new(crate::empty_state::EmptyState::new(
         Rc::new(move || {
             show_open_dialog(
                 empty_open_context.clone(),
                 active_controller(&empty_tab_manager),
                 empty_last_directory.clone(),
+            );
+        }),
+        Rc::new(move || {
+            crate::open_folder::show_open_folder_dialog(
+                folder_open_context.clone(),
+                folder_last_directory.clone(),
             );
         }),
         Rc::new({
@@ -835,7 +843,18 @@ pub(crate) fn install_drop_target(
             .iter()
             .filter_map(|file| file.path())
             .collect();
-        let (pdfs, rejected) = split_dropped_paths(paths);
+        // Pasta soltada abre a pasta inteira, com o mesmo
+        // checkbox de subpastas do menu.
+        let (folders, files): (Vec<PathBuf>, Vec<PathBuf>) =
+            paths.into_iter().partition(|path| path.is_dir());
+        let (pdfs, rejected) = split_dropped_paths(files);
+        if pdfs.is_empty() && folders.len() == 1 {
+            crate::open_folder::confirm_open_folder(
+                drop_context.clone(),
+                folders.into_iter().next().expect("one folder"),
+            );
+            return true;
+        }
         if pdfs.is_empty() {
             drop_context
                 .toast_overlay
@@ -973,6 +992,13 @@ pub(crate) fn install_window_keys(
                 show_open_dialog(
                     keys_context.clone(),
                     active_controller(&keys_tab_manager),
+                    keys_last_directory.clone(),
+                );
+                gtk::glib::Propagation::Stop
+            }
+            KeyAction::OpenFolder => {
+                crate::open_folder::show_open_folder_dialog(
+                    keys_context.clone(),
                     keys_last_directory.clone(),
                 );
                 gtk::glib::Propagation::Stop

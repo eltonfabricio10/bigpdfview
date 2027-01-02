@@ -333,6 +333,9 @@ msgstr "キーボードショートカット"
 msgid "Open file"
 msgstr "ファイルを開く"
 
+msgid "Open folder"
+msgstr "フォルダーを開く"
+
 msgid "Search"
 msgstr "検索"
 
@@ -443,6 +446,9 @@ msgstr "PDF を開いて読み始めるか、最近の文書を選んでくだ�
 
 msgid "Open PDF…"
 msgstr "PDF を開く…"
+
+msgid "Open folder…"
+msgstr "フォルダーを開く…"
 
 msgid "Recent"
 msgstr "最近"
@@ -836,6 +842,9 @@ msgstr "メニュー"
 msgid "Open PDF..."
 msgstr "PDF を開く..."
 
+msgid "Open folder..."
+msgstr "フォルダーを開く..."
+
 msgid "Search in document"
 msgstr "文書内を検索"
 
@@ -871,6 +880,9 @@ msgstr "終了"
 
 msgid "Open a PDF with the toolbar button or from the menu."
 msgstr "ツールバーのボタンまたはメニューから PDF を開いてください。"
+
+msgid "Open a folder from the menu."
+msgstr "メニューからフォルダーを開いてください。"
 
 msgid "Mirrored view (screen only — printing uses the original)."
 msgstr "反転表示（画面のみ——印刷は元のページです）。"
@@ -1085,6 +1097,52 @@ msgstr "{filename} を開く処理をキャンセルしました。"
 
 msgid "New tab"
 msgstr "新しいタブ"
+
+msgid "Choose folder"
+msgstr "フォルダーを選択"
+
+msgid "Could not open the folder picker: {error}"
+msgstr "フォルダー選択を開けませんでした: {error}"
+
+msgid "Include subfolders"
+msgstr "サブフォルダーを含める"
+
+msgid "Open every PDF in “{folder}”, each in its own tab?"
+msgstr "「{folder}」内のすべての PDF を、それぞれ別のタブで開きますか？"
+
+msgid "Open PDFs"
+msgstr "PDF を開く"
+
+msgid "Could not read this folder. Try again in a moment."
+msgstr "このフォルダーを読み取れませんでした。少し待ってからもう一度お試しください。"
+
+msgid "No PDF found in this folder or its subfolders."
+msgstr "このフォルダーとそのサブフォルダーに PDF が見つかりませんでした。"
+
+msgid "No PDF found in this folder."
+msgstr "このフォルダーに PDF が見つかりませんでした。"
+
+msgid "{count} PDF was found. Open it in a tab?"
+msgid_plural "{count} PDFs were found. Open all of them, each in its own tab?"
+msgstr[0] "{count} 件の PDF が見つかりました。すべて、それぞれ別のタブで開きますか？"
+
+msgid "Open all"
+msgstr "すべて開く"
+
+msgid "{count} PDF opened."
+msgid_plural "{count} PDFs opened."
+msgstr[0] "{count} 件の PDF を開きました。"
+
+msgid "Every PDF in this folder is already open."
+msgstr "このフォルダーの PDF はすべて開いています。"
+
+msgid "{count} was already open and was not duplicated."
+msgid_plural "{count} were already open and were not duplicated."
+msgstr[0] "{count} 件はすでに開いていたため、重複して開きませんでした。"
+
+msgid "{count} subfolder could not be read and was skipped."
+msgid_plural "{count} subfolders could not be read and were skipped."
+msgstr[0] "{count} 件のサブフォルダーを読み取れなかったため、スキップしました。"
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
 msgstr "{first} ページから {last} ページまでのテキストを選択しました。Ctrl+C を押してコピーしてください。"
@@ -1431,11 +1489,17 @@ msgstr "プレビューに、このプリンターが印刷できる境界を破
 msgid "Destination"
 msgstr "出力先"
 
-msgid "Searching for printers…"
-msgstr "プリンターを検索しています…"
-
 msgid "Save as PDF…"
 msgstr "PDF として保存…"
+
+msgid "No printer found"
+msgstr "プリンターが見つかりません"
+
+msgid "{printer} (default)"
+msgstr "{printer}（既定）"
+
+msgid "Searching for printers…"
+msgstr "プリンターを検索しています…"
 
 msgid "{stem}-printing.pdf"
 msgstr "{stem}-printing.pdf"
@@ -1574,12 +1638,6 @@ msgstr "倍率を「ページに合わせる」に変更しました: 実寸で�
 
 msgid "Remembered options for {printer} applied."
 msgstr "{printer} の保存設定を適用しました。"
-
-msgid "{printer} (default)"
-msgstr "{printer}（既定）"
-
-msgid "No printer found"
-msgstr "プリンターが見つかりません"
 
 msgid "System default printer"
 msgstr "システムの既定のプリンター"
@@ -2385,11 +2443,17 @@ msgstr "状態"
 msgid "Location"
 msgstr "場所"
 
+msgid "Connection"
+msgstr "接続"
+
 msgid "Address"
 msgstr "アドレス"
 
 msgid "Driver"
 msgstr "ドライバー"
+
+msgid "Network"
+msgstr "ネットワーク"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "このコンピューターでは印刷できません。文書を PDF ファイルとして保存はまだできます。"

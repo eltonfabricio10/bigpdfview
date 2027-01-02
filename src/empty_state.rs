@@ -99,6 +99,7 @@ pub(crate) struct EmptyState {
 impl EmptyState {
     pub fn new(
         on_open: Rc<dyn Fn()>,
+        on_open_folder: Rc<dyn Fn()>,
         on_recent: Rc<dyn Fn(PathBuf)>,
         on_clear_recents: Rc<dyn Fn()>,
     ) -> Self {
@@ -128,8 +129,16 @@ impl EmptyState {
         let open_button = gtk::Button::with_label(&tr("Open PDF…"));
         open_button.add_css_class("suggested-action");
         open_button.add_css_class("pill");
-        open_button.set_halign(gtk::Align::Center);
         open_button.connect_clicked(move |_| on_open());
+        // Abrir a pasta inteira, ao lado: todos os PDF dela,
+        // cada um numa aba (com subpastas, se marcar).
+        let open_folder_button = gtk::Button::with_label(&tr("Open folder…"));
+        open_folder_button.add_css_class("pill");
+        open_folder_button.connect_clicked(move |_| on_open_folder());
+        let open_row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        open_row.set_halign(gtk::Align::Center);
+        open_row.append(&open_button);
+        open_row.append(&open_folder_button);
 
         // Título à esquerda sobre o quadro, colado nele, e o
         // limpar discreto à direita na mesma linha. O botão só
@@ -186,7 +195,7 @@ impl EmptyState {
         content.append(&icon);
         content.append(&title);
         content.append(&description);
-        content.append(&open_button);
+        content.append(&open_row);
         content.append(&recents);
 
         // Largura sensata e centralizada: em janela larga o card não

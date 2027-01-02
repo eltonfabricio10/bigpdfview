@@ -113,6 +113,10 @@ pub(crate) fn show_shortcuts_dialog(parent: &adw::ApplicationWindow) {
 
     let document = section_box(&tr("Document"));
     document.append(&shortcut_row(&tr("Open file"), &configured("open_file")));
+    document.append(&shortcut_row(
+        &tr("Open folder"),
+        &configured("open_folder"),
+    ));
     document.append(&shortcut_row(&tr("Print"), &configured("print")));
     document.append(&shortcut_row(&tr("Close tab"), "Ctrl + W"));
     content.append(&document);

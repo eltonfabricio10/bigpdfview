@@ -269,6 +269,10 @@ pub struct AppSettings {
     /// Cor atual do marca-texto (pincel da barra): "yellow",
     /// "green", "pink" ou "blue".
     pub highlight_color: String,
+    /// "Incluir subpastas" ao abrir uma pasta: a última
+    /// escolha do checkbox fica lembrada (padrão desligado:
+    /// só os PDF da pasta escolhida).
+    pub open_folder_recursive: bool,
 }
 
 /// Recentes mostrados na tela inicial por padrão.
@@ -409,6 +413,7 @@ impl Default for AppSettings {
             page_cache_enabled: true,
             speech_voice: "auto".to_string(),
             highlight_color: "yellow".to_string(),
+            open_folder_recursive: false,
         }
     }
 }
@@ -416,6 +421,7 @@ impl Default for AppSettings {
 pub fn default_shortcuts() -> HashMap<String, String> {
     HashMap::from([
         ("open_file".to_string(), "Ctrl+O".to_string()),
+        ("open_folder".to_string(), "Ctrl+Shift+O".to_string()),
         ("focus_search".to_string(), "Ctrl+F".to_string()),
         ("print".to_string(), "Ctrl+P".to_string()),
         ("next_page".to_string(), "PageDown".to_string()),
@@ -482,6 +488,14 @@ pub fn try_save_app_settings_for_home(home: &Path, settings: &AppSettings) -> Re
         format!(
             "highlight_color={}",
             crate::text_highlight::normalize_color_id(&settings.highlight_color)
+        ),
+        format!(
+            "open_folder_recursive={}",
+            if settings.open_folder_recursive {
+                "1"
+            } else {
+                "0"
+            }
         ),
     ];
     let mut shortcuts = settings.shortcuts.clone();
@@ -554,6 +568,9 @@ pub fn load_app_settings_for_home(home: &Path) -> AppSettings {
             }
             "highlight_color" => {
                 settings.highlight_color = crate::text_highlight::normalize_color_id(value);
+            }
+            "open_folder_recursive" => {
+                settings.open_folder_recursive = value.trim() == "1";
             }
             "recent_limit" => {
                 if let Ok(parsed) = value.trim().parse::<usize>() {

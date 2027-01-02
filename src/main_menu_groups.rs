@@ -26,7 +26,13 @@ use crate::main_menu::{
 pub(crate) fn build_arquivo_group(
     ctx: &MenuContext,
     menu_shortcuts: &HashMap<String, String>,
-) -> (gtk::Box, gtk::Button, gtk::Button, Rc<dyn Fn()>) {
+) -> (
+    gtk::Box,
+    gtk::Button,
+    gtk::Button,
+    gtk::Button,
+    Rc<dyn Fn()>,
+) {
     let arquivo_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let menu_open_context = ctx.base_open_context.clone();
     let menu_open_tab_manager = ctx.tab_manager.clone();
@@ -41,6 +47,20 @@ pub(crate) fn build_arquivo_group(
                 menu_open_context.clone(),
                 active_controller(&menu_open_tab_manager),
                 menu_last_directory.clone(),
+            );
+        },
+    );
+    let folder_open_context = ctx.base_open_context.clone();
+    let folder_last_directory = ctx.last_directory.clone();
+    let file_folder_item = append_menu_item_full(
+        &arquivo_box,
+        Some("bigpdfview-folder-open-symbolic"),
+        &tr("Open folder..."),
+        menu_shortcuts.get("open_folder").map(String::as_str),
+        move || {
+            crate::open_folder::show_open_folder_dialog(
+                folder_open_context.clone(),
+                folder_last_directory.clone(),
             );
         },
     );
@@ -288,6 +308,7 @@ pub(crate) fn build_arquivo_group(
     (
         arquivo_box,
         file_open_item,
+        file_folder_item,
         file_print_item,
         refresh_recents,
     )

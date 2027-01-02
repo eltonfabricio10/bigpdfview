@@ -44,6 +44,7 @@ pub(crate) struct MainMenu {
     pub(crate) ajuda_box: gtk::Box,
     pub(crate) sair_box: gtk::Box,
     pub(crate) file_open_item: gtk::Button,
+    pub(crate) file_folder_item: gtk::Button,
     pub(crate) edit_focus_item: gtk::Button,
     pub(crate) file_print_item: gtk::Button,
     pub(crate) fit_width_item: gtk::Button,
@@ -376,7 +377,7 @@ pub(crate) fn menu_shortcut_label(item: &gtk::Button) -> Option<gtk::Label> {
 /// Monta os seis grupos do menu.
 pub(crate) fn build_main_menu(ctx: &MenuContext) -> MainMenu {
     let menu_shortcuts = crate::session::current_app_settings().shortcuts;
-    let (arquivo_box, file_open_item, file_print_item, refresh_recents) =
+    let (arquivo_box, file_open_item, file_folder_item, file_print_item, refresh_recents) =
         build_arquivo_group(ctx, &menu_shortcuts);
     let (editar_box, edit_focus_item, settings_item, mut doc_sensitive_items) =
         build_editar_group(ctx, &menu_shortcuts);
@@ -404,6 +405,7 @@ pub(crate) fn build_main_menu(ctx: &MenuContext) -> MainMenu {
         ajuda_box,
         sair_box,
         file_open_item,
+        file_folder_item,
         edit_focus_item,
         file_print_item,
         fit_width_item,

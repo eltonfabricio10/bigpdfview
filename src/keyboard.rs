@@ -16,6 +16,8 @@ pub(crate) enum KeyAction {
     RotateRight,
     ToggleMirror,
     OpenFile,
+    /// Abrir uma pasta inteira (Ctrl+Shift+O).
+    OpenFolder,
     FocusSearch,
     Print,
     CopySelection,
@@ -56,6 +58,7 @@ pub(crate) fn passes_while_editing(action: KeyAction) -> bool {
     matches!(
         action,
         KeyAction::OpenFile
+            | KeyAction::OpenFolder
             | KeyAction::Print
             | KeyAction::FocusSearch
             | KeyAction::CloseTab
@@ -169,6 +172,9 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
     if has_only_ctrl && lowered == "o" {
         return Some(KeyAction::OpenFile);
     }
+    if modifiers & modifier_mask == ctrl_shift && lowered == "o" {
+        return Some(KeyAction::OpenFolder);
+    }
     if has_only_ctrl && lowered == "f" {
         return Some(KeyAction::FocusSearch);
     }
@@ -250,6 +256,7 @@ pub(crate) fn resolve_key_action(key: &str, modifiers: u32) -> Option<KeyAction>
 fn action_setting_key(action: KeyAction) -> &'static str {
     match action {
         KeyAction::OpenFile => "open_file",
+        KeyAction::OpenFolder => "open_folder",
         KeyAction::FocusSearch => "focus_search",
         KeyAction::Print => "print",
         KeyAction::NextPage => "next_page",
@@ -302,6 +309,7 @@ pub(crate) fn resolve_key_action_with_settings(
 ) -> Option<KeyAction> {
     let custom_map = [
         ("open_file", KeyAction::OpenFile),
+        ("open_folder", KeyAction::OpenFolder),
         ("focus_search", KeyAction::FocusSearch),
         ("print", KeyAction::Print),
         ("next_page", KeyAction::NextPage),

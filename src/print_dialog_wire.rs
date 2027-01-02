@@ -14,8 +14,8 @@ use crate::print_choice::{
 use crate::print_dialog::PrintDialog;
 use crate::print_flow::PrintExpectation;
 use crate::printing::{
-    cached_printers, cancel_print_previews, discover_printers_async, print_summary,
-    ManualDuplexPlan, ManualPassKind, PrinterDiscoveryResult,
+    cancel_print_previews, discover_printers_async, print_summary, ManualDuplexPlan,
+    ManualPassKind, PrinterDiscoveryResult,
 };
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -412,33 +412,31 @@ impl PrintDialog {
             .map(|id| id.to_string())
             .unwrap_or_default();
         let user_chose = self.state.flags.destination_touched.get();
-        self.state.flags.applying.set(true);
-        self.controls.destination.destination_combo.remove_all();
-        let target = match result {
+        // Lista, destino e aviso calculados antes de tocar no
+        // combo: conferência da pré-carga que traz o mesmo não
+        // reconstrói nada (reconstruir igual dava mexida).
+        let (items, target, notice): (Vec<(String, String)>, String, Option<String>) = match result
+        {
             Ok(printers) if !printers.is_empty() => {
-                for printer in &printers {
-                    let label = if printer.is_default {
-                        trf("{printer} (default)", &[("printer", printer.name.clone())])
-                    } else {
-                        printer.name.clone()
-                    };
-                    self.controls
-                        .destination
-                        .destination_combo
-                        .append(Some(&format!("printer:{}", printer.name)), &label);
-                }
-                self.controls
-                    .destination
-                    .destination_combo
-                    .append(Some("file"), &tr("Save as PDF…"));
-                self.controls.destination.discovery_box.set_visible(false);
-                if user_chose
+                let mut items: Vec<(String, String)> = printers
+                    .iter()
+                    .map(|printer| {
+                        let label = if printer.is_default {
+                            trf("{printer} (default)", &[("printer", printer.name.clone())])
+                        } else {
+                            printer.name.clone()
+                        };
+                        (format!("printer:{}", printer.name), label)
+                    })
+                    .collect();
+                items.push(("file".to_string(), tr("Save as PDF…")));
+                let target = if user_chose
                     && (previous == "file"
                         || printers
                             .iter()
                             .any(|printer| previous == format!("printer:{}", printer.name)))
                 {
-                    previous
+                    previous.clone()
                 } else if let Some(last) = self
                     .last_printer
                     .as_ref()
@@ -451,47 +449,54 @@ impl PrintDialog {
                         .find(|printer| printer.is_default)
                         .unwrap_or(&printers[0]);
                     format!("printer:{}", chosen.name)
-                }
+                };
+                (items, target, None)
             }
-            Ok(_) => {
-                self.controls
-                    .destination
-                    .destination_combo
-                    .append(Some("none"), &tr("No printer found"));
-                self.controls
-                    .destination
-                    .destination_combo
-                    .append(Some("file"), &tr("Save as PDF…"));
-                self.show_discovery_notice(&tr("No printer found"), None);
-                if user_chose && previous == "file" {
-                    previous
-                } else {
-                    "file".to_string()
-                }
-            }
-            Err(error) => {
-                let (message, detail) = (error.message, error.detail);
-                self.controls
-                    .destination
-                    .destination_combo
-                    .append(Some("default"), &tr("System default printer"));
-                self.controls
-                    .destination
-                    .destination_combo
-                    .append(Some("file"), &tr("Save as PDF…"));
-                self.show_discovery_notice(&message, detail.as_deref());
+            Ok(_) => (
+                vec![
+                    ("none".to_string(), tr("No printer found")),
+                    ("file".to_string(), tr("Save as PDF…")),
+                ],
+                "file".to_string(),
+                Some(tr("No printer found")),
+            ),
+            Err(error) => (
+                vec![
+                    ("default".to_string(), tr("System default printer")),
+                    ("file".to_string(), tr("Save as PDF…")),
+                ],
                 if user_chose && (previous == "file" || previous == "default") {
-                    previous
+                    previous.clone()
                 } else {
                     "file".to_string()
-                }
-            }
+                },
+                Some(error.message),
+            ),
         };
+        self.controls.destination.discovery_box.set_visible(false);
+        if self.controls.destination.destination_combo.items() == items && previous == target {
+            if let Some(notice) = notice {
+                self.show_discovery_notice(&notice, None);
+            }
+            self.repaint_dialog();
+            return;
+        }
+        self.state.flags.applying.set(true);
+        self.controls.destination.destination_combo.remove_all();
+        for (id, label) in &items {
+            self.controls
+                .destination
+                .destination_combo
+                .append(Some(id), label);
+        }
         self.controls
             .destination
             .destination_combo
             .set_active_id(Some(&target));
         self.state.flags.applying.set(false);
+        if let Some(notice) = notice {
+            self.show_discovery_notice(&notice, None);
+        }
         self.repaint_dialog();
     }
 
@@ -526,18 +531,58 @@ impl PrintDialog {
         ));
     }
 
-    /// Descoberta inicial: cache da sessão ou busca em segundo
-    /// plano; sem CUPS, o destino já é arquivo.
-    pub(crate) fn start_initial_discovery(self: &Rc<Self>) {
-        if self.cups_available {
-            match cached_printers() {
-                Some(printers) => self.apply_discovery(Ok(printers)),
-                None => self.start_discovery(false),
-            }
-        } else {
+    /// Abertura a partir da pré-carga: os widgets já nasceram
+    /// com destino/papel/frente e verso finais; aqui só entra
+    /// a aba de opções, a memória da inicial e a conferência
+    /// do que estiver vencido, em segundo plano. Fresco não
+    /// sonda nada — abre pronto e fica pronto.
+    pub(crate) fn start_initial_discovery(
+        self: &Rc<Self>,
+        preloaded: &crate::print_preload::PreloadedPrintOptions,
+    ) {
+        if !self.cups_available {
             // Sem CUPS, o destino já é arquivo: nota do frente e
             // verso e resumo coerentes desde a abertura.
             self.rebuild_duplex_items(None);
+            return;
+        }
+        if preloaded.printers.is_none() {
+            // Nada pré-carregado ainda: busca em segundo plano
+            // como antes (o diálogo nasce "Procurando…").
+            self.start_discovery(false);
+            return;
+        }
+        match &preloaded.initial_printer {
+            Some(printer) => {
+                self.rebuild_printer_options(Some(printer), preloaded.announcement.as_ref());
+                let (applied, warned) = self.apply_remembered(printer);
+                if applied && !warned {
+                    self.show_toast(&trf(
+                        "Remembered options for {printer} applied.",
+                        &[("printer", printer.clone())],
+                    ));
+                }
+                if !preloaded.announcement_fresh {
+                    // Confere o anúncio vencido sem trocar a
+                    // tela: igual não reconstrói nada.
+                    self.update_duplex(Some(printer.clone()));
+                }
+            }
+            None => {
+                self.rebuild_duplex_items(None);
+                if preloaded.printers_fresh {
+                    self.show_discovery_notice(&tr("No printer found"), None);
+                }
+            }
+        }
+        if !preloaded.printers_fresh {
+            // Confere a lista vencida em segundo plano, sem
+            // spinner na tela já pronta: igual não mexe em nada.
+            *self.state.discovery_rx.borrow_mut() = Some(discover_printers_async(
+                self.backend.clone(),
+                false,
+                Some(self.state.wake.wake.clone()),
+            ));
         }
     }
 

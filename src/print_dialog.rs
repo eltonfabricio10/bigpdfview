@@ -22,9 +22,10 @@ use crate::print_choice::{
 };
 use crate::printing::{
     cached_printer_announcement, inspect_pdf_background, inspect_pdf_page_sizes_background,
-    paper_size_by_name, print_path, print_path_for_file, print_summary, printer_announcement,
-    Duplex, PreviewImage, PrintBackend, PrintColor, PrintOptions, PrintOrientation, PrintScale,
-    PrinterAnnouncement, PrinterDiscoveryResult, SheetOrder, PAPER_SIZES,
+    last_known_printer_announcement, paper_size_by_name, print_path, print_path_for_file,
+    print_summary, printer_announcement, Duplex, PreviewImage, PrintBackend, PrintColor,
+    PrintOptions, PrintOrientation, PrintScale, PrinterAnnouncement, PrinterDiscoveryResult,
+    SheetOrder, PAPER_SIZES,
 };
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -181,12 +182,19 @@ pub(crate) struct SheetControls {
     pub(crate) rotation_combo: crate::paper_combo::PrintCombo,
 }
 
+/// Fila + anúncio já montados na aba de opções.
+pub(crate) type AppliedAnnouncement = Option<(Option<String>, Option<PrinterAnnouncement>)>;
+
 /// Aba "Opções da impressora": o que a fila anuncia além dos
 /// controles do diálogo, montada quando a sonda volta.
 pub(crate) struct PrinterOptionControls {
     pub(crate) info: gtk::Label,
     pub(crate) history_button: gtk::Button,
     pub(crate) grid: gtk::Grid,
+    /// Último anúncio montado na aba (fila + anúncio):
+    /// conferência que traz o mesmo não reconstrói nada —
+    /// reconstruir igual fazia a tela dar mexida.
+    pub(crate) applied: Rc<RefCell<AppliedAnnouncement>>,
     pub(crate) combos: Rc<
         RefCell<
             Vec<(
@@ -396,9 +404,18 @@ fn show_dialog(
     let cups_available = backend.cups_available();
     // Memória por impressora e última impressora usada, lidas uma
     // vez ao abrir (o arquivo de configurações tem dono único).
-    // A lista de impressoras NÃO é buscada aqui: abrir o diálogo
-    // nunca espera o lpstat; a descoberta roda em segundo plano.
+    // Abrir o diálogo nunca espera sonda: as opções vêm da
+    // pré-carga feita ao abrir o documento, lida ANTES de
+    // montar qualquer widget — destino, papel e frente e
+    // verso nascem prontos, sem mexida (pedido do usuário).
+    // Guardado vencido confere em segundo plano depois.
     let settings = crate::session::current_app_settings();
+    let preloaded = crate::print_preload::snapshot(settings.last_printer.as_deref());
+    let remembered_paper = preloaded
+        .initial_printer
+        .as_ref()
+        .and_then(|printer| settings.print_options_by_printer.get(printer))
+        .map(|remembered| remembered.paper.clone());
     // Foto das marcas deste documento: sem marcas, o
     // interruptor nasce desabilitado; com marcas, desligado.
     let marks = crate::text_highlight::print_marks_for(controller, &document_path);
@@ -414,8 +431,9 @@ fn show_dialog(
         !notes.is_empty(),
         document_rotation,
         default_file_dir.as_deref(),
+        &preloaded,
+        remembered_paper.as_deref(),
     );
-    crate::print_dialog_build::fit_to_content(&shell, &controller.chrome.window);
     if preselect_current_page {
         // Antes de ligar os sinais: nasce em "Página atual (N)"
         // sem disparar mudança de usuário, e o intervalo
@@ -458,13 +476,33 @@ fn show_dialog(
         state,
     });
     *dialog.state.self_weak.borrow_mut() = Some(Rc::downgrade(&dialog));
+    // Anúncio pré-carregado já vale para validação e área de
+    // impressão; fresco também entra no cache do diálogo
+    // (vencido confere em segundo plano, sem trocar a tela).
+    *dialog.state.duplex.supported.borrow_mut() = preloaded
+        .announcement
+        .as_ref()
+        .and_then(|announcement| announcement.duplex.clone());
+    if preloaded.announcement_fresh {
+        if let Some(printer) = &preloaded.initial_printer {
+            dialog
+                .state
+                .duplex
+                .cache
+                .borrow_mut()
+                .insert(printer.clone(), preloaded.announcement.clone());
+        }
+    }
     dialog.wire_controls();
     dialog.wire_preview_navigation();
     dialog.wire_file_chooser();
     dialog.wire_event_handler();
-    dialog.start_initial_discovery();
+    dialog.start_initial_discovery(&preloaded);
     dialog.refresh_summary();
     dialog.wire_actions();
+    // Mede só depois de tudo montado e sincronizado, ainda
+    // antes de apresentar: nasce no tamanho final.
+    crate::print_dialog_build::fit_to_content(&dialog.shell, &controller.chrome.window);
     dialog.shell.dialog.present();
     if !cups_available {
         // Sem CUPS o destino já é arquivo; o porquê é aviso
@@ -773,15 +811,18 @@ impl PrintDialog {
                 )
             });
         }
-        cached_printer_announcement(printer).and_then(|announcement| {
-            announcement.and_then(|announcement| {
-                crate::printable_area::printable_area_for(
-                    &announcement.printable_areas,
-                    paper,
-                    selected_announced,
-                    duplex,
-                )
-            })
+        // Fresco ou último conhecido: o tracejado nasce com o
+        // guardado, sem esperar a conferência.
+        let announcement = cached_printer_announcement(printer)
+            .and_then(|announcement| announcement)
+            .or_else(|| last_known_printer_announcement(printer));
+        announcement.and_then(|announcement| {
+            crate::printable_area::printable_area_for(
+                &announcement.printable_areas,
+                paper,
+                selected_announced,
+                duplex,
+            )
         })
     }
 
@@ -1044,6 +1085,28 @@ impl PrintDialog {
             .unwrap_or(DuplexChoice::OneSided);
         let has_long = supported.is_none_or(|list| list.contains(&Duplex::LongEdge));
         let has_short = supported.is_none_or(|list| list.contains(&Duplex::ShortEdge));
+        // Lista igual à que já está no combo: não reconstrói
+        // (a conferência da pré-carga traz o mesmo anúncio e
+        // reconstruir fazia o campo dar mexida).
+        let mut wanted = vec![DuplexChoice::OneSided.id()];
+        if has_long {
+            wanted.push(DuplexChoice::AutomaticLongEdge.id());
+        }
+        if has_short {
+            wanted.push(DuplexChoice::AutomaticShortEdge.id());
+        }
+        wanted.push(DuplexChoice::Manual.id());
+        let current_ids: Vec<String> = self
+            .controls
+            .sheet
+            .duplex_combo
+            .items()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        if current_ids.iter().map(String::as_str).collect::<Vec<_>>() == wanted {
+            return;
+        }
         self.state.flags.applying.set(true);
         self.controls.sheet.duplex_combo.remove_all();
         self.controls.sheet.duplex_combo.append(
@@ -1361,15 +1424,21 @@ impl PrintDialog {
         let current = self.controls.pages.paper_combo.active_id();
         // Trocar de fila sem memória dela: padrão anunciado
         // manda. Sem impressora (arquivo): mantém o atual.
+        // Conferência da pré-carga com a pessoa já tendo
+        // escolhido: a escolha dela fica, nunca volta sozinha
+        // para o lembrado/padrão.
+        let keep_current = printer.is_none()
+            || (self.state.flags.controls_touched.get()
+                && current
+                    .as_deref()
+                    .is_some_and(|current| papers.iter().any(|paper| paper.media == current)));
         let chosen = crate::paper_sizes::choose_paper(
             &papers,
-            remembered.or_else(|| {
-                if printer.is_none() {
-                    current.as_deref()
-                } else {
-                    None
-                }
-            }),
+            if keep_current {
+                current.as_deref()
+            } else {
+                remembered
+            },
             default,
         )
         .map(|paper| paper.media.to_string());
@@ -1394,11 +1463,27 @@ impl PrintDialog {
                     .as_deref()
                     .and_then(crate::paper_sizes::custom_paper_dimensions)
             });
+        // Lista e escolha iguais às que já estão no combo:
+        // não reconstrói — era essa troca igual que fazia o
+        // campo dar mexida na abertura.
+        let wanted_items: Vec<(String, String)> = papers
+            .iter()
+            .map(|paper| {
+                (
+                    paper.media.to_string(),
+                    crate::paper_sizes::paper_label(paper),
+                )
+            })
+            .collect();
+        if self.controls.pages.paper_combo.items() != wanted_items || current != chosen {
+            self.state.flags.applying.set(true);
+            self.controls
+                .pages
+                .paper_combo
+                .set_papers(&papers, chosen.as_deref());
+            self.state.flags.applying.set(false);
+        }
         self.state.flags.applying.set(true);
-        self.controls
-            .pages
-            .paper_combo
-            .set_papers(&papers, chosen.as_deref());
         if let Some((width, height)) = custom_dimensions {
             self.controls.pages.custom_paper_width_spin.set_value(width);
             self.controls
@@ -1423,6 +1508,15 @@ impl PrintDialog {
         announcement: Option<&PrinterAnnouncement>,
     ) {
         let controls = &self.controls.printer_options;
+        // Mesmo anúncio da mesma fila já montado: não
+        // reconstrói (conferência da pré-carga) — reconstruir
+        // igual mexia na tela e desfazia escolha já feita.
+        let applied_key = (printer.map(str::to_string), announcement.cloned());
+        if controls.applied.borrow().as_ref() == Some(&applied_key) {
+            self.sync_printer_option_mirrors();
+            return;
+        }
+        *controls.applied.borrow_mut() = Some(applied_key);
         while let Some(child) = controls.grid.first_child() {
             controls.grid.remove(&child);
         }
@@ -1563,10 +1657,16 @@ impl PrintDialog {
             self.refresh_summary();
             return;
         }
-        *self.state.duplex.supported.borrow_mut() = None;
-        self.rebuild_duplex_items(None);
-        self.rebuild_paper_items(Some(&printer), None);
-        self.rebuild_printer_options(Some(&printer), None);
+        // Sem anúncio fresco: o último conhecido (vencido)
+        // segura a tela como nasceu enquanto a sonda confere
+        // em segundo plano — voltar ao catálogo genérico e
+        // trocar de novo era a mexida. Sem conhecido nenhum,
+        // catálogo e automático com aviso, como antes.
+        let interim = last_known_printer_announcement(&printer);
+        *self.state.duplex.supported.borrow_mut() = interim.as_ref().and_then(|a| a.duplex.clone());
+        self.rebuild_duplex_items(interim.as_ref().and_then(|a| a.duplex.as_ref()));
+        self.rebuild_paper_items(Some(&printer), interim.as_ref());
+        self.rebuild_printer_options(Some(&printer), interim.as_ref());
         self.state.preview.dirty.set(true);
         self.refresh_summary();
         if !self

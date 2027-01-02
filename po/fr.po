@@ -333,6 +333,9 @@ msgstr "Raccourcis clavier"
 msgid "Open file"
 msgstr "Ouvrir un fichier"
 
+msgid "Open folder"
+msgstr "Ouvrir le dossier"
+
 msgid "Search"
 msgstr "Rechercher"
 
@@ -443,6 +446,9 @@ msgstr "Ouvrez un PDF pour commencer à lire ou choisissez un document récent. 
 
 msgid "Open PDF…"
 msgstr "Ouvrir un PDF…"
+
+msgid "Open folder…"
+msgstr "Ouvrir le dossier…"
 
 msgid "Recent"
 msgstr "Récents"
@@ -838,6 +844,9 @@ msgstr "Menu"
 msgid "Open PDF..."
 msgstr "Ouvrir un PDF..."
 
+msgid "Open folder..."
+msgstr "Ouvrir le dossier..."
+
 msgid "Search in document"
 msgstr "Rechercher dans le document"
 
@@ -873,6 +882,9 @@ msgstr "Quitter"
 
 msgid "Open a PDF with the toolbar button or from the menu."
 msgstr "Ouvrez un PDF avec le bouton de la barre d’outils ou depuis le menu."
+
+msgid "Open a folder from the menu."
+msgstr "Ouvrez un dossier depuis le menu."
 
 msgid "Mirrored view (screen only — printing uses the original)."
 msgstr "Vue inversée (écran uniquement — l'impression utilise l'original)."
@@ -1088,6 +1100,56 @@ msgstr "Ouverture de {filename} annulée."
 
 msgid "New tab"
 msgstr "Nouvel onglet"
+
+msgid "Choose folder"
+msgstr "Choisir le dossier"
+
+msgid "Could not open the folder picker: {error}"
+msgstr "Impossible d’ouvrir le sélecteur de dossier : {error}"
+
+msgid "Include subfolders"
+msgstr "Inclure les sous-dossiers"
+
+msgid "Open every PDF in “{folder}”, each in its own tab?"
+msgstr "Ouvrir tous les PDF de « {folder} », chacun dans son onglet ?"
+
+msgid "Open PDFs"
+msgstr "Ouvrir les PDF"
+
+msgid "Could not read this folder. Try again in a moment."
+msgstr "Impossible de lire ce dossier. Réessayez dans un instant."
+
+msgid "No PDF found in this folder or its subfolders."
+msgstr "Aucun PDF trouvé dans ce dossier ni dans ses sous-dossiers."
+
+msgid "No PDF found in this folder."
+msgstr "Aucun PDF trouvé dans ce dossier."
+
+msgid "{count} PDF was found. Open it in a tab?"
+msgid_plural "{count} PDFs were found. Open all of them, each in its own tab?"
+msgstr[0] "{count} PDF trouvé. L’ouvrir dans un onglet ?"
+msgstr[1] "{count} PDF trouvés. Tous les ouvrir, chacun dans son onglet ?"
+
+msgid "Open all"
+msgstr "Tout ouvrir"
+
+msgid "{count} PDF opened."
+msgid_plural "{count} PDFs opened."
+msgstr[0] "{count} PDF ouvert."
+msgstr[1] "{count} PDF ouverts."
+
+msgid "Every PDF in this folder is already open."
+msgstr "Tous les PDF de ce dossier sont déjà ouverts."
+
+msgid "{count} was already open and was not duplicated."
+msgid_plural "{count} were already open and were not duplicated."
+msgstr[0] "{count} était déjà ouvert et n’a pas été dupliqué."
+msgstr[1] "{count} étaient déjà ouverts et n’ont pas été dupliqués."
+
+msgid "{count} subfolder could not be read and was skipped."
+msgid_plural "{count} subfolders could not be read and were skipped."
+msgstr[0] "{count} sous-dossier n’a pas pu être lu et a été ignoré."
+msgstr[1] "{count} sous-dossiers n’ont pas pu être lus et ont été ignorés."
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
 msgstr "Texte sélectionné des pages {first} à {last}. Appuyez sur Ctrl+C pour copier."
@@ -1434,11 +1496,17 @@ msgstr "Affiche une ligne en pointillés dans l’aperçu sur la bordure que cet
 msgid "Destination"
 msgstr "Destination"
 
-msgid "Searching for printers…"
-msgstr "Recherche d’imprimantes…"
-
 msgid "Save as PDF…"
 msgstr "Enregistrer en PDF…"
+
+msgid "No printer found"
+msgstr "Aucune imprimante trouvée"
+
+msgid "{printer} (default)"
+msgstr "{printer} (par défaut)"
+
+msgid "Searching for printers…"
+msgstr "Recherche d’imprimantes…"
 
 msgid "{stem}-printing.pdf"
 msgstr "{stem}-impression.pdf"
@@ -1577,12 +1645,6 @@ msgstr "Échelle changée en « Ajuster à la page » : la taille réelle ne tie
 
 msgid "Remembered options for {printer} applied."
 msgstr "Options mémorisées de {printer} appliquées."
-
-msgid "{printer} (default)"
-msgstr "{printer} (par défaut)"
-
-msgid "No printer found"
-msgstr "Aucune imprimante trouvée"
 
 msgid "System default printer"
 msgstr "Imprimante par défaut du système"
@@ -2391,11 +2453,17 @@ msgstr "État"
 msgid "Location"
 msgstr "Emplacement"
 
+msgid "Connection"
+msgstr "Connexion"
+
 msgid "Address"
 msgstr "Adresse"
 
 msgid "Driver"
 msgstr "Pilote"
+
+msgid "Network"
+msgstr "Réseau"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "L'impression n'est pas disponible sur cet ordinateur. Vous pouvez toujours enregistrer le document comme fichier PDF."

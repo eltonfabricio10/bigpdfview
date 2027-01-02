@@ -407,13 +407,15 @@ pub fn clean_choices(choices: &[(String, String)]) -> Vec<(String, String)> {
 }
 
 /// O que o sistema sabe da impressora além das opções: modelo,
-/// estado, localização, endereço e driver, em linguagem simples.
+/// estado, localização, conexão, endereço e driver, em linguagem
+/// simples.
 /// Campo que o sistema não anuncia fica fora.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PrinterSystemInfo {
     pub model: Option<String>,
     pub state: Option<String>,
     pub location: Option<String>,
+    pub connection: Option<String>,
     pub address: Option<String>,
     pub driver: Option<String>,
 }
@@ -425,6 +427,7 @@ impl PrinterSystemInfo {
             (tr("Model"), &self.model),
             (tr("State"), &self.state),
             (tr("Location"), &self.location),
+            (tr("Connection"), &self.connection),
             (tr("Address"), &self.address),
             (tr("Driver"), &self.driver),
         ]
@@ -463,14 +466,36 @@ pub(crate) fn readable_address(uri: &str) -> Option<String> {
     (!address.is_empty()).then_some(address)
 }
 
-/// Driver legível a partir da interface anunciada: nome do
-/// arquivo sem caminho nem extensão; "everywhere" é a
-/// impressora que dispensa driver. Arquivo com o nome da fila
-/// não diz nada além do modelo e fica fora.
+/// Tipo de conexão em linguagem simples, pelo esquema do
+/// endereço que o sistema anuncia: cabo USB, rede ou outra.
+/// Sem esquema reconhecível (fila temporária gerenciada,
+/// "direct" antigo) não se inventa tipo nenhum: a linha some.
+pub(crate) fn readable_connection(uri: &str) -> Option<String> {
+    let (scheme, _) = uri.split_once("://")?;
+    match scheme.to_ascii_lowercase().as_str() {
+        "usb" => Some("USB".to_string()),
+        "ipp" | "ipps" | "http" | "https" | "socket" | "lpd" | "dnssd" | "smb" => {
+            Some(tr("Network"))
+        }
+        "implicitclass" => None,
+        "" => None,
+        _ => Some(tr("Other")),
+    }
+}
+
+/// Driver legível a partir da interface anunciada: nome de
+/// exibição ("Canon Printer, driverless, 2.1.1") aparece
+/// exatamente como anunciado; nome de arquivo perde caminho
+/// e extensão; "everywhere" sozinho é a impressora que
+/// dispensa driver, sem nome anunciado para mostrar. Arquivo
+/// com o nome da fila não diz nada além do modelo e fica fora.
 pub(crate) fn readable_driver(interface: &str, printer: &str) -> Option<String> {
     let interface = interface.trim();
     if interface.eq_ignore_ascii_case("everywhere") {
         return Some(tr("Built-in (no driver needed)"));
+    }
+    if interface.contains([' ', ',']) && !interface.contains('/') {
+        return Some(interface.chars().take(120).collect());
     }
     let base = interface.rsplit('/').next().unwrap_or(interface);
     if base.eq_ignore_ascii_case("everywhere") {
@@ -524,7 +549,12 @@ pub fn parse_printer_system_info(output: &str, printer: &str) -> PrinterSystemIn
             "Description" => info.model = Some(value.to_string()),
             "Location" => info.location = Some(value.to_string()),
             "Device URI" | "Connection" => {
-                info.address = info.address.take().or_else(|| readable_address(value))
+                if info.address.is_none() {
+                    info.address = readable_address(value);
+                }
+                if info.connection.is_none() {
+                    info.connection = readable_connection(value);
+                }
             }
             "Interface" => info.driver = readable_driver(value, printer),
             _ => {}
@@ -555,7 +585,10 @@ pub fn parse_printer_attributes(output: &str, printer: &str) -> PrinterSystemInf
                 info.model.get_or_insert_with(|| value.to_string());
             }
             "printer-location" => info.location = Some(value.to_string()),
-            "device-uri" => info.address = readable_address(value),
+            "device-uri" => {
+                info.address = readable_address(value);
+                info.connection = readable_connection(value);
+            }
             "ppd-name" => info.driver = readable_driver(value, printer),
             "printer-state" => {
                 info.state = match value {
@@ -576,19 +609,27 @@ pub fn parse_printer_attributes(output: &str, printer: &str) -> PrinterSystemInf
 /// endereço que vale para qualquer fila — padrão, segunda ou
 /// temporária — mesmo quando os atributos não o anunciam.
 pub fn parse_device_address(output: &str, printer: &str) -> Option<String> {
+    parse_device_uri(output, printer).and_then(|uri| readable_address(&uri))
+}
+
+/// Tipo de conexão pelo mesmo `lpstat -v <fila>`.
+pub fn parse_device_connection(output: &str, printer: &str) -> Option<String> {
+    parse_device_uri(output, printer).and_then(|uri| readable_connection(&uri))
+}
+
+fn parse_device_uri(output: &str, printer: &str) -> Option<String> {
     output.lines().find_map(|line| {
         let rest = line.trim().strip_prefix("device for ")?;
         let (name, uri) = rest.split_once(": ")?;
-        (name.trim() == printer)
-            .then(|| readable_address(uri.trim()))
-            .flatten()
+        (name.trim() == printer).then(|| uri.trim().to_string())
     })
 }
 
 /// Driver pelo nome que o arquivo da fila anuncia
-/// (`*NickName: "Canon G4010 series - IPP Everywhere"` ou o
-/// nome do driver do fabricante). Fila sem driver de verdade
-/// diz isso no nome; o resto aparece como anunciado.
+/// (`*NickName: "Canon Printer, driverless, 2.1.1"`), exatamente
+/// como anunciado — inclusive quando o nome diz que a fila
+/// dispensa driver; o genérico "embutido" só entra quando
+/// ninguém anuncia nome nenhum.
 pub fn parse_ppd_driver(ppd: &str) -> Option<String> {
     for line in ppd.lines() {
         let Some(rest) = line.trim().strip_prefix("*NickName:") else {
@@ -597,10 +638,6 @@ pub fn parse_ppd_driver(ppd: &str) -> Option<String> {
         let name = rest.trim().trim_matches('"').trim();
         if name.is_empty() || name.chars().any(char::is_control) {
             return None;
-        }
-        let lower = name.to_ascii_lowercase();
-        if lower.contains("ipp everywhere") || lower.contains("driverless") {
-            return Some(tr("Built-in (no driver needed)"));
         }
         return Some(name.chars().take(120).collect());
     }
@@ -665,8 +702,19 @@ impl PrinterSystemInfo {
         self.model = self.model.take().or(other.model);
         self.state = self.state.take().or(other.state);
         self.location = self.location.take().or(other.location);
+        self.connection = self.connection.take().or(other.connection);
         self.address = self.address.take().or(other.address);
-        self.driver = self.driver.take().or(other.driver);
+        // Nome de driver anunciado ganha do genérico "embutido"
+        // de outra fonte ("everywhere" sem nome): o cartão
+        // mostra "Canon Printer, driverless, 2.1.1", não o
+        // genérico, quando alguma fonte anuncia o nome.
+        let generic = tr("Built-in (no driver needed)");
+        self.driver = match (self.driver.take(), other.driver) {
+            (Some(current), Some(announced)) if current == generic && announced != generic => {
+                Some(announced)
+            }
+            (current, announced) => current.or(announced),
+        };
     }
 }
 
@@ -903,6 +951,7 @@ BRMediaType/Media Type: *Plain EnvThick EnvThin RecycledPaper\n";
         assert_eq!(info.model.as_deref(), Some("Brother DCP-L2540DW"));
         assert_eq!(info.state.as_deref(), Some("Ready"));
         assert_eq!(info.location.as_deref(), Some("Sala de estudos"));
+        assert_eq!(info.connection.as_deref(), Some("Network"));
         assert_eq!(info.address.as_deref(), Some("192.168.0.10"));
         assert_eq!(info.driver.as_deref(), Some("Brother DCP L2540DW"));
         // CUPS atual: endereço em "Device URI", sem linha de
@@ -919,6 +968,7 @@ BRMediaType/Media Type: *Plain EnvThick EnvThin RecycledPaper\n";
             info.address.as_deref(),
             Some("Canon G4010 series._ipp._tcp.local")
         );
+        assert_eq!(info.connection.as_deref(), Some("Network"));
         assert_eq!(info.driver, None);
         // Endereço pelo `lpstat -v`, qualquer fila; fila
         // gerenciada de outra não inventa endereço.
@@ -934,10 +984,43 @@ BRMediaType/Media Type: *Plain EnvThick EnvThin RecycledPaper\n";
             parse_device_address("device for Segunda: implicitclass://Segunda/\n", "Segunda"),
             None
         );
-        // Driver pelo nome no arquivo da fila.
+        // Conexão pelo mesmo `lpstat -v`: rede, USB, outra e
+        // fila gerenciada sem tipo inventado.
+        assert_eq!(
+            parse_device_connection(
+                "device for Segunda: socket://192.168.0.20:9100\n",
+                "Segunda"
+            )
+            .as_deref(),
+            Some("Network")
+        );
+        assert_eq!(
+            parse_device_connection("device for Casa: usb://Brother/DCP?serial=X\n", "Casa")
+                .as_deref(),
+            Some("USB")
+        );
+        assert_eq!(
+            parse_device_connection("device for Velha: parallel:/dev/lp0\n", "Velha"),
+            None
+        );
+        assert_eq!(
+            parse_device_connection("device for Velha: parallel://dev/lp0\n", "Velha").as_deref(),
+            Some("Other")
+        );
+        assert_eq!(
+            parse_device_connection("device for Segunda: implicitclass://Segunda/\n", "Segunda"),
+            None
+        );
+        // Driver pelo nome no arquivo da fila, exatamente como
+        // anunciado — inclusive o "driverless" da Canon do
+        // Elton, que antes virava o genérico "embutido".
+        assert_eq!(
+            parse_ppd_driver("*NickName: \"Canon Printer, driverless, 2.1.1\"\n").as_deref(),
+            Some("Canon Printer, driverless, 2.1.1")
+        );
         assert_eq!(
             parse_ppd_driver("*NickName: \"Canon G4010 series - IPP Everywhere\"\n").as_deref(),
-            Some("Built-in (no driver needed)")
+            Some("Canon G4010 series - IPP Everywhere")
         );
         assert_eq!(
             parse_ppd_driver("*NickName: \"Canon G4010 series CUPS+Gutenprint\"\n").as_deref(),
@@ -952,6 +1035,7 @@ BRMediaType/Media Type: *Plain EnvThick EnvThin RecycledPaper\n";
         let info = parse_printer_system_info(usb, "Casa");
         assert_eq!(info.model.as_deref(), Some("Casa"));
         assert_eq!(info.state.as_deref(), Some("Printing"));
+        assert_eq!(info.connection.as_deref(), Some("USB"));
         assert_eq!(info.address.as_deref(), Some("Brother DCP-L2540DW"));
         assert_eq!(info.driver.as_deref(), Some("Built-in (no driver needed)"));
     }
@@ -972,10 +1056,54 @@ printer-state=3 printer-state-reasons=none";
         assert_eq!(info.model.as_deref(), Some("HP LaserJet Pro M404dn"));
         assert_eq!(info.state.as_deref(), Some("Ready"));
         assert_eq!(info.location.as_deref(), Some("Quarto"));
+        assert_eq!(info.connection.as_deref(), Some("Network"));
         assert_eq!(info.address.as_deref(), Some("192.168.0.20"));
         // Bandeja de saída traduzida nos dois jeitos de anunciar.
         assert_eq!(value_label("FaceUp"), "Face up");
         assert_eq!(value_label("face-down"), "Face down");
+    }
+
+    #[test]
+    fn canon_dnssd_card_shows_readable_address_driver_and_network() {
+        // Dados reais anunciados na Canon do Elton: URI dnssd
+        // com uuid e driver "Canon Printer, driverless, 2.1.1".
+        // O cartão mostra endereço legível (sem esquema nem
+        // uuid), o nome do driver como anunciado e Rede.
+        let mut info = parse_printer_system_info(
+            "printer Canon_G4010 is idle.  enabled since today\n\
+\tDescription: Canon G4010 series\n\
+\tDevice URI: dnssd://Canon%20G4010%20series._ipp._tcp.local/?uuid=00000000-0000-1000-8000-00183d21d732\n",
+            "Canon_G4010",
+        );
+        info.fill_missing(parse_printer_attributes(
+            "device-uri=dnssd://Canon%20G4010%20series._ipp._tcp.local/?uuid=00000000-0000-1000-8000-00183d21d732 \
+ppd-name='Canon Printer, driverless, 2.1.1' printer-state=3",
+            "Canon_G4010",
+        ));
+        assert_eq!(
+            info.address.as_deref(),
+            Some("Canon G4010 series._ipp._tcp.local")
+        );
+        assert_eq!(
+            info.driver.as_deref(),
+            Some("Canon Printer, driverless, 2.1.1")
+        );
+        assert_eq!(info.connection.as_deref(), Some("Network"));
+        // Genérico de uma fonte ("everywhere") não esconde o
+        // nome anunciado por outra.
+        let mut generic = parse_printer_attributes("ppd-name=everywhere", "Canon_G4010");
+        assert_eq!(
+            generic.driver.as_deref(),
+            Some("Built-in (no driver needed)")
+        );
+        generic.fill_missing(PrinterSystemInfo {
+            driver: parse_ppd_driver("*NickName: \"Canon Printer, driverless, 2.1.1\"\n"),
+            ..Default::default()
+        });
+        assert_eq!(
+            generic.driver.as_deref(),
+            Some("Canon Printer, driverless, 2.1.1")
+        );
     }
 
     #[test]

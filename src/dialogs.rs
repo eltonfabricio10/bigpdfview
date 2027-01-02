@@ -579,7 +579,7 @@ struct SettingsSave {
     settings: AppSettings,
     shortcut_buttons: Vec<gtk::Button>,
     shortcut_values: Rc<RefCell<Vec<String>>>,
-    shortcut_actions: [(&'static str, String); 19],
+    shortcut_actions: [(&'static str, String); 20],
     layout_combo: gtk::DropDown,
     layout_ids: [&'static str; 3],
     zoom_mode_combo: gtk::DropDown,
@@ -1024,7 +1024,7 @@ struct ShortcutsSection {
     section: gtk::Frame,
     buttons: Vec<gtk::Button>,
     values: Rc<RefCell<Vec<String>>>,
-    actions: [(&'static str, String); 19],
+    actions: [(&'static str, String); 20],
 }
 
 /// Combinação apertada virando o texto gravado ("Ctrl+Shift+L").
@@ -1102,6 +1102,7 @@ fn build_shortcuts_section(settings: &AppSettings, show_toast: &SettingsToast) -
     shortcut_grid.set_margin_end(16);
     let shortcut_actions = [
         ("open_file", tr("Open file")),
+        ("open_folder", tr("Open folder")),
         ("focus_search", tr("Search")),
         ("print", tr("Print")),
         ("next_page", tr("Next page")),

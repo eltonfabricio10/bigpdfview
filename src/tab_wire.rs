@@ -304,20 +304,25 @@ pub(crate) fn wire_keyboard(
         let action = crate::session::with_current_app_settings(|settings| {
             crate::keyboard::resolve_key_action_with_settings(&key_name, state.bits(), settings)
         });
-        if let Some(KeyAction::OpenFile) = action {
+        if let Some(action @ (KeyAction::OpenFile | KeyAction::OpenFolder)) = action {
+            let open_context = OpenDocumentContext {
+                poppler: keyboard_controller.services.poppler.clone(),
+                printer: keyboard_controller.services.printer.clone(),
+                app: open_app.clone(),
+                window: open_window.clone(),
+                tab_manager: open_tab_manager.clone(),
+                title_label: keyboard_controller.chrome.title.clone(),
+                print_button: keyboard_controller.chrome.print_button.clone(),
+                toolbar_host: keyboard_controller.chrome.toolbar_host.clone(),
+                search_host: keyboard_controller.chrome.search_host.clone(),
+                toast_overlay: keyboard_controller.chrome.toast_overlay.clone(),
+            };
+            if action == KeyAction::OpenFolder {
+                crate::open_folder::show_open_folder_dialog(open_context, last_directory.clone());
+                return gtk::glib::Propagation::Stop;
+            }
             show_open_dialog(
-                OpenDocumentContext {
-                    poppler: keyboard_controller.services.poppler.clone(),
-                    printer: keyboard_controller.services.printer.clone(),
-                    app: open_app.clone(),
-                    window: open_window.clone(),
-                    tab_manager: open_tab_manager.clone(),
-                    title_label: keyboard_controller.chrome.title.clone(),
-                    print_button: keyboard_controller.chrome.print_button.clone(),
-                    toolbar_host: keyboard_controller.chrome.toolbar_host.clone(),
-                    search_host: keyboard_controller.chrome.search_host.clone(),
-                    toast_overlay: keyboard_controller.chrome.toast_overlay.clone(),
-                },
+                open_context,
                 Some(keyboard_controller.clone()),
                 last_directory.clone(),
             );

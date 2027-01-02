@@ -26,6 +26,7 @@ src/ocr_language.rs
 src/ocr_prefs.rs
 src/ocr_ui.rs
 src/open_flow.rs
+src/open_folder.rs
 src/page_cache.rs
 src/page_geometry.rs
 src/page_interaction.rs
@@ -50,6 +51,7 @@ src/print_flow.rs
 src/print_history.rs
 src/print_history_dialog.rs
 src/print_plan.rs
+src/print_preload.rs
 src/print_progress.rs
 src/print_selection.rs
 src/print_tracking.rs

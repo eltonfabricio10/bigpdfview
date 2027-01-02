@@ -330,6 +330,9 @@ msgstr ""
 msgid "Open file"
 msgstr ""
 
+msgid "Open folder"
+msgstr ""
+
 msgid "Search"
 msgstr ""
 
@@ -439,6 +442,9 @@ msgid "Open a PDF to start reading or choose a recent document. You can also dra
 msgstr ""
 
 msgid "Open PDF…"
+msgstr ""
+
+msgid "Open folder…"
 msgstr ""
 
 msgid "Recent"
@@ -835,6 +841,9 @@ msgstr ""
 msgid "Open PDF..."
 msgstr ""
 
+msgid "Open folder..."
+msgstr ""
+
 msgid "Search in document"
 msgstr ""
 
@@ -869,6 +878,9 @@ msgid "Quit"
 msgstr ""
 
 msgid "Open a PDF with the toolbar button or from the menu."
+msgstr ""
+
+msgid "Open a folder from the menu."
 msgstr ""
 
 msgid "Mirrored view (screen only — printing uses the original)."
@@ -1085,6 +1097,56 @@ msgstr ""
 
 msgid "New tab"
 msgstr ""
+
+msgid "Choose folder"
+msgstr ""
+
+msgid "Could not open the folder picker: {error}"
+msgstr ""
+
+msgid "Include subfolders"
+msgstr ""
+
+msgid "Open every PDF in “{folder}”, each in its own tab?"
+msgstr ""
+
+msgid "Open PDFs"
+msgstr ""
+
+msgid "Could not read this folder. Try again in a moment."
+msgstr ""
+
+msgid "No PDF found in this folder or its subfolders."
+msgstr ""
+
+msgid "No PDF found in this folder."
+msgstr ""
+
+msgid "{count} PDF was found. Open it in a tab?"
+msgid_plural "{count} PDFs were found. Open all of them, each in its own tab?"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Open all"
+msgstr ""
+
+msgid "{count} PDF opened."
+msgid_plural "{count} PDFs opened."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Every PDF in this folder is already open."
+msgstr ""
+
+msgid "{count} was already open and was not duplicated."
+msgid_plural "{count} were already open and were not duplicated."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{count} subfolder could not be read and was skipped."
+msgid_plural "{count} subfolders could not be read and were skipped."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
 msgstr ""
@@ -1431,10 +1493,16 @@ msgstr ""
 msgid "Destination"
 msgstr ""
 
-msgid "Searching for printers…"
+msgid "Save as PDF…"
 msgstr ""
 
-msgid "Save as PDF…"
+msgid "No printer found"
+msgstr ""
+
+msgid "{printer} (default)"
+msgstr ""
+
+msgid "Searching for printers…"
 msgstr ""
 
 msgid "{stem}-printing.pdf"
@@ -1573,12 +1641,6 @@ msgid "Scale changed to “Fit to page”: actual size does not fit the booklet 
 msgstr ""
 
 msgid "Remembered options for {printer} applied."
-msgstr ""
-
-msgid "{printer} (default)"
-msgstr ""
-
-msgid "No printer found"
 msgstr ""
 
 msgid "System default printer"
@@ -2388,10 +2450,16 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
+msgid "Connection"
+msgstr ""
+
 msgid "Address"
 msgstr ""
 
 msgid "Driver"
+msgstr ""
+
+msgid "Network"
 msgstr ""
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."

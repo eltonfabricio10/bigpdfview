@@ -96,6 +96,9 @@ pub(crate) fn handle_key_action(controller: &ViewerController, action: KeyAction
         KeyAction::OpenFile => {
             controller.show_status(&tr("Open a PDF with the toolbar button or from the menu."));
         }
+        KeyAction::OpenFolder => {
+            controller.show_status(&tr("Open a folder from the menu."));
+        }
         KeyAction::Print => controller.submit_print(),
         KeyAction::FocusSearch => {
             controller.show_search();

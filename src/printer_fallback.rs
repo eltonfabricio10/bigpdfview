@@ -9,7 +9,8 @@
 
 use crate::print_history::{percent_encode, push_ipp_attribute, query_cups_ipp};
 use crate::printer_options::{
-    controlled_in_dialog, readable_address, readable_driver, PrinterOption, PrinterSystemInfo,
+    controlled_in_dialog, readable_address, readable_connection, readable_driver, PrinterOption,
+    PrinterSystemInfo,
 };
 use crate::printing::Duplex;
 use std::collections::HashMap;
@@ -291,6 +292,7 @@ pub fn parse_printer_fallback(payload: &[u8], printer: &str) -> Option<PrinterFa
                 _ => None,
             }),
         location: first_text(&attributes, "printer-location").map(str::to_string),
+        connection: device_uri.and_then(readable_connection),
         address: device_uri.and_then(readable_address),
         driver: first_text(&attributes, "ppd-name").and_then(|name| readable_driver(name, printer)),
     };

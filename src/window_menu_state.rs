@@ -50,6 +50,7 @@ pub(crate) fn wire_menu_state(
         ajuda_box,
         sair_box,
         file_open_item,
+        file_folder_item,
         edit_focus_item,
         file_print_item,
         fit_width_item,
@@ -69,6 +70,7 @@ pub(crate) fn wire_menu_state(
     let mut shortcut_label_map = HashMap::new();
     for (action, item) in [
         ("open_file", &file_open_item),
+        ("open_folder", &file_folder_item),
         ("focus_search", &edit_focus_item),
         ("print", &file_print_item),
         ("fit_width", &fit_width_item),
@@ -88,6 +90,7 @@ pub(crate) fn wire_menu_state(
     // hook de aba ativa os habilita ao abrir).
     let _always_enabled_items = [
         file_open_item,
+        file_folder_item,
         view_sidebar_item.clone(),
         view_auxiliary_sidebar_item.clone(),
         settings_item,

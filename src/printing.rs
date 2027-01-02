@@ -802,6 +802,13 @@ impl PrinterDiscoveryCache {
         }
     }
 
+    /// Última lista conhecida, mesmo vencida: o diálogo nasce
+    /// com ela (pronto, sem mexida) e confere em segundo plano.
+    pub fn last_known_printers(&self) -> Option<Vec<PrinterInfo>> {
+        let state = self.lock_state();
+        state.cached.as_ref().map(|(_, printers)| printers.clone())
+    }
+
     /// Pede a lista de impressoras sem bloquear: devolve um canal que
     /// recebe o resultado (na hora, se o cache estiver válido; senão
     /// quando a descoberta em segundo plano terminar).
@@ -894,6 +901,12 @@ pub fn cached_printers() -> Option<Vec<PrinterInfo>> {
     printer_discovery_cache().fresh_printers()
 }
 
+/// Última lista conhecida da sessão, mesmo vencida (ver
+/// `print_preload`: nascer pronto e conferir depois).
+pub fn last_known_printers() -> Option<Vec<PrinterInfo>> {
+    printer_discovery_cache().last_known_printers()
+}
+
 /// Descobre as impressoras em segundo plano e entrega o resultado
 /// pelo canal devolvido. Nunca bloqueia quem chama.
 pub fn discover_printers_async(
@@ -918,27 +931,39 @@ pub struct PrinterAnnouncement {
     pub printable_areas: Vec<crate::printable_area::PrintableMedia>,
 }
 
-/// Anúncios guardados da sessão, por impressora, com a mesma
-/// validade da lista de impressoras: reabrir o diálogo nesse
-/// intervalo já nasce com frente e verso e opções da
-/// impressora prontos, sem esperar a sonda voltar (o botão
-/// de opções aparecendo depois empurrava os controles).
-/// Passada a validade, sonda de novo — opção que mudou na
-/// fila aparece na abertura seguinte.
-type PrinterAnnouncementCache = Mutex<HashMap<String, (Instant, Option<PrinterAnnouncement>)>>;
+/// Anúncios guardados da sessão, por impressora: quando foi
+/// sondado, o anúncio e se ele estava completo. Completo e
+/// dentro da validade (a mesma da lista de impressoras) é
+/// fresco: reabrir nasce pronto sem sondar. Parcial ou
+/// vencido é só o último conhecido: nasce com a lista dele
+/// (sem mexida no combo de papel) e a sonda confere em
+/// segundo plano — guardar o parcial como fresco fazia a aba
+/// de opções nascer vazia de novo sem sondar outra vez.
+type PrinterAnnouncementCache =
+    Mutex<HashMap<String, (Instant, Option<PrinterAnnouncement>, bool)>>;
 
 fn printer_announcement_cache() -> &'static PrinterAnnouncementCache {
     static CACHE: OnceLock<PrinterAnnouncementCache> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// Anúncio guardado e ainda válido: `Some` de fora é "tem
-/// guardado", o de dentro é o anúncio. Só anúncio completo
-/// entra no guardado (ver `remember_printer_announcement`).
+/// Anúncio completo guardado e ainda válido: `Some` de fora
+/// é "tem guardado fresco", o de dentro é o anúncio.
 pub fn cached_printer_announcement(printer: &str) -> Option<Option<PrinterAnnouncement>> {
     let cache = printer_announcement_cache().lock().ok()?;
-    let (fetched_at, announcement) = cache.get(printer)?;
-    (fetched_at.elapsed() < PRINTER_CACHE_TTL).then(|| announcement.clone())
+    let (fetched_at, announcement, complete) = cache.get(printer)?;
+    (*complete && fetched_at.elapsed() < PRINTER_CACHE_TTL).then(|| announcement.clone())
+}
+
+/// Último anúncio conhecido, mesmo parcial ou vencido: o
+/// combo de papel nasce com a lista dele e a sonda confere
+/// depois, sem a mexida de trocar a lista na frente da
+/// pessoa.
+pub fn last_known_printer_announcement(printer: &str) -> Option<PrinterAnnouncement> {
+    let cache = printer_announcement_cache().lock().ok()?;
+    cache
+        .get(printer)
+        .and_then(|(_, announcement, _)| announcement.clone())
 }
 
 /// Anúncio completo para guardar: opções, endereço e driver
@@ -954,14 +979,27 @@ pub fn announcement_is_complete(announcement: &Option<PrinterAnnouncement>) -> b
     })
 }
 
-/// Guarda o anúncio que a sonda acabou de trazer, se ele
-/// estiver completo; parcial fica só na tela desta abertura.
+/// Guarda o anúncio que a sonda acabou de trazer: completo
+/// vira fresco; parcial vira só último conhecido (nasce com
+/// ele, confere depois). Parcial novo não apaga completo
+/// guardado, e "não descobriu nada" não apaga conhecido.
 pub fn remember_printer_announcement(printer: &str, announcement: Option<PrinterAnnouncement>) {
-    if !announcement_is_complete(&announcement) {
+    if announcement.is_none() {
         return;
     }
+    let complete = announcement_is_complete(&announcement);
     if let Ok(mut cache) = printer_announcement_cache().lock() {
-        cache.insert(printer.to_string(), (Instant::now(), announcement));
+        if !complete
+            && cache
+                .get(printer)
+                .is_some_and(|(_, _, was_complete)| *was_complete)
+        {
+            return;
+        }
+        cache.insert(
+            printer.to_string(),
+            (Instant::now(), announcement, complete),
+        );
     }
 }
 
@@ -1086,10 +1124,20 @@ fn printer_announcement_inner(
             .as_deref()
             .and_then(|text| crate::printer_options::parse_device_address(text, printer));
     }
+    if info.connection.is_none() {
+        info.connection = device_text
+            .as_deref()
+            .and_then(|text| crate::printer_options::parse_device_connection(text, printer));
+    }
     // Driver: o CUPS atual não anuncia interface nem nos
     // atributos; quem diz é o arquivo da fila permanente.
-    if info.driver.is_none() {
-        info.driver = crate::printer_options::queue_ppd_driver(printer);
+    // Nome anunciado ali ("Canon Printer, driverless, 2.1.1")
+    // ganha do genérico "embutido" que os atributos geram
+    // quando só dizem "everywhere".
+    if info.driver.is_none() || info.driver.as_deref() == Some(&tr("Built-in (no driver needed)")) {
+        if let Some(driver) = crate::printer_options::queue_ppd_driver(printer) {
+            info.driver = Some(driver);
+        }
     }
     // Fila temporária de rede: o endereço dela é o nome da
     // própria fila (`implicitclass://`), mas ela é sem driver
@@ -5319,6 +5367,7 @@ mod tests {
                 model: Some("EPSON L3250 Series".to_string()),
                 state: Some("Ready".to_string()),
                 location: None,
+                connection: Some("Network".to_string()),
                 address: Some("192.168.0.30".to_string()),
                 driver: Some("Built-in (no driver needed)".to_string()),
             },
@@ -5339,10 +5388,16 @@ mod tests {
             },
             printable_areas: Vec::new(),
         };
-        super::remember_printer_announcement("CacheTesteParcial", Some(partial));
+        super::remember_printer_announcement("CacheTesteParcial", Some(partial.clone()));
         assert_eq!(
             super::cached_printer_announcement("CacheTesteParcial"),
             None
+        );
+        // Parcial é último conhecido: nasce com ele e confere
+        // depois, sem mexida no combo de papel.
+        assert_eq!(
+            super::last_known_printer_announcement("CacheTesteParcial"),
+            Some(partial)
         );
         super::remember_printer_announcement("CacheTesteVazia", None);
         assert_eq!(super::cached_printer_announcement("CacheTesteVazia"), None);
@@ -5381,6 +5436,7 @@ mod tests {
                     model: Some("EPSON L3250 Series".to_string()),
                     state: Some("Ready".to_string()),
                     location: None,
+                    connection: Some("Network".to_string()),
                     address: Some("EPSON L3250 Series._ipp._tcp.local".to_string()),
                     driver: None,
                 },

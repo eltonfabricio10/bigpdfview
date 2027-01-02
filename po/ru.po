@@ -333,6 +333,9 @@ msgstr "Сочетания клавиш"
 msgid "Open file"
 msgstr "Открыть файл"
 
+msgid "Open folder"
+msgstr "Открыть папку"
+
 msgid "Search"
 msgstr "Поиск"
 
@@ -443,6 +446,9 @@ msgstr "Откройте PDF, чтобы начать чтение, или вы�
 
 msgid "Open PDF…"
 msgstr "Открыть PDF…"
+
+msgid "Open folder…"
+msgstr "Открыть папку…"
 
 msgid "Recent"
 msgstr "Недавние"
@@ -840,6 +846,9 @@ msgstr "Меню"
 msgid "Open PDF..."
 msgstr "Открыть PDF..."
 
+msgid "Open folder..."
+msgstr "Открыть папку..."
+
 msgid "Search in document"
 msgstr "Поиск в документе"
 
@@ -875,6 +884,9 @@ msgstr "Выход"
 
 msgid "Open a PDF with the toolbar button or from the menu."
 msgstr "Откройте PDF кнопкой на панели инструментов или из меню."
+
+msgid "Open a folder from the menu."
+msgstr "Откройте папку из меню."
 
 msgid "Mirrored view (screen only — printing uses the original)."
 msgstr "Отражённый вид (только на экране — печатается оригинал)."
@@ -1091,6 +1103,60 @@ msgstr "Открытие {filename} отменено."
 
 msgid "New tab"
 msgstr "Новая вкладка"
+
+msgid "Choose folder"
+msgstr "Выбрать папку"
+
+msgid "Could not open the folder picker: {error}"
+msgstr "Не удалось открыть выбор папки: {error}"
+
+msgid "Include subfolders"
+msgstr "Включать вложенные папки"
+
+msgid "Open every PDF in “{folder}”, each in its own tab?"
+msgstr "Открыть все PDF из «{folder}», каждый в своей вкладке?"
+
+msgid "Open PDFs"
+msgstr "Открыть PDF"
+
+msgid "Could not read this folder. Try again in a moment."
+msgstr "Не удалось прочитать эту папку. Попробуйте ещё раз через минуту."
+
+msgid "No PDF found in this folder or its subfolders."
+msgstr "В этой папке и её вложенных папках PDF не найдены."
+
+msgid "No PDF found in this folder."
+msgstr "В этой папке PDF не найдены."
+
+msgid "{count} PDF was found. Open it in a tab?"
+msgid_plural "{count} PDFs were found. Open all of them, each in its own tab?"
+msgstr[0] "Найден {count} PDF. Открыть во вкладке?"
+msgstr[1] "Найдено {count} PDF. Открыть все, каждый в своей вкладке?"
+msgstr[2] "Найдено {count} PDF. Открыть все, каждый в своей вкладке?"
+
+msgid "Open all"
+msgstr "Открыть все"
+
+msgid "{count} PDF opened."
+msgid_plural "{count} PDFs opened."
+msgstr[0] "Открыт {count} PDF."
+msgstr[1] "Открыто {count} PDF."
+msgstr[2] "Открыто {count} PDF."
+
+msgid "Every PDF in this folder is already open."
+msgstr "Все PDF из этой папки уже открыты."
+
+msgid "{count} was already open and was not duplicated."
+msgid_plural "{count} were already open and were not duplicated."
+msgstr[0] "{count} уже был открыт и не был продублирован."
+msgstr[1] "{count} уже были открыты и не были продублированы."
+msgstr[2] "{count} уже было открыто и не было продублировано."
+
+msgid "{count} subfolder could not be read and was skipped."
+msgid_plural "{count} subfolders could not be read and were skipped."
+msgstr[0] "{count} вложенную папку не удалось прочитать, она пропущена."
+msgstr[1] "{count} вложенные папки не удалось прочитать, они пропущены."
+msgstr[2] "{count} вложенных папок не удалось прочитать, они пропущены."
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
 msgstr "Выделен текст со страниц {first}–{last}. Нажмите Ctrl+C, чтобы скопировать."
@@ -1437,11 +1503,17 @@ msgstr "Показывает в предпросмотре пунктирную 
 msgid "Destination"
 msgstr "Назначение"
 
-msgid "Searching for printers…"
-msgstr "Поиск принтеров…"
-
 msgid "Save as PDF…"
 msgstr "Сохранить как PDF…"
+
+msgid "No printer found"
+msgstr "Принтеры не найдены"
+
+msgid "{printer} (default)"
+msgstr "{printer} (по умолчанию)"
+
+msgid "Searching for printers…"
+msgstr "Поиск принтеров…"
 
 msgid "{stem}-printing.pdf"
 msgstr "{stem}-pechat.pdf"
@@ -1580,12 +1652,6 @@ msgstr "Масштаб изменён на «По размеру страниц�
 
 msgid "Remembered options for {printer} applied."
 msgstr "Сохранённые параметры для {printer} применены."
-
-msgid "{printer} (default)"
-msgstr "{printer} (по умолчанию)"
-
-msgid "No printer found"
-msgstr "Принтеры не найдены"
 
 msgid "System default printer"
 msgstr "Системный принтер по умолчанию"
@@ -2397,11 +2463,17 @@ msgstr "Состояние"
 msgid "Location"
 msgstr "Расположение"
 
+msgid "Connection"
+msgstr "Подключение"
+
 msgid "Address"
 msgstr "Адрес"
 
 msgid "Driver"
 msgstr "Драйвер"
+
+msgid "Network"
+msgstr "Сеть"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "Печать недоступна на этом компьютере. Вы по-прежнему можете сохранить документ как файл PDF."

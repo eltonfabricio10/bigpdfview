@@ -333,6 +333,9 @@ msgstr "键盘快捷键"
 msgid "Open file"
 msgstr "打开文件"
 
+msgid "Open folder"
+msgstr "打开文件夹"
+
 msgid "Search"
 msgstr "搜索"
 
@@ -443,6 +446,9 @@ msgstr "打开一个 PDF 开始阅读，或选择一个最近的文档。您也�
 
 msgid "Open PDF…"
 msgstr "打开 PDF…"
+
+msgid "Open folder…"
+msgstr "打开文件夹…"
 
 msgid "Recent"
 msgstr "最近"
@@ -836,6 +842,9 @@ msgstr "菜单"
 msgid "Open PDF..."
 msgstr "打开 PDF..."
 
+msgid "Open folder..."
+msgstr "打开文件夹..."
+
 msgid "Search in document"
 msgstr "在文档中搜索"
 
@@ -871,6 +880,9 @@ msgstr "退出"
 
 msgid "Open a PDF with the toolbar button or from the menu."
 msgstr "使用工具栏按钮或菜单打开 PDF。"
+
+msgid "Open a folder from the menu."
+msgstr "从菜单打开文件夹。"
 
 msgid "Mirrored view (screen only — printing uses the original)."
 msgstr "镜像视图（仅屏幕显示——打印使用原页）。"
@@ -1085,6 +1097,52 @@ msgstr "打开 {filename} 已取消。"
 
 msgid "New tab"
 msgstr "新标签页"
+
+msgid "Choose folder"
+msgstr "选择文件夹"
+
+msgid "Could not open the folder picker: {error}"
+msgstr "无法打开文件夹选择器：{error}"
+
+msgid "Include subfolders"
+msgstr "包含子文件夹"
+
+msgid "Open every PDF in “{folder}”, each in its own tab?"
+msgstr "打开“{folder}”中的所有 PDF，每个放在自己的标签页中？"
+
+msgid "Open PDFs"
+msgstr "打开 PDF"
+
+msgid "Could not read this folder. Try again in a moment."
+msgstr "无法读取此文件夹。请稍后再试。"
+
+msgid "No PDF found in this folder or its subfolders."
+msgstr "此文件夹及其子文件夹中没有找到 PDF。"
+
+msgid "No PDF found in this folder."
+msgstr "此文件夹中没有找到 PDF。"
+
+msgid "{count} PDF was found. Open it in a tab?"
+msgid_plural "{count} PDFs were found. Open all of them, each in its own tab?"
+msgstr[0] "找到 {count} 个 PDF。全部打开，每个放在自己的标签页中？"
+
+msgid "Open all"
+msgstr "全部打开"
+
+msgid "{count} PDF opened."
+msgid_plural "{count} PDFs opened."
+msgstr[0] "已打开 {count} 个 PDF。"
+
+msgid "Every PDF in this folder is already open."
+msgstr "此文件夹中的所有 PDF 都已打开。"
+
+msgid "{count} was already open and was not duplicated."
+msgid_plural "{count} were already open and were not duplicated."
+msgstr[0] "{count} 个已经打开，未重复打开。"
+
+msgid "{count} subfolder could not be read and was skipped."
+msgid_plural "{count} subfolders could not be read and were skipped."
+msgstr[0] "{count} 个子文件夹无法读取，已跳过。"
 
 msgid "Text selected from pages {first} to {last}. Press Ctrl+C to copy."
 msgstr "已选择第 {first} 页到第 {last} 页的文本。按 Ctrl+C 复制。"
@@ -1431,11 +1489,17 @@ msgstr "在预览中以虚线显示此打印机可打印的边界。不会改变
 msgid "Destination"
 msgstr "目标"
 
-msgid "Searching for printers…"
-msgstr "正在搜索打印机…"
-
 msgid "Save as PDF…"
 msgstr "保存为 PDF…"
+
+msgid "No printer found"
+msgstr "未找到打印机"
+
+msgid "{printer} (default)"
+msgstr "{printer}（默认）"
+
+msgid "Searching for printers…"
+msgstr "正在搜索打印机…"
 
 msgid "{stem}-printing.pdf"
 msgstr "{stem}-printing.pdf"
@@ -1574,12 +1638,6 @@ msgstr "缩放已改为“适合页面”：实际大小放不进小册子纸张
 
 msgid "Remembered options for {printer} applied."
 msgstr "已应用 {printer} 的记住选项。"
-
-msgid "{printer} (default)"
-msgstr "{printer}（默认）"
-
-msgid "No printer found"
-msgstr "未找到打印机"
 
 msgid "System default printer"
 msgstr "系统默认打印机"
@@ -2385,11 +2443,17 @@ msgstr "状态"
 msgid "Location"
 msgstr "位置"
 
+msgid "Connection"
+msgstr "连接"
+
 msgid "Address"
 msgstr "地址"
 
 msgid "Driver"
 msgstr "驱动程序"
+
+msgid "Network"
+msgstr "网络"
 
 msgid "Printing is not available on this computer. You can still save the document as a PDF file."
 msgstr "此计算机上无法打印。您仍然可以将文档保存为 PDF 文件。"

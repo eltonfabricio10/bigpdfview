@@ -1224,6 +1224,14 @@ impl ViewerController {
     }
 
     pub(crate) fn open_document_validated(&self, path: PathBuf) {
+        // Pré-carrega impressoras e opções da inicial em
+        // segundo plano: ao abrir a impressão, o diálogo já
+        // nasce pronto, sem o combo de papel dar mexida
+        // quando a sonda volta (pedido do usuário).
+        crate::print_preload::preload_in_background(
+            self.services.printer.backend().clone(),
+            crate::session::with_current_app_settings(|settings| settings.last_printer.clone()),
+        );
         self.widgets.toolbar.set_sensitive(true);
         if self.is_active_tab() {
             remember_last_document(&path);
